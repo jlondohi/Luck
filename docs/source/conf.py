@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.abspath('../../../src'))
 project = 'Luck'
 copyright = '2025, Julian D. Londono H.'
 author = 'Julian D. Londono H.'
-release = 'v1.0.1'
+release = 'v1.0.0'
 
 # -- General configuration ---------------------------------------------------
 
