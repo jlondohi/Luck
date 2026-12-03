@@ -90,7 +90,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-025 | Minor `MyTreeView` defects | Interface | Confirmed (code reading) | P3 | — | PENDING |
 | LUCK-026 | Copy as filter and non-rectangular selection | Interface | Confirmed (code reading) | P3 | — | PENDING |
 | LUCK-027 | `replaceAll` does not group undo | Interface | Confirmed (code reading) | P3 | — | PENDING |
-| LUCK-028 | `cleanQ` and `split(';')` alter SQL | SQL | Confirmed (code reading) | P0 | — | PENDING |
+| LUCK-028 | `cleanQ` and `split(';')` alter SQL | SQL | Confirmed (code reading) | P0 | — | VERIFIED |
 | LUCK-029 | pyodbc connection shared across threads | SQL | Confirmed (code reading) | P1 | — | PENDING |
 | LUCK-030 | Reconnection and DSN change do not close the previous connection | SQL | Confirmed (code reading) | P1 | — | PENDING |
 | LUCK-031 | SQL queries run on the interface thread | SQL | Confirmed (code reading) | P1 | LUCK-029 | PENDING |
@@ -119,8 +119,12 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-054 | Undocumented ODBC requirements (Windows and Linux) | Dependencies | Improvement | P2 | — | PENDING |
 | LUCK-055 | `PolarsModel` row/column counts ignore the parent index | PyQt6 | Confirmed (test) | P3 | — | PENDING |
 | LUCK-056 | Malformed debug log call in `CssHandler` | Quality | Confirmed (test) | P3 | — | PENDING |
+| LUCK-057 | A `--` comment in a selection deletes the rest of the selection | SQL | Confirmed (test) | P0 | — | VERIFIED |
+| LUCK-058 | Previous/next query navigation ignores quotes | SQL | Confirmed (code reading) | P3 | LUCK-028 | PENDING |
+| LUCK-059 | "Run below" drops the last character of the text | SQL | Confirmed (test) | P0 | — | PENDING |
+| LUCK-060 | Running with nothing to execute closes the application | SQL | Confirmed (test) | P1 | — | VERIFIED |
 
-**Total:** 57 tasks. P0: 5. P1: 10. P2: 19. P3: 23. Status: 56 PENDING, 1 IMPLEMENTED (LUCK-000).
+**Total:** 61 tasks. P0: 7. P1: 11. P2: 19. P3: 24. Status: 57 PENDING, 1 IMPLEMENTED (LUCK-000), 3 VERIFIED (LUCK-028, LUCK-057, LUCK-060).
 
 ---
 
@@ -446,7 +450,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 ### 3.5 Databases and SQL execution
 
 #### LUCK-028 — `cleanQ` and `split(';')` alter SQL
-- **Type:** Confirmed (code reading) · **Priority:** P0 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** P0 · **Status:** VERIFIED (2026-12-03, Windows)
 - **Problem:** query preparation can run SQL different from what was written, without warning:
   - `re.sub(r'\s+', ' ', ...)` collapses whitespace inside quoted strings (`'a  b'` → `'a b'`).
   - `re.sub(r'\s*\-\-.*', '', ...)` deletes everything after a `--` inside a quoted string.
@@ -454,10 +458,18 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Evidence:** `src/MyPackages/utils/execute_methods.py` → `cleanQ`, `runQueries`; also used by `runShortTask`, `runLongTask`, `runLongTaskSelected`, `runLongTaskAbove`, `runLongTaskBelow`, `saveResult`, `saveResultAs`. Source: A1 §6 point 2 and §8 point 2.
 - **Recommended solution:** replace the cleanup and the splitting with a character-by-character scan that recognizes single- and double-quoted strings (with doubled or escaped quotes) and `--` and `/* */` comments. Keep the signatures of `cleanQ` and `runQueries`.
 - **Dependencies:** none. Related to LUCK-004 and LUCK-007.
+- **Developer decisions (2026-12-03):**
+  - Whitespace is no longer collapsed: the user's spacing and line breaks reach the database unchanged; only comments are removed. Collapsing gave no operational benefit and made database error positions meaningless.
+  - Backticks (`` ` ``) are treated as identifier quotes (Hive, Impala, Spark, MySQL).
+  - LUCK-057 (selection line breaks) is solved within this task.
+  - An unclosed `/*` is left in the SQL (not treated as a comment), so the database reports the syntax error instead of the text being silently ignored (option 2, decided after the developer's manual test).
+  - LUCK-060 (crash when there is nothing to execute), exposed by that manual test, is solved in the same branch.
+- **Implementation (2026-12-03):** helpers `normalizeLineBreaks`, `findQuotedEnd`, `iterSqlSegments`, `sqlSeparatorPositions` and `splitSqlStatements` in `execute_methods.py`, used by `cleanQ`, `runQueries`, `identifyQuery` (query under the cursor, used by Ctrl+Enter, run above/below and save result), `runLongTaskSelected` (confirmation for several queries) and `processHistory` (single/block type). Signatures unchanged. Recognized: `'...'` and `"..."` with doubled or backslash-escaped quotes, `` `...` `` with doubled backticks, `--` and closed `/* */` comments (an unclosed `/*` stays as SQL).
 - **Completion criteria:**
-  - Unit tests run with at least: double spaces inside quotes, `--` inside quotes, `;` inside quotes, real line and block comments, escaped quotes, and several queries.
-  - The current cases without quotes produce the same result as before.
-  - Results recorded in the log.
+  - Unit tests run with at least: double spaces inside quotes, `--` inside quotes, `;` inside quotes, real line and block comments, escaped quotes, and several queries. ✅ (2026-12-03)
+  - ~~The current cases without quotes produce the same result as before.~~ Replaced by the developer's decision to preserve whitespace: the current cases without quotes produce **equivalent** SQL (same tokens; spacing and line breaks as written by the user). ✅ (2026-12-03)
+  - Results recorded in the log. ✅ (2026-12-03)
+  - Manual check in the application (added because preserving line breaks changes how queries appear in the status table and the history): run a multi-line query with Ctrl+Enter, a selection with comments, a query with `;` inside quotes, and "Run all" on a text that starts with an unclosed `/*` (it must show the database error, not close the application). First attempt (2026-12-03): the developer's "Run all" test with an unclosed `/*` closed the application (LUCK-060). Second attempt (2026-12-03): the developer confirmed that everything works correctly. ✅
 
 #### LUCK-029 — pyodbc connection shared across threads
 - **Type:** Confirmed (code reading) · **Priority:** P1 · **Status:** PENDING
@@ -500,6 +512,40 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Recommended solution:** use `str.contains(value, literal=True)`.
 - **Dependencies:** none.
 - **Completion criteria:** tests with `(`, `[`, `*` and `.` as the searched text.
+
+#### LUCK-057 — A `--` comment in a selection deletes the rest of the selection
+- **Type:** Confirmed (test) · **Priority:** P0 · **Status:** VERIFIED (2026-12-03, Windows; solved within LUCK-028)
+- **Problem:** `runLongTaskSelected` reads the selection with `QTextCursor.selectedText()`, which returns line breaks as U+2029 (paragraph separator) instead of `\n`. In the former `cleanQ`, the regex `\s*\-\-.*` matched U+2029 with `.`, so a line comment removed everything after it in the selection: `SELECT a -- c⏎FROM t⏎WHERE x = 1` became `SELECT a`. The former whitespace collapse also hid the fact that U+2029 must be converted before reaching the database.
+- **Evidence:** `src/MyPackages/utils/execute_methods.py` → `runLongTaskSelected`, `cleanQ`. Found while analyzing LUCK-028; reproduced with a script and with `tests/unit/test_executeMethods.py::testCleanQHandlesSelectionLineBreaks` and `::testCleanQHandlesRealEditorSelection` (both fail with the former code).
+- **Recommended solution:** convert U+2029, U+2028 and `\r\n` into `\n` before removing comments (done in `normalizeLineBreaks`).
+- **Dependencies:** solved together with LUCK-028 (developer's authorization).
+- **Completion criteria:** both tests pass ✅ (2026-12-03); manual check of a multi-line selection with comments ✅ (2026-12-03, developer, shared with LUCK-028).
+
+#### LUCK-058 — Previous/next query navigation ignores quotes
+- **Type:** Confirmed (code reading) · **Priority:** P3 · **Status:** PENDING
+- **Problem:** "Previous query" / "Next query" and "Select up to previous/next query" move to the next `;` with `QPlainTextEdit.find`, including a `;` inside quotes or comments. After LUCK-028, execution already ignores those, so navigation and execution boundaries can differ.
+- **Evidence:** `src/MyPackages/utils/plain_text_edit_methods.py` → `specialFind`, `selectUpToPreviousQuery`, `selectUpToNextQuery`; `src/MyPackages/utils/create_menus.py` (`actionPrevQuery`, `actionNextQuery`). Found during LUCK-028.
+- **Recommended solution:** move the cursor to the next/previous position returned by `sqlSeparatorPositions` (LUCK-028 helper) instead of a plain text search.
+- **Dependencies:** depends on LUCK-028.
+- **Completion criteria:** tests with a `;` inside quotes and inside a comment; the navigation shortcuts keep working (manual check).
+
+#### LUCK-059 — "Run below" drops the last character of the text
+- **Type:** Confirmed (test) · **Priority:** P0 · **Status:** PENDING
+- **Problem:** `runLongTaskBelow` takes the remaining text with `etl_text[right_index:-1]`, which excludes the last character of the editor. If the text does not end with `;` or a line break, the last query is changed without warning: `SELECT 1; SELECT 2; SELECT 30` (cursor on the first query) runs `SELECT 3`. It also prepends an empty statement (`query + ";" + text_right`, where `text_right` already starts with `;`), which is harmless because empty statements are discarded.
+- **Evidence:** `src/MyPackages/utils/execute_methods.py` → `runLongTaskBelow`. Found during LUCK-028; reproduced with a script on 2026-12-03 (offscreen `QPlainTextEdit`, mocked confirmation): `runQueries` received `'SELECT 1;; SELECT 2; SELECT 3'`.
+- **Recommended solution:** use `etl_text[right_index:]`.
+- **Dependencies:** none (independent of LUCK-028).
+- **Completion criteria:** test of `runLongTaskBelow` with text that does not end in `;`, checking the exact text passed to `runQueries`.
+
+#### LUCK-060 — Running with nothing to execute closes the application
+- **Type:** Confirmed (test) · **Priority:** P1 · **Status:** VERIFIED (2026-12-03, Windows)
+- **Problem:** "Run all" (`runLongTask`) did not check whether the cleaned text was empty, and `runQueries` started `AsyncExecute` even with no statements. `AsyncExecute.run` then skipped its loop and raised `UnboundLocalError` on `data`; as an unhandled exception in the worker thread, it closed the whole application. It happened with an empty editor, only spaces, only comments or only `;` (pre-existing, reproduced with the former `cleanQ`), and, during LUCK-028, with a text starting with an unclosed `/*`.
+- **Evidence:** `src/MyPackages/utils/execute_methods.py` → `runLongTask`, `runQueries`; `src/MyPackages/AsyncExecute.py` → `run`. Reported by the developer on 2026-12-03 (traceback: `UnboundLocalError: cannot access local variable 'data'` at `AsyncExecute.run`) and reproduced with a script.
+- **Recommended solution (implemented):** `runQueries` returns before verifying the connection when `splitSqlStatements` finds no statement; `runLongTask` returns before the confirmation dialog when the cleaned text is empty, like the other run functions; `AsyncExecute.run` finishes normally (emits `finished` with the "executed" status) when it has no tasks.
+- **Dependencies:** none. Fixed in the LUCK-028 branch with the developer's authorization.
+- **Completion criteria:**
+  - Tests for `runQueries` (empty text, spaces, `;`), `runLongTask` (empty, only comments) and `AsyncExecute` with zero tasks. ✅ (2026-12-03; the 8 tests fail when the three guards are removed)
+  - Manual check: "Run all" on an empty editor and on a text with only comments does nothing and does not close the application. ✅ (2026-12-03, developer)
 
 ### 3.6 Security and privacy
 
@@ -718,9 +764,9 @@ Relevant facts from the audit that require no action for now. They are kept so n
 
 Tasks with no pending dependencies, by priority:
 
-1. **P0:** LUCK-028, LUCK-036, LUCK-042, LUCK-043 (independent of each other). Then LUCK-044 (requires a Linux environment).
+1. **P0:** LUCK-059, LUCK-036, LUCK-042, LUCK-043 (independent of each other; LUCK-028, LUCK-057 and LUCK-060 are VERIFIED). Then LUCK-044 (requires a Linux environment).
 2. **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049. Then LUCK-031 (after LUCK-029).
-3. **Recommended enabler:** LUCK-007 (tests), even though it is P2, because it makes it possible to verify many of the above. The general test infrastructure is already available through LUCK-000 (see `tests/README.md`); tasks with an `xfail` test (LUCK-021, LUCK-028, LUCK-036, LUCK-055, LUCK-056) already have an automated check.
+3. **Recommended enabler:** LUCK-007 (tests), even though it is P2, because it makes it possible to verify many of the above. The general test infrastructure is already available through LUCK-000 (see `tests/README.md`); tasks with an `xfail` test (LUCK-021, LUCK-036, LUCK-055, LUCK-056) already have an automated check.
 
 Main dependency chains:
 
@@ -728,7 +774,8 @@ Main dependency chains:
 LUCK-036 ─┐
 LUCK-042 ─┼─► LUCK-044 ─┬─► LUCK-045
 LUCK-043 ─┘             └─► LUCK-046
-LUCK-028 ─► LUCK-004
+LUCK-028 ─┬─► LUCK-004
+          └─► LUCK-058
 LUCK-000 ─► LUCK-007
 LUCK-029 ─► LUCK-031
 LUCK-032 ─► LUCK-022

@@ -97,6 +97,17 @@ def testStatementWithoutResultSetProducesNoFrame(runExecutor):
     assert emitted['finished'] == [fakeI18n('execution', 'status', 'executed')]
 
 
+def testNoTasksFinishesWithoutError(runExecutor):
+    """LUCK-060: with zero tasks, run() raised UnboundLocalError and closed the application."""
+    cursor = FakeCursor()
+
+    _, emitted = runExecutor(cursor, pl.DataFrame())
+
+    assert emitted['finished'] == [fakeI18n('execution', 'status', 'executed')]
+    assert cursor.executed == []
+    assert cursor.closed is True
+
+
 def testSeveralQueriesRunInOrderWithoutDownloadingResults(runExecutor):
     cursor = FakeCursor(columns=['n'], rows=[(1,)])
 

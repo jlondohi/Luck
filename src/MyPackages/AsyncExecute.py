@@ -134,7 +134,13 @@ class AsyncExecute(QThread):
         self.current_task=0
         self.cursor = self.conn.cursor()
         _type = self._msgBE
-        
+
+        #Nothing to execute: finishing normally instead of failing below
+        if not self.total_task:
+            self.working = False
+            self.finished.emit(self._executed)
+            return
+
         #Restoring fetch mark
         self.parent.tabInfo[self.tab_name]['fetched'] = False
         #Process every task

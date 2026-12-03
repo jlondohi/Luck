@@ -31,6 +31,6 @@ def testQueryResultReachesTheResultsModel(qtbot):
 
     executor.run()
 
-    assert cursor.executed == ['SELECT id, name FROM dogs']
+    assert cursor.executed == ['SELECT id, name \nFROM dogs']
     assert (model.rowCount(), model.columnCount()) == (2, 2)
     assert [model.data(model.index(row, 1)) for row in range(2)] == ['Luck', 'Wolf']

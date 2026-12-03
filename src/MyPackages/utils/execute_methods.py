@@ -19,6 +19,109 @@ from PyQt6.QtGui import QTextCursor
 #Importing custom classes and methods
 from MyPackages import (UploadDBWidget, MyPlainTextEdit)
 
+#============================================================
+#SQL text scanning (aware of quoted text and comments)
+#============================================================
+#These helpers are plain functions (not bound to MainWindow). They let the
+#query preparation remove comments and split statements without altering
+#anything written inside quotes:
+#  - '...' and "..." literals, with doubled quotes ('it''s') or backslash
+#    escapes ('it\'s');
+#  - `...` identifiers, with doubled backticks;
+#  - -- line comments and /* */ block comments.
+
+#Line separators that must reach the database as '\n'. QTextCursor.selectedText()
+#returns U+2029 (paragraph separator) instead of '\n'.
+sqlLineBreaks = (('\r\n', '\n'), ('\r', '\n'), ('\u2029', '\n'), ('\u2028', '\n'))
+
+def normalizeLineBreaks(text: str) -> str:
+    """Convert every line separator variant into '\\n'."""
+    for old, new in sqlLineBreaks:
+        text = text.replace(old, new)
+    return text
+
+def findQuotedEnd(text: str, start: int) -> int:
+    """Return the index just after the quoted section that starts at `start`.
+
+    An unterminated quote extends to the end of the text.
+    """
+    quote = text[start]
+    index = start + 1
+    length = len(text)
+    while index < length:
+        char = text[index]
+        #Backslash escapes apply to string literals, not to `identifiers`
+        if char == '\\' and quote != '`':
+            index += 2
+            continue
+        if char == quote:
+            #A doubled quote is an escaped quote, not the end
+            if index + 1 < length and text[index + 1] == quote:
+                index += 2
+                continue
+            return index + 1
+        index += 1
+    return length
+
+def iterSqlSegments(text: str):
+    """Yield (kind, chunk) pairs that cover `text` in order.
+
+    kind is 'code', 'quoted', 'lineComment' or 'blockComment'. A line comment
+    does not include its final '\\n'.
+    """
+    length = len(text)
+    index = 0
+    codeStart = 0
+    while index < length:
+        char = text[index]
+        if char in ('\'', '"', '`'):
+            kind = 'quoted'
+            end = findQuotedEnd(text, index)
+        elif text.startswith('--', index):
+            kind = 'lineComment'
+            end = text.find('\n', index)
+            end = length if end == -1 else end
+        elif text.startswith('/*', index):
+            end = text.find('*/', index + 2)
+            #An unclosed /* is left in the SQL as code, so the database
+            #reports the syntax error instead of the text being ignored
+            if end == -1:
+                index += 2
+                continue
+            kind = 'blockComment'
+            end += 2
+        else:
+            index += 1
+            continue
+        if codeStart < index:
+            yield 'code', text[codeStart:index]
+        yield kind, text[index:end]
+        index = codeStart = end
+    if codeStart < length:
+        yield 'code', text[codeStart:]
+
+def sqlSeparatorPositions(text: str) -> list:
+    """Return the positions of the ';' that separate statements in `text`.
+
+    Semicolons inside quotes or comments are ignored.
+    """
+    positions = []
+    offset = 0
+    for kind, chunk in iterSqlSegments(text):
+        if kind == 'code':
+            positions += [offset + i for i, char in enumerate(chunk) if char == ';']
+        offset += len(chunk)
+    return positions
+
+def splitSqlStatements(text: str) -> list:
+    """Split `text` into statements at the ';' outside quotes and comments.
+
+    Each statement is stripped; empty statements are discarded.
+    """
+    bounds = [-1] + sqlSeparatorPositions(text) + [len(text)]
+    statements = (text[start + 1:end].strip() for start, end in zip(bounds, bounds[1:]))
+    return [statement for statement in statements if statement]
+
 #============================================================   
 #Functions focused on the execution of one or several queries
 #============================================================
@@ -128,6 +231,11 @@ def runQueries(self, queries, cls: Literal['console', 'file']='console', saveAs=
     #Terminating if there is no active tab
     if not self.tabWidget:
         return None
+    #Terminating if there is nothing to execute (empty text, only comments
+    #or only ';'). Starting asyncExecute with no tasks would fail.
+    statements = splitSqlStatements(queries)
+    if not statements:
+        return None
     #Verifying connection
     if not self.cursorIsWorking:
         msg = self.verifyConn()
@@ -152,7 +260,7 @@ def runQueries(self, queries, cls: Literal['console', 'file']='console', saveAs=
     
     #Separating Queries and Parameters
     #---------------------------------
-    for query in queries.split(';'):
+    for query in statements:
         #Passing the next in case of blank query
         if not query.strip():
             continue
@@ -250,14 +358,13 @@ def identifyQuery(self, *args):
     cursor_position = cursor.position()
     etl_text = self.current_etlEditor.toPlainText()
     
-    #Finding the index of the semicolon ';' closest before and after the cursor
-    left_index = etl_text.rfind(';', 0, cursor_position) + 1 if cursor_position > 0 else 0
-    right_index = etl_text.find(';', cursor_position)
-
+    #Finding the separator ';' closest before and after the cursor, ignoring
+    #the ';' written inside quotes or comments
+    separators = sqlSeparatorPositions(etl_text)
+    left_index = max((pos + 1 for pos in separators if pos < cursor_position), default=0)
     #If ';' is not found on the right, the right boundary is the end of the text
-    if right_index == -1:
-        right_index = len(etl_text)
-        
+    right_index = min((pos for pos in separators if pos >= cursor_position), default=len(etl_text))
+
     #Get the text to the left and right of the cursor
     text_left = etl_text[left_index:cursor_position]
     text_right = etl_text[cursor_position:right_index]
@@ -307,16 +414,20 @@ def identifyTable(self, *args):
 
         
 #Creating a query without comments to be executed. Remember that
-#comments are those that begin with --or /**/
+#comments are those that begin with -- or /* */. Text inside quotes and the
+#user's spacing and line breaks are preserved.
 def cleanQ(self, queries, params={}, *args):
-    #Removing block comments
-    queries = re.sub(r'/\*(.*?)\*/', ' ', queries, flags=re.DOTALL)
-    #Removing comment from a line
-    queries = re.sub(r'\s*\-\-.*', '', queries)
-    #Removing double spaces
-    queries = re.sub(r'\s+',' ', queries)
+    #Line breaks from a selection (U+2029) or from other systems become '\n'
+    queries = normalizeLineBreaks(queries)
+    cleaned = []
+    for kind, chunk in iterSqlSegments(queries):
+        if kind == 'blockComment':
+            #A space keeps the surrounding words apart: a/*x*/FROM -> a FROM
+            cleaned.append(' ')
+        elif kind != 'lineComment':
+            cleaned.append(chunk)
     #Generating output
-    return queries
+    return ''.join(cleaned).strip()
 
 #Function to verify and filter only the parameters of the consultation
 def verifyFilterParams(self, queries, *args):
@@ -370,7 +481,10 @@ def runLongTask(self, *args):
     #Cleaning comments
     queries = self.current_etlEditor.toPlainText()
     queries = self.cleanQ(queries)
-    
+    #Terminating process if there is no query
+    if queries == '':
+        return None
+
     #Asking the user if they are sure
     msg = QMessageBox(self)
     msg.setWindowIcon(self.icon)
@@ -403,7 +517,7 @@ def runLongTaskSelected(self, *args):
 
     #Determining if there are multiple queries and if it should ask about their execution
     answer = QMessageBox.StandardButton.Yes #Default
-    if str(queries).count(';')>1:
+    if len(sqlSeparatorPositions(str(queries)))>1:
         #Asking the user if they are sure
         msg = QMessageBox(self)
         msg.setWindowIcon(self.icon)
@@ -601,7 +715,7 @@ def processHistory(self, queries, params, *args):
     else:
         prev = self.actualSession.history
     #Defining type
-    cls = _typeB if len(queries.split(';')) > 1 else _typeU
+    cls = _typeB if len(sqlSeparatorPositions(queries)) > 0 else _typeU
     #Defining time
     now = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     #Creating the new row

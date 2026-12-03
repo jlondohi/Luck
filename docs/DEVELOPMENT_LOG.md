@@ -131,3 +131,112 @@
     - Code running inside a started `QThread` is not measured; worker logic is tested by calling `run()` directly.
     - `src/Luck.py` is not imported in tests (it creates user folders on import).
 - **Commit:** none (no commit was requested).
+
+## 2026-12-03 — LUCK-028 (+ LUCK-057) — Quote- and comment-aware SQL preparation
+
+- **Task:** LUCK-028 (PENDING → IMPLEMENTED) and LUCK-057 (new → IMPLEMENTED). All automated completion criteria passed on Windows; the manual check in the running application is pending, so neither task is VERIFIED.
+- **Branch:** `fix/LUCK-028-sql-preprocessing`, created from `dev_1.2.0` after the developer authorized merging `test/LUCK-000-test-infrastructure` into it (fast-forward to `6b56c7c`; nothing pushed).
+- **Developer decisions:**
+  - Do not collapse whitespace: the user's spacing and line breaks are sent as written; only comments are removed.
+  - Treat backticks as identifier quotes.
+  - Solve LUCK-057 (found while analyzing LUCK-028) within this task.
+- **Work description:** the regex cleanup (`cleanQ`) and the plain `split(';')` / `find(';')` calls were replaced by a character scanner that knows quoted text and comments.
+- **Files modified:**
+  - `src/MyPackages/utils/execute_methods.py`.
+  - `tests/unit/test_executeMethods.py` (the two LUCK-028 xfail tests are now regular tests; new tests added).
+  - `tests/integration/test_queryToResultModel.py` (expected text updated: the line break after a removed comment is now kept).
+  - `docs/DEVELOPMENT_ROADMAP.md`.
+- **Changes implemented** (`execute_methods.py`):
+  - New plain helper functions (not bound to `MainWindow`):
+    - `normalizeLineBreaks`: U+2029, U+2028, `\r\n` and `\r` become `\n`.
+    - `findQuotedEnd` and `iterSqlSegments`: split the text into code, quoted text, line comments and block comments.
+    - `sqlSeparatorPositions` and `splitSqlStatements`: find and split on the `;` outside quotes and comments.
+  - Recognized syntax: `'...'` and `"..."` with doubled quotes (`''`) or backslash escapes (`\'`); `` `...` `` with doubled backticks; `--` line comments; `/* */` block comments.
+  - Functions updated, all with unchanged signatures:
+    - `cleanQ`: normalizes line breaks; removes line comments (keeping the line break); replaces block comments with a space; strips the result.
+    - `runQueries`: uses `splitSqlStatements`.
+    - `identifyQuery`: delimits the query under the cursor with `sqlSeparatorPositions`. This is the same defect in the Ctrl+Enter path, also used by run above/below and save result.
+    - `runLongTaskSelected`: counts separators with `sqlSeparatorPositions`.
+    - `processHistory`: decides the single/block type with `sqlSeparatorPositions`.
+  - **Behavior changes, all intended:**
+    - Queries keep their line breaks and spacing, also in the status table and the history.
+    - An unterminated `/*` now removes the rest of the text, as the database would do. Before, it was sent unchanged. *(Superseded by the next entry: an unclosed `/*` is now left in the SQL.)*
+    - A `;` inside a comment is no longer a query boundary.
+- **Tests run** (Windows 11, Python 3.13.12, PyQt6 6.7.1, `.venv`):
+  1. `.venv/Scripts/python.exe -m pytest`.
+  2. The new `tests/unit/test_executeMethods.py` against a temporary copy of `src` with the former `cleanQ`, `runQueries` and `identifyQuery`; only the new helpers were added to the copy so that the imports work. Purpose: check that the tests detect the defects.
+  3. `coverage run -m pytest` + `coverage report`.
+  4. Script reproducing `runLongTaskBelow` with an offscreen `QPlainTextEdit` and a mocked confirmation dialog (for LUCK-059).
+- **Results:**
+  1. 85 tests collected: 80 passed, 5 xfailed (LUCK-021, LUCK-036, LUCK-055 ×2, LUCK-056), 0 failed. The LUCK-028 tests are no longer xfail.
+  2. 21 of the 34 tests fail with the former code (every quote, comment, selection, `runQueries` and `identifyQuery` case). The 13 that pass are the helper tests and the `verifyFilterParams` tests, as expected.
+  3. Total coverage 21 % (19 % before).
+  4. `runQueries` received `'SELECT 1;; SELECT 2; SELECT 3'` for the text `SELECT 1; SELECT 2; SELECT 30`: LUCK-059 confirmed.
+- **Not run:** the application itself (manual check pending, see the LUCK-028 completion criteria) and Linux (no environment available; the change is pure Python).
+- **Pending issues:**
+  - New tasks LUCK-058 (P3, query navigation ignores quotes) and LUCK-059 (P0, "Run below" drops the last character).
+  - Known limitations of the scanner:
+    - Backslash escapes are always honored inside `'...'` and `"..."`. In dialects without them (SQL Server, standard SQL), a literal ending in a backslash (`'C:\'`) is read as unterminated, so later comments and separators are not recognized. The query is then sent as one statement and is not altered.
+    - Dialect-specific syntax is not recognized: `#` comments (MySQL), `$$` and `E'...'` strings (PostgreSQL), nested comments.
+- **Commit:** none (no commit was requested).
+
+## 2026-12-03 — LUCK-028 (follow-up) + LUCK-060 — Unclosed `/*` and crash with nothing to execute
+
+- **Tasks:**
+  - LUCK-028: stays IMPLEMENTED, behavior adjusted.
+  - LUCK-060: new → IMPLEMENTED.
+- **Branch:** `fix/LUCK-028-sql-preprocessing` (same branch, no commit yet).
+- **Trigger:** the developer's manual test of LUCK-028 ran "Run all" on a text that starts with an unclosed `/*`:
+  ```
+  /*
+
+  select 1 as a, 2 as b, '--c' as b; --this is a test
+  select 2 as b;
+  select 3 as c;
+  ```
+  The application closed with `UnboundLocalError: cannot access local variable 'data'` in `AsyncExecute.run`.
+- **Diagnosis:**
+  - With the scanner of the previous entry, the unclosed `/*` turned the whole text into a comment, so `cleanQ` returned `''`.
+  - `runLongTask` does not check for empty text, so `runQueries('')` started `AsyncExecute` with zero tasks. `run()` skipped its loop and failed on `data`, an unhandled exception in the worker thread that closes the application.
+  - Reproduced with a script: the same crash happens with the former `cleanQ` for an empty editor, only spaces, only a `--` comment or only `;`. The crash is therefore a pre-existing defect, registered as LUCK-060; LUCK-028 only added one more way to reach it.
+- **Developer decisions:**
+  - An unclosed `/*` is left in the SQL (option 2), so the database reports the syntax error.
+  - LUCK-060 is fixed in this branch.
+- **Files modified:**
+  - `src/MyPackages/utils/execute_methods.py`.
+  - `src/MyPackages/AsyncExecute.py`.
+  - `tests/unit/test_executeMethods.py`.
+  - `tests/sql/test_AsyncExecute.py`.
+  - `docs/DEVELOPMENT_ROADMAP.md`.
+- **Changes implemented:**
+  - `iterSqlSegments`: an unclosed `/*` is treated as code. Later quotes and comments are still recognized; for example, `--this is a test` is still removed and `'--c'` is kept.
+  - `runQueries`: returns before verifying the connection when there is no statement.
+  - `runLongTask`: returns before the confirmation dialog when the cleaned text is empty, like the other run functions.
+  - `AsyncExecute.run`: with zero tasks, it emits `finished` with the "executed" status and returns. The loop was not modified; initializing `data` before the loop was avoided because it would trigger the existing `del data` + `gc.collect()` on the first iteration.
+- **Tests run** (Windows 11, Python 3.13.12, PyQt6 6.7.1, `.venv`):
+  1. `.venv/Scripts/python.exe -m pytest`.
+  2. The new LUCK-060 tests against a temporary copy of `src` with each of the three guards removed.
+- **Results:**
+  1. 94 tests collected: 89 passed, 5 xfailed (the same known defects as before), 0 failed. The new tests include the developer's exact text: it is split into three statements, the first one starting with `/*` (the database will report the error).
+  2. All 8 LUCK-060 tests fail without the guards: `runQueries` ×4, `AsyncExecute` ×1, `runLongTask` ×3.
+- **Not run:** the application (new manual check pending for LUCK-028, LUCK-057 and LUCK-060); Linux.
+- **Pending issues:** none new.
+- **Commit:** none (no commit was requested).
+
+## 2026-12-03 — LUCK-028, LUCK-057, LUCK-060 — Manual verification
+
+- **Tasks:** LUCK-028, LUCK-057 and LUCK-060 (IMPLEMENTED → VERIFIED).
+- **Branch:** `fix/LUCK-028-sql-preprocessing`.
+- **Work description:** manual check in the running application, the only completion criterion still pending for the three tasks.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` and this log (statuses only).
+- **Changes implemented:** none to the code.
+- **Tests run:** manual test in LUCK on Windows, **performed by the developer**, not by Claude Code. Scope requested:
+  - "Run all" on the text with an unclosed `/*` reported earlier;
+  - "Run all" on an empty editor and on a text with only comments;
+  - a multi-line query with Ctrl+Enter;
+  - a multi-line selection with `--` comments;
+  - `SELECT 'a;b' AS x`.
+- **Results:** the developer reported that everything works correctly. The automated suite had already passed (89 passed, 5 xfailed, 0 failed).
+- **Not run:** Linux (no environment available). The completion criteria of these tasks do not require it, and the change is pure Python.
+- **Pending issues:** none new. Next recommended task: LUCK-059 (P0, "Run below" drops the last character).
+- **Commit:** none (no commit was requested).

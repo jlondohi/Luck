@@ -1,46 +1,219 @@
 """Unit tests for the SQL preparation functions of MyPackages.utils.execute_methods.
 
-These functions are bound to MainWindow at runtime and receive it as ``self``;
-here they are called with a fake object instead.
+The ``*_methods`` functions are bound to MainWindow at runtime and receive it as
+``self``; here they are called with a fake object instead.
 """
+from types import MethodType
 from unittest.mock import MagicMock
 
 import pytest
+from PyQt6.QtWidgets import QPlainTextEdit
 
 from MyPackages.utils import execute_methods
+from MyPackages.utils.execute_methods import (iterSqlSegments, splitSqlStatements,
+                                              sqlSeparatorPositions)
 from helpers.fakes import makeFakeMain
 
 reParameters = r'\{([^\n{}]*)\}'  # Same pattern as MainWindow.re_parameters
+backslash = chr(92)
+paragraphSeparator = chr(0x2029)  # Line break returned by QTextCursor.selectedText()
 
 
 def cleanQ(sql: str) -> str:
     return execute_methods.cleanQ(makeFakeMain(), sql)
 
 
-# --- cleanQ: current behavior that must be preserved ----------------------------------
+# --- cleanQ: comments ---------------------------------------------------------------
 
-def testCleanQRemovesLineComments():
-    assert cleanQ('SELECT a -- comment\nFROM t') == 'SELECT a FROM t'
-
-
-def testCleanQRemovesBlockComments():
-    assert cleanQ('SELECT /* multi\nline */ a FROM t') == 'SELECT a FROM t'
+def testCleanQRemovesLineCommentsAndKeepsLineBreaks():
+    assert cleanQ('SELECT a -- comment\nFROM t') == 'SELECT a \nFROM t'
 
 
-def testCleanQCollapsesWhitespace():
-    assert cleanQ('SELECT  a,\n\tb\n  FROM t') == 'SELECT a, b FROM t'
+def testCleanQReplacesBlockCommentsWithASpace():
+    assert cleanQ('SELECT a/*x*/FROM t') == 'SELECT a FROM t'
+    assert cleanQ('SELECT /* multi\nline */ a FROM t') == 'SELECT   a FROM t'
 
 
-# --- cleanQ: known defects (LUCK-028) ---------------------------------------------------
-
-@pytest.mark.xfail(reason='LUCK-028: whitespace inside quoted strings is collapsed.')
-def testCleanQPreservesWhitespaceInsideQuotes():
-    assert cleanQ("SELECT 'a  b' AS x") == "SELECT 'a  b' AS x"
+def testCleanQLeavesAnUnclosedBlockCommentForTheDatabase():
+    """An unclosed /* stays in the SQL so the database reports the syntax error."""
+    assert cleanQ('SELECT 1 /* open comment\nSELECT 2') == 'SELECT 1 /* open comment\nSELECT 2'
 
 
-@pytest.mark.xfail(reason="LUCK-028: '--' inside quoted strings is treated as a comment.")
-def testCleanQPreservesDoubleDashInsideQuotes():
-    assert cleanQ("SELECT '--not a comment' AS x") == "SELECT '--not a comment' AS x"
+def testUnclosedBlockCommentDoesNotHideLaterQuotesOrComments():
+    """Text reported by the developer on 2026-12-03 ("Run all" closed LUCK)."""
+    sql = "/*\n\nselect 1 as a, 2 as b, '--c' as b; --This is a test\nselect 2 as b;\nselect 3 as c;\n"
+
+    cleaned = cleanQ(sql)
+
+    assert cleaned == "/*\n\nselect 1 as a, 2 as b, '--c' as b; \nselect 2 as b;\nselect 3 as c;"
+    assert splitSqlStatements(cleaned) == ["/*\n\nselect 1 as a, 2 as b, '--c' as b",
+                                           'select 2 as b', 'select 3 as c']
+
+
+def testCleanQReturnsEmptyTextForCommentsOnly():
+    assert cleanQ('  -- only a comment\n/* and a block */  ') == ''
+
+
+# --- cleanQ: user spacing is preserved --------------------------------------------------
+
+def testCleanQPreservesSpacingAndLineBreaks():
+    sql = 'SELECT  a,\n\tb\nFROM   t'
+
+    assert cleanQ(f'  {sql}\n\n') == sql
+
+
+def testCleanQNormalizesLineBreaks():
+    assert cleanQ('SELECT a\r\nFROM t\rWHERE 1 = 1') == 'SELECT a\nFROM t\nWHERE 1 = 1'
+
+
+def testCleanQHandlesSelectionLineBreaks():
+    """LUCK-057: a '--' comment in a selection used to delete the rest of the selection."""
+    sql = f'SELECT a -- comment{paragraphSeparator}FROM t{paragraphSeparator}WHERE x = 1'
+
+    assert cleanQ(sql) == 'SELECT a \nFROM t\nWHERE x = 1'
+
+
+def testCleanQHandlesRealEditorSelection(qtbot):
+    editor = QPlainTextEdit()
+    qtbot.addWidget(editor)
+    editor.setPlainText('SELECT a -- comment\nFROM t;\nSELECT 2')
+    editor.selectAll()
+
+    assert cleanQ(editor.textCursor().selectedText()) == 'SELECT a \nFROM t;\nSELECT 2'
+
+
+# --- cleanQ: quoted text is never altered (LUCK-028) -------------------------------------
+
+@pytest.mark.parametrize('sql', [
+    "SELECT 'a  b' AS x",                      # double spaces inside quotes
+    "SELECT '--not a comment' AS x",           # line comment marker inside quotes
+    "SELECT '/* not a comment */' AS x",       # block comment markers inside quotes
+    "SELECT 'a;b' AS x",                       # separator inside quotes
+    'SELECT "--x;  y" AS x',                   # double quotes
+    'SELECT `col--x;  y` FROM t',              # backtick identifiers
+    "SELECT 'it''s -- here' AS x",             # doubled single quote
+    'SELECT `a``b--c` FROM t',                 # doubled backtick
+    f"SELECT 'it{backslash}'s -- here' AS x",  # backslash-escaped quote
+    "SELECT 'line one\n  -- line two' AS x",   # multi-line literal
+])
+def testCleanQPreservesQuotedText(sql):
+    assert cleanQ(sql) == sql
+
+
+def testCleanQRemovesCommentsAroundQuotedText():
+    assert cleanQ("SELECT 'it''s' -- real comment\nFROM t /* 'x' */") == "SELECT 'it''s' \nFROM t"
+
+
+def testCleanQKeepsAnUnterminatedQuoteUntouched():
+    assert cleanQ("SELECT 'open -- text") == "SELECT 'open -- text"
+
+
+# --- SQL scanning helpers ------------------------------------------------------------------
+
+def testSegmentsCoverTheWholeText():
+    sql = "SELECT 'a' -- c\nFROM /* b */ t"
+
+    segments = list(iterSqlSegments(sql))
+
+    assert ''.join(chunk for _, chunk in segments) == sql
+    assert segments == [('code', 'SELECT '), ('quoted', "'a'"), ('code', ' '),
+                        ('lineComment', '-- c'), ('code', '\nFROM '),
+                        ('blockComment', '/* b */'), ('code', ' t')]
+
+
+def testSeparatorsIgnoreQuotesAndComments():
+    sql = "SELECT ';' -- ;\n; SELECT `;` /* ; */;"
+
+    assert sqlSeparatorPositions(sql) == [sql.index('\n;') + 1, len(sql) - 1]
+
+
+@pytest.mark.parametrize(('sql', 'expected'), [
+    ('SELECT 1; SELECT 2;', ['SELECT 1', 'SELECT 2']),
+    ("SELECT 'a;b' AS x; SELECT 2", ["SELECT 'a;b' AS x", 'SELECT 2']),
+    ('SELECT `c;d` FROM t', ['SELECT `c;d` FROM t']),
+    ('SELECT 1 -- a; b\n; SELECT 2', ['SELECT 1 -- a; b', 'SELECT 2']),
+    (';;  ;\n', []),
+    ("SELECT 'open; text", ["SELECT 'open; text"]),
+])
+def testSplitSqlStatements(sql, expected):
+    assert splitSqlStatements(sql) == expected
+
+
+# --- runQueries ---------------------------------------------------------------------------
+
+def testRunQueriesKeepsSeparatorsInsideQuotes():
+    fake = MagicMock(name='MainWindow')
+    fake.cursorIsWorking = False
+    fake.verifyConn.return_value = True
+    fake.current_paramsEtl = {}
+    fake.re_parameters = reParameters
+    fake.verifyFilterParams = MethodType(execute_methods.verifyFilterParams, fake)
+
+    execute_methods.runQueries(fake, "SELECT 'a;b' AS x;\nSELECT  2;")
+
+    [tasks] = fake.asyncExecute.prepareTask.call_args.args
+    assert tasks['query'].to_list() == ["SELECT 'a;b' AS x", 'SELECT  2']
+    fake.asyncExecute.start.assert_called_once()
+
+
+@pytest.mark.parametrize('text', ['', '  \n', ';', ' ; ;\n'])
+def testRunQueriesWithNothingToExecuteDoesNotStartTheExecutor(text):
+    """LUCK-060: starting AsyncExecute with no tasks closed the application."""
+    fake = MagicMock(name='MainWindow')
+    fake.cursorIsWorking = False
+
+    assert execute_methods.runQueries(fake, text) is None
+
+    fake.verifyConn.assert_not_called()
+    fake.asyncExecute.prepareTask.assert_not_called()
+    fake.asyncExecute.start.assert_not_called()
+
+
+@pytest.mark.parametrize('text', ['', '-- only a comment', '/* only a block */'])
+def testRunAllWithNothingToExecuteAsksNothing(qtbot, monkeypatch, text):
+    """LUCK-060: "Run all" must stop before the confirmation when there is no query."""
+    messageBox = MagicMock(name='QMessageBox')
+    monkeypatch.setattr(execute_methods, 'QMessageBox', messageBox)
+    editor = QPlainTextEdit()
+    qtbot.addWidget(editor)
+    editor.setPlainText(text)
+    fake = MagicMock(name='MainWindow')
+    fake.current_etlEditor = editor
+    fake.cleanQ = MethodType(execute_methods.cleanQ, fake)
+
+    assert execute_methods.runLongTask(fake) is None
+
+    messageBox.assert_not_called()
+    fake.runQueries.assert_not_called()
+
+
+# --- identifyQuery (query under the cursor) -----------------------------------------------
+
+def makeEditorSelf(qtbot, text: str, cursorPosition: int):
+    editor = QPlainTextEdit()
+    qtbot.addWidget(editor)
+    editor.setPlainText(text)
+    cursor = editor.textCursor()
+    cursor.setPosition(cursorPosition)
+    editor.setTextCursor(cursor)
+    return makeFakeMain(tabWidget=object(), current_etlEditor=editor)
+
+
+def testIdentifyQueryIgnoresSeparatorsInsideQuotes(qtbot):
+    text = "SELECT 1; SELECT 'a;b' AS x; SELECT 3"
+    fake = makeEditorSelf(qtbot, text, text.index('AS x'))
+
+    query, left, right = execute_methods.identifyQuery(fake)
+
+    assert query == " SELECT 'a;b' AS x"
+    assert (text[left - 1], text[right]) == (';', ';')
+
+
+def testIdentifyQueryAtTheEdgesOfTheText(qtbot):
+    text = 'SELECT 1; SELECT 2'
+
+    assert execute_methods.identifyQuery(makeEditorSelf(qtbot, text, 0))[0] == 'SELECT 1'
+    assert execute_methods.identifyQuery(makeEditorSelf(qtbot, text, len(text)))[0] == ' SELECT 2'
 
 
 # --- verifyFilterParams -----------------------------------------------------------------
