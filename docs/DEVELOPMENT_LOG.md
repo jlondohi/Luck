@@ -293,3 +293,65 @@
 - **Not run:** Linux (not required by the completion criteria; pure Python change).
 - **Pending issues:** none new.
 - **Commit:** none (no commit was requested).
+
+## 2026-12-03 — LUCK-020 — Parameters restored in the wrong tab
+
+- **Task:** LUCK-020 (PENDING → IMPLEMENTED). The automated criterion passed on Windows; the manual check is pending.
+- **Branch:** `fix/LUCK-020-session-params`, created from `dev_1.2.0` (`444ceb5`, after the developer authorized merging LUCK-059).
+- **Developer decisions:**
+  - LUCK-020 is prioritized over LUCK-032.
+  - The developer also authorized fixing the shallow copy of `tabInfoTemplate` within this task. It was **not** changed: the review showed it does not cause the symptom (see Changes implemented).
+- **Work description:** with a restored multi-tab session, the parameter fields of every tab appeared in the panel of the last tab, and the other tabs stayed empty.
+- **Diagnosis:**
+  1. As recorded in the roadmap, `updatePManager((manager, params))` cleared the right panel, but `addParamToManager` always created the fields in `current_pManager`.
+  2. **New cause:** each field wrote its value through `paramDefiner` into `current_paramsEtl`. Restoring a tab therefore copied its values into the active tab's dictionary, which is saved in the session.
+  3. **New cause:** after `setPlainText`, each restored editor later emits `textReady`. `paramSearcher` then compared and changed the active tab's dictionary with another editor's parameters and redrew the active panel.
+- **Files modified:**
+  - `src/MyPackages/utils/plain_text_edit_methods.py`.
+  - `tests/gui/test_paramsManagerTabs.py` (new).
+  - `docs/DEVELOPMENT_ROADMAP.md`.
+- **Changes implemented:**
+  - `addParamToManager` gains two optional arguments, `params_manager` and `params`; the field is created in that manager and bound with `partial` to that dictionary.
+  - `updatePManager` passes its own manager and dictionary.
+  - `paramDefiner` gains two optional arguments, `sender` and `params`.
+  - `paramSearcher` gains an optional `tabData` and works on that tab.
+  - `findSpecialEntries` looks up the editor's tab with the new plain helper `findTabDataByEditor` and passes it to `paramSearcher`.
+  - All new arguments default to the active tab, so the existing calls behave as before. No change to `MainWindow.py`.
+  - The shallow copy of `tabInfoTemplate` was left unchanged: `newScriptTab` always replaces `dict_paramsEtl` with a new dictionary, and `result_data` is only replaced, never modified in place. In the previous intervention I had stated that new tabs share `dict_paramsEtl`; that statement was wrong. The fragility remains recorded in LUCK-001.
+- **Tests run** (Windows 11, Python 3.13.12, PyQt6 6.7.1, `.venv`):
+  1. `.venv/Scripts/python.exe -m pytest`.
+  2. `tests/gui/test_paramsManagerTabs.py` against the original `plain_text_edit_methods.py` (`git stash` and restore).
+- **New tests** (`tests/gui/test_paramsManagerTabs.py`): a fake `MainWindow` (QObject) with 3 tabs, the last one active, as after a restore. They check:
+  - the fields shown in each panel;
+  - the dictionary of the active tab;
+  - editing a field of tab 1;
+  - the text of tab 1's editor arriving while tab 3 is active;
+  - the default calls on the active tab.
+- **Results:**
+  1. 102 tests collected: 97 passed, 5 xfailed (same known defects), 0 failed.
+  2. With the original code, 4 of the 5 tests fail and reproduce the reported symptom:
+     - tab 3 shows `{day}`, `{month}` and `{year}`, while tabs 1 and 2 are empty;
+     - the active tab's dictionary gains `{month}` and `{year}`;
+     - tab 1's text is not applied to tab 1.
+
+     The default-behavior test passes with both versions, as expected.
+- **Not run:** the application (manual check pending); Linux.
+- **Pending issues:**
+  - New task LUCK-061 (P3): `onTextChanged` marks the active tab as unsaved instead of the editor's tab.
+  - The debug `print` in `MainWindow` cited by LUCK-006 no longer exists. The roadmap evidence is annotated; LUCK-006 stays PENDING because of `MyPlainTextEdit.mousePressEvent`.
+- **Commit:** none (no commit was requested).
+
+## 2026-12-03 — LUCK-020 — Manual verification
+
+- **Task:** LUCK-020 (IMPLEMENTED → VERIFIED).
+- **Branch:** `fix/LUCK-020-session-params`.
+- **Tests run:** manual test in LUCK on Windows, **performed by the developer**. Procedure:
+  1. A session of 3 tabs with different parameters and values.
+  2. Close and reopen LUCK.
+  3. Check that each tab shows its own parameters and values.
+  4. Edit a value, switch tabs and come back.
+- **Results:** the developer reported that it works correctly. The automated suite had already passed (97 passed, 5 xfailed, 0 failed).
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` and this log (statuses only).
+- **Not run:** Linux (not required by the completion criteria; pure Python/Qt change).
+- **Pending issues:** none new.
+- **Commit:** none (no commit was requested).

@@ -82,7 +82,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-017 | `MyTitleBar.nativeEvent` never runs (str vs bytes) | PyQt6 | Confirmed (code reading) | P3 | — | PENDING |
 | LUCK-018 | `MyResultTable.cellMenu` replaces the method of the same name | PyQt6 | Confirmed (code reading) | P3 | — | PENDING |
 | LUCK-019 | `UploadDBWidget` broken (feature disabled) | PyQt6 | Confirmed (code reading) | P3 | — | PENDING |
-| LUCK-020 | Parameters restored in the wrong tab | Interface | Confirmed (code reading) | P1 | — | PENDING |
+| LUCK-020 | Parameters restored in the wrong tab | Interface | Confirmed (code reading) | P1 | — | VERIFIED |
 | LUCK-021 | `MyTooltip` does not escape HTML | Interface | Confirmed (code reading) | P2 | — | PENDING |
 | LUCK-022 | Hidden numeric filters (between, top 10, average) | Interface | Confirmed (code reading) | P2 | LUCK-032 | PENDING |
 | LUCK-023 | Minor syntax highlighting defects | Interface | Confirmed (code reading) | P3 | — | PENDING |
@@ -123,8 +123,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-058 | Previous/next query navigation ignores quotes | SQL | Confirmed (code reading) | P3 | LUCK-028 | PENDING |
 | LUCK-059 | "Run below" drops the last character of the text | SQL | Confirmed (test) | P0 | — | VERIFIED |
 | LUCK-060 | Running with nothing to execute closes the application | SQL | Confirmed (test) | P1 | — | VERIFIED |
+| LUCK-061 | Editing any editor marks the active tab as unsaved | Interface | Confirmed (code reading) | P3 | — | PENDING |
 
-**Total:** 61 tasks. P0: 7. P1: 11. P2: 19. P3: 24. Status: 56 PENDING, 1 IMPLEMENTED (LUCK-000), 4 VERIFIED (LUCK-028, LUCK-057, LUCK-059, LUCK-060).
+**Total:** 62 tasks. P0: 7. P1: 11. P2: 19. P3: 25. Status: 56 PENDING, 1 IMPLEMENTED (LUCK-000), 5 VERIFIED (LUCK-020, LUCK-028, LUCK-057, LUCK-059, LUCK-060).
 
 ---
 
@@ -218,7 +219,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 #### LUCK-006 — Debug `print` calls in production code
 - **Type:** Confirmed (code reading) · **Priority:** P3 · **Status:** PENDING
 - **Problem:** debug `print` calls remain.
-- **Evidence:** `src/MyPackages/MainWindow.py` approx. line 595 (`print(tab_data['params_manager'])` in session restore); `src/MyPackages/MyPlainTextEdit.py` → `mousePressEvent` (`print(1)` … `print(10)`). Source: A2 §2 points 1 and 10.
+- **Evidence:** `src/MyPackages/MainWindow.py` approx. line 595 (`print(tab_data['params_manager'])` in session restore; **no longer present** as of 2026-12-03, removed before LUCK-020); `src/MyPackages/MyPlainTextEdit.py` → `mousePressEvent` (`print(1)` … `print(10)`). Source: A2 §2 points 1 and 10.
 - **Recommended solution:** remove them or replace them with `logging.debug`.
 - **Dependencies:** related to LUCK-020 (same `MainWindow` block).
 - **Completion criteria:** `grep` finds no debug `print(` in `src/MyPackages`, and multi-cursor (Ctrl+click) is confirmed to still work.
@@ -374,12 +375,30 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 ### 3.4 Graphical interface and user experience
 
 #### LUCK-020 — Parameters restored in the wrong tab
-- **Type:** Confirmed (code reading) · **Priority:** P1 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** P1 · **Status:** VERIFIED (2026-12-03, Windows)
 - **Problem:** when restoring the session, `MainWindow.__init__` calls `updatePManager((params_manager, dict))`. That function clears the panel of the correct tab, but `addParamToManager` adds the fields to `self.current_pManager`, which is the panel of the last tab created. Result: the fields of all tabs appear in the panel of the last one, and the others remain empty until the text is edited.
 - **Evidence:** `src/MyPackages/MainWindow.py` (session restore, approx. lines 592-595); `src/MyPackages/utils/plain_text_edit_methods.py` → `updatePManager`, `addParamToManager`. Source: A2 §2 point 1.
 - **Recommended solution:** make `addParamToManager` receive the target `params_manager` (keeping the current default value so other calls do not break) and have `updatePManager` pass it.
 - **Dependencies:** related to LUCK-006 (the `print` on line 595) and LUCK-002.
-- **Completion criteria:** with a session of 3 tabs with different parameters, each tab shows its own parameters at startup (manual or automated test recorded); editing parameters still works.
+- **Second cause found during implementation (2026-12-03):** after `setPlainText`, each restored editor later emits `textReady` → `findSpecialEntries` → `paramSearcher`, which compared and modified `current_paramsEtl` (the active tab) with the parameters of *another* editor's text, then redrew the active panel. In addition, each field wrote its value through `paramDefiner` into `current_paramsEtl`, so restoring a tab copied its values into the active tab's dictionary (and from there into the saved session).
+- **Implementation (2026-12-03, branch `fix/LUCK-020-session-params`):** in `src/MyPackages/utils/plain_text_edit_methods.py`:
+  - `addParamToManager(key, value, params_manager=None, params=None)` creates the field in the given manager and binds it to the given dictionary (defaults: active tab);
+  - `updatePManager` passes its manager and dictionary;
+  - `paramDefiner(value, sender=None, params=None)` writes into the dictionary of the field's tab;
+  - `paramSearcher(text, tabData=None)` works on the tab that owns the text;
+  - `findSpecialEntries` finds that tab with the new helper `findTabDataByEditor`.
+  Calls without the new arguments keep the previous behavior. `MainWindow.py` is unchanged. The shallow copy of `tabInfoTemplate` (LUCK-001) was reviewed and is **not** a cause: `dict_paramsEtl` is always replaced by a new dictionary, so it was not changed.
+- **Completion criteria:**
+  - Automated test: a 3-tab session restored with the last tab active; each tab shows and keeps its own parameters; editing a field and the text of a background editor update their own tab. ✅ (2026-12-03, `tests/gui/test_paramsManagerTabs.py`; 4 of its 5 tests fail with the former code)
+  - Manual check: with a session of 3 tabs with different parameters, each tab shows its own parameters at startup; editing parameters still works. ✅ (2026-12-03, developer)
+
+#### LUCK-061 — Editing any editor marks the active tab as unsaved
+- **Type:** Confirmed (code reading) · **Priority:** P3 · **Status:** PENDING
+- **Problem:** `MyPlainTextEdit.onTextChanged` marks `saved = False` on `tabWidget.currentWidget()`, not on the tab that owns the editor. A text change in a background editor (for example `setPlainText` during the session restore) marks the active tab as unsaved; the restore loop later overwrites `saved` with the session value, so the visible effect is limited.
+- **Evidence:** `src/MyPackages/MyPlainTextEdit.py` → `onTextChanged`. Found during LUCK-020.
+- **Recommended solution:** mark the tab that owns the editor (for example with `findTabDataByEditor` from LUCK-020).
+- **Dependencies:** related to LUCK-020.
+- **Completion criteria:** test that a change in a background editor marks only its own tab; the unsaved icon still works in the active tab (manual check).
 
 #### LUCK-021 — `MyTooltip` does not escape HTML
 - **Type:** Confirmed (code reading) · **Priority:** P2 · **Status:** PENDING

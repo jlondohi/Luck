@@ -317,7 +317,9 @@ def findSpecialEntries(self, textEditor, plainText, *args):
         return None
     #Searchin params
     #---------------
-    self.paramSearcher(plainText)
+    #The parameters belong to the tab of the editor that sent the text, which
+    #is not always the active tab (for example, when a session is restored)
+    self.paramSearcher(plainText, findTabDataByEditor(self.tabInfo, textEditor))
     #Searchin parenthesis
     #--------------------
     #Avoiding recursion
@@ -353,38 +355,68 @@ def paintParentheses(self, textEditor, *args):
     viewport.update()
     textEditor.suppressTextChanged = False
 
+#Function to find the tab information that owns a text editor
+def findTabDataByEditor(tabInfo, textEditor, *args):
+    """Return the tabInfo entry whose 'text_editor' is `textEditor`, or None."""
+    for tab_data in tabInfo.values():
+        if tab_data.get('text_editor') is textEditor:
+            return tab_data
+    return None
+
 #Optimized function to look for ETL parameters
-def paramSearcher(self, text, *args):
+def paramSearcher(self, text, tabData=None, *args):
+    """Look for parameters between {} keys and update the dictionary.
+
+    Args:
+        text (str): Text of the editor.
+        tabData (dict, optional): tabInfo entry that owns the text. Defaults to
+            the active tab (current_paramsEtl and current_pManager).
+    """
     #Terminating process if there is no active tab
     if not self.tabWidget:
         return None
-    
-    """Look for parameters between {} keys and update the dictionary."""
+    #Target dictionary and parameter manager
+    if tabData:
+        params_manager = tabData['params_manager']
+        params         = tabData['dict_paramsEtl']
+    else:
+        params_manager = self.current_pManager
+        params         = self.current_paramsEtl
+
     params_etl = {f'{{{match}}}' for match in re.findall(self.re_parameters, text)}
 
     #If the keys to the new dictionary and the local are the same then the process ends
-    if params_etl == set(self.current_paramsEtl.keys()):
+    if params_etl == set(params.keys()):
         return
 
     #Keep only keys that do not already exist in text_etl
-    for clave in params_etl - self.current_paramsEtl.keys():
-        self.current_paramsEtl[clave] = ''
+    for key in params_etl - params.keys():
+        params[key] = ''
     #Removing keys that no longer exist in text_etl
-    for clave in list(self.current_paramsEtl.keys() - params_etl):
-        self.current_paramsEtl.pop(clave)
+    for key in list(params.keys() - params_etl):
+        params.pop(key)
     #Update view
-    self.updatePManager()
+    self.updatePManager((params_manager, params))
 
 #Defining a function that will give values ​​to the stored ETL parameters
 #in a dictionary
-def paramDefiner(self, value, *args):
-    sender = self.sender()
+def paramDefiner(self, value, sender=None, params=None, *args):
+    """Store the value typed in a parameter field.
+
+    Args:
+        value (str): New value of the field.
+        sender (QLineEdit, optional): The field. Defaults to self.sender().
+        params (dict, optional): Parameter dictionary of the tab that owns the
+            field. Defaults to the active tab (current_paramsEtl).
+    """
+    sender = sender if sender is not None else self.sender()
     sender_name = str(sender.objectName())[4:]
     #Terminating process if there is no active tab
     if not self.tabWidget:
         return None
-    #Modifying the local parameters dictionary
-    self.current_paramsEtl[sender_name] = str(value)
+    #Modifying the parameters dictionary of the tab that owns the field
+    params = params if params is not None else self.current_paramsEtl
+    params[sender_name] = str(value)
     sender.style().unpolish(sender)
     sender.setProperty('empty', True if str(value).strip()=='' else False)
     sender.style().polish(sender)
@@ -414,16 +446,28 @@ def updatePManager(self, params_tuple:tuple=(), *args):
         if not value:
             value = params_manager.parameterBag.get(key, '')
         params_manager.parameterBag[key] = value
-        self.addParamToManager(str(key), str(value))
+        #The field is created in this manager and writes into this dictionary
+        self.addParamToManager(str(key), str(value), params_manager, params)
         
     #PENDING: drop if no error
     # #Adding the parameter to de parameter bag
     # params_manager = self.current_pManager
 
-#Function to add a parameter to the current tab
-def addParamToManager(self, key, value, *args):
-    #Identifying the parameter widget
-    params_manager = self.current_pManager
+#Function to add a parameter to a tab (the active one by default)
+def addParamToManager(self, key, value, params_manager=None, params=None, *args):
+    """Create the label and input field of a parameter.
+
+    Args:
+        key (str): Parameter name, e.g. '{year}'.
+        value (str): Initial value.
+        params_manager (MyParamsManager, optional): Target manager. Defaults to
+            the active tab's manager (current_pManager).
+        params (dict, optional): Parameter dictionary the field writes into.
+            Defaults to the active tab's dictionary (current_paramsEtl).
+    """
+    #Identifying the parameter widget and dictionary
+    params_manager = params_manager if params_manager is not None else self.current_pManager
+    params = params if params is not None else self.current_paramsEtl
     #Terminating if there is no active tab
     if not self.tabWidget or not params_manager:
         return None
@@ -452,7 +496,7 @@ def addParamToManager(self, key, value, *args):
         _input.setFixedWidth(text_width+padding)
     #Connecting the textChanged signal to adjust_width
     _input.textChanged.connect(adjust_width)
-    _input.textChanged.connect(self.paramDefiner)
+    _input.textChanged.connect(partial(self.paramDefiner, sender=_input, params=params))
     _input.setText(value)
     _input.setProperty('empty', True if value.strip()=='' else False)
     
