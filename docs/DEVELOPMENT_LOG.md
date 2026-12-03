@@ -240,3 +240,56 @@
 - **Not run:** Linux (no environment available). The completion criteria of these tasks do not require it, and the change is pure Python.
 - **Pending issues:** none new. Next recommended task: LUCK-059 (P0, "Run below" drops the last character).
 - **Commit:** none (no commit was requested).
+
+## 2026-12-03 — LUCK-059 — "Run below" no longer drops the last character
+
+- **Task:** LUCK-059 (PENDING → IMPLEMENTED). The automated criterion passed on Windows; the manual check is pending.
+- **Branch:** `fix/LUCK-059-run-below-last-char`, created from `dev_1.2.0` after the developer authorized merging `fix/LUCK-028-sql-preprocessing` (fast-forward to `4ecd901`; nothing pushed).
+- **Work description:** `runLongTaskBelow` took the remaining text with `etl_text[right_index:-1]`, excluding the last character of the editor. `SELECT 1; SELECT 2; SELECT 30` ran `SELECT 3` as its last query.
+- **Files modified:**
+  - `src/MyPackages/utils/execute_methods.py` (`runLongTaskBelow`, one line).
+  - `tests/unit/test_executeMethods.py`.
+  - `docs/DEVELOPMENT_ROADMAP.md`.
+- **Changes implemented:**
+  - `etl_text[right_index:-1]` → `etl_text[right_index:]`.
+  - The leading empty statement produced by `query + ";" + text_right` is left unchanged, because `splitSqlStatements` discards it.
+- **Tests run** (Windows 11, Python 3.13.12, PyQt6 6.7.1, `.venv`):
+  1. `.venv/Scripts/python.exe -m pytest`.
+  2. The new tests against the original `execute_methods.py`, temporarily restored with `git stash` and then reapplied.
+- **New tests:** `testRunBelowSendsTheTextUpToTheEnd`, with an offscreen `QPlainTextEdit` and a mocked confirmation dialog. It checks the exact text passed to `runQueries` in three cases:
+  - text not ending in `;`;
+  - text ending in `;`;
+  - cursor on the last query.
+- **Results:**
+  1. 97 tests collected: 92 passed, 5 xfailed (the same known defects), 0 failed.
+  2. With the original code, 2 of the 3 cases fail:
+     - `SELECT 30` becomes `SELECT 3`;
+     - the final `;` is lost, which is harmless.
+
+     The case with the cursor on the last query passes, because `right_index` is already the end of the text.
+- **Not run:** the application (manual check pending); Linux.
+- **Pending issues:** none new.
+- **Commit:** none (no commit was requested).
+
+## 2026-12-03 — LUCK-059 — Manual verification
+
+- **Task:** LUCK-059 (IMPLEMENTED → VERIFIED).
+- **Branch:** `fix/LUCK-059-run-below-last-char`.
+- **Tests run:** manual test in LUCK on Windows, **performed by the developer**. "Run below" with the text:
+  ```
+  select 1 as a, 2 as b, '--c' as c, --this is a test;
+      'd' as d ;
+  select 5 as b;
+  select 30
+  ```
+- **Results:**
+  - The developer reported that it works correctly.
+  - For reference, the preparation functions produce three statements from this text (computed with a script, not in the application):
+    1. `select 1 as a, 2 as b, '--c' as c, ⏎    'd' as d`: the `;` inside the comment is not a separator and `'--c'` is kept.
+    2. `select 5 as b`.
+    3. `select 30`: no character lost.
+  - The text also exercises LUCK-028 (`;` inside a comment, `--` inside quotes).
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` and this log (statuses only).
+- **Not run:** Linux (not required by the completion criteria; pure Python change).
+- **Pending issues:** none new.
+- **Commit:** none (no commit was requested).

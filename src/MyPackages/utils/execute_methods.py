@@ -573,8 +573,8 @@ def runLongTaskBelow(self, *args):
     query, left_index, right_index = self.identifyQuery()
     etl_text = self.current_etlEditor.toPlainText()
     
-    #Get the text to the left and right of the cursor
-    text_right = etl_text[right_index:-1]
+    #Get the text to the right of the current query, up to the end of the text
+    text_right = etl_text[right_index:]
     queries = query + ";" + text_right
 
     #Cleaning comments

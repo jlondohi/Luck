@@ -7,7 +7,7 @@ from types import MethodType
 from unittest.mock import MagicMock
 
 import pytest
-from PyQt6.QtWidgets import QPlainTextEdit
+from PyQt6.QtWidgets import QMessageBox, QPlainTextEdit
 
 from MyPackages.utils import execute_methods
 from MyPackages.utils.execute_methods import (iterSqlSegments, splitSqlStatements,
@@ -214,6 +214,33 @@ def testIdentifyQueryAtTheEdgesOfTheText(qtbot):
 
     assert execute_methods.identifyQuery(makeEditorSelf(qtbot, text, 0))[0] == 'SELECT 1'
     assert execute_methods.identifyQuery(makeEditorSelf(qtbot, text, len(text)))[0] == ' SELECT 2'
+
+
+# --- runLongTaskBelow ("Run below") ---------------------------------------------------------
+
+@pytest.mark.parametrize(('text', 'cursorPosition', 'expected'), [
+    # Text not ending in ';': the last character used to be dropped (SELECT 30 -> SELECT 3)
+    ('SELECT 1; SELECT 2; SELECT 30', 3, 'SELECT 1;; SELECT 2; SELECT 30'),
+    ('SELECT 1;\nSELECT 2;', 3, 'SELECT 1;;\nSELECT 2;'),
+    ('SELECT 1; SELECT 30', 15, 'SELECT 30;'),
+])
+def testRunBelowSendsTheTextUpToTheEnd(qtbot, monkeypatch, text, cursorPosition, expected):
+    """LUCK-059: "Run below" must not drop the last character of the editor."""
+    messageBox = MagicMock(name='QMessageBox')
+    messageBox.StandardButton = QMessageBox.StandardButton
+    messageBox.return_value.exec.return_value = QMessageBox.StandardButton.Yes
+    monkeypatch.setattr(execute_methods, 'QMessageBox', messageBox)
+    fake = MagicMock(name='MainWindow')
+    editorSelf = makeEditorSelf(qtbot, text, cursorPosition)
+    fake.tabWidget = editorSelf.tabWidget
+    fake.current_etlEditor = editorSelf.current_etlEditor
+    fake.identifyQuery = MethodType(execute_methods.identifyQuery, fake)
+    fake.cleanQ = MethodType(execute_methods.cleanQ, fake)
+
+    execute_methods.runLongTaskBelow(fake)
+
+    fake.runQueries.assert_called_once()
+    assert fake.runQueries.call_args.args[0] == expected
 
 
 # --- verifyFilterParams -----------------------------------------------------------------

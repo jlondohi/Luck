@@ -121,10 +121,10 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-056 | Malformed debug log call in `CssHandler` | Quality | Confirmed (test) | P3 | — | PENDING |
 | LUCK-057 | A `--` comment in a selection deletes the rest of the selection | SQL | Confirmed (test) | P0 | — | VERIFIED |
 | LUCK-058 | Previous/next query navigation ignores quotes | SQL | Confirmed (code reading) | P3 | LUCK-028 | PENDING |
-| LUCK-059 | "Run below" drops the last character of the text | SQL | Confirmed (test) | P0 | — | PENDING |
+| LUCK-059 | "Run below" drops the last character of the text | SQL | Confirmed (test) | P0 | — | VERIFIED |
 | LUCK-060 | Running with nothing to execute closes the application | SQL | Confirmed (test) | P1 | — | VERIFIED |
 
-**Total:** 61 tasks. P0: 7. P1: 11. P2: 19. P3: 24. Status: 57 PENDING, 1 IMPLEMENTED (LUCK-000), 3 VERIFIED (LUCK-028, LUCK-057, LUCK-060).
+**Total:** 61 tasks. P0: 7. P1: 11. P2: 19. P3: 24. Status: 56 PENDING, 1 IMPLEMENTED (LUCK-000), 4 VERIFIED (LUCK-028, LUCK-057, LUCK-059, LUCK-060).
 
 ---
 
@@ -530,12 +530,14 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** tests with a `;` inside quotes and inside a comment; the navigation shortcuts keep working (manual check).
 
 #### LUCK-059 — "Run below" drops the last character of the text
-- **Type:** Confirmed (test) · **Priority:** P0 · **Status:** PENDING
+- **Type:** Confirmed (test) · **Priority:** P0 · **Status:** VERIFIED (2026-12-03, Windows)
 - **Problem:** `runLongTaskBelow` takes the remaining text with `etl_text[right_index:-1]`, which excludes the last character of the editor. If the text does not end with `;` or a line break, the last query is changed without warning: `SELECT 1; SELECT 2; SELECT 30` (cursor on the first query) runs `SELECT 3`. It also prepends an empty statement (`query + ";" + text_right`, where `text_right` already starts with `;`), which is harmless because empty statements are discarded.
 - **Evidence:** `src/MyPackages/utils/execute_methods.py` → `runLongTaskBelow`. Found during LUCK-028; reproduced with a script on 2026-12-03 (offscreen `QPlainTextEdit`, mocked confirmation): `runQueries` received `'SELECT 1;; SELECT 2; SELECT 3'`.
-- **Recommended solution:** use `etl_text[right_index:]`.
+- **Recommended solution (implemented 2026-12-03, branch `fix/LUCK-059-run-below-last-char`):** use `etl_text[right_index:]`. The leading empty statement (`;;`) is left as is: `splitSqlStatements` discards it.
 - **Dependencies:** none (independent of LUCK-028).
-- **Completion criteria:** test of `runLongTaskBelow` with text that does not end in `;`, checking the exact text passed to `runQueries`.
+- **Completion criteria:**
+  - Test of `runLongTaskBelow` with text that does not end in `;`, checking the exact text passed to `runQueries`. ✅ (2026-12-03)
+  - Manual check: "Run below" with the cursor on the first query of `SELECT 1; SELECT 2; SELECT 30` runs `SELECT 30` as the last query. ✅ (2026-12-03, developer, with a text that also had `;` inside a comment and `--` inside quotes)
 
 #### LUCK-060 — Running with nothing to execute closes the application
 - **Type:** Confirmed (test) · **Priority:** P1 · **Status:** VERIFIED (2026-12-03, Windows)
@@ -764,7 +766,7 @@ Relevant facts from the audit that require no action for now. They are kept so n
 
 Tasks with no pending dependencies, by priority:
 
-1. **P0:** LUCK-059, LUCK-036, LUCK-042, LUCK-043 (independent of each other; LUCK-028, LUCK-057 and LUCK-060 are VERIFIED). Then LUCK-044 (requires a Linux environment).
+1. **P0:** LUCK-036, LUCK-042, LUCK-043 (independent of each other; LUCK-028, LUCK-057, LUCK-059 and LUCK-060 are VERIFIED). Then LUCK-044 (requires a Linux environment).
 2. **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049. Then LUCK-031 (after LUCK-029).
 3. **Recommended enabler:** LUCK-007 (tests), even though it is P2, because it makes it possible to verify many of the above. The general test infrastructure is already available through LUCK-000 (see `tests/README.md`); tasks with an `xfail` test (LUCK-021, LUCK-036, LUCK-055, LUCK-056) already have an automated check.
 
