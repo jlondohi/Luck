@@ -27,6 +27,7 @@ command_format:
 - DROP
 - EXISTS
 - EXPLAIN
+- EXTENDED
 - FLOAT
 - FOREIGN
 - FORMATTED
@@ -61,6 +62,7 @@ command_format:
 - PURGE
 - REVOKE
 - RIGHT
+- SCHEMAS
 - SELECT
 - SET
 - SHOW

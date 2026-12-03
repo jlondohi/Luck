@@ -99,7 +99,7 @@ def newScriptTab(self, origin = '', *args):
     self.tabWidget.setCurrentIndex(currentIndex)
     #Establishing code for when the command arises from OpenFile
     origin_param = ''
-    dict_params = {}
+    dict_params  = {}
     if origin != '':
         #Loading script
         file = open(origin, 'r' , encoding='utf-8')
@@ -108,7 +108,7 @@ def newScriptTab(self, origin = '', *args):
         file.close()
         #Changing the name of the tab
         origin = origin.replace('\\', '/')
-        name = origin.rsplit('/', 1)[-1]
+        name   = origin.rsplit('/', 1)[-1]
         self.tabWidget.setTabText(currentIndex, name)
 
         #Checking if the companion file exists
@@ -118,14 +118,16 @@ def newScriptTab(self, origin = '', *args):
             params = YamlHandler(origin_param)
             dict_params = params.index
         else:
-            pattern = r'--\s*PARAMS?\s*:\s*(\{\s*"(?:\{\d+\}"\s*:\s*".*?"\s*,?\s*)+\})'
+            pattern = r'--\s*PARAMS?\s*:\s*(\{\s*"(?:\{[^}]+\}"\s*:\s*".*?"\s*,?\s*)+\})'
             matches = re.findall(pattern, text, flags=re.IGNORECASE | re.DOTALL)
             if matches:
+                #Taking the last set of parameters found
                 last = matches[-1]
                 try:
-                    dict_params = json.loads(last.replace("'", '"'))
-                except Exception as e:
-                    None
+                    #Loading parameters as a dictionary
+                    dict_params = json.loads(last)                    
+                except json.JSONDecodeError as e:
+                    dict_params = ''
 
     #Store tab information in the tabInfo dictionary
     tab_name = self.tabWidget.currentWidget().objectName
@@ -160,13 +162,16 @@ def newScriptTab(self, origin = '', *args):
     handle_h.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
     handle_v = splitter_v.handle(1)
     handle_v.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
-    #Loading info from the active tab
-    self.tabChanged()
-    #Running parameter search immediately starts
-    self.findSpecialEntries(self.current_etlEditor, self.current_etlEditor.toPlainText()) #Only run after updating tabInfo
-    self.updatePManager()
     #Changing mouse pointer to default state
     self.app.restoreOverrideCursor()
+
+    #PENDING: Drop if no errors
+    #Loading info from the active tab
+    # self.tabChanged()
+    # #Running parameter search immediately starts
+    # self.findSpecialEntries(self.current_etlEditor, self.current_etlEditor.toPlainText()) #Only run after updating tabInfo
+    # self.updatePManager()
+
 
 #Function to add the parameters to the corresponding parameter segment
 def addParmScriptTab(self, origin, *args):
@@ -178,9 +183,9 @@ def addParmScriptTab(self, origin, *args):
     #Saving the origin of the parameters
     tab_name = self.tabWidget.currentWidget().objectName
     tab_data = self.tabInfo.get(tab_name)
-    tab_data['origin_param'] = origin
+    tab_data['origin_param']   = origin
     tab_data['dict_paramsEtl'] = params.index
-    self.current_paramsEtl = params.index
+    self.current_paramsEtl     = params.index
     self.updatePManager()
 
 #Function to apply the new font to all text boxes connected to the signal  
@@ -385,14 +390,18 @@ def paramDefiner(self, value, *args):
     sender.style().polish(sender)
 
 #Defining function that updates display in parameters manager
-def updatePManager(self, *args):
+def updatePManager(self, params_tuple:tuple=(), *args):
     #Terminating process if there is no active tab
     if not self.tabWidget:
         return None
-    
-    #Each parameter must have its corresponding label and entry into the manager
-    params_manager = self.current_pManager
-    params = self.current_paramsEtl
+    #Checking if parameter references were supplied
+    if params_tuple:
+        params_manager = params_tuple[0]
+        params         = params_tuple[1]
+    else:
+        #Each parameter must have its corresponding label and entry into the manager
+        params_manager = self.current_pManager
+        params = self.current_paramsEtl
     #Cleaning the parameter manager
     for i in reversed(range(params_manager.layout().count())):
         widget = params_manager.layout().itemAt(i).widget()
@@ -407,8 +416,9 @@ def updatePManager(self, *args):
         params_manager.parameterBag[key] = value
         self.addParamToManager(str(key), str(value))
         
-    #Adding the parameter to de parameter bag
-    params_manager = self.current_pManager
+    #PENDING: drop if no error
+    # #Adding the parameter to de parameter bag
+    # params_manager = self.current_pManager
 
 #Function to add a parameter to the current tab
 def addParamToManager(self, key, value, *args):

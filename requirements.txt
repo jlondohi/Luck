@@ -1,4 +1,4 @@
-#Install dependencies in a Python 3.13.7 virtual environment
+#Install dependencies in a Python 3.13.12 virtual environment
 #-----------------------------------------------------------
 PyQt6==6.7.1
 qt6-applications==6.5.0.2.3
@@ -13,7 +13,6 @@ pyodbc>=5.1.0
 regex>=2024.7.24
 pycryptodome>=3.20.0
 pyyaml>=6.0.2
-PyInstaller>=6.10.0
 #Dependencies for update
 #------------------------
 requests>=2.32.4

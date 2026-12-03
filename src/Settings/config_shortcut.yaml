@@ -86,7 +86,10 @@ sql:
   con-dsn:
   stop-run:
   run-query: F9
+  run-selected:
   run-all: F10
+  run-above:
+  run-below:
   save-result: F5
   save-result-as: Shift+F5
   ufftlz: F6
@@ -104,5 +107,7 @@ buttons:
   styler:
   lighter: F11
   darker: F11
+  export:
   panelize: F12
+  unlink:
   expand: F12

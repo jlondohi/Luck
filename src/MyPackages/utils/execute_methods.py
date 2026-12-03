@@ -1,6 +1,7 @@
 #Importing native packages
 import re, os, sys, yaml, time, platform \
-    , subprocess , ctypes, ctypes.wintypes, locale
+    , subprocess , ctypes, ctypes.wintypes, locale \
+    , logging
 #Trying to import pwd only on Linux
 if sys.platform != 'win32':
     import pwd
@@ -60,7 +61,7 @@ def connectedDSN(self, conn, *args):
 
         #Bringing new connection to the log
         if self.recordingLog:
-            print(f'\n[{_dsnC.upper()}]: {self.dsn}')
+            self.log_file.write(f'\n[{_dsnC.upper()}]: {self.dsn}')
     else:
         self.lbl_status.setText(_nc_db.format(self.dsn))
         self.bt_connect.setProperty('connected', False)
@@ -119,7 +120,7 @@ def verifyConn(self, *args):
 # Its purpose is to determine whether to execute it or add it to the current execution list. 
 # Use the asyncExecute to execute it.
 def runQueries(self, queries, cls: Literal['console', 'file']='console', saveAs=False, *args):
-    _wating = self.i18nNes('execution', 'status', 'wating')
+    _wating  = self.i18nNes('execution', 'status', 'wating')
     _running = self.i18nNes('execution', 'status', 'running')
     
     #Save session
@@ -166,9 +167,9 @@ def runQueries(self, queries, cls: Literal['console', 'file']='console', saveAs=
         #Adding the new row to the status DataFrame
         new_row = template_row.copy()
         new_row['status'] = _wating
-        new_row['query'] = query
+        new_row['query']  = query
         new_row['params'] = params
-        new_row['cls'] = cls
+        new_row['cls']    = cls
         new_row['saveAs'] = saveAs
         tasks += [new_row.copy()]
     
@@ -265,7 +266,7 @@ def identifyQuery(self, *args):
     #Select text in textEditor widget
     cursor.setPosition(left_index)
     cursor.setPosition(right_index, QTextCursor.MoveMode.KeepAnchor)
-    return query
+    return query, left_index, right_index
 
 
 #Identifying the table in which right click was clicked
@@ -352,7 +353,7 @@ def runShortTask(self, *args):
     if not self.tabWidget:
         return None
     #Identifying the query on the cursor
-    query = self.identifyQuery()
+    query, _, _ = self.identifyQuery()
     #Cleaning comments
     query = self.cleanQ(query)
     if query == '':
@@ -383,7 +384,104 @@ def runLongTask(self, *args):
         self.runQueries(queries, cls='console', saveAs=False)
     else:
         return None
-        
+
+#Function linked directly to run selected.
+def runLongTaskSelected(self, *args):
+    #Terminating process if there is no active tab
+    if not self.tabWidget:
+        return None
+
+    #Getting the selected text
+    cursor = self.current_etlEditor.textCursor()
+    queries = cursor.selectedText()
+    #Cleaning comments
+    queries = self.cleanQ(queries)
+    
+    #Terminating process if there is no query
+    if not queries:
+        return None
+
+    #Determining if there are multiple queries and if it should ask about their execution
+    answer = QMessageBox.StandardButton.Yes #Default
+    if str(queries).count(';')>1:
+        #Asking the user if they are sure
+        msg = QMessageBox(self)
+        msg.setWindowIcon(self.icon)
+        msg.setWindowTitle(self.i18nNes('execution', 'msgs', 'msgBE'))
+        msg.setText(self.i18nNes('execution', 'msgs', 'msg10'))
+        msg.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        msg.setDefaultButton(QMessageBox.StandardButton.Yes)
+        answer = msg.exec()
+  
+    if answer == QMessageBox.StandardButton.Yes:
+        #Sending to execution
+        self.runQueries(queries, cls='console', saveAs=False)
+    else:
+        return None
+
+#Function linked directly to run Above.
+def runLongTaskAbove(self, *args):
+    #Terminating process if there is no active tab
+    if not self.tabWidget:
+        return None
+
+    #Identifying previous queries
+    _, left_index, _ = self.identifyQuery()
+    etl_text = self.current_etlEditor.toPlainText()
+    queries = etl_text[0:left_index]
+    
+    #Cleaning comments
+    queries = self.cleanQ(queries)
+    if queries == '':
+        return None
+    
+    #Asking the user if they are sure
+    msg = QMessageBox(self)
+    msg.setWindowIcon(self.icon)
+    msg.setWindowTitle(self.i18nNes('execution', 'msgs', 'msgBE'))
+    msg.setText(self.i18nNes('execution', 'msgs', 'msg10a'))
+    msg.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+    msg.setDefaultButton(QMessageBox.StandardButton.Yes)
+    answer = msg.exec()
+    if answer == QMessageBox.StandardButton.Yes:
+        #Sending to execution
+        self.runQueries(queries, cls='console', saveAs=False)
+    else:
+        return None
+    
+#Function linked directly to run Below.
+def runLongTaskBelow(self, *args):
+    #Terminating process if there is no active tab
+    if not self.tabWidget:
+        return None
+
+    #Identifying previous queries
+    query, left_index, right_index = self.identifyQuery()
+    etl_text = self.current_etlEditor.toPlainText()
+    
+    #Get the text to the left and right of the cursor
+    text_right = etl_text[right_index:-1]
+    queries = query + ";" + text_right
+
+    #Cleaning comments
+    queries = self.cleanQ(queries)
+    if queries == '':
+        return None
+    
+    #Asking the user if they are sure
+    msg = QMessageBox(self)
+    msg.setWindowIcon(self.icon)
+    msg.setWindowTitle(self.i18nNes('execution', 'msgs', 'msgBE'))
+    msg.setText(self.i18nNes('execution', 'msgs', 'msg10b'))
+    msg.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+    msg.setDefaultButton(QMessageBox.StandardButton.Yes)
+    answer = msg.exec()
+    if answer == QMessageBox.StandardButton.Yes:
+        #Sending to execution
+        self.runQueries(queries, cls='console', saveAs=False)
+    else:
+        return None
+
 #Function to stop the asyncExecute from executing
 def stopExcWorker(self, *args):
     if self.cursorIsWorking:
@@ -392,8 +490,16 @@ def stopExcWorker(self, *args):
 #Function linked directly to execute.
 ##Find the inputs to run query between ';'
 def runAssist(self, *args):
+    #------------------------------------------------------------
+    # Exit conditions
+    #------------------------------------------------------------
     #Terminating if there is no active tab
     if not self.tabWidget:
+        return None
+    
+    #Verify that the action is not null and get its text
+    action = self.sender()
+    if not action:
         return None
     
     #Terminating if the asyncExecute is working
@@ -405,58 +511,90 @@ def runAssist(self, *args):
     if not msg:
         return None
     
-    action = self.sender()
-    #Verify that the action is not null and get its text
-    if action is not None:
-        #Identifying if it is the explain
-        if action.text() == 'Explain':
-            query = self.identifyQuery()
-            query = 'explain '+ query
-        else:
-            table = self.identifyTable()
-            if table == False:
-                return None
-            #Taking the query corresponding to the actionMenu
-            query = self.list_assist.index[action.text()]
-            query = query.replace('{table}', table)
+    #------------------------------------------------------------
+    # Real code
+    #------------------------------------------------------------
+    #Identifying the target table
+    table = self.identifyTable()
+    #Taking the query corresponding to the actionMenu
+    query = self.list_assist.index[action.text()]
+    
+    #Identifying if it is the explainand and modifying query
+    if action.text() == 'Explain':
+        query, _, _ = self.identifyQuery()
+        query = 'explain '+ query
+        table = ' '
 
-        #Performing a check if it is count by ingestion
-        if action.text() == 'Count by ingestion':
-            try:
-                ingestions = pl.read_database('DESCRIBE {};'.format(table), self.conn)
-            except Exception as exc:
-                return None
-            else:
-                #Getting the intakes
-                allowed_elements = ['ingestion_year', 'ingestion_month', 'ingestion_day']
-                filtered_list = [element for element in ingestions['name'].to_list() if element in allowed_elements]
-                #Modifying the final list
-                ingestions = sorted(filtered_list, reverse=True)
-            if len(ingestions)>0:
-                nums1 = [str(x+1) for x in range(len(ingestions))]
-                nums2 = [str(x+1)+' DESC' for x in range(len(ingestions))]
-                query = 'SELECT {}, COUNT(*) FROM {} GROUP BY {} ORDER BY {}'.format(', '.join(ingestions), table, ', '.join(nums1), ', '.join(nums2))
-            else:
-                return None
-        #Sending to execution
-        self.runQueries(query)
+    #Other exit conditions -- Checking table name
+    if table == False:
         return None
+
+    #Performing a check if it is count by ingestion and modifying query
+    if action.text() == 'Count by ingestion':
+        try:
+            describe = pl.read_database(f'DESCRIBE {table};', self.conn)
+        except Exception as exc:
+            return None
+        else:
+            #Getting the ingestions names
+            allowed_elements = ['ingestion_year', 'ingestion_month', 'ingestion_day']
+            filtered_list = [element for element in describe['name'].to_list() if element in allowed_elements]
+            #Modifying the final list
+            ingestions = sorted(filtered_list, reverse=True)
+            if len(ingestions)>0:
+                nums1 = [str(var+1) for var in range(len(ingestions))]
+                nums2 = [str(var+1)+' DESC' for var in range(len(ingestions))]
+                query = f'SELECT {', '.join(ingestions)}, COUNT(1) FROM {table} GROUP BY {', '.join(nums1)} ORDER BY {', '.join(nums2)}'
+            else:
+                return None
+    elif action.text() == 'Copy columns':
+        try:
+            describe = pl.read_database(f'DESCRIBE {table};', self.conn)
+        except Exception as exc:
+            return None
+        else:
+            _executed  = self.i18nNes('execution', 'status', 'executed')
+            clipboard = self.app.clipboard()
+            clipboard.setText('\n, '.join( describe['name'].to_list() ))
+            template_row = {
+                      'status':     _executed
+                    , 'query':      'Copy columns'
+                    , 'params':     ''
+                    , 'shape':      ''
+                    , 'time':       ''
+                    , 'resources':  ''
+                    , 'error':      ''
+                    #Internal operation columns
+                    , 'cls':        ''
+                    , 'saveAs':     False
+            }
+            df = pl.DataFrame(template_row)
+            result = self.current_result
+            result.loadData(df, 'status')
+            return None
+
+    #EXECUTION
+    #---------
+    query = query.replace('{table}', table)
+    #Sending to execution
+    self.runQueries(query)
+    return None
 
 #Function to process and store query history
 def processHistory(self, queries, params, *args):
     #Headers
-    _type = self.i18nNes('tab-eco', 'history', 'type')
+    _type  = self.i18nNes('tab-eco', 'history', 'type')
     _typeU = self.i18nNes('tab-eco', 'history', 'type-u')
     _typeB = self.i18nNes('tab-eco', 'history', 'type-b')
     _query = self.i18nNes('tab-eco', 'history', 'query')
-    _time = self.i18nNes('tab-eco', 'history', 'time')
+    _time  = self.i18nNes('tab-eco', 'history', 'time')
     _param = self.i18nNes('tab-eco', 'history', 'param')
 
     #Creating history structure if it does not exist
     if not self.actualSession.sessionHistoryExists:
         prev = pl.DataFrame({
-            _type: pl.Series([], dtype=pl.String),
-            _time: pl.Series([], dtype=pl.String),
+            _type:  pl.Series([], dtype=pl.String),
+            _time:  pl.Series([], dtype=pl.String),
             _query: pl.Series([], dtype=pl.String),
             _param: pl.Series([], dtype=pl.String)
         })
@@ -468,8 +606,8 @@ def processHistory(self, queries, params, *args):
     now = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     #Creating the new row
     new_row = pl.DataFrame({
-        _type: [cls],
-        _time: [now],
+        _type:  [cls],
+        _time:  [now],
         _query: [str(queries)],
         _param: [str(params)]
     })
@@ -494,9 +632,9 @@ def runTemplate(self, *args):
         #Get the QPlainTextEdit object corresponding to the active tab
         textEditor = self.tabInfo[tab_name]['text_editor']
         #Adding the info
-        plantilla = self.list_tmplts.index[action.text()]
+        template = self.list_tmplts.index[action.text()]
         cursor = textEditor.textCursor()
-        cursor.insertText( plantilla )
+        cursor.insertText( template )
 
 #Function linked to the query to file menu
 def saveResult(self, *args):
@@ -505,7 +643,7 @@ def saveResult(self, *args):
     if not msg:
         return None
     #Identifying the query on the cursor
-    query = self.identifyQuery()
+    query, _, _ = self.identifyQuery()
     #Cleaning comments
     query = self.cleanQ(query)
     if query == '':
@@ -520,7 +658,7 @@ def saveResultAs(self, *args):
     if not msg:
         return None
     #Identifying the query on the cursor
-    query = self.identifyQuery()
+    query, _, _ = self.identifyQuery()
     #Cleaning comments
     query = self.cleanQ(query)
     if query == '':
@@ -544,7 +682,7 @@ def reportLog(self, data, *args):
     if not self.recordingLog:
         return
     time.sleep(0.5)
-    print(data)
+    self.log_file.write(data)
     return
 
 #Function to report progress
@@ -749,20 +887,19 @@ def recLog(self, *args):
         fileName, _ = QFileDialog.getSaveFileName(self, _save2, filepath, f'{_toFile5} (*.log)')
         if not fileName:
             return
-        #Redirecting the console
-        ##Open the file to write logs
-        self.log_file = open(fileName, 'w', encoding='utf-8')
 
-        #Redirect standard output to log file
-        sys.stdout = self.log_file
+        ##Open the file to write logs
+        self.log_file = open(fileName, 'w', encoding='utf-8', buffering=1)
+        #Writing standard output to log file
         msg = f'{_logStarted} {now}'
         leng = len(msg)
-        print('='*leng, msg, '='*leng, sep='\n')
-
+        self.log_file.write(f"{'='*leng}\n{msg}\n{'='*leng}\n")
         #Indicating user
-        print(f'[{_user.upper()}]: ({self.user}) {self.getFullUsername()}')
+        self.log_file.write(f'[{_user.upper()}]: ({self.user}) {self.getFullUsername()}\n')
         #Indicating the DSN
-        print(f'[DSN]: {self.dsn}')
+        self.log_file.write(f'[DSN]: {self.dsn}\n')
+        #Flushing
+        self.log_file.flush()
         
         #Various modifications to the ecosystem
         self.animationR_state = True
@@ -774,11 +911,11 @@ def recLog(self, *args):
         #Looking at the Log
         msg = f'{_logEnd} {now}'
         leng = len(msg)
-        print('='*leng, msg, '='*leng, sep='\n')
-        self.log_file.close()
 
-        #Restoring various configurations
-        sys.stdout = self.original_stdout
+        #Witing the closure directly before closing the file
+        self.log_file.write(f"{'='*leng}\n{msg}\n{'='*leng}\n")
+        self.log_file.close()
+        self.log_file = None #Cleaning the reference
         
         self.recordingLog = False
         self.animationR_state = False

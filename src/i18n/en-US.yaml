@@ -61,7 +61,10 @@ sql:
   con-dsn: Connect/Reconnect DSN
   stop-run: Stop execution
   run-query: Run query
+  run-selected: Run selected
   run-all: Run all
+  run-above: Run queries above
+  run-below: Run query and below
   save-result: Query and save
   save-result-as: Query and save as
   ufftlz: Upload file to DB
@@ -104,6 +107,8 @@ execution:
     msg8: Parameters not specified
     msg9: Multiple parameters not specified
     msg10: "All queries will be executed.\nDo you want to continue?"
+    msg10a: "All the above queries will be executed.\nDo you want to continue?"
+    msg10b: "This and all queries below will be executed.\nDo you want to continue?"
     msg11: Queue limit reached for chained queries
     msgE: Error
     msgI: Single execution
@@ -132,6 +137,8 @@ tooltips:
   tb8: Styled mode
   tb9: Open downloads folder
   tb10: Luck
+  tb11: Export results
+  tb12: Unlink
   sb1: Connect/Reconnect
   sb2: Stop execution
   sb3: Start log recording

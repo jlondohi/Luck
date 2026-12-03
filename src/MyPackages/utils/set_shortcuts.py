@@ -64,7 +64,10 @@ def setShortcuts(self, *args):
     self.actionConnectDSN.setShortcut(self.shc('sql', 'con-dsn'))
     self.actionStopRun.setShortcut(self.shc('sql', 'stop-run'))
     self.actionRun.setShortcut(self.shc('sql', 'run-query'))
+    self.actionRunSelected.setShortcut(self.shc('sql', 'run-selected'))
     self.actionRunAll.setShortcut(self.shc('sql', 'run-all'))
+    self.actionRunAbove.setShortcut(self.shc('sql', 'run-above'))
+    self.actionRunBelow.setShortcut(self.shc('sql', 'run-below'))
     self.actionSaveResult.setShortcut(self.shc('sql', 'save-result'))
     self.actionSaveResultAs.setShortcut(self.shc('sql', 'save-result-as'))
     self.actionFile_to_lz.setShortcut(self.shc('sql', 'ufftlz'))
@@ -82,8 +85,10 @@ def setShortcuts(self, *args):
     self.fm_title.bt_baseSetter.setShortcut(self.shc('buttons', 'styler'))
     self.fm_title.bt_light.setShortcut(self.shc('buttons', 'lighter'))
     self.fm_title.bt_dark.setShortcut(self.shc('buttons', 'darker'))
+    self.fm_title.bt_export.setShortcut(self.shc('buttons', 'export'))
     self.fm_title.bt_panelize.setShortcut(self.shc('buttons', 'panelize'))
     self.fm_title.bt_expand.setShortcut(self.shc('buttons', 'expand'))
+    self.fm_title.bt_unlink.setShortcut(self.shc('buttons', 'unlink'))
 
     #--------------------------
     #2. Adding to centralwidget

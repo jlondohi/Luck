@@ -1,3 +1,4 @@
+Compute incremental stats: COMPUTE INCREMENTAL STATS {table}
 Compute stats: COMPUTE STATS {table}
 Count: SELECT COUNT(*) FROM {table}
 Count by ingestion: SELECT INGESTION_YEAR, INGESTION_MONTH, INGESTION_DAY, COUNT(1)
@@ -6,11 +7,15 @@ Count by f_analisis: SELECT F_ANALISIS, COUNT(1)
   FROM {table} GROUP BY 1 ORDER BY 1 DESC
 Count by {input}: SELECT {input}, COUNT(1)
   FROM {table} GROUP BY 1 ORDER BY 1 DESC
+Copy columns: DESCRIBE {table}
 Describe: DESCRIBE {table}
+Describe extended: DESCRIBE EXTENDED {table}
 Describe formatted: DESCRIBE FORMATTED {table}
 Explain: '{query}'
 Select limit: SELECT * FROM {table} LIMIT 50
 Select all: SELECT * FROM {table}
+Show create table: SHOW CREATE TABLE {table}
 Show partitions: SHOW PARTITIONS {table}
+Show table stats: SHOW TABLE STATS {table}
 Show zones LZ: SHOW DATABASES
 Show tables of zone: SHOW TABLES IN {table}
