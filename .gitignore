@@ -12,6 +12,9 @@ share/
 .venv/
 .vscode/
 .pytest_cache
+.coverage
+.coverage.*
+htmlcov/
 *__pycache__
 
 #Ignoring specific files

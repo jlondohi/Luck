@@ -32,6 +32,7 @@ So that hypotheses are not presented as confirmed bugs, each task states its typ
 | Type | Meaning |
 |---|---|
 | **Confirmed (code reading)** | Defect confirmed by reading the code. **It has not been reproduced by running the application.** |
+| **Confirmed (test)** | Defect reproduced by an automated test, kept in the suite as `xfail(reason="LUCK-XXX")` until it is fixed. |
 | **To verify** | Well-founded suspicion that requires a test (execution, another platform) before it is treated as a bug. |
 | **Improvement** | Improvement opportunity or technical debt; the current behavior is not necessarily incorrect. |
 | **Incomplete feature** | Code marked as pending or connected to a placeholder. |
@@ -61,13 +62,14 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 
 | ID | Name | Category | Type | Priority | Depends on | Status |
 |---|---|---|---|---|---|---|
+| LUCK-000 | Automated test infrastructure | Quality | Improvement | P2 | — | IMPLEMENTED |
 | LUCK-001 | Mutable class-level state shared in MainWindow | Architecture | Improvement | P3 | — | PENDING |
 | LUCK-002 | `objectName` used without calling it as the tab key | Architecture | Confirmed (code reading) | P3 | — | PENDING |
 | LUCK-003 | Incomplete features and placeholders | Architecture | Incomplete feature | P3 | — | PENDING |
 | LUCK-004 | `--silent` mode not implemented | Architecture | Incomplete feature | P2 | LUCK-028 | PENDING |
 | LUCK-005 | Silenced exceptions without logging | Quality | Confirmed (code reading) | P3 | — | PENDING |
 | LUCK-006 | Debug `print` calls in production code | Quality | Confirmed (code reading) | P3 | — | PENDING |
-| LUCK-007 | Outdated and non-isolated tests | Quality | Confirmed (code reading) | P2 | — | PENDING |
+| LUCK-007 | Outdated and non-isolated tests | Quality | Confirmed (code reading) | P2 | LUCK-000 | PENDING |
 | LUCK-008 | Sphinx configuration probably broken | Quality | To verify | P2 | — | PENDING |
 | LUCK-009 | Language keys used in code that do not exist | Quality | Confirmed (code reading + script) | P3 | — | PENDING |
 | LUCK-010 | Hard-coded `'Clasico'` profile in `lightenFrame` | Quality | Confirmed (code reading) | P3 | — | PENDING |
@@ -115,8 +117,10 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-052 | Unpinned dependency versions | Dependencies | Improvement | P2 | LUCK-051 | PENDING |
 | LUCK-053 | Declared dependencies with no apparent use | Dependencies | To verify | P3 | LUCK-051 | PENDING |
 | LUCK-054 | Undocumented ODBC requirements (Windows and Linux) | Dependencies | Improvement | P2 | — | PENDING |
+| LUCK-055 | `PolarsModel` row/column counts ignore the parent index | PyQt6 | Confirmed (test) | P3 | — | PENDING |
+| LUCK-056 | Malformed debug log call in `CssHandler` | Quality | Confirmed (test) | P3 | — | PENDING |
 
-**Total:** 54 tasks. P0: 5. P1: 10. P2: 18. P3: 21.
+**Total:** 57 tasks. P0: 5. P1: 10. P2: 19. P3: 23. Status: 56 PENDING, 1 IMPLEMENTED (LUCK-000).
 
 ---
 
@@ -174,6 +178,23 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 
 ### 3.2 Code quality and maintainability
 
+#### LUCK-000 — Automated test infrastructure
+- **Type:** Improvement · **Priority:** P2 · **Status:** IMPLEMENTED (Windows verified; Linux run pending)
+- **Problem:** the project had no working automated tests: no pytest configuration, no isolation of user data or databases, no coverage measurement, and the only test file was obsolete (see LUCK-007). Fixes could not be verified automatically.
+- **Evidence:** no `pytest.ini`, `pyproject.toml`, `conftest.py` or `.coveragerc` in the repository; `tests/test_MainWindow.py` cannot pass with the current code (LUCK-007).
+- **Recommended solution:** pytest + pytest-qt + coverage.py, without changing the source code:
+  - `pytest.ini` (paths, strict markers, `xfail_strict`, `qt_api = pyqt6`) and `.coveragerc` (branch coverage of `src`).
+  - `tests/conftest.py`: offscreen Qt; user data folders redirected to a temporary folder; `pyodbc.connect`, `pyodbc.dataSources`, `requests` and `os.startfile` blocked unless mocked; markers assigned from the folder (`unit`, `sql`, `export`, `gui`, `integration`); `windows_only` skipped on other platforms.
+  - `tests/helpers/fakes.py`: fake `MainWindow` (`makeFakeMain`, `makeFakeQtParent`), fake configuration, fake pyodbc connection and cursor.
+  - Representative tests per area and `tests/README.md` with instructions for Windows and Linux.
+  - Known defects documented as strict `xfail` tests referencing their task.
+- **Dependencies:** none. Enables LUCK-007 and the verification of most other tasks. Related to LUCK-044 (Linux validation).
+- **Completion criteria:**
+  - `pytest` runs on Windows with every test passing except the documented `xfail` tests. ✅ (2026-12-03)
+  - The suite does not touch the real `LOCALAPPDATA` / `XDG_DATA_HOME` and does not connect to any database or network. ✅ (2026-12-03)
+  - A coverage report is generated and its baseline recorded in the log. ✅ (2026-12-03)
+  - `pytest` run on Linux with the same result. ⏳ Pending: no Linux environment available (see LUCK-044).
+
 #### LUCK-005 — Silenced exceptions without logging
 - **Type:** Confirmed (code reading) · **Priority:** P3 · **Status:** PENDING
 - **Problem:** several `except:` or `except Exception` blocks end in `return` or `None` without logging or warning, which hides failures.
@@ -208,7 +229,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Building `MainWindow` would touch the user's real configuration and try to connect to the database.
 - **Evidence:** `tests/test_MainWindow.py`. Source: A1 §5 (table, Tests row), §6 point 14 and §8 point 8.
 - **Recommended solution:** rewrite the tests with `pytest-qt` (already in `requirements.txt`), isolating user data in a temporary folder and mocking `pyodbc`. Start with unit tests of pure functions (for example, the SQL preprocessing of LUCK-028).
-- **Dependencies:** related to LUCK-036 (injecting the data path makes isolation easier). **Note:** worth tackling early, because it enables verification of many other tasks.
+- **Dependencies:** depends on LUCK-000 (test infrastructure, IMPLEMENTED). Related to LUCK-036 (injecting the data path makes isolation easier). **Note:** worth tackling early, because it enables verification of many other tasks.
+- **Progress note (2026-12-03):** the general infrastructure (isolation, mocks, pytest-qt, coverage) was delivered by LUCK-000, and the obsolete `tests/test_MainWindow.py` was removed in that branch, as the developer decided. By the developer's decision this task stays open for the remaining scope: an isolated test of `MainWindow` itself (construction with a temporary `baseDir`/`UserDataDir`, mocked `pyodbc` and updater, Windows-only until LUCK-042).
 - **Completion criteria:**
   - `pytest` runs without touching the real `LOCALAPPDATA` or `XDG_DATA_HOME` and without connecting to any database.
   - Run result recorded in the log (Windows; Linux after LUCK-044).
@@ -249,6 +271,14 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Recommended solution:** the developer decides whether to keep the current convention or reverse it (changing only `config_shortcut.yaml`).
 - **Dependencies:** related to LUCK-037 (a change in the default Settings would affect existing users).
 - **Completion criteria:** decision recorded in the log; if changed, manual test of both shortcuts.
+
+#### LUCK-056 — Malformed debug log call in `CssHandler`
+- **Type:** Confirmed (test) · **Priority:** P3 · **Status:** PENDING
+- **Problem:** `CssHandler.applyVariables` calls `logging.debug('Non defined variables:', ', '.join(missing_vars))`. The second argument is treated as a `%` formatting argument, but the message has no placeholder, so when the DEBUG level is active (`--debug` option of `src/Luck.py`) the logging module prints a "Logging error" traceback instead of the list of undefined variables. It does not crash the application.
+- **Evidence:** `src/MyPackages/CssHandler.py` → `applyVariables`. Found during LUCK-000; reproduced by `tests/unit/test_CssHandler.py::testUndefinedVariablesAreLoggedAtDebugLevel` (xfail) and by a manual run with `logging.basicConfig(level=logging.DEBUG)`.
+- **Recommended solution:** `logging.debug('Non defined variables: %s', ', '.join(sorted(missing_vars)))`.
+- **Dependencies:** none.
+- **Completion criteria:** the xfail marker is removed and the test passes.
 
 ### 3.3 Python and PyQt6
 
@@ -328,6 +358,14 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Recommended solution:** developer decision: repair it with a supported dependency or retire the feature (retiring requires explicit authorization).
 - **Dependencies:** related to LUCK-051 (dependencies).
 - **Completion criteria:** decision recorded; if repaired, test of a real or mocked upload and of the window without exceptions.
+
+#### LUCK-055 — `PolarsModel` row/column counts ignore the parent index
+- **Type:** Confirmed (test) · **Priority:** P3 · **Status:** PENDING
+- **Problem:** `PolarsModel.rowCount` and `columnCount` return the DataFrame size for any parent index. Qt requires table models to return 0 when the parent is valid; otherwise every cell reports children. `QTableView` does not ask for children, so no visible failure is known, but views or proxy models that walk the tree (and Qt's model tester) get an inconsistent model.
+- **Evidence:** `src/MyPackages/MyResultTable.py` → `PolarsModel.rowCount`, `PolarsModel.columnCount`. Found during LUCK-000; reproduced by `tests/gui/test_PolarsModel.py::testModelPassesQtConsistencyChecks` and `::testCellsHaveNoChildren` (both xfail).
+- **Recommended solution:** return 0 when `parent.isValid()`, keeping the current signatures.
+- **Dependencies:** none.
+- **Completion criteria:** both xfail markers are removed and the tests pass; the results table still displays, sorts and filters data (manual check).
 
 ### 3.4 Graphical interface and user experience
 
@@ -682,7 +720,7 @@ Tasks with no pending dependencies, by priority:
 
 1. **P0:** LUCK-028, LUCK-036, LUCK-042, LUCK-043 (independent of each other). Then LUCK-044 (requires a Linux environment).
 2. **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049. Then LUCK-031 (after LUCK-029).
-3. **Recommended enabler:** LUCK-007 (tests), even though it is P2, because it makes it possible to verify many of the above.
+3. **Recommended enabler:** LUCK-007 (tests), even though it is P2, because it makes it possible to verify many of the above. The general test infrastructure is already available through LUCK-000 (see `tests/README.md`); tasks with an `xfail` test (LUCK-021, LUCK-028, LUCK-036, LUCK-055, LUCK-056) already have an automated check.
 
 Main dependency chains:
 
@@ -691,6 +729,7 @@ LUCK-036 ─┐
 LUCK-042 ─┼─► LUCK-044 ─┬─► LUCK-045
 LUCK-043 ─┘             └─► LUCK-046
 LUCK-028 ─► LUCK-004
+LUCK-000 ─► LUCK-007
 LUCK-029 ─► LUCK-031
 LUCK-032 ─► LUCK-022
 LUCK-034 ─► LUCK-040

@@ -1,0 +1,89 @@
+# LUCK Test Suite
+
+Automated tests for LUCK, based on **pytest**, **pytest-qt** and **coverage.py**.
+The suite never needs a real database, network access or the developer's real
+user data.
+
+## Requirements
+
+- Python 3.13.12 with the project's virtual environment (`.venv`).
+- Test dependencies from `requirements.txt` (section *Dependencies for tests*):
+  `pytest`, `pytest-qt`, `coverage`.
+- **Linux only:**
+  - unixODBC (for example `sudo apt install unixodbc`). Without it `pyodbc`
+    cannot be imported, and every `MyPackages` import fails because
+    `MyPackages/__init__.py` imports all modules.
+  - Qt runtime libraries for the `offscreen` platform (for example
+    `libegl1 libxkbcommon0 libfontconfig1 libdbus-1-3`).
+
+## Running the tests
+
+Run every command from the repository root.
+
+| Action | Windows | Linux |
+|---|---|---|
+| All tests | `.venv\Scripts\python.exe -m pytest` | `.venv/bin/python -m pytest` |
+| One group | `... -m sql` | `... -m sql` |
+| Exclude a group | `... -m "not integration"` | `... -m "not integration"` |
+| One file | `... tests\unit\test_YamlHandler.py` | `... tests/unit/test_YamlHandler.py` |
+| Coverage | `.venv\Scripts\python.exe -m coverage run -m pytest` | `.venv/bin/python -m coverage run -m pytest` |
+| Coverage report | `... -m coverage report` or `... -m coverage html` | same |
+
+Qt runs on the `offscreen` platform by default, so no display is needed (this
+also works over SSH or in CI). To watch widgets on screen, set
+`QT_QPA_PLATFORM` before running pytest (`windows` on Windows, `xcb` or
+`wayland` on Linux).
+
+## Layout
+
+| Folder | Marker | Content |
+|---|---|---|
+| `tests/unit/` | `unit` | Pure logic: configuration handlers, SQL preparation, persistence. |
+| `tests/sql/` | `sql` | Query execution and connections with a mocked `pyodbc`. |
+| `tests/export/` | `export` | CSV and Excel exports written to temporary folders. |
+| `tests/gui/` | `gui` | PyQt6 widgets and models driven by pytest-qt. |
+| `tests/integration/` | `integration` | Several real components working together. |
+| `tests/helpers/` | — | Shared test doubles (`fakes.py`). |
+
+Markers are assigned automatically from the folder (`tests/conftest.py`). The
+extra marker `windows_only` skips a test on other platforms.
+
+## Isolation guarantees (`tests/conftest.py`)
+
+Applied automatically to every test:
+
+- `LOCALAPPDATA`, `APPDATA`, `XDG_DATA_HOME`, `XDG_CONFIG_HOME`, `HOME` and
+  `USERPROFILE` point to a temporary folder.
+- `pyodbc.connect`, `pyodbc.dataSources`, `requests` and `os.startfile` raise
+  an error unless the test replaces them with a mock.
+
+## Writing tests
+
+- Follow the project conventions: English, camelCase names
+  (`testCleanQRemovesLineComments`, `fakeMain`), files named
+  `test_<Module>.py`. File names must be unique across folders.
+- `MainWindow` receives most methods from `MyPackages/utils/*_methods.py`.
+  Test those functions by passing a fake `self` built with
+  `helpers.fakes.makeFakeMain(...)` (or `makeFakeQtParent(...)` when a Qt
+  constructor needs a real `QObject` parent).
+- Use `FakeConnection` / `FakeCursor` for database access. Never use real
+  DSNs, credentials or data.
+- Call `QThread.run()` directly to test worker logic synchronously; code
+  executed inside a started `QThread` is not measured by coverage.
+- Do not import `src/Luck.py` in tests: importing it creates folders in the
+  user data directory.
+- **Known defects** are documented with
+  `@pytest.mark.xfail(reason='LUCK-XXX: ...')`. `xfail_strict` is enabled, so
+  when the defect is fixed the test fails as `XPASS(strict)`: remove the marker
+  as part of that task.
+
+## Known limitations
+
+- Linux runs have not been validated yet (see LUCK-044 in
+  `docs/DEVELOPMENT_ROADMAP.md`).
+- `MyPackages.MainWindow` imports `winreg`, so tests that import it or
+  `utils/window_methods.py` must be marked `windows_only` until LUCK-042 is
+  resolved.
+- `MyPackages/utils/` has no `__init__.py`, so coverage only reports the
+  `utils` modules that the tests import; modules never imported are missing
+  from the total.

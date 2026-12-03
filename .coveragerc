@@ -1,0 +1,15 @@
+[run]
+# Measure the application code only, not the tests.
+source = src
+branch = true
+omit =
+    */__pycache__/*
+
+[report]
+show_missing = true
+skip_empty = true
+exclude_also =
+    if __name__ == .__main__.:
+
+[html]
+directory = htmlcov
