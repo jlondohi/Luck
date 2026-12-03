@@ -94,7 +94,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-029 | pyodbc connection shared across threads | SQL | Confirmed (code reading) | P1 | — | PENDING |
 | LUCK-030 | Reconnection and DSN change do not close the previous connection | SQL | Confirmed (code reading) | P1 | — | PENDING |
 | LUCK-031 | SQL queries run on the interface thread | SQL | Confirmed (code reading) | P1 | LUCK-029 | PENDING |
-| LUCK-032 | Numeric filters with `Float32` and unvalidated input | SQL / Results | Confirmed (code reading) | P1 | — | PENDING |
+| LUCK-032 | Numeric filters with `Float32` and unvalidated input | SQL / Results | Confirmed (code reading) | P1 | — | VERIFIED |
 | LUCK-033 | Text filters interpret the input as regex | SQL / Results | Confirmed (code reading) | P2 | — | PENDING |
 | LUCK-034 | Updater without integrity verification and with unsafe extraction | Security | Confirmed (code reading) | P1 | — | PENDING |
 | LUCK-035 | Sessions serialized with `pickle` | Security | Confirmed (code reading) | P2 | — | PENDING |
@@ -125,7 +125,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-060 | Running with nothing to execute closes the application | SQL | Confirmed (test) | P1 | — | VERIFIED |
 | LUCK-061 | Editing any editor marks the active tab as unsaved | Interface | Confirmed (code reading) | P3 | — | PENDING |
 
-**Total:** 62 tasks. P0: 7. P1: 11. P2: 19. P3: 25. Status: 56 PENDING, 1 IMPLEMENTED (LUCK-000), 5 VERIFIED (LUCK-020, LUCK-028, LUCK-057, LUCK-059, LUCK-060).
+**Total:** 62 tasks. P0: 7. P1: 11. P2: 19. P3: 25. Status: 55 PENDING, 1 IMPLEMENTED (LUCK-000), 6 VERIFIED (LUCK-020, LUCK-028, LUCK-032, LUCK-057, LUCK-059, LUCK-060).
 
 ---
 
@@ -413,6 +413,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Problem:** the `between`, `top_10`, `above_avg` and `below_avg` actions have no text in `filtersTexts`, so `headerMenuH` treats them as separators and they never appear. If they were shown, they would fail, because `filterNumColumn` runs `float(value)` before checking the filter type (`float(None)` or `float(tuple)`).
 - **Evidence:** `src/MyPackages/MyResultTable.py` → `__init__` (`filtersTexts`, `numFilterActions`), `headerMenuH`, `showNumFilterInput`, `filterNumColumn`; `src/i18n/*.yaml` (`tab-result.filter-value-num`, `tab-result.between`). Source: A2 §2 point 6.
 - **Recommended solution:** after LUCK-032, add the texts in both languages and reorder the value conversion according to the filter type.
+- **Progress note (2026-12-03, LUCK-032):** `filterNumColumn` now converts the value only for the single-value filters, so `between`, `top_10` and the averages no longer fail on `float(value)`; they use a `Float64` cast. The texts and the menu entries are still missing, and these filters have no tests yet.
 - **Dependencies:** depends on LUCK-032. Related to LUCK-009.
 - **Completion criteria:** the four filters appear and work with test data (including nulls); "Restore" returns to the original table.
 
@@ -517,12 +518,23 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** with a slow server (or a mocked query with a delay), the interface keeps responding during `DESCRIBE` and `SHOW TABLES` (test recorded).
 
 #### LUCK-032 — Numeric filters with `Float32` and unvalidated input
-- **Type:** Confirmed (code reading) · **Priority:** P1 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** P1 · **Status:** VERIFIED (2026-12-03, Windows)
 - **Problem:** `filterNumColumn` casts the column with `.cast(pl.Float32)`, exact only up to about 7 digits: an "equal to 123456789" filter on an ID can return incorrect rows or none. If the user types something that is not a number, `float(value)` raises an uncaught `ValueError`. `Decimal` types are not in the list of numeric types in `headerMenuH`.
 - **Evidence:** `src/MyPackages/MyResultTable.py` → `filterNumColumn`, `showNumFilterInput`, `headerMenuH`. Source: A2 §2 point 2.
 - **Recommended solution:** compare in the column's original type (or `Float64`/`Int64` as appropriate) and validate the input with a message to the user.
 - **Dependencies:** related to LUCK-022.
-- **Completion criteria:** tests with integers of more than 8 digits, decimals and non-numeric input; results recorded.
+- **Developer decisions (2026-12-03):** non-numeric input shows a warning and cancels the filter (recommended option, applied because the questions were left open when the developer asked to continue); `Decimal` columns are included.
+- **Implementation (2026-12-03, branch `fix/LUCK-032-numeric-filters`):** in `src/MyPackages/MyResultTable.py`:
+  - new plain functions `parseFilterNumber` (exact `Decimal`; rejects `abc`, `1,5`, empty, NaN and infinities) and `numericFilterMask`;
+  - float columns are compared in their own type;
+  - integer and `Decimal(p, s)` columns are compared with an exact threshold on their grid (`floor`/`ceil` according to the operator, e.g. `x > 10.5` ⇔ `x > 10`), computed in a 200-digit decimal context; values outside the type's range are resolved without a comparison, because Polars raises `OverflowError` or panics with them;
+  - `filterNumColumn` validates the input before creating the backup and calls the new `showInvalidNumber` (warning with the typed value);
+  - `headerMenuH` uses `dtype.is_numeric()`, so `Decimal`, `Int128` and `UInt128` columns get the numeric filters;
+  - new key `tab-result.filter-value-num.invalid` in `en-US.yaml` and `es-CO.yaml` (283 keys in both);
+  - the hidden filters of LUCK-022 cast to `Float64` instead of `Float32` and no longer go through `float(value)`; they are still not shown in the menu.
+- **Completion criteria:**
+  - Tests with integers of more than 8 digits, decimals and non-numeric input; results recorded. ✅ (2026-12-03, `tests/unit/test_numericFilters.py`, `tests/gui/test_ResultTableNumFilters.py`)
+  - Manual check: on a results table with large IDs and a DECIMAL column, "Equals" and "Greater than" return the right rows, and typing `abc` shows the warning without closing LUCK. ✅ (2026-12-03, confirmed by the developer on Windows)
 
 #### LUCK-033 — Text filters interpret the input as regex
 - **Type:** Confirmed (code reading) · **Priority:** P2 · **Status:** PENDING
@@ -786,7 +798,7 @@ Relevant facts from the audit that require no action for now. They are kept so n
 Tasks with no pending dependencies, by priority:
 
 1. **P0:** LUCK-036, LUCK-042, LUCK-043 (independent of each other; LUCK-028, LUCK-057, LUCK-059 and LUCK-060 are VERIFIED). Then LUCK-044 (requires a Linux environment).
-2. **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049. Then LUCK-031 (after LUCK-029).
+2. **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049. Then LUCK-031 (after LUCK-029). LUCK-020 and LUCK-032 are VERIFIED.
 3. **Recommended enabler:** LUCK-007 (tests), even though it is P2, because it makes it possible to verify many of the above. The general test infrastructure is already available through LUCK-000 (see `tests/README.md`); tasks with an `xfail` test (LUCK-021, LUCK-036, LUCK-055, LUCK-056) already have an automated check.
 
 Main dependency chains:

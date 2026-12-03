@@ -355,3 +355,67 @@
 - **Not run:** Linux (not required by the completion criteria; pure Python/Qt change).
 - **Pending issues:** none new.
 - **Commit:** none (no commit was requested).
+
+## 2026-12-03 — LUCK-032 — Exact numeric filters and input validation
+
+- **Task:** LUCK-032 (PENDING → IMPLEMENTED). The automated criteria passed on Windows; the manual check is pending.
+- **Branch:** `fix/LUCK-032-numeric-filters`, created from `dev_1.2.0` (`b70421b`, after the developer authorized merging LUCK-020).
+- **Developer decisions:**
+  - The developer asked to continue with LUCK-032 without answering the two open questions, so the recommended options were applied:
+    - a warning and cancel for non-numeric input;
+    - support for `Decimal` columns.
+  - Both are recorded in the roadmap entry and can be changed.
+- **Work description:** `filterNumColumn` cast the column to `Float32`. A script on 2026-12-03 showed that on `[123456789, 123456790, 123456791]`, "equals 123456789" returned the 3 rows and "greater than 123456789" returned none. Non-numeric input raised an uncaught `ValueError`, and `Decimal` columns had no numeric filters.
+- **Files modified:**
+  - `src/MyPackages/MyResultTable.py`.
+  - `src/i18n/en-US.yaml` and `src/i18n/es-CO.yaml` (new key `tab-result.filter-value-num.invalid`).
+  - `tests/unit/test_numericFilters.py` and `tests/gui/test_ResultTableNumFilters.py` (both new).
+  - `docs/DEVELOPMENT_ROADMAP.md` (LUCK-032; progress note in LUCK-022).
+- **Changes implemented:**
+  - `parseFilterNumber`: converts the input into an exact `Decimal`. It rejects non-numbers, comma decimals, empty text, NaN and infinities.
+  - `numericFilterMask`:
+    - float columns are compared in their own type;
+    - integer and `Decimal(p, s)` columns are compared with an exact threshold on the column grid (floor or ceil according to the operator), computed in a 200-digit decimal context;
+    - values outside the type's range are resolved without comparing. Checked with Polars 1.41: comparing an `Int64` with `2**63` raises `OverflowError`; a `Decimal` literal with more scale than precision panics; and `Decimal(38,2) < 1E+40` returned a wrong result.
+    - null cells never match, as before.
+  - `filterNumColumn`: validates the input before creating the "Restore" backup; invalid input calls the new `showInvalidNumber` (warning with the typed value, the same QMessageBox style as the rest of the application).
+  - `headerMenuH`: uses `dtype.is_numeric()`, which adds `Decimal`, `Int128` and `UInt128`.
+  - The hidden filters of LUCK-022 now cast to `Float64` and no longer call `float(value)`; they are still not reachable from the menu.
+- **Tests run** (Windows 11, Python 3.13.12, PyQt6 6.7.1, Polars 1.41.1, `.venv`):
+  1. `.venv/Scripts/python.exe -m pytest`.
+  2. `tests/gui/test_ResultTableNumFilters.py` against the original `MyResultTable.py` (`git stash` and restore).
+  3. Comparison of the i18n keys of both languages.
+- **Results:**
+  1. 157 tests collected: 152 passed, 5 xfailed (same known defects), 0 failed. The 50 new unit cases cover:
+     - every operator on 9-digit integers;
+     - the largest `Int64` values;
+     - integer columns with decimal values;
+     - values outside the range of `Int8`, `UInt8` and `Int64`;
+     - `Float32` and `Float64`;
+     - `Decimal(38,2)`, including a 38-digit value and the values `1e40` and `1e-39`;
+     - null cells;
+     - valid and invalid inputs.
+  2. All 6 tests fail with the original code, reproducing the defects:
+     - "equals" returns 3 rows;
+     - "greater than" returns none;
+     - `ValueError: could not convert string to float` for `abc`, `1,5` and the empty text.
+
+     The message test fails because `showInvalidNumber` did not exist.
+  3. `en-US` and `es-CO` have the same 283 keys.
+- **Not run:** the application (manual check pending); Linux.
+- **Pending issues:** none new. LUCK-022 remains PENDING (texts and menu entries).
+- **Commit:** none (no commit was requested).
+
+## 2026-12-03 — LUCK-032 — Manual check (IMPLEMENTED → VERIFIED)
+
+- **Task:** LUCK-032 (IMPLEMENTED → VERIFIED).
+- **Branch:** `fix/LUCK-032-numeric-filters`.
+- **Manual check:** the developer ran the application on Windows and confirmed that the numeric filters work correctly:
+  - "Equals" and "Greater than" return the right rows on large IDs and DECIMAL columns;
+  - non-numeric input shows the warning without closing LUCK.
+- **Automated tests:** unchanged since the previous entry (152 passed, 5 xfailed, 0 failed).
+- **Files modified:**
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, completion criteria, totals, suggested order);
+  - `docs/DEVELOPMENT_LOG.md` (this entry).
+- **Not run:** Linux.
+- **Commit:** none (the developer commits manually).

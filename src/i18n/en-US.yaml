@@ -243,6 +243,7 @@ tab-result:
     top-10: Top ten
     above-avg: Above average
     below-avg: Below average
+    invalid: 'The value must be a number, with a dot as the decimal separator (for example 1234 or 12.5).'
   filter-value-text:
     title: Filter by text
     txt-equal: Equals

@@ -243,6 +243,7 @@ tab-result:
     top-10: Diez mejores
     above-avg: Superior al promedio
     below-avg: Inferior al promedio
+    invalid: 'El valor debe ser un número, con punto como separador decimal (por ejemplo 1234 o 12.5).'
   filter-value-text:
     title: Filtrar por texto
     txt-equal: Es igual a

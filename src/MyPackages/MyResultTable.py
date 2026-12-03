@@ -1,14 +1,118 @@
 from operator import index
 import polars as pl
+from decimal import Decimal, InvalidOperation, ROUND_CEILING, ROUND_FLOOR, localcontext
 from functools import partial
-from PyQt6.QtWidgets import (QApplication, QTableView 
+from PyQt6.QtWidgets import (QApplication, QTableView
     , QMenu, QHeaderView, QInputDialog, QAbstractItemView
-    , QStyledItemDelegate)
+    , QStyledItemDelegate, QMessageBox)
 from PyQt6.QtGui import (QAction, QFont, QColor, QBrush, QPen
     , QPalette)
 from PyQt6.QtCore import (Qt, pyqtSignal, QAbstractTableModel
     , QModelIndex)
 from MyPackages.MyTooltip import MyTooltip
+
+#========================================
+### Exact numeric filters
+#========================================
+#Numeric filters that compare the column with one value typed by the user
+singleValueNumFilters = ('num_equal', 'num_not_equal', 'greater', 'greater_equal',
+                         'lesser', 'lesser_equal')
+
+#Bits of each integer type, used to know its range
+integerBits = {pl.Int8: 8, pl.Int16: 16, pl.Int32: 32, pl.Int64: 64, pl.Int128: 128,
+               pl.UInt8: 8, pl.UInt16: 16, pl.UInt32: 32, pl.UInt64: 64, pl.UInt128: 128}
+
+def parseFilterNumber(text, *args) -> Decimal:
+    """Convert the text typed in a numeric filter into an exact Decimal.
+
+    Raises:
+        ValueError: if the text is not a finite number (e.g. 'abc', '1,5', 'NaN').
+    """
+    try:
+        number = Decimal(str(text).strip())
+    except InvalidOperation:
+        raise ValueError(f'Not a number: {text!r}') from None
+    if not number.is_finite():
+        raise ValueError(f'Not a finite number: {text!r}')
+    return number
+
+def numericFilterMask(series: pl.Series, filter_type: str, number: Decimal, *args) -> pl.Series:
+    """Boolean mask of `series` compared with `number`, without losing precision.
+
+    Float columns are compared in their own type. Integer and Decimal columns
+    hold multiples of 10**-scale (scale 0 for integers), so the value is turned
+    into an exact threshold on that grid (rounded down or up as the operator
+    requires) and values outside the type's range are resolved without a
+    comparison. Null cells never match, as before.
+    """
+    dtype = series.dtype
+    if dtype.is_float():
+        value = float(number)
+        comparisons = {
+            'num_equal':     lambda: series == value,
+            'num_not_equal': lambda: series != value,
+            'greater':       lambda: series > value,
+            'greater_equal': lambda: series >= value,
+            'lesser':        lambda: series < value,
+            'lesser_equal':  lambda: series <= value,
+        }
+        return comparisons[filter_type]()
+
+    #Exact types: grid of the column and its range, in grid units
+    if dtype == pl.Decimal:
+        scale = dtype.scale or 0
+        high = 10 ** (dtype.precision or 38) - 1
+        low = -high
+    else:
+        scale = 0
+        bits = integerBits[dtype]
+        low, high = (-2 ** (bits - 1), 2 ** (bits - 1) - 1) if dtype.is_signed_integer() else (0, 2 ** bits - 1)
+    #The default decimal context rounds to 28 digits: a wider one keeps the
+    #arithmetic exact for 38-digit decimals and 128-bit integers. Values beyond
+    #10**80 are outside every range, so they are bounded to keep ints small.
+    with localcontext() as context:
+        context.prec = 200
+        limit = Decimal(10) ** 80
+        units = max(min(number, limit), -limit).scaleb(scale)
+        floorUnits = int(units.to_integral_value(rounding=ROUND_FLOOR))
+        ceilUnits = int(units.to_integral_value(rounding=ROUND_CEILING))
+
+    def toLiteral(gridUnits: int):
+        if dtype != pl.Decimal:
+            return gridUnits
+        with localcontext() as context:
+            context.prec = 200
+            return Decimal(gridUnits).scaleb(-scale)
+
+    noRows = series.is_not_null() & False
+    allRows = series.is_not_null()
+    if filter_type in ('num_equal', 'num_not_equal'):
+        #A value that is not on the grid or outside the range equals no cell
+        exists = floorUnits == ceilUnits and low <= floorUnits <= high
+        if filter_type == 'num_equal':
+            return series == toLiteral(floorUnits) if exists else noRows
+        return series != toLiteral(floorUnits) if exists else allRows
+    if filter_type == 'greater':        #x > v  <=>  x > floor(v)
+        threshold = floorUnits
+        if threshold >= high: return noRows
+        if threshold < low:   return allRows
+        return series > toLiteral(threshold)
+    if filter_type == 'greater_equal':  #x >= v <=>  x >= ceil(v)
+        threshold = ceilUnits
+        if threshold > high:  return noRows
+        if threshold <= low:  return allRows
+        return series >= toLiteral(threshold)
+    if filter_type == 'lesser':         #x < v  <=>  x < ceil(v)
+        threshold = ceilUnits
+        if threshold <= low:  return noRows
+        if threshold > high:  return allRows
+        return series < toLiteral(threshold)
+    if filter_type == 'lesser_equal':   #x <= v <=>  x <= floor(v)
+        threshold = floorUnits
+        if threshold < low:   return noRows
+        if threshold >= high: return allRows
+        return series <= toLiteral(threshold)
+    raise ValueError(f'Unknown numeric filter: {filter_type}')
 
 #========================================
 ### Creating class to draw results table
@@ -883,34 +987,35 @@ class MyResultTable(QTableView):
       
     #Function to apply number filters
     def filterNumColumn(self, column_name, filter_type, value, *args):
+        #Validating the value typed by the user before changing anything
+        if filter_type in singleValueNumFilters:
+            try:
+                number = parseFilterNumber(value)
+            except ValueError:
+                self.showInvalidNumber(value)
+                return
+
         #Creating a backup of the original DataFrame
         if self.df_bkp is None:
             self.df_bkp = self.model.ResultDF.clone()
-    
+
         #Taking the column series
         df = self.model.ResultDF
-        series = df[column_name].cast(pl.Float32)
-        value = float(value)
-        
-        if filter_type == 'between' and isinstance(value, tuple):
+
+        if filter_type in singleValueNumFilters:
+            #Compared in the column's own type, without losing precision
+            mask = numericFilterMask(df[column_name], filter_type, number)
+        elif filter_type == 'between' and isinstance(value, tuple):
+            #Note: 'between', averages and 'top_10' are not shown in the menu (LUCK-022)
+            series = df[column_name].cast(pl.Float64)
             min_value, max_value = value
             mask = (series >= min_value) & (series <= max_value)
-        elif filter_type == 'num_equal':
-            mask = series == value
-        elif filter_type == 'num_not_equal':
-            mask = series != value
-        elif filter_type == 'greater':
-            mask = series > value
-        elif filter_type == 'greater_equal':
-            mask = series >= value
-        elif filter_type == 'lesser':
-            mask = series < value
-        elif filter_type == 'lesser_equal':
-            mask = series <= value
         elif filter_type == 'above_avg':
+            series = df[column_name].cast(pl.Float64)
             mean_value = series.mean()
             mask = series > mean_value
         elif filter_type == 'below_avg':
+            series = df[column_name].cast(pl.Float64)
             mean_value = series.mean()
             mask = series < mean_value
         elif filter_type == 'top_10':
@@ -924,7 +1029,18 @@ class MyResultTable(QTableView):
         filtered_df = df.filter(mask)
         #Showing the filtering data
         self.loadData(filtered_df)
-        
+
+    #Function to warn that the value of a numeric filter is not a number
+    def showInvalidNumber(self, value, *args):
+        msg = QMessageBox(self)
+        msg.setStyleSheet( self.parent.dict_styledSheets['QMessageBox'] )
+        msg.setWindowIcon(self.parent.icon)
+        msg.setIcon(QMessageBox.Icon.Warning)
+        msg.setWindowTitle(self.i18nNes('tab-result', 'filter-value-num', 'title'))
+        msg.setText(self.i18nNes('tab-result', 'filter-value-num', 'invalid'))
+        msg.setInformativeText(str(value))
+        msg.exec()
+
     #Function to apply text filters
     def filterTextColumn(self, column_name, filter_type, value, *args):
         #Creating a backup of the original DataFrame
@@ -1041,7 +1157,8 @@ class MyResultTable(QTableView):
             self.restoreAction.setVisible(True)
 
         #Filling the appropriate submenu and add it
-        if _type in (pl.Int8, pl.Int16, pl.Int32, pl.Int64, pl.UInt8, pl.UInt16, pl.UInt32, pl.UInt64, pl.Float32, pl.Float64):
+        #Integers, floats and decimals (DECIMAL/NUMERIC columns from pyodbc)
+        if _type.is_numeric():
             for text, filter_type in self.numFilterActions:
                 if text is None:
                     self.numFilterMenu.addSeparator()
