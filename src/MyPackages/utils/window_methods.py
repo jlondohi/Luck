@@ -9,7 +9,7 @@ from functools import partial
 #Importing PyQt6 packages
 from PyQt6.QtWidgets import (QFileDialog, QMessageBox, QTabBar, QToolButton)
 from PyQt6.QtGui import (QCursor, QDragEnterEvent, QDropEvent, QIcon, QDesktopServices)
-from PyQt6.QtCore import (Qt, QUrl)
+from PyQt6.QtCore import (Qt, QUrl, QMetaObject)
 #Importing custom classes and methods
 from MyPackages import (AboutWidget, Updater, YamlHandler
     , MyResultTable, MyPlainTextEdit, MyParamsManager
@@ -588,6 +588,12 @@ def closeEvent(self, event, *args):
     self.asyncExecute.deleteLater
     self.asyncConnMan.quit()
     self.asyncConnMan.deleteLater()
+    #Metadata worker: its connection is closed in its own thread before stopping it
+    if self.metadataThread.isRunning():
+        QMetaObject.invokeMethod(self.asyncMetadata, 'closeConnection'
+            , Qt.ConnectionType.BlockingQueuedConnection)
+        self.metadataThread.quit()
+        self.metadataThread.wait(3000)
 
     #Closing
     event.accept()

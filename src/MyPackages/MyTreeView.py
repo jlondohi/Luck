@@ -71,6 +71,8 @@ class MyTreeView(QTreeView):
 
         self.parent = parent
         self.updating = False
+        #Last DESCRIBE requested: older answers are ignored (LUCK-031)
+        self.describeRequestId = None
         #Creating the data model
         self.tree = None
         self.treeModel = QStandardItemModel()
@@ -283,11 +285,13 @@ class MyTreeView(QTreeView):
             *args: Additional arguments (unused).
 
         Emits:
-            describeReady (pl.DataFrame): When the table description is ready.
+            describeReady (pl.DataFrame): The running status at once, then the table
+                description (or the error) when the metadata worker answers.
+
+        The DESCRIBE runs in the metadata worker with its own connection, so the
+        interface does not wait and a running query does not block it (LUCK-031).
         """
         if table:
-            #Changing mouse pointer to standby state
-            self.app.setOverrideCursor(Qt.CursorShape.WaitCursor)
             #Creating a temporary Dataframe while the end arrives
             temp = pl.DataFrame({
                 self._status: [self._running],
@@ -297,25 +301,37 @@ class MyTreeView(QTreeView):
             self.describeReady.emit(temp)
             
             #Verifying connection
-            if not self.parent.cursorIsWorking:
-                msg = self.parent.verifyConn()
-                if not msg:
-                    temp = pm.replace_row(temp, 0, {self._status:self._failed, self._error:self._msg6})
-                    self.describeReady.emit(temp)
-                    self.app.restoreOverrideCursor()
-                    return None
-                
-                #Taking the board
-                query = f'describe {table};'
-                self.parent.tableDescribed.setText(f'{self._table}: {table}')
-                try:
-                    temp2 = pl.read_database(query, self.parent.conn)
-                    self.describeReady.emit(temp2)
-                except Exception as exc:
-                    temp = pm.replace_row(temp, 0, {self._status:self._failed, self._error:str(exc)})
-                    self.describeReady.emit(temp)
-            #Changing mouse pointer to default state
-            self.app.restoreOverrideCursor()
+            msg = self.parent.verifyConn()
+            if not msg:
+                temp = pm.replace_row(temp, 0, {self._status:self._failed, self._error:self._msg6})
+                self.describeReady.emit(temp)
+                return None
+            
+            #Taking the board
+            query = f'describe {table};'
+            self.parent.tableDescribed.setText(f'{self._table}: {table}')
+            self.describeRequestId = self.parent.requestMetadata(
+                'describe', query, partial(self.endDescribe, temp))
+
+    #Receiving the describe from the metadata worker
+    def endDescribe(self, temp, requestId, result, error, *args):
+        """
+        Shows the answer of a DESCRIBE request, unless a newer one was requested.
+
+        Args:
+            temp (pl.DataFrame): Running status of the request.
+            requestId (int): Identifier of the request.
+            result (pl.DataFrame): Table description, or None on failure.
+            error (str): Error message ('' if none).
+            *args: Additional arguments (unused).
+        """
+        if requestId != self.describeRequestId:
+            return None
+        if error or result is None:
+            temp = pm.replace_row(temp, 0, {self._status:self._failed, self._error:error})
+            self.describeReady.emit(temp)
+        else:
+            self.describeReady.emit(result)
     
     #Function to create contextual menus
     def createMenus(self, *args):
@@ -411,8 +427,9 @@ class MyTreeView(QTreeView):
             databaseName (str): The name of the database to update.
             *args: Additional arguments (unused).
         """
-        #Do not execute if the asyncExecute is working
-        if self.parent.cursorIsWorking or self.updating:
+        #Do not execute twice at the same time. A running query does not block it: the
+        #SHOW TABLES goes to the metadata worker with its own connection (LUCK-031)
+        if self.updating:
             return
         
         #Veryfying connection
@@ -421,15 +438,25 @@ class MyTreeView(QTreeView):
             return None
 
         #Requesting information from the DB
-        cursor = self.parent.conn.cursor()
         self.parent.lbl_status.setText(self.i18nNes('status-bar', 'update-db'))
         #Downloading tables of database
         self.updating = True
-        try:
-            cursor.execute(f'SHOW TABLES IN {databaseName};')
-            tables = [row[0] for row in cursor.fetchall()]
-        except Exception as e:
-            tables = []
+        self.parent.requestMetadata('tables', f'SHOW TABLES IN {databaseName};'
+            , partial(self.endUpdateTables, databaseName))
+
+    #Receiving the tables of a database from the metadata worker
+    def endUpdateTables(self, databaseName, requestId, result, error, *args):
+        """
+        Adds the tables of `databaseName` to the tree. As before, a failure adds nothing.
+
+        Args:
+            databaseName (str): The name of the updated database.
+            requestId (int): Identifier of the request.
+            result (list): Table names, or None on failure.
+            error (str): Error message ('' if none).
+            *args: Additional arguments (unused).
+        """
+        tables = result if not error and result else []
 
         #Populating the rest of the information
         for table in tables:

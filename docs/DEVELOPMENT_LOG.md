@@ -1114,3 +1114,51 @@
   - allowing `DESCRIBE` during a running query, which changes the current behavior.
 - **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals, recommended order) and this log.
 - **Commit:** none (no commit was requested).
+
+## 2026-12-05 — LUCK-031 — Metadata queries in a second thread with their own connection; new task LUCK-071
+
+- **Task:** LUCK-031 (PENDING → IMPLEMENTED → VERIFIED). The automated tests pass on Windows and Linux; the manual check on Windows passed (see below).
+- **Branch:** `fix/LUCK-031-metadata-worker`, created from `dev_1.2.0` (`35b7e51`).
+- **Developer authorization and decisions:**
+  - the metadata worker with its own connection (the pattern of LUCK-029);
+  - one reused connection, opened when LUCK starts, closed after 5 minutes without use and reopened on demand;
+  - the tree `DESCRIBE`, the `SHOW TABLES` of a database and the assistants are allowed while a query is running.
+- **Work description:** see the implementation in the roadmap entry. In short:
+  - `AsyncMetadata` (new) runs the requests in `metadataThread`.
+  - `requestMetadata` / `endMetadataRequest` connect the requests with their callbacks.
+  - `describeOfTree`, `updateTables` and `runAssist` send requests and continue in `endDescribe`, `endUpdateTables` and `finishAssist`.
+  - `connectedDSN` opens the metadata connection on the first connection and on a DSN change.
+  - `closeEvent` closes the connection in the worker thread and stops the thread.
+- **Behavior changes:**
+  - These queries no longer freeze the interface, and they work while a query is running.
+  - Only the answer to the last `DESCRIBE` of the tree is shown.
+  - The wait cursor during a `DESCRIBE` was removed.
+  - While a query runs, assistants other than "Count by ingestion" and "Copy columns" are queued instead of ignored.
+  - One extra connection (the metadata connection) is open while it is in use, and for up to 5 minutes after its last use.
+- **Files modified:**
+  - `src/MyPackages/AsyncMetadata.py` (new).
+  - `src/MyPackages/__init__.py` (export).
+  - `src/MyPackages/MainWindow.py` (signals, thread, attributes, method bindings, comment).
+  - `src/MyPackages/MyTreeView.py`.
+  - `src/MyPackages/utils/execute_methods.py` (`connectedDSN`, `runAssist`, new `finishAssist`, `requestMetadata`, `endMetadataRequest`).
+  - `src/MyPackages/utils/window_methods.py` (`closeEvent`).
+  - `tests/gui/test_asyncMetadata.py` (new, 23 tests), covering:
+    - the worker: reuse of the connection, opening at start, DSN change, failure and reopening, failure at start, closing after the idle time and reopening on demand, and restart of the idle time on use;
+    - the wiring with a real `QThread` and a slow server: the interface keeps running, the answer arrives on the interface thread, and the callbacks match their requests;
+    - the tree and the assistants while a query is running, with the shared connection raising if it is used;
+    - `connectedDSN`.
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, decisions, implementation, criteria, totals) and this log.
+- **Tests run:**
+  1. Windows: `pytest` with `QT_QPA_PLATFORM=offscreen`.
+  2. Linux (WSL2): the new test file against the previous code, in the `~/Luck` clone updated to `35b7e51`.
+  3. Linux (WSL2): the changed files copied into the clone; a full `pytest` run, then the new file run 3 more times to detect timing problems; clone restored.
+- **Results:**
+  1. 258 passed, 4 xfailed, 0 failed.
+  2. The new file cannot be collected, because `AsyncMetadata` does not exist.
+  3. 256 passed, 2 skipped (`windows_only`), 4 xfailed, 0 failed; the new file passed 23 of 23 in each of the 3 repeated runs.
+- **Not run:**
+  - The 5-minute idle close with a real server; it is covered with a short time in the tests.
+- **Manual check (2026-12-05, Windows, `dsn_impala`):** run by the developer with LUCK started from this branch; result: works correctly. Covered: `DESCRIBE` from the tree and the database update during a long query, "Count by ingestion" and "Copy columns" with and without a running query, and closing LUCK. LUCK exited with code 0, with no console output and "Luck ended well" in the debug log, without warnings from the metadata worker.
+- **Status:** LUCK-031 IMPLEMENTED → VERIFIED.
+- **New task registered (not implemented):** LUCK-071 (Improvement, P3, PENDING, depends on LUCK-031): table assistants in the tree context menu. While checking LUCK-031, the developer noted that the assistants are only in the editor menu. Decisions: only assistants with few result columns, rows limited to the fetch limit, results in the active script tab, and a warning (no queue) when a query is running in that tab.
+- **Commit:** none (no commit was requested).

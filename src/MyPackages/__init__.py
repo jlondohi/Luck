@@ -8,6 +8,7 @@ from .MyResultTable import MyResultTable
 from .SessionHandler import SessionHandler
 from .AsyncConnectionManager import AsyncConnectionManager
 from .AsyncEditor import AsyncEditor
+from .AsyncMetadata import AsyncMetadata
 from .AsyncExecute import AsyncExecute
 from .AsynTree import AsynTree
 # from .SQLAnalyzer import SQLAnalyzer

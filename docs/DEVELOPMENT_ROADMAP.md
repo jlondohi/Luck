@@ -93,7 +93,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-028 | `cleanQ` and `split(';')` alter SQL | SQL | Confirmed (code reading) | 🔴 P0 | — | 🟩 VERIFIED |
 | LUCK-029 | pyodbc connection shared across threads | SQL | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-030 | Reconnection and DSN change do not close the previous connection | SQL | Confirmed (code reading) | 🟠 P1 | — | ⬜ PENDING |
-| LUCK-031 | SQL queries run on the interface thread | SQL | Confirmed (code reading) | 🟠 P1 | LUCK-029 | ⬜ PENDING |
+| LUCK-031 | SQL queries run on the interface thread | SQL | Confirmed (code reading) | 🟠 P1 | LUCK-029 | 🟩 VERIFIED |
 | LUCK-032 | Numeric filters with `Float32` and unvalidated input | SQL / Results | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-033 | Text filters interpret the input as regex | SQL / Results | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-034 | Updater without integrity verification and with unsafe extraction | Security | Confirmed (code reading) | 🟠 P1 | — | ⬜ PENDING |
@@ -133,8 +133,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-068 | A name completed with the filter extension overwrites an existing file without warning | Linux | Confirmed (test) | 🟠 P1 | LUCK-065 | 🟩 VERIFIED |
 | LUCK-069 | Parenthesis colors remain on a line after its parentheses are deleted | Interface | Confirmed (test) | 🟡 P2 | LUCK-012 | ⬜ PENDING |
 | LUCK-070 | Text typed while the parentheses are being computed is not processed | Interface | Confirmed (test) | 🟡 P2 | LUCK-012 | ⬜ PENDING |
+| LUCK-071 | Table assistants are not available in the tree context menu | Interface | Improvement | 🔵 P3 | LUCK-031 | ⬜ PENDING |
 
-**Total:** 71 tasks. 🔴 P0: 7. 🟠 P1: 17. 🟡 P2: 21. 🔵 P3: 26. Status: ⬜ 50 PENDING, 🟨 2 IMPLEMENTED (LUCK-000, LUCK-067), 🟩 19 VERIFIED (LUCK-012, LUCK-013, LUCK-020, LUCK-028, LUCK-029, LUCK-032, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059, LUCK-060, LUCK-062, LUCK-063, LUCK-064, LUCK-065, LUCK-066, LUCK-068).
+**Total:** 72 tasks. 🔴 P0: 7. 🟠 P1: 17. 🟡 P2: 21. 🔵 P3: 27. Status: ⬜ 50 PENDING, 🟨 2 IMPLEMENTED (LUCK-000, LUCK-067), 🟩 20 VERIFIED (LUCK-012, LUCK-013, LUCK-020, LUCK-028, LUCK-029, LUCK-031, LUCK-032, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059, LUCK-060, LUCK-062, LUCK-063, LUCK-064, LUCK-065, LUCK-066, LUCK-068).
 
 ---
 
@@ -513,6 +514,19 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Dependencies:** LUCK-012 (VERIFIED; same code).
 - **Completion criteria:** test that a text sent while processing is processed once the current processing ends, and that the final colors match the final text; manual check with fast typing on Windows and Linux.
 
+#### LUCK-071 — Table assistants are not available in the tree context menu
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Problem:** the table assistants (`config_assistant.yaml`) are only in the editor **Assistant** menu, and they take the table from the editor text (`identifyTable`). The context menu of a table in the tree only offers copy name, collapse and collapse all, so the developer has to write or select the table name in a script before using an assistant.
+- **Evidence:** `src/MyPackages/utils/create_menus.py` (assistant menu built from `list_assist`, `triggered → runAssist`); `src/MyPackages/MyTreeView.py` (table context menu `menu2`); `src/Settings/config_assistant.yaml`. Requested by the developer on 2026-12-05 while checking LUCK-031.
+- **Decisions of the developer (2026-12-05):**
+  - Only the assistants whose results have few columns. Proposed list, to be confirmed before implementing: Count, Count by ingestion, Count by f_analisis, Copy columns, Describe, Show create table. Excluded: Select limit / Select all (every column of the table), Describe extended / formatted, Show partitions, Show table stats, Compute (incremental) stats (they change the table statistics), Count by {input}, Explain, and the database-level assistants (Show zones LZ, Show tables of zone).
+  - The rows are limited to the fetch limit of the session (`fetch-limit`), like any query.
+  - The results are shown in the active script tab, like the assistants of the editor.
+  - If a query is already running in the active tab, the developer is warned and the assistant is not run (not queued).
+- **Recommended solution:** add an assistants submenu to `menu2`, built from the allowed entries of `list_assist`, and run them for the table of the clicked tree item (database and table name) through the existing assistant flow (`runAssist` / `finishAssist`, metadata worker of LUCK-031 for the `DESCRIBE`), so that the query goes through `runQueries` and `AsyncExecute` (which already applies the fetch limit). No change to the editor assistants.
+- **Dependencies:** depends on LUCK-031 (same assistant flow and metadata worker).
+- **Completion criteria:** tests that the submenu contains only the allowed assistants, that the query uses the table of the tree item and goes to the active tab, that the rows are limited to the fetch limit, and that a warning is shown and nothing is run while a query is running in the active tab; manual check with `dsn_impala` on Windows and Linux.
+
 ### 3.5 Databases and SQL execution
 
 #### LUCK-028 — `cleanQ` and `split(';')` alter SQL
@@ -570,12 +584,29 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** after several reconnections and DSN changes, the number of open connections does not grow (verification recorded, for example with a test DSN or a mocked `pyodbc` that counts opens and closes).
 
 #### LUCK-031 — SQL queries run on the interface thread
-- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** 🟩 VERIFIED (2026-12-05, Windows; automated tests also on Linux)
 - **Problem:** `describeOfTree` (`DESCRIBE` when clicking a table), `runAssist` (`DESCRIBE` for "Count by ingestion" and "Copy columns") and `MyTreeView.updateTables` (`SHOW TABLES`) run SQL on the main thread: the interface freezes while the server responds.
 - **Evidence:** `src/MyPackages/MyTreeView.py` → `describeOfTree`, `updateTables`; `src/MyPackages/utils/execute_methods.py` → `runAssist`. Source: A1 §6 point 4.
 - **Recommended solution:** move those queries to a worker thread (reusing the existing signal mechanism), following the connection design of LUCK-029.
-- **Dependencies:** depends on LUCK-029.
-- **Completion criteria:** with a slow server (or a mocked query with a delay), the interface keeps responding during `DESCRIBE` and `SHOW TABLES` (test recorded).
+- **Dependencies:** depends on LUCK-029 (VERIFIED).
+- **Decisions of the developer (2026-12-05):**
+  1. One reused metadata connection. It is opened when LUCK starts (when the DSN of the session connects), closed after 5 minutes without use, and reopened when it is needed again.
+  2. These queries are allowed while a query is running. Before, they were blocked; this is a visible behavior change.
+- **Implementation (2026-12-05, branch `fix/LUCK-031-metadata-worker`):**
+  - New `src/MyPackages/AsyncMetadata.py`: a `QObject` moved to its own `QThread` (`MainWindow.metadataThread`), with its own connection (`DSN=`, `autocommit=True`).
+    - It runs `describe` requests (with `pl.read_database`) and `tables` requests (`SHOW TABLES`), and emits `finished(requestId, kind, payload, result, error)`.
+    - Its connection is opened on the first `connectedDSN` and when the DSN changes, but not on the periodic reconnection to the same DSN.
+    - An idle `QTimer` (300 s, created in the worker thread, restarted on every use) closes the connection. The connection is reopened by the next request, when the DSN changes, or after a failed request. `closeEvent` closes it in the worker thread before stopping the thread.
+  - `MainWindow.requestMetadata(kind, query, callback)` and `endMetadataRequest` (in `execute_methods.py`) match each answer with its callback on the interface thread.
+  - `MyTreeView`:
+    - `describeOfTree` sends the request; `endDescribe` shows the answer, and only for the last request.
+    - `updateTables` sends the request; `endUpdateTables` adds the tables.
+    - The wait cursor of the old blocking `DESCRIBE` was removed; the panel still shows the running status.
+  - `runAssist` no longer returns while a query is running.
+    - "Count by ingestion" and "Copy columns" continue in the new `finishAssist` when the `DESCRIBE` arrives.
+    - The other assistants are queued by `runQueries`, as a query run with F9 during another query.
+  - `self.conn` is now used only by `AsyncExecute`; the comment in `MainWindow` says so.
+- **Completion criteria:** with a slow server (or a mocked query with a delay), the interface keeps responding during `DESCRIBE` and `SHOW TABLES` (test recorded). ✅ automated (2026-12-05, `tests/gui/test_asyncMetadata.py`: a 0.6 s mocked `DESCRIBE` on a real `QThread` while an interface timer keeps running; the shared connection raises if it is used); manual check ✅ (2026-12-05, Windows with `dsn_impala`, confirmed by the developer: tree `DESCRIBE` and database update during a long query, the assistants, and closing LUCK).
 
 #### LUCK-032 — Numeric filters with `Float32` and unvalidated input
 - **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** 🟩 VERIFIED (2026-12-03, Windows)
@@ -971,7 +1002,7 @@ Relevant facts from the audit that require no action for now. They are kept so n
 Tasks with no pending dependencies, by priority:
 
 1. 🔴 **P0:** none pending; all 7 P0 tasks are VERIFIED (LUCK-028, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059).
-2. 🟠 **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064, LUCK-065, LUCK-066, LUCK-067. Then LUCK-031 (after LUCK-029) and LUCK-068 (after LUCK-065). LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-032, LUCK-062, LUCK-064, LUCK-065, LUCK-066 and LUCK-068 are VERIFIED.
+2. 🟠 **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064, LUCK-065, LUCK-066, LUCK-067. Then LUCK-031 (after LUCK-029) and LUCK-068 (after LUCK-065). LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-031, LUCK-032, LUCK-062, LUCK-064, LUCK-065, LUCK-066 and LUCK-068 are VERIFIED.
 3. **Recommended enabler:** LUCK-007 (tests), even though it is P2, because it makes it possible to verify many of the above. The general test infrastructure is already available through LUCK-000 (see `tests/README.md`); tasks with an `xfail` test (LUCK-021, LUCK-055, LUCK-056) already have an automated check.
 
 Main dependency chains:
@@ -983,7 +1014,7 @@ LUCK-043 ─┘             └─► LUCK-046
 LUCK-028 ─┬─► LUCK-004
           └─► LUCK-058
 LUCK-000 ─► LUCK-007
-LUCK-029 ─► LUCK-031
+LUCK-029 ─► LUCK-031 ─► LUCK-071
 LUCK-032 ─► LUCK-022
 LUCK-034 ─► LUCK-040
 LUCK-051 ─┬─► LUCK-052

@@ -16,7 +16,7 @@ from PyQt6.QtCore import (Qt , QPoint, QTimer, pyqtSignal
 #Importing custom classes and methods
 from MyPackages import (YamlHandler, SessionHandler, AsyncExecute
     , AsyncConnectionManager, MyTitleBar, CssHandler
-    , AsynTree, AsyncEditor) #SQLAnalyzer
+    , AsynTree, AsyncEditor, AsyncMetadata) #SQLAnalyzer
 from MyPackages.utils import (ai_methods, create_menus, set_shortcuts
     , ecosystem_methods, execute_methods, plain_text_edit_methods
     , results_table_methods, tabs_methods, window_methods)
@@ -124,6 +124,9 @@ class MainWindow(QMainWindow):
     splitHChanged  = pyqtSignal(int)
     splitVChanged  = pyqtSignal(int)
     sendTextEditor = pyqtSignal(object, str)
+    #Metadata worker (LUCK-031): (requestId, kind, dsn, query, payload) and (dsn)
+    sendMetadataRequest = pyqtSignal(int, str, str, str, object)
+    openMetadataConnection = pyqtSignal(str)
 
     #Flags
     #--------------------------
@@ -451,9 +454,8 @@ class MainWindow(QMainWindow):
         #Second thread connections
         #----------------------------
         #connection with excute worker
-        #Shared connection: used by AsyncExecute (second thread) and by quick queries of
-        #the interface thread (DESCRIBE, SHOW TABLES, assistants), which take turns through
-        #cursorIsWorking. Other threads open their own connection, as AsynTree (LUCK-029).
+        #Shared connection: used only by AsyncExecute (second thread). Other threads open
+        #their own connection: AsynTree (LUCK-029) and AsyncMetadata (LUCK-031).
         self.conn = None
         self.asyncExecute = AsyncExecute(None, self)
         self.asyncExecute.status.connect(self.reportData)
@@ -485,6 +487,21 @@ class MainWindow(QMainWindow):
         self.sendTextEditor.connect(self.asyncEditor.processTextEditor)
         self.asyncEditor.finished.connect(self.paintParentheses)
         self.editorThread.start()
+
+        #Second thread for metadata queries (LUCK-031)
+        #---------------------------------------------
+        #DESCRIBE and SHOW TABLES of the interface, with their own connection
+        self.metadataThread = QThread()
+        self.asyncMetadata = AsyncMetadata()
+        self.asyncMetadata.moveToThread(self.metadataThread)
+        self.metadataRequestId = 0
+        self.metadataCallbacks = {}
+        self.metadataDsn = None
+        #Connections
+        self.sendMetadataRequest.connect(self.asyncMetadata.runRequest)
+        self.openMetadataConnection.connect(self.asyncMetadata.openConnection)
+        self.asyncMetadata.finished.connect(self.endMetadataRequest)
+        self.metadataThread.start()
 
         #==================================================
         #Setting up my new title bar
@@ -781,6 +798,9 @@ MainWindow.runLongTaskBelow = execute_methods.runLongTaskBelow
 MainWindow.runQueries = execute_methods.runQueries
 MainWindow.stopExcWorker = execute_methods.stopExcWorker
 MainWindow.runAssist = execute_methods.runAssist
+MainWindow.finishAssist = execute_methods.finishAssist
+MainWindow.requestMetadata = execute_methods.requestMetadata
+MainWindow.endMetadataRequest = execute_methods.endMetadataRequest
 MainWindow.runTemplate = execute_methods.runTemplate
 MainWindow.processHistory = execute_methods.processHistory
 MainWindow.saveResult = execute_methods.saveResult

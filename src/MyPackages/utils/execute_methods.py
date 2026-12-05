@@ -11,6 +11,7 @@ else:
 
 import polars as pl
 from datetime import datetime
+from functools import partial
 from typing import Literal
 
 #Importing PyQt6 packages
@@ -163,6 +164,11 @@ def connectedDSN(self, conn, *args):
         self.bt_connect.style().unpolish(self.bt_connect)
         self.bt_connect.style().polish(self.bt_connect)
         self.firstConexionSignal.emit()
+        #Opening the metadata connection at start and when the DSN changes; the periodic
+        #reconnection to the same DSN does not reopen it (LUCK-031)
+        if self.dsn != self.metadataDsn:
+            self.metadataDsn = self.dsn
+            self.openMetadataConnection.emit(self.dsn)
 
         #Bringing new connection to the log
         if self.recordingLog:
@@ -618,10 +624,8 @@ def runAssist(self, *args):
     if not action:
         return None
     
-    #Terminating if the asyncExecute is working
-    if self.cursorIsWorking:
-        return None
-    
+    #Running queries do not block the assistants: the DESCRIBE goes to the metadata
+    #worker and the other queries are queued by runQueries (LUCK-031)
     #Verifying connection
     msg = self.verifyConn()
     if not msg:
@@ -645,49 +649,12 @@ def runAssist(self, *args):
     if table == False:
         return None
 
-    #Performing a check if it is count by ingestion and modifying query
-    if action.text() == 'Count by ingestion':
-        try:
-            describe = pl.read_database(f'DESCRIBE {table};', self.conn)
-        except Exception as exc:
-            return None
-        else:
-            #Getting the ingestions names
-            allowed_elements = ['ingestion_year', 'ingestion_month', 'ingestion_day']
-            filtered_list = [element for element in describe['name'].to_list() if element in allowed_elements]
-            #Modifying the final list
-            ingestions = sorted(filtered_list, reverse=True)
-            if len(ingestions)>0:
-                nums1 = [str(var+1) for var in range(len(ingestions))]
-                nums2 = [str(var+1)+' DESC' for var in range(len(ingestions))]
-                query = f'SELECT {', '.join(ingestions)}, COUNT(1) FROM {table} GROUP BY {', '.join(nums1)} ORDER BY {', '.join(nums2)}'
-            else:
-                return None
-    elif action.text() == 'Copy columns':
-        try:
-            describe = pl.read_database(f'DESCRIBE {table};', self.conn)
-        except Exception as exc:
-            return None
-        else:
-            _executed  = self.i18nNes('execution', 'status', 'executed')
-            clipboard = self.app.clipboard()
-            clipboard.setText('\n, '.join( describe['name'].to_list() ))
-            template_row = {
-                      'status':     _executed
-                    , 'query':      'Copy columns'
-                    , 'params':     ''
-                    , 'shape':      ''
-                    , 'time':       ''
-                    , 'resources':  ''
-                    , 'error':      ''
-                    #Internal operation columns
-                    , 'cls':        ''
-                    , 'saveAs':     False
-            }
-            df = pl.DataFrame(template_row)
-            result = self.current_result
-            result.loadData(df, 'status')
-            return None
+    #The actions that need the columns of the table continue in finishAssist when the
+    #metadata worker returns the DESCRIBE (LUCK-031)
+    if action.text() in ('Count by ingestion', 'Copy columns'):
+        self.requestMetadata('describe', f'DESCRIBE {table};'
+            , partial(self.finishAssist, action.text(), table, query))
+        return None
 
     #EXECUTION
     #---------
@@ -695,6 +662,92 @@ def runAssist(self, *args):
     #Sending to execution
     self.runQueries(query)
     return None
+
+#Function to finish the assistants that need the columns of the table
+def finishAssist(self, actionText, table, query, requestId, describe, error, *args):
+    """Continue 'Count by ingestion' or 'Copy columns' with the DESCRIBE of `table`.
+
+    Called on the interface thread by endMetadataRequest (LUCK-031). As before, a
+    failed DESCRIBE ends the assistant without a message.
+
+    Args:
+        actionText (str): Text of the assistant action.
+        table (str): Target table.
+        query (str): Template query of the action.
+        requestId (int): Identifier of the metadata request.
+        describe (pl.DataFrame): Result of the DESCRIBE, or None on failure.
+        error (str): Error of the DESCRIBE ('' if none).
+    """
+    if error or describe is None:
+        return None
+
+    #Performing a check if it is count by ingestion and modifying query
+    if actionText == 'Count by ingestion':
+        #Getting the ingestions names
+        allowed_elements = ['ingestion_year', 'ingestion_month', 'ingestion_day']
+        filtered_list = [element for element in describe['name'].to_list() if element in allowed_elements]
+        #Modifying the final list
+        ingestions = sorted(filtered_list, reverse=True)
+        if len(ingestions)>0:
+            nums1 = [str(var+1) for var in range(len(ingestions))]
+            nums2 = [str(var+1)+' DESC' for var in range(len(ingestions))]
+            query = f'SELECT {', '.join(ingestions)}, COUNT(1) FROM {table} GROUP BY {', '.join(nums1)} ORDER BY {', '.join(nums2)}'
+        else:
+            return None
+    elif actionText == 'Copy columns':
+        _executed  = self.i18nNes('execution', 'status', 'executed')
+        clipboard = self.app.clipboard()
+        clipboard.setText('\n, '.join( describe['name'].to_list() ))
+        template_row = {
+                  'status':     _executed
+                , 'query':      'Copy columns'
+                , 'params':     ''
+                , 'shape':      ''
+                , 'time':       ''
+                , 'resources':  ''
+                , 'error':      ''
+                #Internal operation columns
+                , 'cls':        ''
+                , 'saveAs':     False
+        }
+        df = pl.DataFrame(template_row)
+        result = self.current_result
+        result.loadData(df, 'status')
+        return None
+
+    #EXECUTION
+    #---------
+    query = query.replace('{table}', table)
+    #Sending to execution
+    self.runQueries(query)
+    return None
+
+#Function to send a metadata query to the metadata worker
+def requestMetadata(self, kind, query, callback, *args):
+    """Send a DESCRIBE or SHOW TABLES to AsyncMetadata without blocking the interface (LUCK-031).
+
+    Args:
+        kind (str): 'describe' (the result is a DataFrame) or 'tables' (a list of names).
+        query (str): Query to run.
+        callback (callable): Called on the interface thread as
+            callback(requestId, result, error) when the worker answers.
+
+    Returns:
+        int: Identifier of the request.
+    """
+    self.metadataRequestId += 1
+    requestId = self.metadataRequestId
+    self.metadataCallbacks[requestId] = callback
+    dsn = self.cfg_session.index.get('prede_dsn')
+    self.sendMetadataRequest.emit(requestId, kind, dsn, query, None)
+    return requestId
+
+#Function to receive the answer of the metadata worker
+def endMetadataRequest(self, requestId, kind, payload, result, error, *args):
+    """Slot of AsyncMetadata.finished: run the callback of the request (interface thread)."""
+    callback = self.metadataCallbacks.pop(requestId, None)
+    if callback is not None:
+        callback(requestId, result, error)
 
 #Function to process and store query history
 def processHistory(self, queries, params, *args):
