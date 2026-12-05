@@ -11,6 +11,7 @@ from PyQt6.QtGui import (QFont, QTextDocument, QTextCursor, QFontMetrics)
 from MyPackages import (MySearchWidget, MyPlainTextEdit
     , MyResultTable, MyParamsManager, MyFlowLayout
     , YamlHandler)
+from MyPackages.AsyncEditor import ParenthesisBlockData
 
 #==================================================================
 #Creating functions related to the Scripts tabs (Editor and Param)
@@ -328,9 +329,29 @@ def findSpecialEntries(self, textEditor, plainText, *args):
     self.sendTextEditor.emit(textEditor, plainText)
 
 #Function to paint the new parentheses structure
-def paintParentheses(self, textEditor, *args):
+def paintParentheses(self, textEditor, results=None, *args):
+    """Apply the parenthesis results of AsyncEditor and repaint the visible blocks.
+
+    Runs on the interface thread, which owns the document (LUCK-012).
+
+    Args:
+        textEditor (MyPlainTextEdit): Editor whose text was processed.
+        results (dict, optional): {line number: [ParenthesisInfo, ...]}.
+    """
     if not isinstance(textEditor, MyPlainTextEdit):
         return
+
+    #Storing the parenthesis data in the blocks of the document
+    if results:
+        doc = textEditor.document()
+        for line_index, parens in results.items():
+            block = doc.findBlockByNumber(line_index)
+            if block.isValid():
+                userData = block.userData()
+                if userData is None:
+                    userData = ParenthesisBlockData()
+                    block.setUserData(userData)
+                userData.parens = parens
 
     #Update the parenthesis index in highlight
     highlighter = textEditor.highlighter

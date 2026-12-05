@@ -74,7 +74,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-009 | Language keys used in code that do not exist | Quality | Confirmed (code reading + script) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-010 | Hard-coded `'Clasico'` profile in `lightenFrame` | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-011 | Ctrl+PgUp shortcut = next tab (reversed convention) | Quality | Decision | 🔵 P3 | — | ⬜ PENDING |
-| LUCK-012 | `AsyncEditor` modifies the `QTextDocument` from another thread | PyQt6 | Confirmed (code reading) | 🟠 P1 | — | ⬜ PENDING |
+| LUCK-012 | `AsyncEditor` modifies the `QTextDocument` from another thread | PyQt6 | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-013 | `AsynTree` error path broken | PyQt6 | Confirmed (code reading) | 🟠 P1 | — | ⬜ PENDING |
 | LUCK-014 | Incorrect thread shutdown in `closeEvent` | PyQt6 | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-015 | `AsyncExecute` hides the `QThread.finished` signal | PyQt6 | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
@@ -131,8 +131,10 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-066 | "Save as" CSV filters write a different separator than their label | SQL / Results | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-067 | Saving results to Excel closes LUCK on Windows (native crash loading pyarrow) | Windows | Confirmed (test) | 🟠 P1 | — | 🟨 IMPLEMENTED |
 | LUCK-068 | A name completed with the filter extension overwrites an existing file without warning | Linux | Confirmed (test) | 🟠 P1 | LUCK-065 | 🟩 VERIFIED |
+| LUCK-069 | Parenthesis colors remain on a line after its parentheses are deleted | Interface | Confirmed (test) | 🟡 P2 | LUCK-012 | ⬜ PENDING |
+| LUCK-070 | Text typed while the parentheses are being computed is not processed | Interface | Confirmed (test) | 🟡 P2 | LUCK-012 | ⬜ PENDING |
 
-**Total:** 69 tasks. 🔴 P0: 7. 🟠 P1: 17. 🟡 P2: 19. 🔵 P3: 26. Status: ⬜ 51 PENDING, 🟨 2 IMPLEMENTED (LUCK-000, LUCK-067), 🟩 16 VERIFIED (LUCK-020, LUCK-028, LUCK-032, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059, LUCK-060, LUCK-062, LUCK-063, LUCK-064, LUCK-065, LUCK-066, LUCK-068).
+**Total:** 71 tasks. 🔴 P0: 7. 🟠 P1: 17. 🟡 P2: 21. 🔵 P3: 26. Status: ⬜ 52 PENDING, 🟨 2 IMPLEMENTED (LUCK-000, LUCK-067), 🟩 17 VERIFIED (LUCK-012, LUCK-020, LUCK-028, LUCK-032, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059, LUCK-060, LUCK-062, LUCK-063, LUCK-064, LUCK-065, LUCK-066, LUCK-068).
 
 ---
 
@@ -296,15 +298,19 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 ### 3.3 Python and PyQt6
 
 #### LUCK-012 — `AsyncEditor` modifies the `QTextDocument` from another thread
-- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** 🟩 VERIFIED (2026-12-05: automated tests on Windows and Linux; manual check on Windows)
 - **Problem:** `AsyncEditor.processTextEditor` runs in `editorThread` and calls `block.setUserData(...)` and `doc.findBlockByNumber(...)` on the editor's document, which belongs to the interface thread. `QTextDocument` is not thread-safe: it can cause random crashes or visual corruption. The `working` flag is read across threads without synchronization (`findSpecialEntries` checks it to avoid resending text).
 - **Evidence:** `src/MyPackages/AsyncEditor.py` → `processTextEditor`; `src/MyPackages/MainWindow.py` (creation of `editorThread`, `moveToThread`); `plain_text_edit_methods.findSpecialEntries`, `paintParentheses`. Source: A1 §6 point 5 and §8 point 4.
 - **Recommended solution:** in the thread, compute only the results (plain Python structures) and emit them; apply `setUserData` and the repaint on the interface thread (in `paintParentheses`).
-- **Dependencies:** related to LUCK-023.
+- **Dependencies:** related to LUCK-023. Blocks LUCK-069 and LUCK-070 (found while preparing this task).
+- **Implementation (2026-12-05, branch `fix/LUCK-012-async-editor-thread`):**
+  - `AsyncEditor.processTextEditor` only computes the results and emits `finished(textEditor, results)`. It no longer uses the editor or its document.
+  - `paintParentheses` runs on the interface thread. It stores the results in the blocks (`ParenthesisBlockData`, reused when present) and then repaints the visible blocks, as before.
+  - The connection in `MainWindow` is unchanged.
 - **Completion criteria:**
-  - No call to the `QTextDocument`/`QTextBlock` API from `editorThread`.
-  - Parenthesis coloring still works (manual test with large text, fast typing and unbalanced parentheses).
-  - Unit test of the pair computation without the interface.
+  - No call to the `QTextDocument`/`QTextBlock` API from `editorThread`. ✅ (2026-12-05, `tests/gui/test_asyncEditorThread.py`: a real `QThread` and an editor that records the threads asking for its document)
+  - Parenthesis coloring still works (manual test with large text, fast typing and unbalanced parentheses). ✅ (2026-12-05, Windows, confirmed by the developer with `tests/manual/LuckShowcase.sql`)
+  - Unit test of the pair computation without the interface. ✅ (2026-12-05, `tests/gui/test_asyncEditorThread.py`)
 
 #### LUCK-013 — `AsynTree` error path broken
 - **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
@@ -485,6 +491,22 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:**
   - Test that the closing block starts on its own line after an entry. ✅ (2026-12-05, `tests/unit/test_logRecording.py`)
   - Manual check of a recorded log on Windows. ✅ (2026-12-05, confirmed by the developer)
+
+#### LUCK-069 — Parenthesis colors remain on a line after its parentheses are deleted
+- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Problem:** the parenthesis results only contain the lines that still have parentheses, and only those blocks get new data. A line whose parentheses were all deleted keeps its previous `ParenthesisBlockData`, so the highlighter keeps coloring the old columns, which may now hold other characters.
+- **Evidence:** `src/MyPackages/utils/plain_text_edit_methods.py` → `paintParentheses` (since LUCK-012; before, `AsyncEditor.processTextEditor`); `src/MyPackages/MySyntaxHighlighter.py` → `highlightBlock`. Observed by the developer in daily use (reported on 2026-12-05); no automated test yet.
+- **Recommended solution:** in `paintParentheses`, clear the parenthesis data of the blocks that are not in the results.
+- **Dependencies:** LUCK-012 (VERIFIED; same code). Related to LUCK-023.
+- **Completion criteria:** test that a line whose parentheses were deleted has no parenthesis data after the next update; manual check on Windows and Linux.
+
+#### LUCK-070 — Text typed while the parentheses are being computed is not processed
+- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Problem:** `findSpecialEntries` does not send the text while `asyncEditor.working` is true, and nothing sends it again when the processing ends. The changes typed during the computation are not processed, so the parenthesis colors do not match the text until the next key press. The `working` flag is also read from the interface thread and written from the editor thread without synchronization.
+- **Evidence:** `src/MyPackages/utils/plain_text_edit_methods.py` → `findSpecialEntries`; `src/MyPackages/AsyncEditor.py` → `processTextEditor`. Observed by the developer in daily use (reported on 2026-12-05); no automated test yet.
+- **Recommended solution:** remember on the interface thread that a newer text is waiting, and send the latest text of that editor when the results arrive (`paintParentheses`); keep the state on the interface thread. Results computed for an older text should not be applied over a newer one.
+- **Dependencies:** LUCK-012 (VERIFIED; same code).
+- **Completion criteria:** test that a text sent while processing is processed once the current processing ends, and that the final colors match the final text; manual check with fast typing on Windows and Linux.
 
 ### 3.5 Databases and SQL execution
 
@@ -930,7 +952,7 @@ Relevant facts from the audit that require no action for now. They are kept so n
 Tasks with no pending dependencies, by priority:
 
 1. 🔴 **P0:** none pending; all 7 P0 tasks are VERIFIED (LUCK-028, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059).
-2. 🟠 **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064, LUCK-065, LUCK-066, LUCK-067. Then LUCK-031 (after LUCK-029) and LUCK-068 (after LUCK-065). LUCK-020, LUCK-032, LUCK-062, LUCK-064, LUCK-065, LUCK-066 and LUCK-068 are VERIFIED.
+2. 🟠 **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064, LUCK-065, LUCK-066, LUCK-067. Then LUCK-031 (after LUCK-029) and LUCK-068 (after LUCK-065). LUCK-012, LUCK-020, LUCK-032, LUCK-062, LUCK-064, LUCK-065, LUCK-066 and LUCK-068 are VERIFIED.
 3. **Recommended enabler:** LUCK-007 (tests), even though it is P2, because it makes it possible to verify many of the above. The general test infrastructure is already available through LUCK-000 (see `tests/README.md`); tasks with an `xfail` test (LUCK-021, LUCK-055, LUCK-056) already have an automated check.
 
 Main dependency chains:

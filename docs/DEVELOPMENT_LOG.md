@@ -958,3 +958,46 @@
 - **Note for future updates:** when the priority or status of a task changes, its marks must change too, both in section 2 and in its entry in section 3.
 - **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` and this log.
 - **Commit:** none (no commit was requested).
+
+## 2026-12-05 — LUCK-012 — Parenthesis results applied on the interface thread; new tasks LUCK-069 and LUCK-070
+
+- **Task:** LUCK-012 (PENDING → IMPLEMENTED). The automated tests pass on Windows and Linux; the manual check is pending.
+- **Branch:** `fix/LUCK-012-async-editor-thread`, created from `dev_1.2.0` (`f2b5a46`).
+- **Developer authorization:** the recommended solution of the roadmap, and recording the two problems below as new tasks.
+- **Work description:**
+  - `AsyncEditor.processTextEditor` (editor thread) only computes the parenthesis results and emits `finished(textEditor, results)`. The signal changed from `pyqtSignal(object)` to `pyqtSignal(object, object)`.
+  - `paintParentheses` (interface thread) stores the results in the document blocks before repainting. It uses the same code that the thread used, with `ParenthesisBlockData` imported from `AsyncEditor`.
+  - The `MainWindow` connections and the matching algorithm are unchanged.
+- **New tasks:** the developer has observed both problems in daily use. They are recorded as "Confirmed (test)", as was done for LUCK-065, with the source stated in the evidence. Both depend on LUCK-012, because they change the same code.
+  - **LUCK-069 (P2, PENDING):** a line whose parentheses were all deleted keeps its old parenthesis colors.
+  - **LUCK-070 (P2, PENDING):** text typed while the parentheses are being computed is not processed until the next key press.
+- **Files modified:**
+  - `src/MyPackages/AsyncEditor.py` (signal, `processTextEditor`, docstrings).
+  - `src/MyPackages/utils/plain_text_edit_methods.py` (import, `paintParentheses`).
+  - `tests/gui/test_asyncEditorThread.py` (new). It covers:
+    - the computation (nested pairs, an extra `)`, an unclosed `(`) without any call to the editor;
+    - storing the results in the blocks, reusing the existing data and ignoring lines that no longer exist;
+    - the `MainWindow` wiring with a real `QThread`: the processing runs outside the interface thread, and the editor document is only requested from the interface thread.
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, implementation, criteria, new tasks, totals) and this log.
+- **Tests run:**
+  1. Windows: `pytest` with `QT_QPA_PLATFORM=offscreen`.
+  2. Linux (WSL2): the new tests against the original code, in the `~/Luck` clone updated to `f2b5a46`.
+  3. Linux (WSL2): the changed files copied into the clone, full `pytest` run, clone restored.
+- **Results:**
+  1. 227 passed, 4 xfailed, 0 failed.
+  2. The new tests fail on the original code. In the thread test, the document was requested from the editor thread.
+  3. 225 passed, 2 skipped (`windows_only`), 4 xfailed, 0 failed.
+- **Not run:** the manual check of the parenthesis colors (large text, fast typing, unbalanced parentheses) on Windows and Linux.
+- **Commit:** none (no commit was requested).
+
+## 2026-12-05 — LUCK-012 — Manual check on Windows (IMPLEMENTED → VERIFIED)
+
+- **Task:** LUCK-012 (IMPLEMENTED → VERIFIED). All completion criteria were run: no document access from the editor thread and the unit tests of the computation (automated, Windows and Linux), and the manual check of the parenthesis coloring.
+- **Branch:** `fix/LUCK-012-async-editor-thread` (uncommitted changes).
+- **Procedure:** LUCK was started on Windows 11 from the working tree of the branch, with `-X faulthandler`. The developer opened `tests/manual/LuckShowcase.sql` (559 lines, many nested parentheses; added on a separate branch), scrolled through the whole text, typed and deleted parentheses quickly and left unbalanced ones.
+- **Result:**
+  - The developer reported that the coloring works correctly.
+  - LUCK closed normally (exit code 0, "Luck ended well"); stderr and `faulthandler` recorded nothing.
+  - LUCK-069 and LUCK-070 remain PENDING; they were not part of this check.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals, recommended order, dependencies of LUCK-069 and LUCK-070) and this log.
+- **Commit:** none (no commit was requested).

@@ -25,11 +25,15 @@ class AsyncEditor(QObject):
     """
     Asynchronous editor processor for parenthesis highlighting in a QTextDocument.
 
+    It runs in a second thread and only computes plain Python results; the document
+    belongs to the interface thread, where the results are applied (LUCK-012).
+
     Inherits from:
         QObject
 
     Signals:
-        finished (object): Emitted when processing is finished, passing the text editor.
+        finished (object, object): Emitted when processing is finished, passing the
+            text editor and the results ({line number: [ParenthesisInfo, ...]}).
 
     Attributes:
         working (bool): Indicates if the processor is currently working.
@@ -41,7 +45,7 @@ class AsyncEditor(QObject):
         processTextEditor(self, textEditor, text: str, *args): Processes the text for parenthesis matching.
     """
 
-    finished = pyqtSignal(object)
+    finished = pyqtSignal(object, object)
 
     def __init__(self, parent):
         """
@@ -58,7 +62,10 @@ class AsyncEditor(QObject):
     #Function that processes the entire text
     def processTextEditor(self, textEditor, text: str, *args):
         """
-        Processes the entire text for parenthesis matching and updates the QTextDocument.
+        Processes the entire text for parenthesis matching.
+
+        The text editor and its document are not used here: they belong to the
+        interface thread (LUCK-012). The editor is only sent back with the results.
 
         Args:
             textEditor: The text editor widget containing the document.
@@ -66,7 +73,7 @@ class AsyncEditor(QObject):
             *args: Additional arguments (unused).
 
         Emits:
-            finished (object): When processing is complete.
+            finished (object, object): The text editor and the results when processing is complete.
         """
         self.working = True
         
@@ -110,16 +117,6 @@ class AsyncEditor(QObject):
             results.setdefault(open_line, []).append(
                 ParenthesisInfo(char='(', col=open_col, unmatched_open=True, color=999))  
         
-        #Apply parentheses results to the document
-        doc = textEditor.document()
-        for line_index, parens in results.items():
-            block = doc.findBlockByNumber(line_index)
-            if block.isValid():
-                userData = block.userData()
-                if userData is None:
-                    userData = ParenthesisBlockData()
-                    block.setUserData(userData)
-                userData.parens = parens
-
+        #The results are applied to the document on the interface thread (paintParentheses)
         self.working = False
-        self.finished.emit(textEditor)
+        self.finished.emit(textEditor, results)
