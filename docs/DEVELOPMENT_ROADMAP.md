@@ -130,9 +130,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-065 | Save dialogs do not add the file extension on Linux | Linux | Confirmed (test) | P1 | — | VERIFIED |
 | LUCK-066 | "Save as" CSV filters write a different separator than their label | SQL / Results | Confirmed (test) | P1 | — | VERIFIED |
 | LUCK-067 | Saving results to Excel closes LUCK on Windows (native crash loading pyarrow) | Windows | Confirmed (test) | P1 | — | IMPLEMENTED |
-| LUCK-068 | A name completed with the filter extension overwrites an existing file without warning | Linux | Confirmed (test) | P1 | LUCK-065 | PENDING |
+| LUCK-068 | A name completed with the filter extension overwrites an existing file without warning | Linux | Confirmed (test) | P1 | LUCK-065 | VERIFIED |
 
-**Total:** 69 tasks. P0: 7. P1: 17. P2: 19. P3: 26. Status: 52 PENDING, 2 IMPLEMENTED (LUCK-000, LUCK-067), 15 VERIFIED (LUCK-020, LUCK-028, LUCK-032, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059, LUCK-060, LUCK-062, LUCK-063, LUCK-064, LUCK-065, LUCK-066).
+**Total:** 69 tasks. P0: 7. P1: 17. P2: 19. P3: 26. Status: 51 PENDING, 2 IMPLEMENTED (LUCK-000, LUCK-067), 16 VERIFIED (LUCK-020, LUCK-028, LUCK-032, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059, LUCK-060, LUCK-062, LUCK-063, LUCK-064, LUCK-065, LUCK-066, LUCK-068).
 
 ---
 
@@ -837,11 +837,16 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** tests for names with and without an extension and for each filter (SQL, SQL parameters, CSV, Excel, log), including a typed extension that does not match the selected filter; manual check on Linux (the saved file appears in the open dialog) and on Windows (unchanged).
 
 #### LUCK-068 — A name completed with the filter extension overwrites an existing file without warning
-- **Type:** Confirmed (test) · **Priority:** P1 · **Status:** PENDING
+- **Type:** Confirmed (test) · **Priority:** P1 · **Status:** VERIFIED (automated tests and manual checks passed on Windows and Linux)
 - **Problem:** since LUCK-065, a name typed without an extension is completed with the extension of the selected filter after the dialog closes. The Qt dialog used on Linux only asks for confirmation when the typed name exists, so the completed name is not checked: typing `r1` when `r1.csv` exists overwrites `r1.csv` without any warning, and the previous file is lost. Typing the full name (`prueba.xlsx`) still shows the usual warning. On Windows the native dialog appends the extension itself and checks the completed name, so it is not affected.
 - **Evidence:** `src/MyPackages/utils/window_methods.py` → `ensureFileExtension` and its callers (`saveFileAs`, `saveFilePAs`; `execute_methods.py` → `toFile`, `recLog`). Reproduced on 2026-12-05 in WSL2 Ubuntu 24.04 (Wayland) during the manual check of LUCK-065: `~/Downloads/r1.csv` (93 bytes, `;` separator, 13:21) was replaced by a different comma-separated file (95 bytes, 13:28) after "Save as" with the name `r1`, and no warning was shown.
 - **Recommended solution:** let the dialog complete the name before its own overwrite check, using a `QFileDialog` instance with `setDefaultSuffix` (updated when the selected filter changes), keeping the static native dialog on Windows if needed. Alternative: when the completed name differs from the returned one and already exists, ask for confirmation with a `QMessageBox` before writing.
 - **Dependencies:** LUCK-065 (VERIFIED). Found during its manual check.
+- **Implementation (2026-12-05, branch `fix/LUCK-068-overwrite-completed-name`):**
+  - New plain function `askSaveFileName(self, caption, directory, fileFilter)` in `src/MyPackages/utils/window_methods.py`, used by the four save dialogs (`saveFileAs`, `saveFilePAs`, `toFile`, `recLog`) instead of calling `QFileDialog.getSaveFileName` directly. It completes the name with `ensureFileExtension` and returns `(name, selected filter)`, or `('', '')` when the dialog is cancelled.
+  - When the completed name differs from the returned one and already exists, `confirmFileReplace` asks with a `QMessageBox` (Yes/No, default No, LUCK styling). Yes keeps the name; No reopens the dialog with the completed name and the same filter, as the native dialogs do.
+  - The alternative with a `QFileDialog` instance and `setDefaultSuffix` was not used: it replaces the static dialog, needs the suffix to follow the filter changes and may behave differently on Windows.
+  - New language key `save-files.overwrite` (en-US, es-CO), with a `{}` placeholder for the file name.
 - **Completion criteria:** tests showing that a completed name that already exists is not written without confirmation (confirm → overwritten; cancel → unchanged, nothing written), for every save dialog (SQL, SQL parameters, CSV, Excel, log); manual check on Linux (the warning appears for `r1` when `r1.csv` exists) and on Windows (unchanged).
 
 ### 3.10 Performance and optimization
@@ -925,7 +930,7 @@ Relevant facts from the audit that require no action for now. They are kept so n
 Tasks with no pending dependencies, by priority:
 
 1. **P0:** none pending; all 7 P0 tasks are VERIFIED (LUCK-028, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059).
-2. **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064, LUCK-065, LUCK-066, LUCK-067. Then LUCK-031 (after LUCK-029) and LUCK-068 (after LUCK-065). LUCK-020, LUCK-032, LUCK-062, LUCK-064, LUCK-065 and LUCK-066 are VERIFIED.
+2. **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064, LUCK-065, LUCK-066, LUCK-067. Then LUCK-031 (after LUCK-029) and LUCK-068 (after LUCK-065). LUCK-020, LUCK-032, LUCK-062, LUCK-064, LUCK-065, LUCK-066 and LUCK-068 are VERIFIED.
 3. **Recommended enabler:** LUCK-007 (tests), even though it is P2, because it makes it possible to verify many of the above. The general test infrastructure is already available through LUCK-000 (see `tests/README.md`); tasks with an `xfail` test (LUCK-021, LUCK-055, LUCK-056) already have an automated check.
 
 Main dependency chains:

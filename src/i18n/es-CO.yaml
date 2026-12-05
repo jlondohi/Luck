@@ -291,6 +291,7 @@ save-files:
   saveM1: Guardado
   saveM2: Guardado como
   saveM3: Guardado en Descargas
+  overwrite: '"{}" ya existe. ¿Deseas reemplazarlo?'
   saveM4: Archivo guardado exitosamente
   error1: Acceso denegado
   error2: Error crítico

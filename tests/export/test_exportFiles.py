@@ -10,7 +10,7 @@ import openpyxl
 import polars as pl
 import pytest
 
-from MyPackages.utils import execute_methods
+from MyPackages.utils import execute_methods, window_methods
 from helpers.fakes import FakeConfig, fakeI18n, makeFakeMain
 
 exportFunctions = ('toFile', 'toFile_save', 'toFile_excelError', 'toFile_defaultSave')
@@ -31,6 +31,7 @@ def uiMocks(monkeypatch):
     }
     monkeypatch.setattr(execute_methods, 'QMessageBox', mocks['messageBox'])
     monkeypatch.setattr(execute_methods, 'QFileDialog', mocks['fileDialog'])
+    monkeypatch.setattr(window_methods, 'QFileDialog', mocks['fileDialog'])  #askSaveFileName
     monkeypatch.setattr(execute_methods.locale, 'setlocale', lambda *args: None)
     monkeypatch.setattr(execute_methods.os, 'startfile', mocks['openFolder'], raising=False)
     monkeypatch.setattr(execute_methods.subprocess, 'call', mocks['openFolder'])

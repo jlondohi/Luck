@@ -291,6 +291,7 @@ save-files:
   saveM1: Saved
   saveM2: Saved as
   saveM3: Saved in Downloads
+  overwrite: '"{}" already exists. Do you want to replace it?'
   saveM4: File saved successfully
   error1: Access denied
   error2: Critical error

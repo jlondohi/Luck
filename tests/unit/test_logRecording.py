@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from MyPackages.utils import execute_methods
+from MyPackages.utils import execute_methods, window_methods
 from helpers.fakes import FakeConfig, makeFakeMain
 
 #Same shape as AsyncExecute.toLog: a leading line break and no trailing one
@@ -20,6 +20,7 @@ def window(tmp_path, monkeypatch):
     dialog = MagicMock(name='QFileDialog')
     dialog.getSaveFileName.return_value = (str(logPath), '')
     monkeypatch.setattr(execute_methods, 'QFileDialog', dialog)
+    monkeypatch.setattr(window_methods, 'QFileDialog', dialog)  #askSaveFileName
     monkeypatch.setattr(execute_methods.time, 'sleep', lambda seconds: None)
     fake = makeFakeMain(
         recordingLog=False,

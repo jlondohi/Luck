@@ -19,7 +19,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QTextCursor
 #Importing custom classes and methods
 from MyPackages import (UploadDBWidget, MyPlainTextEdit)
-from MyPackages.utils.window_methods import ensureFileExtension
+from MyPackages.utils.window_methods import askSaveFileName
 
 #============================================================
 #SQL text scanning (aware of quoted text and comments)
@@ -840,15 +840,14 @@ def toFile(self, data:pl.DataFrame, saveAs=False, *args):
         #Opening save as window
         initial_dir = self.cfg_app.index.get('dataPath')
         file_filter = ';;'.join(dic_clss.keys())
-        fileName, cls = QFileDialog.getSaveFileName(self, _save2, initial_dir, file_filter)
+        #(the name comes completed with the extension of the filter, LUCK-065 and LUCK-068)
+        fileName, cls = askSaveFileName(self, _save2, initial_dir, file_filter)
         
         if not fileName:
             #Saving to download path if no file is selected
             self.toFile_defaultSave(data, download_folder, _saveM3)
             return
         
-        #Appending the extension of the filter when the name has none (LUCK-065)
-        fileName = ensureFileExtension(fileName, cls)
         #A typed extension of an offered type decides the type; otherwise the filter does
         #(the comma is the separator when a .csv name is saved with the Excel filter)
         suffix = os.path.splitext(fileName)[1].lower()
@@ -1005,11 +1004,10 @@ def recLog(self, *args):
     if not self.recordingLog:
         #Starting recording file
         filepath = os.path.join(self.cfg_app.index.get('dataPath'), f'Luck Log-{now}')
-        fileName, selectedFilter = QFileDialog.getSaveFileName(self, _save2, filepath, f'{_toFile5} (*.log)')
+        #(the name comes completed with .log, LUCK-065 and LUCK-068)
+        fileName, _ = askSaveFileName(self, _save2, filepath, f'{_toFile5} (*.log)')
         if not fileName:
             return
-        #Appending .log when the name has none (LUCK-065)
-        fileName = ensureFileExtension(fileName, selectedFilter)
 
         ##Open the file to write logs
         self.log_file = open(fileName, 'w', encoding='utf-8', buffering=1)

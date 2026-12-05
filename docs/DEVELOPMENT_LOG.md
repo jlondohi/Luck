@@ -879,3 +879,62 @@
 - **Pending (separate task):** LUCK-068, the overwrite without warning of a completed name on Linux.
 - **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, totals, recommended order, LUCK-068 dependency) and this log.
 - **Commit:** none (no commit was requested).
+
+## 2026-12-05 — LUCK-068 — Confirm the replacement of a completed name
+
+- **Task:** LUCK-068 (PENDING → IMPLEMENTED). The automated tests pass on Windows and Linux; the manual checks are pending.
+- **Branch:** `fix/LUCK-068-overwrite-completed-name`, created from `fix/LUCK-065-save-dialog-extensions` (`487f2d8`), as agreed with the developer.
+- **Developer authorization:** the proposed solution (a shared function that confirms the replacement), not the `setDefaultSuffix` alternative.
+- **Work description:**
+  - `askSaveFileName` (new, `window_methods.py`) opens the save dialog, completes the name with `ensureFileExtension` and, when the completed name already exists, asks through `confirmFileReplace` (new). Declining reopens the dialog with the completed name and the same filter; cancelling returns `('', '')`.
+  - `saveFileAs`, `saveFilePAs`, `toFile` ("Save as") and `recLog` use it. `execute_methods.py` imports `askSaveFileName` instead of `ensureFileExtension`. Cancelling keeps the previous behavior (for example, `toFile` still saves to the downloads folder).
+  - Windows is unchanged: the native dialog returns the completed name, so there is no second question.
+- **Files modified:**
+  - `src/MyPackages/utils/window_methods.py` (`confirmFileReplace`, `askSaveFileName`, `saveFileAs`, `saveFilePAs`).
+  - `src/MyPackages/utils/execute_methods.py` (import, `toFile`, `recLog`).
+  - `src/i18n/en-US.yaml`, `src/i18n/es-CO.yaml` (`save-files.overwrite`).
+  - `tests/unit/test_saveOverwriteConfirmation.py` (new). It covers: Yes replaces; No reopens the dialog with the completed name and filter; No then cancel writes nothing; no question without a conflict or when the typed name already had the extension; SQL, SQL parameters, CSV, Excel and log with Yes and No; and the message in both languages.
+  - `tests/export/test_exportFiles.py`, `tests/unit/test_logRecording.py`: the fixtures also mock `QFileDialog` in `window_methods`, where the dialog is opened now. What they check did not change.
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, implementation, totals) and this log.
+- **Tests run:**
+  1. Windows: `pytest` with `QT_QPA_PLATFORM=offscreen`.
+  2. Linux (WSL2): the new tests against the LUCK-065 code (`487f2d8`), in the `~/Luck` clone.
+  3. Linux (WSL2): the changed files copied into the clone, full `pytest` run.
+- **Results:**
+  1. 221 passed, 4 xfailed, 0 failed.
+  2. 12 failed and 5 passed. The passing cases are the "Yes" and "no conflict" ones, whose behavior was already correct.
+  3. 219 passed, 2 skipped (`windows_only`), 4 xfailed, 0 failed.
+- **Not run:**
+  - The manual check on Linux: typing `r1` when `r1.csv` exists must show the question, and No must keep the file.
+  - The manual check on Windows: the behavior must be unchanged, with no second question.
+- **Commit:** none (no commit was requested).
+
+## 2026-12-05 — LUCK-068 — Manual check on Linux
+
+- **Task:** LUCK-068 (remains IMPLEMENTED; the Windows manual check is pending).
+- **Branch:** `fix/LUCK-068-overwrite-completed-name` (uncommitted changes).
+- **Procedure:**
+  - The changed files were copied temporarily into the WSL2 clone `~/Luck`, on top of `487f2d8`. LUCK was started on Wayland without a terminal and with `-X faulthandler`.
+  - Before the test, `~/Downloads/r1.csv` was recorded: 95 bytes, comma separator, 13:28:30.
+  - The developer saved results as `r1` with the semicolon filter, answered No and then Yes, and also tried other dialogs.
+  - The clone was restored to `dev_1.2.0` afterwards.
+- **Result:**
+  - The developer reported that no error was found.
+  - `r1.csv` was replaced only after the confirmation: 93 bytes, `;` separator, 13:44:48.
+  - A log saved with a new default name (`Luck Log-2026-12-05 13-45-30.log`) was written without a question.
+  - No other file was written.
+  - LUCK closed normally ("Luck ended well"), and stderr recorded only the usual WSLg graphics messages.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status) and this log.
+- **Commit:** none (no commit was requested).
+
+## 2026-12-05 — LUCK-068 — Manual check on Windows (IMPLEMENTED → VERIFIED)
+
+- **Task:** LUCK-068 (IMPLEMENTED → VERIFIED). All completion criteria were run: automated tests on Windows and Linux, and manual checks on Linux and Windows.
+- **Branch:** `fix/LUCK-068-overwrite-completed-name` (uncommitted changes).
+- **Procedure:** LUCK was started on Windows 11 from the working tree of the branch, with `-X faulthandler`. The developer saved results as `w1`, `w2` (`w2.csv` already existed) and `w5`.
+- **Result:**
+  - The developer reported that everything behaved as expected: for `w2`, only the native Windows warning appeared, with no second question from LUCK; for `w1` and `w5`, no question appeared.
+  - Files in `Downloads`: `w1.csv` (new, 13:48:49), `w2.csv` (replaced after the confirmation, 13:49:20), `w5.csv` (new, 13:49:33).
+  - LUCK closed normally (exit code 0, "Luck ended well"); stderr and `faulthandler` recorded nothing.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, totals, recommended order) and this log.
+- **Commit:** none (no commit was requested).

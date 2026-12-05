@@ -717,25 +717,53 @@ def ensureFileExtension(fileName: str, selectedFilter: str) -> str:
             return fileName + token[1:]
     return fileName
 
+#Function to confirm the replacement of an existing file
+def confirmFileReplace(self, fileName: str) -> bool:
+    """Ask whether an existing file may be replaced (LUCK-068). The default answer is No."""
+    msg = QMessageBox(self)
+    msg.setStyleSheet(self.dict_styledSheets['QMessageBox'])
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(QMessageBox.Icon.Warning)
+    msg.setWindowTitle(self.i18nNes('save-files', 'save2'))
+    msg.setText(self.i18nNes('save-files', 'overwrite').format(os.path.basename(fileName)))
+    msg.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+    msg.setDefaultButton(QMessageBox.StandardButton.No)
+    return msg.exec() == QMessageBox.StandardButton.Yes
+
+#Function to ask for the name of a file to save
+def askSaveFileName(self, caption: str, directory: str, fileFilter: str) -> tuple[str, str]:
+    """Open the save dialog and return the chosen name and the selected filter.
+
+    The name is completed with the extension of the selected filter (LUCK-065).
+    The dialog only asks before replacing the typed name, so when the completed
+    name already exists the replacement is confirmed here; declining reopens the
+    dialog with the completed name (LUCK-068). A cancelled dialog returns ('', '').
+    """
+    selectedFilter = ''
+    while True:
+        fileName, selectedFilter = QFileDialog.getSaveFileName(
+            self, caption, directory, fileFilter, selectedFilter)
+        if not fileName:
+            return '', ''
+        completedName = ensureFileExtension(fileName, selectedFilter)
+        if (completedName == fileName or not os.path.exists(completedName)
+                or confirmFileReplace(self, completedName)):
+            return completedName, selectedFilter
+        directory = completedName
+
 #Function to save SQL files
 def saveFileAs(self, *args):
-    fileName, selectedFilter = QFileDialog.getSaveFileName(
+    fileName, _ = askSaveFileName(
         self, self.i18nNes('save-files', 'save2')
         , '', f"{self.i18nNes('save-files', 'toFile6')} (*.sql)")
-    if fileName:
-        return ensureFileExtension(fileName, selectedFilter)
-    else: 
-        return ''
+    return fileName
 
 #Function to save parameter files
 def saveFilePAs(self, *args):
-    fileName, selectedFilter = QFileDialog.getSaveFileName(
+    fileName, _ = askSaveFileName(
         self, self.i18nNes('save-files', 'save2')
         , '', f"{self.i18nNes('save-files', 'toFile7')} (*.sqlp)")
-    if fileName:
-        return ensureFileExtension(fileName, selectedFilter)
-    else: 
-        return ''
+    return fileName
 
 #About window
 def showAcercaDe(self, *args):
