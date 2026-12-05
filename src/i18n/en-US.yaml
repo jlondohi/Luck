@@ -274,6 +274,7 @@ open-file:
   openP1: Open parameters
   openP2: Open in a single block?
   openP3: SQL parameter files
+  folder-error: 'Unable to open the folder. You can open it manually:'
 save-files:
   toFile1: CSV files comma-delimited
   toFile2: CSV files semicolon-delimited

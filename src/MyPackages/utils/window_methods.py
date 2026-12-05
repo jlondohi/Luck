@@ -528,13 +528,20 @@ def baseSetter(self, event, *args):
 
 #Function to open the downloads folder
 def openDownloadsFolder(self, *args):
-    path = self.cfg_app.index['dataPath']
-    if platform.system() == 'Windows':
-        os.startfile(path)
-    elif platform.system() == 'Darwin': #MacOS
-        subprocess.run(['open', path])
-    else:  #Linux and others
-        subprocess.run(['xdg-open', path])
+    path = str(self.cfg_app.index['dataPath'])
+    #QDesktopServices uses the system opener (Explorer, Finder, xdg-open or the desktop
+    #portal) and returns False on failure instead of raising (e.g. without xdg-utils)
+    if os.path.isdir(path) and QDesktopServices.openUrl(QUrl.fromLocalFile(path)):
+        return
+    logging.warning(f'Unable to open the downloads folder: {path}')
+    msg = QMessageBox(self)
+    msg.setStyleSheet(self.dict_styledSheets['QMessageBox'])
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(QMessageBox.Icon.Warning)
+    msg.setWindowTitle(self.i18nNes('msgs', 'msg3'))
+    msg.setText(self.i18nNes('open-file', 'folder-error'))
+    msg.setInformativeText(path)
+    msg.exec()
 
 #Function to show menus
 def showMenu(self, cls, *args):

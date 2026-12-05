@@ -274,6 +274,7 @@ open-file:
   openP1: Abrir parámetros
   openP2: ¿Abrimos en un solo bloque?
   openP3: Archivos de parámetros SQL
+  folder-error: 'No fue posible abrir la carpeta. Puedes abrirla manualmente:'
 save-files:
   toFile1: Archivos CSV delimitado por coma
   toFile2: Archivos CSV delimitado por punto y coma

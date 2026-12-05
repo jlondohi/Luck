@@ -126,9 +126,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-061 | Editing any editor marks the active tab as unsaved | Interface | Confirmed (code reading) | P3 | — | PENDING |
 | LUCK-062 | `getFullUsername` raises `OSError` on Linux without a terminal | Linux | Confirmed (code reading) | P1 | — | VERIFIED |
 | LUCK-063 | Log closing line is appended to the last entry | Interface | Confirmed (test) | P3 | — | VERIFIED |
-| LUCK-064 | Opening the downloads folder closes LUCK when the opener fails | Linux | Confirmed (test) | P1 | — | PENDING |
+| LUCK-064 | Opening the downloads folder closes LUCK when the opener fails | Linux | Confirmed (test) | P1 | — | VERIFIED |
 
-**Total:** 65 tasks. P0: 7. P1: 13. P2: 19. P3: 26. Status: 53 PENDING, 1 IMPLEMENTED (LUCK-000), 11 VERIFIED (LUCK-020, LUCK-028, LUCK-032, LUCK-036, LUCK-042, LUCK-043, LUCK-057, LUCK-059, LUCK-060, LUCK-062, LUCK-063).
+**Total:** 65 tasks. P0: 7. P1: 13. P2: 19. P3: 26. Status: 52 PENDING, 1 IMPLEMENTED (LUCK-000), 12 VERIFIED (LUCK-020, LUCK-028, LUCK-032, LUCK-036, LUCK-042, LUCK-043, LUCK-057, LUCK-059, LUCK-060, LUCK-062, LUCK-063, LUCK-064).
 
 ---
 
@@ -755,12 +755,21 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Starting the log recording on Linux does not close LUCK. ✅ (2026-12-05, WSL2 without a terminal: the developer recorded a log with 6 queries on `dsn_impala`; the log contains `[USER]: (js-torrelocal) None`, and LUCK closed normally with exit code 0)
 
 #### LUCK-064 — Opening the downloads folder closes LUCK when the opener fails
-- **Type:** Confirmed (test) · **Priority:** P1 · **Status:** PENDING
+- **Type:** Confirmed (test) · **Priority:** P1 · **Status:** VERIFIED (2026-12-05, Windows and Linux)
 - **Problem:** `openDownloadsFolder` (downloads button of the title bar) runs `subprocess.run(['xdg-open', path])` on Linux and `os.startfile(path)` on Windows without handling errors. When `xdg-open` is not installed (`xdg-utils` is missing, as in a minimal WSL2 Ubuntu), `FileNotFoundError` leaves the slot unhandled and PyQt6 aborts the application; on Windows, `os.startfile` on a missing `dataPath` folder would fail the same way (not reproduced). The export flow (`execute_methods`, after writing a CSV) uses the same openers but catches every exception silently.
 - **Evidence:** `src/MyPackages/utils/window_methods.py` → `openDownloadsFolder`; `src/MyPackages/MyTitleBar.py` (`bt_downloads`); `src/MyPackages/utils/execute_methods.py` (opener after the CSV export). Reproduced on 2026-12-05 in WSL2 Ubuntu 24.04 during the manual check of LUCK-062: clicking the downloads button ended LUCK with `FileNotFoundError: 'xdg-open'` and `Aborted (core dumped)`, exit code 134. Note: "Confirmed (test)" here means reproduced by running the application; no xfail test exists yet.
 - **Recommended solution:** open the folder with `QDesktopServices.openUrl(QUrl.fromLocalFile(path))`, which is portable and reports failure with a return value instead of an exception, and show a warning when it returns `False` (also when the folder does not exist). Review the export opener for the same approach instead of the silent `except`.
 - **Dependencies:** none. Related to LUCK-044.
-- **Completion criteria:** test that a failing opener shows a warning and does not raise; manual check on Linux without `xdg-utils` (LUCK stays open) and on Windows (the folder opens as before).
+- **Implementation (2026-12-05, branch `fix/LUCK-064-open-downloads-folder`):**
+  - `openDownloadsFolder` opens the folder with `QDesktopServices.openUrl(QUrl.fromLocalFile(path))` on every platform.
+  - When the folder does not exist or the opener returns `False`, it logs a warning and shows a `QMessageBox` warning (application style) with the path.
+  - New i18n key `open-file.folder-error` in `en-US.yaml` and `es-CO.yaml` (284 keys in both).
+  - The export opener in `execute_methods` was not changed: it does not close the application, and its silent `except` is covered by LUCK-005.
+  - The `subprocess` import of `window_methods.py` is now unused; it was kept to avoid unrelated changes.
+- **Completion criteria:**
+  - Test that a failing opener shows a warning and does not raise. ✅ (2026-12-05, `tests/gui/test_openDownloadsFolder.py`)
+  - Manual check on Linux without `xdg-utils` (LUCK stays open). ✅ (2026-12-05, WSL2: the warning was logged and LUCK closed normally with exit code 0)
+  - Manual check on Windows (the folder opens as before). ✅ (2026-12-05, confirmed by the developer)
 
 ### 3.10 Performance and optimization
 

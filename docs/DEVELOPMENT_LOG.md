@@ -635,3 +635,43 @@
   - `docs/DEVELOPMENT_ROADMAP.md` (LUCK-062 status and criteria; LUCK-064 added; totals; recommended order).
   - This log.
 - **Commit:** none (the developer commits manually).
+
+## 2026-12-05 — LUCK-064 — Downloads folder opened through `QDesktopServices`
+
+- **Task:** LUCK-064 (PENDING → IMPLEMENTED). The automated criteria and the Linux manual check passed; the Windows manual check is pending.
+- **Branch:** `fix/LUCK-064-open-downloads-folder`, created from `dev_1.2.0` (`ad6a4cb`, after merging LUCK-062 as requested by the developer).
+- **Developer authorization:** the developer asked to continue with LUCK-064; the roadmap's recommended solution was applied.
+- **Work description:**
+  - `openDownloadsFolder` ran `os.startfile` (Windows) or `subprocess.run(['xdg-open', ...])` (Linux) without error handling. Without `xdg-utils`, the `FileNotFoundError` ended LUCK (`Aborted`, exit code 134).
+  - It now uses `QDesktopServices.openUrl(QUrl.fromLocalFile(path))`, which returns `False` on failure. A missing folder or a failing opener produces a logged warning and a `QMessageBox` with the path.
+- **Files modified:**
+  - `src/MyPackages/utils/window_methods.py` (`openDownloadsFolder`).
+  - `src/i18n/en-US.yaml` and `src/i18n/es-CO.yaml` (new key `open-file.folder-error`; 284 keys, identical in both).
+  - `tests/gui/test_openDownloadsFolder.py` (new). The old openers are replaced by functions that raise `FileNotFoundError`; the tests cover:
+    - the folder is opened with the system opener;
+    - the opener fails: a warning is shown and no exception;
+    - the folder is missing: a warning is shown.
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, implementation, criteria, totals) and this log.
+- **Tests run:**
+  1. Windows: `.venv/Scripts/python.exe -m pytest`.
+  2. Windows: `tests/gui/test_openDownloadsFolder.py` against the original `window_methods.py` (temporary copy, then restored).
+  3. Linux (WSL2): changed files copied into the `~/Luck` clone, `pytest` run.
+  4. Linux (WSL2): the real `QDesktopServices.openUrl` on a folder without `xdg-utils`.
+  5. Linux (WSL2): manual check by the developer. LUCK was started without a terminal and the downloads button was pressed. The clone was restored afterwards.
+- **Results:**
+  1. 177 tests collected: 173 passed, 4 xfailed, 0 failed.
+  2. All 3 new tests fail with the original code.
+  3. 171 passed, 2 skipped (`windows_only`), 4 xfailed, 0 failed.
+  4. It returned `False` without raising; Qt printed "Unable to detect a launcher for 'file:///home/js-torrelocal/Downloads'".
+  5. `Luck-Debug.log` recorded "Unable to open the downloads folder: /home/js-torrelocal/Downloads"; LUCK stayed open and later closed normally (exit code 0).
+- **Not run:** the Windows manual check (the downloads button must open Explorer as before).
+- **Commit:** none (no commit was requested).
+
+## 2026-12-05 — LUCK-064 — Manual check on Windows (IMPLEMENTED → VERIFIED)
+
+- **Task:** LUCK-064 (IMPLEMENTED → VERIFIED).
+- **Branch:** `fix/LUCK-064-open-downloads-folder`.
+- **Manual check:** the developer ran LUCK on Windows from this branch and confirmed that the downloads button opens the folder as before. The Linux check was recorded in the previous entry.
+- **Automated tests:** unchanged since the previous entry (Windows: 173 passed, 4 xfailed; Linux: 171 passed, 2 skipped, 4 xfailed).
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals) and this log.
+- **Commit:** none (the developer commits manually).
