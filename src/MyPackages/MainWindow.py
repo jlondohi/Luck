@@ -451,6 +451,9 @@ class MainWindow(QMainWindow):
         #Second thread connections
         #----------------------------
         #connection with excute worker
+        #Shared connection: used by AsyncExecute (second thread) and by quick queries of
+        #the interface thread (DESCRIBE, SHOW TABLES, assistants), which take turns through
+        #cursorIsWorking. Other threads open their own connection, as AsynTree (LUCK-029).
         self.conn = None
         self.asyncExecute = AsyncExecute(None, self)
         self.asyncExecute.status.connect(self.reportData)

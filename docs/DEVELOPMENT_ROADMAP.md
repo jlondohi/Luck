@@ -91,7 +91,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-026 | Copy as filter and non-rectangular selection | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-027 | `replaceAll` does not group undo | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-028 | `cleanQ` and `split(';')` alter SQL | SQL | Confirmed (code reading) | 🔴 P0 | — | 🟩 VERIFIED |
-| LUCK-029 | pyodbc connection shared across threads | SQL | Confirmed (code reading) | 🟠 P1 | — | ⬜ PENDING |
+| LUCK-029 | pyodbc connection shared across threads | SQL | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-030 | Reconnection and DSN change do not close the previous connection | SQL | Confirmed (code reading) | 🟠 P1 | — | ⬜ PENDING |
 | LUCK-031 | SQL queries run on the interface thread | SQL | Confirmed (code reading) | 🟠 P1 | LUCK-029 | ⬜ PENDING |
 | LUCK-032 | Numeric filters with `Float32` and unvalidated input | SQL / Results | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
@@ -134,7 +134,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-069 | Parenthesis colors remain on a line after its parentheses are deleted | Interface | Confirmed (test) | 🟡 P2 | LUCK-012 | ⬜ PENDING |
 | LUCK-070 | Text typed while the parentheses are being computed is not processed | Interface | Confirmed (test) | 🟡 P2 | LUCK-012 | ⬜ PENDING |
 
-**Total:** 71 tasks. 🔴 P0: 7. 🟠 P1: 17. 🟡 P2: 21. 🔵 P3: 26. Status: ⬜ 51 PENDING, 🟨 2 IMPLEMENTED (LUCK-000, LUCK-067), 🟩 18 VERIFIED (LUCK-012, LUCK-013, LUCK-020, LUCK-028, LUCK-032, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059, LUCK-060, LUCK-062, LUCK-063, LUCK-064, LUCK-065, LUCK-066, LUCK-068).
+**Total:** 71 tasks. 🔴 P0: 7. 🟠 P1: 17. 🟡 P2: 21. 🔵 P3: 26. Status: ⬜ 50 PENDING, 🟨 2 IMPLEMENTED (LUCK-000, LUCK-067), 🟩 19 VERIFIED (LUCK-012, LUCK-013, LUCK-020, LUCK-028, LUCK-029, LUCK-032, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059, LUCK-060, LUCK-062, LUCK-063, LUCK-064, LUCK-065, LUCK-066, LUCK-068).
 
 ---
 
@@ -538,14 +538,28 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Manual check in the application (added because preserving line breaks changes how queries appear in the status table and the history): run a multi-line query with Ctrl+Enter, a selection with comments, a query with `;` inside quotes, and "Run all" on a text that starts with an unclosed `/*` (it must show the database error, not close the application). First attempt (2026-12-03): the developer's "Run all" test with an unclosed `/*` closed the application (LUCK-060). Second attempt (2026-12-03): the developer confirmed that everything works correctly. ✅
 
 #### LUCK-029 — pyodbc connection shared across threads
-- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** 🟩 VERIFIED (2026-12-05: automated tests on Windows and Linux; manual check on Windows)
 - **Problem:** the same `self.conn` is used at the same time by `AsyncExecute` (thread), `AsynTree` (thread) and the interface thread (`describeOfTree`, `runAssist`, `updateTables`). pyodbc declares `threadsafety = 1`: connections must not be shared across threads.
 - **Evidence:** `src/MyPackages/AsyncExecute.py` → `run`; `src/MyPackages/AsynTree.py` → `run`; `src/MyPackages/MyTreeView.py` → `describeOfTree`, `updateTables`; `src/MyPackages/utils/execute_methods.py` → `runAssist`. Source: A1 §6 point 3 and §8 point 3.
 - **Recommended solution:** a single owner of the connection and one connection (or serialized access) per worker thread. The concrete design will be proposed before implementing, because it affects several modules; do not change the architecture without authorization.
 - **Dependencies:** related to LUCK-030, LUCK-031, LUCK-013 and LUCK-014.
+- **Code review (2026-12-05), uses of the shared `self.conn`:**
+
+  | Use | Thread | Can it overlap another use? |
+  |---|---|---|
+  | `AsyncExecute.run` / `downloadResult` (query execution) | Second thread | — |
+  | `MyTreeView.describeOfTree` (`DESCRIBE`), `MyTreeView.updateTables` (`SHOW TABLES`), `runAssist` (`DESCRIBE`) | Interface | No: all three return when `cursorIsWorking` is true. `runQueries` sets the flag in the same call that starts `AsyncExecute`, and `endAsyncExecute` clears it; both run on the interface thread. |
+  | `AsynTree.run` (`SHOW DATABASES`, `SHOW TABLES IN`) | Second thread | Yes, before this task: it did not check anything and starts right after connecting. It overlapped the query execution and the interface queries. |
+
+- **Design (authorized on 2026-12-05):** `AsynTree` opens its own short-lived connection to the DSN of the session in its thread and closes it when it ends, even on failure. The shared `self.conn` keeps two users that take turns through `cursorIsWorking`. A lock was not used: the tree would have waited for long queries, and the interface thread could have blocked.
+- **Implementation (2026-12-05, branch `fix/LUCK-029-tree-own-connection`):**
+  - `AsynTree.run` opens the connection with `pyodbc.connect(f'DSN={dsn}', autocommit=True)`, the same form as `AsyncConnectionManager`, and closes it in `finally`.
+  - The retrieval moved to `AsynTree.downloadTree(cursor)`.
+  - A connection failure follows the LUCK-013 path: it is logged and `None` is emitted.
+  - A comment at `MainWindow.conn` documents who may use the shared connection.
 - **Completion criteria:**
-  - No connection used simultaneously by two threads (code review recorded).
-  - Manual test: a long query running while the tree is refreshed and a table is described, without errors or freezes.
+  - No connection used simultaneously by two threads (code review recorded). ✅ (2026-12-05, table above; `tests/sql/test_AsynTree.py` fails if the tree touches `parent.conn`)
+  - Manual test: a long query running while the tree is refreshed and a table is described, without errors or freezes. ✅ (2026-12-05, Windows, `dsn_impala`, confirmed by the developer)
 
 #### LUCK-030 — Reconnection and DSN change do not close the previous connection
 - **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
@@ -957,7 +971,7 @@ Relevant facts from the audit that require no action for now. They are kept so n
 Tasks with no pending dependencies, by priority:
 
 1. 🔴 **P0:** none pending; all 7 P0 tasks are VERIFIED (LUCK-028, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059).
-2. 🟠 **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064, LUCK-065, LUCK-066, LUCK-067. Then LUCK-031 (after LUCK-029) and LUCK-068 (after LUCK-065). LUCK-012, LUCK-013, LUCK-020, LUCK-032, LUCK-062, LUCK-064, LUCK-065, LUCK-066 and LUCK-068 are VERIFIED.
+2. 🟠 **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064, LUCK-065, LUCK-066, LUCK-067. Then LUCK-031 (after LUCK-029) and LUCK-068 (after LUCK-065). LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-032, LUCK-062, LUCK-064, LUCK-065, LUCK-066 and LUCK-068 are VERIFIED.
 3. **Recommended enabler:** LUCK-007 (tests), even though it is P2, because it makes it possible to verify many of the above. The general test infrastructure is already available through LUCK-000 (see `tests/README.md`); tasks with an `xfail` test (LUCK-021, LUCK-055, LUCK-056) already have an automated check.
 
 Main dependency chains:

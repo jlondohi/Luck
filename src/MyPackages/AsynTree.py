@@ -1,6 +1,7 @@
 #Importing native packages
 import logging
 from datetime import datetime
+import pyodbc
 from PyQt6.QtCore import QThread, pyqtSignal
 
 #=============================================================
@@ -20,9 +21,17 @@ class AsynTree(QThread):
     Attributes:
         parent (QObject): Parent object.
 
+    Connection:
+        The tree uses its own short-lived connection to the DSN of the session, opened
+        and closed in this thread. The shared parent.conn belongs to the query execution
+        (AsyncExecute) and to the interface thread, which take turns through
+        parent.cursorIsWorking; a pyodbc connection must not be used by two threads at
+        the same time (LUCK-029).
+
     Methods:
         __init__(self, parent): Initializes the AsynTree worker.
-        run(self, *args): Executes the process to retrieve the tree structure and emits the result.
+        run(self, *args): Opens the connection, retrieves the tree structure and emits the result.
+        downloadTree(self, cursor): Retrieves the tree structure with the given cursor and emits it.
     """
     #object, not dict: None reports a failure (LUCK-013)
     asynTreeFinished = pyqtSignal(object)
@@ -46,18 +55,43 @@ class AsynTree(QThread):
 
         Emits:
             asynTreeFinished (object): The local tree when the retrieval is complete, or
-                None when the databases could not be listed. This thread never touches
-                widgets: endAsynTree shows the status on the interface thread (LUCK-013).
+                None when the connection failed or the databases could not be listed. This
+                thread never touches widgets: endAsynTree shows the status on the interface
+                thread (LUCK-013).
         """
-        #Creating cursor and downloading the databases
+        dsn = self.parent.cfg_session.index.get('prede_dsn')
+        conn = None
         try:
-            cursor = self.parent.conn.cursor()
-            cursor.execute('SHOW DATABASES;')
-            databases = [row[0] for row in cursor.fetchall()]
+            #Own connection of this thread, never the shared parent.conn (LUCK-029)
+            conn = pyodbc.connect(f'DSN={dsn}', autocommit=True)
+            self.downloadTree(conn.cursor())
         except Exception as e:
             logging.warning(f'Unable to download the database tree: {type(e).__name__}: {e}')
             self.asynTreeFinished.emit(None)
-            return
+        finally:
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception as e:
+                    logging.warning(f'Unable to close the tree connection: {type(e).__name__}: {e}')
+
+    def downloadTree(self, cursor, *args):
+        """
+        Retrieves the databases, their tables and their statistics with `cursor`.
+
+        Args:
+            cursor: Cursor of the connection of this thread.
+            *args: Additional arguments (unused).
+
+        Raises:
+            Exception: When the databases cannot be listed (handled by run).
+
+        Emits:
+            asynTreeFinished (object): The local tree when the retrieval is complete.
+        """
+        #Downloading the databases
+        cursor.execute('SHOW DATABASES;')
+        databases = [row[0] for row in cursor.fetchall()]
 
         #Creating objects to save locally
         tree = {}

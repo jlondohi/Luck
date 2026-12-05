@@ -1069,3 +1069,48 @@
   - LUCK closed normally ("Luck ended well"), and stderr recorded only the usual WSLg graphics messages.
 - **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals, recommended order) and this log.
 - **Commit:** none (no commit was requested).
+
+## 2026-12-05 — LUCK-029 — The tree uses its own connection
+
+- **Task:** LUCK-029 (PENDING → IMPLEMENTED). The automated tests pass on Windows and Linux; the manual check is pending.
+- **Branch:** `fix/LUCK-029-tree-own-connection`, created from `dev_1.2.0` (`66358a0`).
+- **Developer authorization:** the proposed design: the tree has its own short-lived connection, and the shared connection is used only by the query execution and the interface thread, which take turns.
+- **Code review:** every use of `self.conn` was reviewed; the table is in the roadmap entry. The only overlapping use was `AsynTree`, a second thread without any check that starts right after connecting. The interface uses (`describeOfTree`, `updateTables`, `runAssist`) and `AsyncExecute` already take turns through `cursorIsWorking`, which is only changed on the interface thread.
+- **Work description:**
+  - `AsynTree.run` opens a connection to the DSN of the session (`cfg_session['prede_dsn']`) inside the thread, uses it through the new method `downloadTree(cursor)`, and closes it in `finally`. A failure to close is logged.
+  - A failure to connect is handled like the other errors of LUCK-013: it is logged, and `None` is emitted.
+  - `MainWindow` has a comment about who may use `self.conn`.
+  - `AsyncExecute`, `MyTreeView`, `runAssist`, the reconnection and the connection manager are unchanged.
+- **Files modified:**
+  - `src/MyPackages/AsynTree.py` (`pyodbc` import, `run`, new `downloadTree`, docstrings).
+  - `src/MyPackages/MainWindow.py` (comment only).
+  - `tests/sql/test_AsynTree.py`:
+    - `pyodbc.connect` is mocked, and the shared `parent.conn` raises if it is used.
+    - New tests: own connection to the session DSN, closed after use; failing connection.
+    - The other tests now also check that the connection is closed.
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, code review, design, implementation, criteria, totals) and this log.
+- **Tests run:**
+  1. Windows: `pytest` with `QT_QPA_PLATFORM=offscreen`.
+  2. Linux (WSL2): the changed files copied into the `~/Luck` clone (updated to `66358a0`), full `pytest` run.
+  3. Linux (WSL2): the new tests against the previous code, then clone restored.
+- **Results:**
+  1. 235 passed, 4 xfailed, 0 failed.
+  2. 233 passed, 2 skipped (`windows_only`), 4 xfailed, 0 failed.
+  3. 6 failed and 2 passed. The failures came from the previous code using the shared connection or not opening its own; the 2 passing tests (failing connection, `endAsynTree`) do not depend on the change.
+- **Not run:** the manual check of the completion criteria: a long query running while the tree is refreshed and a table is described, without errors or freezes.
+- **Commit:** none (no commit was requested).
+
+## 2026-12-05 — LUCK-029 — Manual check on Windows (IMPLEMENTED → VERIFIED)
+
+- **Task:** LUCK-029 (IMPLEMENTED → VERIFIED). All completion criteria were met: the code review is recorded in the roadmap, and the manual check was run.
+- **Branch:** `fix/LUCK-029-tree-own-connection` (uncommitted changes).
+- **Procedure:** LUCK was started on Windows 11 from the working tree of the branch, with `-X faulthandler` and `dsn_impala`. The developer ran a long query (`SELECT sleep(30000);`), forced the tree update and clicked a table while it was running, then described a table after it ended.
+- **Result:**
+  - The developer reported that everything works correctly.
+  - `Luck-Debug.log` has no tree download warning.
+  - LUCK closed normally (exit code 0, "Luck ended well"); stderr and `faulthandler` recorded nothing.
+- **Follow-up (developer question):** whether the tree `DESCRIBE` could run on its own connection, also while a query is running. This is the scope of LUCK-031, which no longer has pending dependencies. Two decisions will be proposed with it:
+  - a new connection per request, or one reused metadata connection (related to LUCK-030);
+  - allowing `DESCRIBE` during a running query, which changes the current behavior.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals, recommended order) and this log.
+- **Commit:** none (no commit was requested).

@@ -1,4 +1,7 @@
-"""Database tree download tests for MyPackages.AsynTree with a mocked pyodbc layer (LUCK-013).
+"""Database tree download tests for MyPackages.AsynTree with a mocked pyodbc layer.
+
+LUCK-013: a failure reaches the interface instead of raising in the thread.
+LUCK-029: the tree uses its own short-lived connection, never the shared parent.conn.
 
 ``run()`` is called directly for the logic; one test starts the real QThread to
 check that the failure reaches the interface thread.
@@ -13,7 +16,9 @@ from PyQt6.QtCore import QObject
 
 from MyPackages.AsynTree import AsynTree
 from MyPackages.utils import ecosystem_methods
-from helpers.fakes import FakeConnection, makeFakeMain
+from helpers.fakes import FakeConfig, FakeConnection, makeFakeMain
+
+sessionDsn = 'LUCK_TEST_DSN'
 
 
 class TreeCursor:
@@ -40,43 +45,81 @@ class TreeCursor:
         return list(self.rows)
 
 
-class FailingConnection:
+class FailingCursorConnection(FakeConnection):
     def cursor(self):
         raise pyodbc.Error('08S01', '[08S01] simulated broken connection')
 
 
-def runTree(conn) -> tuple:
-    """Run AsynTree.run synchronously; return (emitted values, status bar mock)."""
-    statusBar = MagicMock(name='lbl_status')
-    worker = AsynTree(makeFakeMain(conn=conn, lbl_status=statusBar))
+class SharedConnection:
+    """The shared parent.conn: any use by the tree thread is a failure (LUCK-029)."""
+
+    def __getattr__(self, name):
+        raise AssertionError(f'AsynTree used the shared connection ({name})')
+
+
+@pytest.fixture
+def connect(monkeypatch):
+    """Replace pyodbc.connect; returns the recorder of the opened connections."""
+    recorder = MagicMock(name='pyodbc.connect')
+    monkeypatch.setattr(pyodbc, 'connect', recorder)
+    return recorder
+
+
+def makeParent(**attributes):
+    return makeFakeMain(conn=SharedConnection(), cfg_session=FakeConfig({'prede_dsn': sessionDsn}),
+                        lbl_status=MagicMock(name='lbl_status'), **attributes)
+
+
+def runTree(parent=None) -> tuple:
+    """Run AsynTree.run synchronously; return (emitted values, parent)."""
+    parent = parent or makeParent()
+    worker = AsynTree(parent)
     emitted = []
     worker.asynTreeFinished.connect(emitted.append)
     worker.run()
-    return emitted, statusBar
+    return emitted, parent
 
 
-def testFailingShowDatabasesEmitsNoneWithoutTouchingWidgets(caplog):
-    cursor = TreeCursor({}, failing={'SHOW DATABASES;'})
+def testFailingShowDatabasesEmitsNoneWithoutTouchingWidgets(connect, caplog):
+    connection = FakeConnection(TreeCursor({}, failing={'SHOW DATABASES;'}))
+    connect.return_value = connection
 
     with caplog.at_level(logging.WARNING):
-        emitted, statusBar = runTree(FakeConnection(cursor))
+        emitted, parent = runTree()
 
     assert emitted == [None]
-    statusBar.setText.assert_not_called()
+    parent.lbl_status.setText.assert_not_called()
+    assert 'Unable to download the database tree' in caplog.text
+    assert connection.closed
+
+
+def testFailingCursorCreationEmitsNone(connect):
+    connection = FailingCursorConnection()
+    connect.return_value = connection
+
+    emitted, parent = runTree()
+
+    assert emitted == [None]
+    parent.lbl_status.setText.assert_not_called()
+    assert connection.closed
+
+
+def testFailingConnectionEmitsNone(connect, caplog):
+    connect.side_effect = pyodbc.Error('08001', '[08001] simulated unreachable server')
+
+    with caplog.at_level(logging.WARNING):
+        emitted, parent = runTree()
+
+    assert emitted == [None]
+    parent.lbl_status.setText.assert_not_called()
     assert 'Unable to download the database tree' in caplog.text
 
 
-def testFailingCursorCreationEmitsNone():
-    emitted, statusBar = runTree(FailingConnection())
+def testNormalPathEmitsTheTree(connect):
+    connection = FakeConnection(TreeCursor({'default': ['luck_dogs', 'luck_owners'], 'examples': ['sample']}))
+    connect.return_value = connection
 
-    assert emitted == [None]
-    statusBar.setText.assert_not_called()
-
-
-def testNormalPathEmitsTheTree():
-    cursor = TreeCursor({'default': ['luck_dogs', 'luck_owners'], 'examples': ['sample']})
-
-    emitted, statusBar = runTree(FakeConnection(cursor))
+    emitted, parent = runTree()
 
     [localTree] = emitted
     assert set(localTree) == {'date', 'tree'}
@@ -84,14 +127,24 @@ def testNormalPathEmitsTheTree():
         'default': {'luck_dogs': [None, None], 'luck_owners': [None, None]},
         'examples': {'sample': [None, None]},
     }
-    statusBar.setText.assert_not_called()
+    parent.lbl_status.setText.assert_not_called()
 
 
-def testDatabaseWhoseTablesFailIsLeftOut():
-    cursor = TreeCursor({'default': ['luck_dogs'], 'locked': ['secret']},
-                        failing={'SHOW TABLES IN locked;'})
+def testTreeOpensItsOwnConnectionToTheSessionDsnAndClosesIt(connect):
+    connection = FakeConnection(TreeCursor({'default': []}))
+    connect.return_value = connection
 
-    [localTree], _ = runTree(FakeConnection(cursor))
+    runTree()  #SharedConnection raises if parent.conn is touched
+
+    connect.assert_called_once_with(f'DSN={sessionDsn}', autocommit=True)
+    assert connection.closed
+
+
+def testDatabaseWhoseTablesFailIsLeftOut(connect):
+    connect.return_value = FakeConnection(TreeCursor({'default': ['luck_dogs'], 'locked': ['secret']},
+                                                     failing={'SHOW TABLES IN locked;'}))
+
+    [localTree], _ = runTree()
 
     assert localTree['tree'] == {'default': {'luck_dogs': [None, None]}}
 
@@ -110,17 +163,24 @@ def testEndAsynTreeShowsTheErrorForNone():
 class Window(QObject):
     """Stands in for MainWindow: lives in the interface thread and owns endAsynTree."""
 
-    def __init__(self, conn):
+    def __init__(self):
         super().__init__()
-        self.conn = conn
+        self.conn = SharedConnection()
+        self.cfg_session = FakeConfig({'prede_dsn': sessionDsn})
         self.results = []
 
     def endAsynTree(self, localTree, *args):
         self.results.append((threading.get_ident(), localTree))
 
 
-def testFailureReachesTheInterfaceThread(qtbot):
-    window = Window(FakeConnection(TreeCursor({}, failing={'SHOW DATABASES;'})))
+def testFailureReachesTheInterfaceThread(qtbot, connect):
+    connectThreads = []
+
+    def failingConnect(*args, **kwargs):
+        connectThreads.append(threading.get_ident())
+        return FakeConnection(TreeCursor({}, failing={'SHOW DATABASES;'}))
+    connect.side_effect = failingConnect
+    window = Window()
     worker = AsynTree(window)
     worker.asynTreeFinished.connect(window.endAsynTree)
 
@@ -129,3 +189,4 @@ def testFailureReachesTheInterfaceThread(qtbot):
     assert worker.wait(5000)
 
     assert window.results == [(threading.get_ident(), None)]
+    assert connectThreads and connectThreads[0] != threading.get_ident()  #opened in the tree thread
