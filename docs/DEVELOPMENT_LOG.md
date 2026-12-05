@@ -1162,3 +1162,14 @@
 - **Status:** LUCK-031 IMPLEMENTED → VERIFIED.
 - **New task registered (not implemented):** LUCK-071 (Improvement, P3, PENDING, depends on LUCK-031): table assistants in the tree context menu. While checking LUCK-031, the developer noted that the assistants are only in the editor menu. Decisions: only assistants with few result columns, rows limited to the fetch limit, results in the active script tab, and a warning (no queue) when a query is running in that tab.
 - **Commit:** none (no commit was requested).
+
+## 2026-12-05 — Roadmap — Totals of the task summary as a table
+
+- **Task:** none (documentation format, requested by the developer). No task status changed.
+- **Branch:** `docs/roadmap-totals-table`, created from `dev_1.2.0` (`15a0d1c`).
+- **Work description:** in section 2 of `docs/DEVELOPMENT_ROADMAP.md`, the totals line (counts plus the list of IMPLEMENTED and VERIFIED task IDs) was replaced by a small table: one row per priority and a total row, with the number of PENDING, IMPLEMENTED and VERIFIED tasks and the verified fraction (for example `12/17`).
+  - The task IDs are no longer repeated there; the status of each task is in its row of the summary.
+  - Only the statuses in use have a column; a column is added when a task first gets another status (IN PROGRESS, BLOCKED, DISCARDED).
+- **Content:** the counts were computed by a script from the rows of the summary (72 tasks) and match the previous totals line.
+- **Note for future updates:** when the status or priority of a task changes, update the counts of its row and of the total row.
+- **Commit:** none (no commit was requested).

@@ -135,7 +135,15 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-070 | Text typed while the parentheses are being computed is not processed | Interface | Confirmed (test) | 🟡 P2 | LUCK-012 | ⬜ PENDING |
 | LUCK-071 | Table assistants are not available in the tree context menu | Interface | Improvement | 🔵 P3 | LUCK-031 | ⬜ PENDING |
 
-**Total:** 72 tasks. 🔴 P0: 7. 🟠 P1: 17. 🟡 P2: 21. 🔵 P3: 27. Status: ⬜ 50 PENDING, 🟨 2 IMPLEMENTED (LUCK-000, LUCK-067), 🟩 20 VERIFIED (LUCK-012, LUCK-013, LUCK-020, LUCK-028, LUCK-029, LUCK-031, LUCK-032, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059, LUCK-060, LUCK-062, LUCK-063, LUCK-064, LUCK-065, LUCK-066, LUCK-068).
+**Totals**
+
+| Priority | ⬜ Pending | 🟨 Implemented | 🟩 Verified | Verified / total |
+|---|---|---|---|---|
+| 🔴 P0 | 0 | 0 | 7 | 7/7 |
+| 🟠 P1 | 4 | 1 | 12 | 12/17 |
+| 🟡 P2 | 20 | 1 | 0 | 0/21 |
+| 🔵 P3 | 26 | 0 | 1 | 1/27 |
+| **Total** | **50** | **2** | **20** | **20/72** |
 
 ---
 
