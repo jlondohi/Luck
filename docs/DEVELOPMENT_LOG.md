@@ -803,3 +803,79 @@
 - **Result:** the developer saved `LUCK_TEST` results with the Excel filter. `~/Downloads/d.xlsx` is a valid Excel 2007+ file (5 rows × 3 columns, checked with openpyxl). LUCK closed normally (exit code 0, "Luck ended well"), and `faulthandler` recorded nothing.
 - **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status and Linux criterion) and this log.
 - **Commit:** none (no commit was requested).
+
+## 2026-12-05 — LUCK-065 — Save dialogs append the extension of the selected filter
+
+- **Task:** LUCK-065 (PENDING → IMPLEMENTED). The automated tests pass on Windows and Linux; the manual checks on Linux and Windows are pending.
+- **Branch:** `fix/LUCK-065-save-dialog-extensions`, created from `dev_1.2.0` (`f86141a`).
+- **Developer authorization:** option A, where the typed extension of an offered type decides the type of the exported results.
+- **Work description:**
+  - `ensureFileExtension(fileName, selectedFilter)` was added to `window_methods.py` as a plain function, not a `MainWindow` method. It appends the extension of the selected filter when the name has none, and returns any other name unchanged.
+  - `saveFileAs`, `saveFilePAs` and `recLog` apply it to the name returned by the dialog.
+  - `toFile` ("Save as") applies it, then resolves the type:
+    - a `.xlsx` name saves Excel;
+    - a `.csv` name with the Excel filter saves CSV with a comma;
+    - otherwise, the selected filter decides, as before.
+  - An unknown filter now falls back to the comma separator instead of raising `KeyError`.
+  - `execute_methods.py` imports the function from `window_methods.py`. `MyPackages/__init__.py` does not import the `utils` modules, so there is no circular import.
+- **Files modified:**
+  - `src/MyPackages/utils/window_methods.py` (new function, `saveFileAs`, `saveFilePAs`).
+  - `src/MyPackages/utils/execute_methods.py` (import, `toFile`, `recLog`).
+  - `tests/unit/test_saveDialogExtensions.py` (new). It covers the function for each filter, names that already have an extension, a dotted folder, filters without an extension, a cancelled dialog, `saveFileAs`, `saveFilePAs` and `recLog`.
+  - `tests/export/test_exportFiles.py` (new tests). They cover a name without an extension with the CSV and Excel filters, `.xlsx` with a CSV filter, `.csv` with the Excel filter, and `.txt` with a CSV filter.
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, implementation, totals) and this log.
+- **Tests run:**
+  1. Windows: `pytest` with `QT_QPA_PLATFORM=offscreen`.
+  2. Linux (WSL2): the new tests against the original code, in the `~/Luck` clone.
+  3. Linux (WSL2): the changed files copied into the clone, full `pytest` run, clone restored.
+- **Results:**
+  1. 204 passed, 4 xfailed, 0 failed.
+  2. `test_saveDialogExtensions.py` does not import, because the function does not exist yet. In `test_exportFiles.py`, 4 of the new tests failed. The test for `.txt` with a CSV filter passed, because that behavior did not change.
+  3. 202 passed, 2 skipped (`windows_only`), 4 xfailed, 0 failed.
+- **Not run:**
+  - The manual check on Linux: a name typed without an extension must appear in the open dialog.
+  - The manual check on Windows: the behavior must be unchanged.
+- **Commit:** none (no commit was requested).
+
+## 2026-12-05 — LUCK-065 — Manual check on Linux
+
+- **Task:** LUCK-065 (remains IMPLEMENTED; the Windows manual check is pending).
+- **Branch:** `fix/LUCK-065-save-dialog-extensions`.
+- **Procedure:** the changed `window_methods.py` and `execute_methods.py` were copied temporarily into the WSL2 clone `~/Luck`. LUCK was started on Wayland without a terminal and with `-X faulthandler`. The clone was restored afterwards.
+- **Result:** the developer typed each name and selected each filter in the save dialogs. The saved files were then checked:
+  - SQL `b` → `~/luck-test/b.sql`; parameters `b` → `~/luck-test/b.sqlp`.
+  - Results `r1` with the semicolon filter → `r1.csv`, separated by `;`.
+  - Results `r2` with the Excel filter → `r2.xlsx`, a valid Excel 2007+ file (5 rows × 3 columns, checked with openpyxl).
+  - Results `prueba2.xlsx` with a CSV filter → a valid Excel file (5 rows × 3 columns). The dialog warned that `prueba.xlsx` already existed (saved during LUCK-044), so the developer used another name.
+  - Results `datos.csv` with the Excel filter → `datos.csv`, separated by commas.
+  - Log with the default name → `Luck Log-2026-12-05 13-24-15.log`.
+  - LUCK closed normally (exit code 0, "Luck ended well"), and `faulthandler` recorded nothing.
+- **Observation (not tested):** the dialog only checks whether the typed name already exists. If the developer types a name without an extension and the completed name already exists (for example `r1` when `r1.csv` exists), it would probably be overwritten without the usual warning. This must be confirmed before it is recorded.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status) and this log.
+- **Commit:** none (no commit was requested).
+
+## 2026-12-05 — LUCK-065 — Overwrite without warning confirmed on Linux; new task LUCK-068
+
+- **Task:** LUCK-065 (remains IMPLEMENTED). New task LUCK-068 (P1, PENDING).
+- **Procedure:** the changed `window_methods.py` and `execute_methods.py` were copied temporarily into the WSL2 clone `~/Luck`. Before starting LUCK, the state of `~/Downloads/r1.csv` was recorded: 93 bytes, `;` separator, 13:21:10. The developer ran a query on `LUCK_TEST` and used "Save as" with the name `r1` (no extension) and the comma filter. The clone was restored afterwards.
+- **Result:** no "file already exists" warning was shown. `r1.csv` was replaced: 95 bytes, comma separator, different rows, 13:28:30. The observation of the previous entry is confirmed. LUCK closed normally ("Luck ended well").
+- **Decision:** the developer chose to confirm it first and record it as a new task (LUCK-068), instead of fixing it within LUCK-065.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (new task LUCK-068, totals, recommended order) and this log.
+- **Commit:** none (no commit was requested).
+
+## 2026-12-05 — LUCK-065 — Manual check on Windows (IMPLEMENTED → VERIFIED)
+
+- **Task:** LUCK-065 (IMPLEMENTED → VERIFIED). All completion criteria were run: automated tests on Windows and Linux, and manual checks on Linux and Windows.
+- **Branch:** `fix/LUCK-065-save-dialog-extensions` (uncommitted changes).
+- **Procedure:** LUCK was started on Windows 11 from the working tree of the branch, with `-X faulthandler`. The developer used the suggested names; the saved files in `Downloads` were then checked.
+- **Result:**
+  - SQL `w1` → `w1.sql`.
+  - Results `w2` with the semicolon filter → `w2.csv`, separated by `;` (`dsn_impala` test data, 13 columns).
+  - Results `w3` with the Excel filter → `w3.xlsx`, a valid Excel file (11 rows × 13 columns, checked with openpyxl).
+  - Results `w4.xlsx` with a CSV filter → `w4.xlsx`, a valid Excel file (11 rows × 13 columns). The native dialog kept the typed name, and option A saved it as Excel.
+  - Log with the default name → `Luck Log-2026-12-05 13-34-15.log`.
+  - A quick export (`20261205-133154.csv`) was saved by mistake; it is not part of the check.
+  - LUCK closed normally (exit code 0, "Luck ended well"); stderr and `faulthandler` recorded nothing.
+- **Pending (separate task):** LUCK-068, the overwrite without warning of a completed name on Linux.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, totals, recommended order, LUCK-068 dependency) and this log.
+- **Commit:** none (no commit was requested).

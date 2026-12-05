@@ -19,6 +19,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QTextCursor
 #Importing custom classes and methods
 from MyPackages import (UploadDBWidget, MyPlainTextEdit)
+from MyPackages.utils.window_methods import ensureFileExtension
 
 #============================================================
 #SQL text scanning (aware of quoted text and comments)
@@ -846,13 +847,18 @@ def toFile(self, data:pl.DataFrame, saveAs=False, *args):
             self.toFile_defaultSave(data, download_folder, _saveM3)
             return
         
-        if cls == f'{_toFile4} (*.xlsx)':
+        #Appending the extension of the filter when the name has none (LUCK-065)
+        fileName = ensureFileExtension(fileName, cls)
+        #A typed extension of an offered type decides the type; otherwise the filter does
+        #(the comma is the separator when a .csv name is saved with the Excel filter)
+        suffix = os.path.splitext(fileName)[1].lower()
+        if suffix == '.xlsx' or (suffix != '.csv' and cls == f'{_toFile4} (*.xlsx)'):
             if data.height > 999995: #Excel does not support more than a million rows
                 self.toFile_excelError(data, fileName, download_folder)
             else:
                 self.toFile_save(data, fileName, download_folder, file_type='excel')
         else:
-            self.toFile_save(data, fileName, download_folder, file_type='csv', sep=dic_clss[cls])
+            self.toFile_save(data, fileName, download_folder, file_type='csv', sep=dic_clss.get(cls) or ',')
     else:
         #Obtaining the separate system by system default
         locale.setlocale(locale.LC_ALL, '')
@@ -999,9 +1005,11 @@ def recLog(self, *args):
     if not self.recordingLog:
         #Starting recording file
         filepath = os.path.join(self.cfg_app.index.get('dataPath'), f'Luck Log-{now}')
-        fileName, _ = QFileDialog.getSaveFileName(self, _save2, filepath, f'{_toFile5} (*.log)')
+        fileName, selectedFilter = QFileDialog.getSaveFileName(self, _save2, filepath, f'{_toFile5} (*.log)')
         if not fileName:
             return
+        #Appending .log when the name has none (LUCK-065)
+        fileName = ensureFileExtension(fileName, selectedFilter)
 
         ##Open the file to write logs
         self.log_file = open(fileName, 'w', encoding='utf-8', buffering=1)

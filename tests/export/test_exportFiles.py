@@ -133,3 +133,48 @@ def testLabelsNameTheSeparatorTheyWrite(srcPath, language, expected):
 
     for key, ending in expected.items():
         assert labels[key].endswith(ending), (key, labels[key])
+
+
+#Extension typed in the save dialog (LUCK-065)
+csvFilter = f"{fakeI18n('save-files', 'toFile2')} (*.csv)"
+excelFilter = f"{fakeI18n('save-files', 'toFile4')} (*.xlsx)"
+
+
+@pytest.mark.parametrize(('typedName', 'selectedFilter', 'savedName'), [
+    ('noExtension', csvFilter, 'noExtension.csv'),
+    ('noExtension', excelFilter, 'noExtension.xlsx'),
+])
+def testSaveAsAppendsTheExtensionOfTheFilter(exporter, sampleData, tmp_path, uiMocks,
+                                             typedName, selectedFilter, savedName):
+    uiMocks['fileDialog'].getSaveFileName.return_value = (str(tmp_path / typedName), selectedFilter)
+
+    exporter.toFile(sampleData, saveAs=True)
+
+    assert sorted(path.name for path in tmp_path.iterdir()) == [savedName]
+
+
+def testTypedXlsxWithCsvFilterSavesExcel(exporter, sampleData, tmp_path, uiMocks):
+    target = tmp_path / 'test.xlsx'
+    uiMocks['fileDialog'].getSaveFileName.return_value = (str(target), csvFilter)
+
+    exporter.toFile(sampleData, saveAs=True)
+
+    assert openpyxl.load_workbook(target).active.max_row == 3
+
+
+def testTypedCsvWithExcelFilterSavesCommaCsv(exporter, sampleData, tmp_path, uiMocks):
+    target = tmp_path / 'data.csv'
+    uiMocks['fileDialog'].getSaveFileName.return_value = (str(target), excelFilter)
+
+    exporter.toFile(sampleData, saveAs=True)
+
+    assert pl.read_csv(target, separator=',').equals(sampleData)
+
+
+def testTypedOtherExtensionFollowsTheFilter(exporter, sampleData, tmp_path, uiMocks):
+    target = tmp_path / 'data.txt'
+    uiMocks['fileDialog'].getSaveFileName.return_value = (str(target), csvFilter)
+
+    exporter.toFile(sampleData, saveAs=True)
+
+    assert pl.read_csv(target, separator=';').equals(sampleData)

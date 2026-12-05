@@ -702,23 +702,38 @@ def reloadETL(self, *args):
         #Save session
         self.actualSession.saveSession(self.tabInfo)
 
+#Function to complete a file name chosen in a save dialog
+def ensureFileExtension(fileName: str, selectedFilter: str) -> str:
+    """Append the extension of the selected filter when the file name has none (LUCK-065).
+
+    The native Windows dialog already appends it, but the Qt dialog used on Linux
+    does not. A name that already has an extension is returned unchanged.
+    """
+    if not fileName or os.path.splitext(fileName)[1]:
+        return fileName
+    #The filter looks like 'Label (*.ext)'
+    for token in (selectedFilter or '').replace('(', ' ').replace(')', ' ').split():
+        if token.startswith('*.') and len(token) > 2:
+            return fileName + token[1:]
+    return fileName
+
 #Function to save SQL files
 def saveFileAs(self, *args):
-    fileName, _ = QFileDialog.getSaveFileName(
+    fileName, selectedFilter = QFileDialog.getSaveFileName(
         self, self.i18nNes('save-files', 'save2')
         , '', f"{self.i18nNes('save-files', 'toFile6')} (*.sql)")
     if fileName:
-        return fileName
+        return ensureFileExtension(fileName, selectedFilter)
     else: 
         return ''
 
 #Function to save parameter files
 def saveFilePAs(self, *args):
-    fileName, _ = QFileDialog.getSaveFileName(
+    fileName, selectedFilter = QFileDialog.getSaveFileName(
         self, self.i18nNes('save-files', 'save2')
         , '', f"{self.i18nNes('save-files', 'toFile7')} (*.sqlp)")
     if fileName:
-        return fileName
+        return ensureFileExtension(fileName, selectedFilter)
     else: 
         return ''
 
