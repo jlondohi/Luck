@@ -549,3 +549,39 @@
   - `docs/DEVELOPMENT_ROADMAP.md` (LUCK-043 status and criteria; LUCK-063 added; totals; recommended order).
   - This log.
 - **Commit:** none (the developer commits manually).
+
+## 2026-12-05 — LUCK-063 — Log closing block on its own line
+
+- **Task:** LUCK-063 (PENDING → IMPLEMENTED). The automated criteria passed on Windows and Linux; the manual check is pending.
+- **Branch:** `fix/LUCK-063-log-closing-line`, created from `dev_1.2.0` (`bcf6b97`, after merging LUCK-043 as requested by the developer).
+- **Developer authorization:** the developer asked to continue with LUCK-063 in its own branch (not mixed with LUCK-043). The solution proposed on 2026-12-05 was applied.
+- **Work description:**
+  - Log entries are written with a leading line break and no trailing one (`AsyncExecute.toLog`, the DSN change line).
+  - The closing block written by `recLog` assumed it started on a new line, so it was appended to the last entry (`  [EXECUTION TIME]: 0 Sec=====...`).
+  - The closing write now starts with `\n`.
+- **Files modified:**
+  - `src/MyPackages/utils/execute_methods.py` (`recLog`: one line plus a comment).
+  - `tests/unit/test_logRecording.py` (new). It runs the real flow (start → `reportLog` → end) on a fake window, with the save dialog mocked and the log in a temporary folder:
+    - the closing block starts on its own line after an entry;
+    - entries keep their format;
+    - a recording without entries (header, user, DSN, blank line, closing block).
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, implementation, criteria, totals) and this log.
+- **Tests run:**
+  1. Windows: `.venv/Scripts/python.exe -m pytest`.
+  2. Windows: `tests/unit/test_logRecording.py` against the original `execute_methods.py` (temporary copy, then restored).
+  3. Linux (WSL2): changed files copied into the `~/Luck` clone, `pytest` run, clone restored.
+- **Results:**
+  1. 169 tests collected: 165 passed, 4 xfailed, 0 failed.
+  2. All 3 new tests fail with the original code. The third one fails because it expects the blank line chosen for recordings without entries.
+  3. 163 passed, 2 skipped (`windows_only`), 4 xfailed, 0 failed.
+- **Not run:** the application (manual check pending: record a log with at least one query on Windows and check the closing block).
+- **Commit:** none (no commit was requested).
+
+## 2026-12-05 — LUCK-063 — Manual check (IMPLEMENTED → VERIFIED)
+
+- **Task:** LUCK-063 (IMPLEMENTED → VERIFIED).
+- **Branch:** `fix/LUCK-063-log-closing-line`.
+- **Manual check:** the developer recorded a log with queries on Windows and confirmed that the closing block starts on its own line.
+- **Automated tests:** unchanged since the previous entry (Windows: 165 passed, 4 xfailed; Linux: 163 passed, 2 skipped, 4 xfailed).
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals) and this log.
+- **Commit:** none (the developer commits manually).

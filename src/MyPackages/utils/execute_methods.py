@@ -1028,7 +1028,8 @@ def recLog(self, *args):
         leng = len(msg)
 
         #Witing the closure directly before closing the file
-        self.log_file.write(f"{'='*leng}\n{msg}\n{'='*leng}\n")
+        #(entries end without a line break, so the closure starts with one)
+        self.log_file.write(f"\n{'='*leng}\n{msg}\n{'='*leng}\n")
         self.log_file.close()
         self.log_file = None #Cleaning the reference
         

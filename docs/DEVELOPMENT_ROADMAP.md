@@ -125,9 +125,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-060 | Running with nothing to execute closes the application | SQL | Confirmed (test) | P1 | — | VERIFIED |
 | LUCK-061 | Editing any editor marks the active tab as unsaved | Interface | Confirmed (code reading) | P3 | — | PENDING |
 | LUCK-062 | `getFullUsername` raises `OSError` on Linux without a terminal | Linux | Confirmed (code reading) | P1 | — | PENDING |
-| LUCK-063 | Log closing line is appended to the last entry | Interface | Confirmed (test) | P3 | — | PENDING |
+| LUCK-063 | Log closing line is appended to the last entry | Interface | Confirmed (test) | P3 | — | VERIFIED |
 
-**Total:** 64 tasks. P0: 7. P1: 12. P2: 19. P3: 26. Status: 54 PENDING, 1 IMPLEMENTED (LUCK-000), 9 VERIFIED (LUCK-020, LUCK-028, LUCK-032, LUCK-036, LUCK-042, LUCK-043, LUCK-057, LUCK-059, LUCK-060).
+**Total:** 64 tasks. P0: 7. P1: 12. P2: 19. P3: 26. Status: 53 PENDING, 1 IMPLEMENTED (LUCK-000), 10 VERIFIED (LUCK-020, LUCK-028, LUCK-032, LUCK-036, LUCK-042, LUCK-043, LUCK-057, LUCK-059, LUCK-060, LUCK-063).
 
 ---
 
@@ -470,12 +470,15 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** after "Replace all", a single Ctrl+Z restores the original text (test recorded).
 
 #### LUCK-063 — Log closing line is appended to the last entry
-- **Type:** Confirmed (test) · **Priority:** P3 · **Status:** PENDING
+- **Type:** Confirmed (test) · **Priority:** P3 · **Status:** VERIFIED (2026-12-05, Windows; automated tests also on Linux)
 - **Problem:** when the log recording ends, the closing block (`=====` / "Log recording ended" / `=====`) starts on the same line as the last entry, for example `  [EXECUTION TIME]: 0 Sec=============`. Log entries are written with a leading line break and no trailing one (`AsyncExecute.toLog`, and the DSN change line in `execute_methods`), while the closing block in `recLog` assumes it starts on a new line.
 - **Evidence:** `src/MyPackages/utils/execute_methods.py` → `recLog` (closing write); `src/MyPackages/AsyncExecute.py` → `toLog`. Reported by the developer on 2026-12-05 from a real log file, during the manual check of LUCK-043. Note: "Confirmed (test)" here means reproduced by running the application; no xfail test exists yet.
 - **Recommended solution:** start the closing block with a line break in `recLog`, keeping the entry format unchanged.
 - **Dependencies:** none.
-- **Completion criteria:** test that the closing block starts on its own line after an entry; manual check of a recorded log on Windows.
+- **Implementation (2026-12-05, branch `fix/LUCK-063-log-closing-line`):** the closing write in `recLog` now starts with a line break. The entry format (`toLog`, DSN change line) is unchanged. A recording ended without entries now has one blank line before the closing block, like the one already present between the header and the first entry.
+- **Completion criteria:**
+  - Test that the closing block starts on its own line after an entry. ✅ (2026-12-05, `tests/unit/test_logRecording.py`)
+  - Manual check of a recorded log on Windows. ✅ (2026-12-05, confirmed by the developer)
 
 ### 3.5 Databases and SQL execution
 
