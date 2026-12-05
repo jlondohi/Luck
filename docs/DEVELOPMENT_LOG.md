@@ -938,3 +938,23 @@
   - LUCK closed normally (exit code 0, "Luck ended well"); stderr and `faulthandler` recorded nothing.
 - **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, totals, recommended order) and this log.
 - **Commit:** none (no commit was requested).
+
+## 2026-12-05 — Roadmap — Color marks for priorities and statuses
+
+- **Task:** none (documentation style, requested by the developer). No task status changed.
+- **Branch:** `docs/roadmap-colors`, created from `dev_1.2.0` (`6891bc9`).
+- **Work description:**
+  - In `docs/DEVELOPMENT_ROADMAP.md`, each priority and status starts with a colored emoji mark. GitHub Markdown removes inline styles, so emoji are used instead.
+  - Priorities use circles, from warm to cool: 🔴 P0, 🟠 P1, 🟡 P2, 🔵 P3.
+  - Statuses use squares: ⬜ PENDING, 🟦 IN PROGRESS, 🟨 IMPLEMENTED, 🟩 VERIFIED, 🟥 BLOCKED, ⬛ DISCARDED.
+  - The two shapes keep priorities and statuses apart.
+  - Where the marks are used:
+    - the legends in sections 1.1 and 1.3;
+    - the rows of section 2 (Task summary) and its totals line;
+    - the `Priority` and `Status` fields of every task in section 3;
+    - the priority items of section 5 (Recommended order).
+  - Statuses mentioned inside sentences keep plain text.
+- **Content:** unchanged. A script checked that the document without the marks is identical to the previous version. 152 lines changed: 69 summary rows, 4 priority and 6 status legend rows, 69 task fields lines, the totals line and 2 recommended-order items.
+- **Note for future updates:** when the priority or status of a task changes, its marks must change too, both in section 2 and in its entry in section 3.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` and this log.
+- **Commit:** none (no commit was requested).

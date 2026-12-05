@@ -20,10 +20,10 @@
 
 | Priority | Meaning |
 |---|---|
-| **P0** | Critical. Prevents using the application on a supported platform, or alters data or queries without warning. |
-| **P1** | High. Risk of unexpected crashes, loss of data or configuration, incorrect results, or a security risk. |
-| **P2** | Medium. Limited incorrect behavior, debt that makes verification or maintenance harder, partial compatibility. |
-| **P3** | Low. Latent bugs, minor inconsistencies, cleanup or optional improvements. |
+| 🔴 **P0** | Critical. Prevents using the application on a supported platform, or alters data or queries without warning. |
+| 🟠 **P1** | High. Risk of unexpected crashes, loss of data or configuration, incorrect results, or a security risk. |
+| 🟡 **P2** | Medium. Limited incorrect behavior, debt that makes verification or maintenance harder, partial compatibility. |
+| 🔵 **P3** | Low. Latent bugs, minor inconsistencies, cleanup or optional improvements. |
 
 ### 1.2 Finding type
 
@@ -42,12 +42,12 @@ So that hypotheses are not presented as confirmed bugs, each task states its typ
 
 | Status | Meaning |
 |---|---|
-| **PENDING** | Not started. |
-| **IN PROGRESS** | Authorized and being implemented. |
-| **IMPLEMENTED** | Code changed, but the tests in the completion criteria have not yet been run or have not all passed. |
-| **VERIFIED** | Implemented, with all tests in its criteria run successfully and recorded in the log. |
-| **BLOCKED** | Cannot move forward (unresolved dependency, missing environment, pending decision). State the reason. |
-| **DISCARDED** | Only with the developer's explicit authorization, stating the reason. |
+| ⬜ **PENDING** | Not started. |
+| 🟦 **IN PROGRESS** | Authorized and being implemented. |
+| 🟨 **IMPLEMENTED** | Code changed, but the tests in the completion criteria have not yet been run or have not all passed. |
+| 🟩 **VERIFIED** | Implemented, with all tests in its criteria run successfully and recorded in the log. |
+| 🟥 **BLOCKED** | Cannot move forward (unresolved dependency, missing environment, pending decision). State the reason. |
+| ⬛ **DISCARDED** | Only with the developer's explicit authorization, stating the reason. |
 
 A task only becomes **VERIFIED** if the tests were actually run. It is never marked as verified by deduction.
 
@@ -62,77 +62,77 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 
 | ID | Name | Category | Type | Priority | Depends on | Status |
 |---|---|---|---|---|---|---|
-| LUCK-000 | Automated test infrastructure | Quality | Improvement | P2 | — | IMPLEMENTED |
-| LUCK-001 | Mutable class-level state shared in MainWindow | Architecture | Improvement | P3 | — | PENDING |
-| LUCK-002 | `objectName` used without calling it as the tab key | Architecture | Confirmed (code reading) | P3 | — | PENDING |
-| LUCK-003 | Incomplete features and placeholders | Architecture | Incomplete feature | P3 | — | PENDING |
-| LUCK-004 | `--silent` mode not implemented | Architecture | Incomplete feature | P2 | LUCK-028 | PENDING |
-| LUCK-005 | Silenced exceptions without logging | Quality | Confirmed (code reading) | P3 | — | PENDING |
-| LUCK-006 | Debug `print` calls in production code | Quality | Confirmed (code reading) | P3 | — | PENDING |
-| LUCK-007 | Outdated and non-isolated tests | Quality | Confirmed (code reading) | P2 | LUCK-000 | PENDING |
-| LUCK-008 | Sphinx configuration probably broken | Quality | To verify | P2 | — | PENDING |
-| LUCK-009 | Language keys used in code that do not exist | Quality | Confirmed (code reading + script) | P3 | — | PENDING |
-| LUCK-010 | Hard-coded `'Clasico'` profile in `lightenFrame` | Quality | Confirmed (code reading) | P3 | — | PENDING |
-| LUCK-011 | Ctrl+PgUp shortcut = next tab (reversed convention) | Quality | Decision | P3 | — | PENDING |
-| LUCK-012 | `AsyncEditor` modifies the `QTextDocument` from another thread | PyQt6 | Confirmed (code reading) | P1 | — | PENDING |
-| LUCK-013 | `AsynTree` error path broken | PyQt6 | Confirmed (code reading) | P1 | — | PENDING |
-| LUCK-014 | Incorrect thread shutdown in `closeEvent` | PyQt6 | Confirmed (code reading) | P2 | — | PENDING |
-| LUCK-015 | `AsyncExecute` hides the `QThread.finished` signal | PyQt6 | Confirmed (code reading) | P2 | — | PENDING |
-| LUCK-016 | `MyLineNumberArea.sizeHint` uses a nonexistent attribute | PyQt6 | Confirmed (code reading), latent | P3 | — | PENDING |
-| LUCK-017 | `MyTitleBar.nativeEvent` never runs (str vs bytes) | PyQt6 | Confirmed (code reading) | P3 | — | PENDING |
-| LUCK-018 | `MyResultTable.cellMenu` replaces the method of the same name | PyQt6 | Confirmed (code reading) | P3 | — | PENDING |
-| LUCK-019 | `UploadDBWidget` broken (feature disabled) | PyQt6 | Confirmed (code reading) | P3 | — | PENDING |
-| LUCK-020 | Parameters restored in the wrong tab | Interface | Confirmed (code reading) | P1 | — | VERIFIED |
-| LUCK-021 | `MyTooltip` does not escape HTML | Interface | Confirmed (code reading) | P2 | — | PENDING |
-| LUCK-022 | Hidden numeric filters (between, top 10, average) | Interface | Confirmed (code reading) | P2 | LUCK-032 | PENDING |
-| LUCK-023 | Minor syntax highlighting defects | Interface | Confirmed (code reading) | P3 | — | PENDING |
-| LUCK-024 | Minor `MyParamsManager` defects | Interface | Confirmed (code reading) | P3 | — | PENDING |
-| LUCK-025 | Minor `MyTreeView` defects | Interface | Confirmed (code reading) | P3 | — | PENDING |
-| LUCK-026 | Copy as filter and non-rectangular selection | Interface | Confirmed (code reading) | P3 | — | PENDING |
-| LUCK-027 | `replaceAll` does not group undo | Interface | Confirmed (code reading) | P3 | — | PENDING |
-| LUCK-028 | `cleanQ` and `split(';')` alter SQL | SQL | Confirmed (code reading) | P0 | — | VERIFIED |
-| LUCK-029 | pyodbc connection shared across threads | SQL | Confirmed (code reading) | P1 | — | PENDING |
-| LUCK-030 | Reconnection and DSN change do not close the previous connection | SQL | Confirmed (code reading) | P1 | — | PENDING |
-| LUCK-031 | SQL queries run on the interface thread | SQL | Confirmed (code reading) | P1 | LUCK-029 | PENDING |
-| LUCK-032 | Numeric filters with `Float32` and unvalidated input | SQL / Results | Confirmed (code reading) | P1 | — | VERIFIED |
-| LUCK-033 | Text filters interpret the input as regex | SQL / Results | Confirmed (code reading) | P2 | — | PENDING |
-| LUCK-034 | Updater without integrity verification and with unsafe extraction | Security | Confirmed (code reading) | P1 | — | PENDING |
-| LUCK-035 | Sessions serialized with `pickle` | Security | Confirmed (code reading) | P2 | — | PENDING |
-| LUCK-036 | `SessionHandler` depends on `LOCALAPPDATA` | Files and paths | Confirmed (code reading) | P0 | — | VERIFIED |
-| LUCK-037 | All user Settings are overwritten when the version changes | Files and paths | Confirmed (code reading) | P1 | — | PENDING |
-| LUCK-038 | `Luck-Debug.log` grows without limit | Files and paths | Confirmed (code reading) | P2 | — | PENDING |
-| LUCK-039 | `disguiseFrame` writes to a temporary folder that does not exist | Files and paths | Confirmed (code reading) | P3 | — | PENDING |
-| LUCK-040 | Updater depends on `cmd` and on `python` being on the PATH | Windows | Confirmed (code reading) | P2 | LUCK-034 | PENDING |
-| LUCK-041 | MSIX detection through `APPX_PACKAGE_FAMILY_NAME` | Windows | To verify | P2 | — | PENDING |
-| LUCK-042 | Unconditional `import winreg` prevents startup on Linux | Linux | Confirmed (code reading) | P0 | — | VERIFIED |
-| LUCK-043 | `import ctypes.wintypes` on Linux | Linux | To verify | P0 | — | VERIFIED |
-| LUCK-044 | Validate full startup on Linux | Linux | To verify | P0 | LUCK-036, LUCK-042, LUCK-043 | VERIFIED |
-| LUCK-045 | Moving and resizing the frameless window on Wayland | Linux | To verify | P2 | LUCK-044 | PENDING |
-| LUCK-046 | System tray not available on some desktops | Linux | Improvement | P2 | LUCK-044 | PENDING |
-| LUCK-047 | Windows-only default fonts | Linux | Improvement | P3 | — | PENDING |
-| LUCK-048 | Dragging `file:///` text loses the leading `/` on Linux | Linux | Confirmed (code reading) | P3 | — | PENDING |
-| LUCK-049 | `time.sleep(0.5)` on the interface thread (`reportLog`) | Performance | Confirmed (code reading) | P1 | — | PENDING |
-| LUCK-050 | Cell-by-cell clipboard copy | Performance | Confirmed (code reading) | P2 | — | PENDING |
-| LUCK-051 | `requirements.txt` mixes runtime, build and documentation | Dependencies | Improvement | P2 | — | PENDING |
-| LUCK-052 | Unpinned dependency versions | Dependencies | Improvement | P2 | LUCK-051 | PENDING |
-| LUCK-053 | Declared dependencies with no apparent use | Dependencies | To verify | P3 | LUCK-051 | PENDING |
-| LUCK-054 | Undocumented ODBC requirements (Windows and Linux) | Dependencies | Improvement | P2 | — | PENDING |
-| LUCK-055 | `PolarsModel` row/column counts ignore the parent index | PyQt6 | Confirmed (test) | P3 | — | PENDING |
-| LUCK-056 | Malformed debug log call in `CssHandler` | Quality | Confirmed (test) | P3 | — | PENDING |
-| LUCK-057 | A `--` comment in a selection deletes the rest of the selection | SQL | Confirmed (test) | P0 | — | VERIFIED |
-| LUCK-058 | Previous/next query navigation ignores quotes | SQL | Confirmed (code reading) | P3 | LUCK-028 | PENDING |
-| LUCK-059 | "Run below" drops the last character of the text | SQL | Confirmed (test) | P0 | — | VERIFIED |
-| LUCK-060 | Running with nothing to execute closes the application | SQL | Confirmed (test) | P1 | — | VERIFIED |
-| LUCK-061 | Editing any editor marks the active tab as unsaved | Interface | Confirmed (code reading) | P3 | — | PENDING |
-| LUCK-062 | `getFullUsername` raises `OSError` on Linux without a terminal | Linux | Confirmed (code reading) | P1 | — | VERIFIED |
-| LUCK-063 | Log closing line is appended to the last entry | Interface | Confirmed (test) | P3 | — | VERIFIED |
-| LUCK-064 | Opening the downloads folder closes LUCK when the opener fails | Linux | Confirmed (test) | P1 | — | VERIFIED |
-| LUCK-065 | Save dialogs do not add the file extension on Linux | Linux | Confirmed (test) | P1 | — | VERIFIED |
-| LUCK-066 | "Save as" CSV filters write a different separator than their label | SQL / Results | Confirmed (test) | P1 | — | VERIFIED |
-| LUCK-067 | Saving results to Excel closes LUCK on Windows (native crash loading pyarrow) | Windows | Confirmed (test) | P1 | — | IMPLEMENTED |
-| LUCK-068 | A name completed with the filter extension overwrites an existing file without warning | Linux | Confirmed (test) | P1 | LUCK-065 | VERIFIED |
+| LUCK-000 | Automated test infrastructure | Quality | Improvement | 🟡 P2 | — | 🟨 IMPLEMENTED |
+| LUCK-001 | Mutable class-level state shared in MainWindow | Architecture | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-002 | `objectName` used without calling it as the tab key | Architecture | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-003 | Incomplete features and placeholders | Architecture | Incomplete feature | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-004 | `--silent` mode not implemented | Architecture | Incomplete feature | 🟡 P2 | LUCK-028 | ⬜ PENDING |
+| LUCK-005 | Silenced exceptions without logging | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-006 | Debug `print` calls in production code | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-007 | Outdated and non-isolated tests | Quality | Confirmed (code reading) | 🟡 P2 | LUCK-000 | ⬜ PENDING |
+| LUCK-008 | Sphinx configuration probably broken | Quality | To verify | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-009 | Language keys used in code that do not exist | Quality | Confirmed (code reading + script) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-010 | Hard-coded `'Clasico'` profile in `lightenFrame` | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-011 | Ctrl+PgUp shortcut = next tab (reversed convention) | Quality | Decision | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-012 | `AsyncEditor` modifies the `QTextDocument` from another thread | PyQt6 | Confirmed (code reading) | 🟠 P1 | — | ⬜ PENDING |
+| LUCK-013 | `AsynTree` error path broken | PyQt6 | Confirmed (code reading) | 🟠 P1 | — | ⬜ PENDING |
+| LUCK-014 | Incorrect thread shutdown in `closeEvent` | PyQt6 | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-015 | `AsyncExecute` hides the `QThread.finished` signal | PyQt6 | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-016 | `MyLineNumberArea.sizeHint` uses a nonexistent attribute | PyQt6 | Confirmed (code reading), latent | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-017 | `MyTitleBar.nativeEvent` never runs (str vs bytes) | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-018 | `MyResultTable.cellMenu` replaces the method of the same name | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-019 | `UploadDBWidget` broken (feature disabled) | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-020 | Parameters restored in the wrong tab | Interface | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
+| LUCK-021 | `MyTooltip` does not escape HTML | Interface | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-022 | Hidden numeric filters (between, top 10, average) | Interface | Confirmed (code reading) | 🟡 P2 | LUCK-032 | ⬜ PENDING |
+| LUCK-023 | Minor syntax highlighting defects | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-024 | Minor `MyParamsManager` defects | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-025 | Minor `MyTreeView` defects | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-026 | Copy as filter and non-rectangular selection | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-027 | `replaceAll` does not group undo | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-028 | `cleanQ` and `split(';')` alter SQL | SQL | Confirmed (code reading) | 🔴 P0 | — | 🟩 VERIFIED |
+| LUCK-029 | pyodbc connection shared across threads | SQL | Confirmed (code reading) | 🟠 P1 | — | ⬜ PENDING |
+| LUCK-030 | Reconnection and DSN change do not close the previous connection | SQL | Confirmed (code reading) | 🟠 P1 | — | ⬜ PENDING |
+| LUCK-031 | SQL queries run on the interface thread | SQL | Confirmed (code reading) | 🟠 P1 | LUCK-029 | ⬜ PENDING |
+| LUCK-032 | Numeric filters with `Float32` and unvalidated input | SQL / Results | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
+| LUCK-033 | Text filters interpret the input as regex | SQL / Results | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-034 | Updater without integrity verification and with unsafe extraction | Security | Confirmed (code reading) | 🟠 P1 | — | ⬜ PENDING |
+| LUCK-035 | Sessions serialized with `pickle` | Security | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-036 | `SessionHandler` depends on `LOCALAPPDATA` | Files and paths | Confirmed (code reading) | 🔴 P0 | — | 🟩 VERIFIED |
+| LUCK-037 | All user Settings are overwritten when the version changes | Files and paths | Confirmed (code reading) | 🟠 P1 | — | ⬜ PENDING |
+| LUCK-038 | `Luck-Debug.log` grows without limit | Files and paths | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-039 | `disguiseFrame` writes to a temporary folder that does not exist | Files and paths | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-040 | Updater depends on `cmd` and on `python` being on the PATH | Windows | Confirmed (code reading) | 🟡 P2 | LUCK-034 | ⬜ PENDING |
+| LUCK-041 | MSIX detection through `APPX_PACKAGE_FAMILY_NAME` | Windows | To verify | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-042 | Unconditional `import winreg` prevents startup on Linux | Linux | Confirmed (code reading) | 🔴 P0 | — | 🟩 VERIFIED |
+| LUCK-043 | `import ctypes.wintypes` on Linux | Linux | To verify | 🔴 P0 | — | 🟩 VERIFIED |
+| LUCK-044 | Validate full startup on Linux | Linux | To verify | 🔴 P0 | LUCK-036, LUCK-042, LUCK-043 | 🟩 VERIFIED |
+| LUCK-045 | Moving and resizing the frameless window on Wayland | Linux | To verify | 🟡 P2 | LUCK-044 | ⬜ PENDING |
+| LUCK-046 | System tray not available on some desktops | Linux | Improvement | 🟡 P2 | LUCK-044 | ⬜ PENDING |
+| LUCK-047 | Windows-only default fonts | Linux | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-048 | Dragging `file:///` text loses the leading `/` on Linux | Linux | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-049 | `time.sleep(0.5)` on the interface thread (`reportLog`) | Performance | Confirmed (code reading) | 🟠 P1 | — | ⬜ PENDING |
+| LUCK-050 | Cell-by-cell clipboard copy | Performance | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-051 | `requirements.txt` mixes runtime, build and documentation | Dependencies | Improvement | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-052 | Unpinned dependency versions | Dependencies | Improvement | 🟡 P2 | LUCK-051 | ⬜ PENDING |
+| LUCK-053 | Declared dependencies with no apparent use | Dependencies | To verify | 🔵 P3 | LUCK-051 | ⬜ PENDING |
+| LUCK-054 | Undocumented ODBC requirements (Windows and Linux) | Dependencies | Improvement | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-055 | `PolarsModel` row/column counts ignore the parent index | PyQt6 | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-056 | Malformed debug log call in `CssHandler` | Quality | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-057 | A `--` comment in a selection deletes the rest of the selection | SQL | Confirmed (test) | 🔴 P0 | — | 🟩 VERIFIED |
+| LUCK-058 | Previous/next query navigation ignores quotes | SQL | Confirmed (code reading) | 🔵 P3 | LUCK-028 | ⬜ PENDING |
+| LUCK-059 | "Run below" drops the last character of the text | SQL | Confirmed (test) | 🔴 P0 | — | 🟩 VERIFIED |
+| LUCK-060 | Running with nothing to execute closes the application | SQL | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
+| LUCK-061 | Editing any editor marks the active tab as unsaved | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-062 | `getFullUsername` raises `OSError` on Linux without a terminal | Linux | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
+| LUCK-063 | Log closing line is appended to the last entry | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
+| LUCK-064 | Opening the downloads folder closes LUCK when the opener fails | Linux | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
+| LUCK-065 | Save dialogs do not add the file extension on Linux | Linux | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
+| LUCK-066 | "Save as" CSV filters write a different separator than their label | SQL / Results | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
+| LUCK-067 | Saving results to Excel closes LUCK on Windows (native crash loading pyarrow) | Windows | Confirmed (test) | 🟠 P1 | — | 🟨 IMPLEMENTED |
+| LUCK-068 | A name completed with the filter extension overwrites an existing file without warning | Linux | Confirmed (test) | 🟠 P1 | LUCK-065 | 🟩 VERIFIED |
 
-**Total:** 69 tasks. P0: 7. P1: 17. P2: 19. P3: 26. Status: 51 PENDING, 2 IMPLEMENTED (LUCK-000, LUCK-067), 16 VERIFIED (LUCK-020, LUCK-028, LUCK-032, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059, LUCK-060, LUCK-062, LUCK-063, LUCK-064, LUCK-065, LUCK-066, LUCK-068).
+**Total:** 69 tasks. 🔴 P0: 7. 🟠 P1: 17. 🟡 P2: 19. 🔵 P3: 26. Status: ⬜ 51 PENDING, 🟨 2 IMPLEMENTED (LUCK-000, LUCK-067), 🟩 16 VERIFIED (LUCK-020, LUCK-028, LUCK-032, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059, LUCK-060, LUCK-062, LUCK-063, LUCK-064, LUCK-065, LUCK-066, LUCK-068).
 
 ---
 
@@ -141,7 +141,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 ### 3.1 Architecture and project structure
 
 #### LUCK-001 — Mutable class-level state shared in MainWindow
-- **Type:** Improvement (latent risk) · **Priority:** P3 · **Status:** PENDING
+- **Type:** Improvement (latent risk) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
 - **Problem:** `tabInfo`, `dict_languages`, `dict_profiles`, `dict_themeSheets`, `dict_styleSheets`, `dict_styledSheets`, `dict_paths` and `dict_MySearchWidget` are **class** attributes, shared between instances. In addition, `tabInfoTemplate.copy()` is a shallow copy: the template's mutable values (`dict_paramsEtl: {}`, `result_data: {}`) are the same object in every tab until they are reassigned. It works today because there is only one `MainWindow` per process and the values are reassigned, but it is fragile.
 - **Evidence:** `src/MyPackages/MainWindow.py` (class attributes, approx. lines 136-175); `src/MyPackages/utils/plain_text_edit_methods.py` → `newScriptTab` (`self.tabInfoTemplate.copy()`); `src/MyPackages/SessionHandler.py` → `saveSession`. Source: A1 §6 point 16.
 - **Recommended solution:** initialize the mutable dictionaries in `__init__` (instance attributes) and use `copy.deepcopy` (or build the dictionary) for each new tab, without changing the names or the shape of the dictionary.
@@ -152,7 +152,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Opening, editing, saving and restoring a session still work (manual test recorded).
 
 #### LUCK-002 — `objectName` used without calling it as the tab key
-- **Type:** Confirmed (code reading) · **Priority:** P3 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
 - **Problem:** `widget.objectName` (the method, without parentheses) is used as the key of `tabInfo` and `dict_MySearchWidget`. It works by accident, because the bound method identifies each widget, but it is confusing and fragile.
 - **Evidence:** `MainWindow.bindCurrentTab`; `SessionHandler.saveSession`; `tabs_methods.closeTab`, `savingChanges`, `savingChangesP`; `plain_text_edit_methods.newScriptTab`, `searchText`, `findSearched`, `replaceOne`, `replaceAll`, `closeMySearchWidget`; `window_methods.createCustomCloseButton`, `onTabCloseClicked`, `updateTabTooltips`, `updateTabIcons`; `execute_methods.runTemplate`; `MyParamsManager.actionPaste`, `actionDelAll`; `MyPlainTextEdit.onTextChanged`. Source: A1 §6 point 15.
 - **Recommended solution:** assign an explicit, stable identifier to each tab (for example, `setObjectName` with a counter) and use `objectName()` everywhere, consistently and in a single intervention.
@@ -163,7 +163,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Automated test that creates, closes and looks up tabs by key.
 
 #### LUCK-003 — Incomplete features and placeholders
-- **Type:** Incomplete feature · **Priority:** P3 · **Status:** PENDING
+- **Type:** Incomplete feature · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
 - **Problem:** there are visible or importable pieces without functionality:
   - `src/MyPackages/SQLAnalyzer.py` is empty (its import is commented out).
   - `src/MyPackages/utils/ai_methods.py` is practically empty; the AI menu has actions created but not connected, and `bt_ai` is disabled.
@@ -178,7 +178,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - The interface still starts without errors.
 
 #### LUCK-004 — `--silent` mode not implemented
-- **Type:** Incomplete feature · **Priority:** P2 · **Status:** PENDING
+- **Type:** Incomplete feature · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
 - **Problem:** `runSilent` reads the `.sql` file but does not run it (code commented out as `#PENDING`) and returns `None`. The CLI advertises a feature that does not exist.
 - **Evidence:** `src/Luck.py` → `parseArguments`, `main`, `runSilent`. Source: A1 §3 step 2 and §6 point 13.
 - **Recommended solution:** define the expected behavior (connection, `--params` parameters as JSON, output and return code) and reuse the SQL preprocessing fixed in LUCK-028, without depending on the graphical interface. Until it exists, state it clearly in the help or exit with a non-zero code.
@@ -191,7 +191,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 ### 3.2 Code quality and maintainability
 
 #### LUCK-000 — Automated test infrastructure
-- **Type:** Improvement · **Priority:** P2 · **Status:** IMPLEMENTED (Windows verified; Linux run pending)
+- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (Windows verified; Linux run pending)
 - **Problem:** the project had no working automated tests: no pytest configuration, no isolation of user data or databases, no coverage measurement, and the only test file was obsolete (see LUCK-007). Fixes could not be verified automatically.
 - **Evidence:** no `pytest.ini`, `pyproject.toml`, `conftest.py` or `.coveragerc` in the repository; `tests/test_MainWindow.py` cannot pass with the current code (LUCK-007).
 - **Recommended solution:** pytest + pytest-qt + coverage.py, without changing the source code:
@@ -208,7 +208,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - `pytest` run on Linux with the same result. ⏳ Pending: no Linux environment available (see LUCK-044).
 
 #### LUCK-005 — Silenced exceptions without logging
-- **Type:** Confirmed (code reading) · **Priority:** P3 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
 - **Problem:** several `except:` or `except Exception` blocks end in `return` or `None` without logging or warning, which hides failures.
 - **Evidence:**
   - `execute_methods.toFile` (opening the exported file: `except Exception as exc: None`).
@@ -225,7 +225,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Tests of the main error cases (for example, a non-numeric value in `changeFetch`).
 
 #### LUCK-006 — Debug `print` calls in production code
-- **Type:** Confirmed (code reading) · **Priority:** P3 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
 - **Problem:** debug `print` calls remain.
 - **Evidence:** `src/MyPackages/MainWindow.py` approx. line 595 (`print(tab_data['params_manager'])` in session restore; **no longer present** as of 2026-12-03, removed before LUCK-020); `src/MyPackages/MyPlainTextEdit.py` → `mousePressEvent` (`print(1)` … `print(10)`). Source: A2 §2 points 1 and 10.
 - **Recommended solution:** remove them or replace them with `logging.debug`.
@@ -233,7 +233,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** `grep` finds no debug `print(` in `src/MyPackages`, and multi-cursor (Ctrl+click) is confirmed to still work.
 
 #### LUCK-007 — Outdated and non-isolated tests
-- **Type:** Confirmed (code reading) · **Priority:** P2 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
 - **Problem:** `tests/test_MainWindow.py` cannot pass with the current code:
   - It calls `MainWindow()` without the arguments it now requires (`baseDir`, `UserDataDir`).
   - It expects an `onScreenChanged` method that does not exist.
@@ -249,7 +249,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Run result recorded in the log (Windows; Linux after LUCK-044).
 
 #### LUCK-008 — Sphinx configuration probably broken
-- **Type:** To verify (the build was not run) · **Priority:** P2 · **Status:** PENDING
+- **Type:** To verify (the build was not run) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
 - **Problem:**
   - `docs/source/conf.py` adds `../../../src` to the path, which points outside the repository (`C:\src`), while the `.rst` files import `src.MyPackages.*`.
   - The stated version is `release = 'v1.0.0'`; the current one is 1.1.0.
@@ -260,7 +260,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** `sphinx-build` run without import errors on Windows (and on Linux after LUCK-042), with its output recorded.
 
 #### LUCK-009 — Language keys used in code that do not exist
-- **Type:** Confirmed (code reading + comparison script) · **Priority:** P3 · **Status:** PENDING
+- **Type:** Confirmed (code reading + comparison script) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
 - **Problem:** `i18nNes` returns `''` for nonexistent keys.
   - `update-app.title4` (used in `window_methods.startUpdate`): the MSIX dialog has no title.
   - `sql.query-file` (used in `AsyncExecute.__init__`): no place where the value is used was found.
@@ -270,7 +270,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** the comparison script reports no missing keys; `en-US` and `es-CO` still have the same keys.
 
 #### LUCK-010 — Hard-coded `'Clasico'` profile in `lightenFrame`
-- **Type:** Confirmed (code reading) · **Priority:** P3 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
 - **Problem:** `lightenFrame` applies the `'Clasico'` profile written in the code. If that profile is renamed or deleted, the application fails with `KeyError`.
 - **Evidence:** `src/MyPackages/utils/window_methods.py` → `lightenFrame`; `src/Styles/profiles/Clasico.yaml`. Source: A2 §2 point 15.
 - **Recommended solution:** take the name from a configuration key with a default value and check that it exists, with a safe fallback.
@@ -278,7 +278,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** with the profile missing, `lightenFrame` does not raise an exception (test recorded); with the profile present, the behavior does not change.
 
 #### LUCK-011 — Ctrl+PgUp shortcut = next tab (reversed convention)
-- **Type:** Decision (not a bug) · **Priority:** P3 · **Status:** PENDING
+- **Type:** Decision (not a bug) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
 - **Problem:** A1 flagged it as a possible inversion; A2 corrected it: the configuration is consistent (`pt` = "Next tab" → Ctrl+PgUp; `nt` = "Previous tab" → Ctrl+PgDown). It is only contrary to the browser and VS Code convention.
 - **Evidence:** `src/Settings/config_shortcut.yaml` (`go.pt`, `go.nt`); `src/MyPackages/utils/set_shortcuts.py`; `src/i18n/en-US.yaml`. Source: A1 §6 point 20 and correction in A2 §3.
 - **Recommended solution:** the developer decides whether to keep the current convention or reverse it (changing only `config_shortcut.yaml`).
@@ -286,7 +286,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** decision recorded in the log; if changed, manual test of both shortcuts.
 
 #### LUCK-056 — Malformed debug log call in `CssHandler`
-- **Type:** Confirmed (test) · **Priority:** P3 · **Status:** PENDING
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
 - **Problem:** `CssHandler.applyVariables` calls `logging.debug('Non defined variables:', ', '.join(missing_vars))`. The second argument is treated as a `%` formatting argument, but the message has no placeholder, so when the DEBUG level is active (`--debug` option of `src/Luck.py`) the logging module prints a "Logging error" traceback instead of the list of undefined variables. It does not crash the application.
 - **Evidence:** `src/MyPackages/CssHandler.py` → `applyVariables`. Found during LUCK-000; reproduced by `tests/unit/test_CssHandler.py::testUndefinedVariablesAreLoggedAtDebugLevel` (xfail) and by a manual run with `logging.basicConfig(level=logging.DEBUG)`.
 - **Recommended solution:** `logging.debug('Non defined variables: %s', ', '.join(sorted(missing_vars)))`.
@@ -296,7 +296,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 ### 3.3 Python and PyQt6
 
 #### LUCK-012 — `AsyncEditor` modifies the `QTextDocument` from another thread
-- **Type:** Confirmed (code reading) · **Priority:** P1 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
 - **Problem:** `AsyncEditor.processTextEditor` runs in `editorThread` and calls `block.setUserData(...)` and `doc.findBlockByNumber(...)` on the editor's document, which belongs to the interface thread. `QTextDocument` is not thread-safe: it can cause random crashes or visual corruption. The `working` flag is read across threads without synchronization (`findSpecialEntries` checks it to avoid resending text).
 - **Evidence:** `src/MyPackages/AsyncEditor.py` → `processTextEditor`; `src/MyPackages/MainWindow.py` (creation of `editorThread`, `moveToThread`); `plain_text_edit_methods.findSpecialEntries`, `paintParentheses`. Source: A1 §6 point 5 and §8 point 4.
 - **Recommended solution:** in the thread, compute only the results (plain Python structures) and emit them; apply `setUserData` and the repaint on the interface thread (in `paintParentheses`).
@@ -307,7 +307,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Unit test of the pair computation without the interface.
 
 #### LUCK-013 — `AsynTree` error path broken
-- **Type:** Confirmed (code reading) · **Priority:** P1 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
 - **Problem:** if `SHOW DATABASES` fails, `AsynTree.run`:
   - uses `self.i18nNes`, which does not exist in the class (`AttributeError`);
   - touches `self.parent.lbl_status` from the worker thread;
@@ -320,7 +320,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** with a failing (mocked) connection, the interface shows the error message and the thread ends without an exception; the normal path still works.
 
 #### LUCK-014 — Incorrect thread shutdown in `closeEvent`
-- **Type:** Confirmed (code reading) · **Priority:** P2 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
 - **Problem:** `closeEvent` calls `quit()` on QThreads that override `run()` (`AsyncExecute`, `AsyncConnectionManager`), which does not stop them. If a query is running, Qt may abort with "QThread: Destroyed while thread is still running". In addition, `deleteLater` is written without parentheses in two places (`editorThread.deleteLater`, `asyncExecute.deleteLater`), so it does nothing.
 - **Evidence:** `src/MyPackages/utils/window_methods.py` → `closeEvent`. Source: A1 §6 point 9.
 - **Recommended solution:** on close, cancel the running query (`killProcess`), wait for the threads with `wait()` and a timeout, and fix the `deleteLater()` calls.
@@ -328,7 +328,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** closing the application with a long query running does not produce the Qt warning or an abnormal exit (manual test recorded); a normal close saves the session and configuration as before.
 
 #### LUCK-015 — `AsyncExecute` hides the `QThread.finished` signal
-- **Type:** Confirmed (code reading) · **Priority:** P2 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
 - **Problem:** `AsyncExecute` declares `finished = pyqtSignal(str)`, which hides the inherited `QThread.finished` signal. It is confusing and may interfere with Qt mechanisms that rely on the original signal.
 - **Evidence:** `src/MyPackages/AsyncExecute.py` (signal declarations, `closeCursor`); connections in `MainWindow.__init__` (`self.asyncExecute.finished.connect(self.endAsyncExecute)`). Source: A1 §6 point 10.
 - **Recommended solution:** rename the custom signal (for example, `executionFinished`) and update its connections, keeping the behavior.
@@ -336,7 +336,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** running one and several queries, cancellation and errors still update the interface and close the cursor (test recorded).
 
 #### LUCK-016 — `MyLineNumberArea.sizeHint` uses a nonexistent attribute
-- **Type:** Confirmed (code reading), latent · **Priority:** P3 · **Status:** PENDING
+- **Type:** Confirmed (code reading), latent · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
 - **Problem:** `sizeHint` uses `self.editor`, which does not exist (the attribute is `codeEditor`). It is not invoked today because the geometry is set manually, but it would fail with `AttributeError` if Qt called it.
 - **Evidence:** `src/MyPackages/MyLineNumberArea.py` → `sizeHint`. Source: A2 §2 point 8.
 - **Recommended solution:** use `self.codeEditor`.
@@ -344,7 +344,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** unit test that calls `sizeHint()` without an exception; line numbers still look the same.
 
 #### LUCK-017 — `MyTitleBar.nativeEvent` never runs (str vs bytes)
-- **Type:** Confirmed (code reading) · **Priority:** P3 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
 - **Problem:** `nativeEvent` compares `eventType == 'windows_generic_MSG'`, but PyQt6 delivers `bytes`, so the branch never runs. If it were simply "fixed", `message.__int__()` returns an integer and `msg.message` would fail. It is marked `#PENDING`.
 - **Evidence:** `src/MyPackages/MyTitleBar.py` → `nativeEvent` (and `event`, also `#PENDING`). Source: A1 §6 point 19.
 - **Recommended solution:** decide whether to complete it (with `ctypes.wintypes.MSG.from_address`, guarded for Windows) or remove the dead code with authorization. Related to LUCK-045, because `startSystemMove` would cover dragging on all platforms.
@@ -352,7 +352,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** decision recorded; if completed, manual test on Windows of dragging, double-click and system menu.
 
 #### LUCK-018 — `MyResultTable.cellMenu` replaces the method of the same name
-- **Type:** Confirmed (code reading), fragile · **Priority:** P3 · **Status:** PENDING
+- **Type:** Confirmed (code reading), fragile · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
 - **Problem:** `__init__` connects `customContextMenuRequested` to the `cellMenu` method and then assigns `self.cellMenu = QMenu(self)`, which replaces the method on the instance. It works because the connection already held the bound method, but it is fragile.
 - **Evidence:** `src/MyPackages/MyResultTable.py` → `__init__` and the `cellMenu` method. Source: A2 §2 point 13.
 - **Recommended solution:** give the menu and the method different names.
@@ -360,7 +360,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** the cell context menu opens and its actions work (manual test or with `pytest-qt`).
 
 #### LUCK-019 — `UploadDBWidget` broken (feature disabled)
-- **Type:** Confirmed (code reading) · **Priority:** P3 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
 - **Problem:**
   - It passes a `CssHandler` object to `setStyleSheet` (`TypeError` when opening the window).
   - It calls `self.quit()` on a `QMainWindow`, which has no such method.
@@ -373,7 +373,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** decision recorded; if repaired, test of a real or mocked upload and of the window without exceptions.
 
 #### LUCK-055 — `PolarsModel` row/column counts ignore the parent index
-- **Type:** Confirmed (test) · **Priority:** P3 · **Status:** PENDING
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
 - **Problem:** `PolarsModel.rowCount` and `columnCount` return the DataFrame size for any parent index. Qt requires table models to return 0 when the parent is valid; otherwise every cell reports children. `QTableView` does not ask for children, so no visible failure is known, but views or proxy models that walk the tree (and Qt's model tester) get an inconsistent model.
 - **Evidence:** `src/MyPackages/MyResultTable.py` → `PolarsModel.rowCount`, `PolarsModel.columnCount`. Found during LUCK-000; reproduced by `tests/gui/test_PolarsModel.py::testModelPassesQtConsistencyChecks` and `::testCellsHaveNoChildren` (both xfail).
 - **Recommended solution:** return 0 when `parent.isValid()`, keeping the current signatures.
@@ -383,7 +383,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 ### 3.4 Graphical interface and user experience
 
 #### LUCK-020 — Parameters restored in the wrong tab
-- **Type:** Confirmed (code reading) · **Priority:** P1 · **Status:** VERIFIED (2026-12-03, Windows)
+- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** 🟩 VERIFIED (2026-12-03, Windows)
 - **Problem:** when restoring the session, `MainWindow.__init__` calls `updatePManager((params_manager, dict))`. That function clears the panel of the correct tab, but `addParamToManager` adds the fields to `self.current_pManager`, which is the panel of the last tab created. Result: the fields of all tabs appear in the panel of the last one, and the others remain empty until the text is edited.
 - **Evidence:** `src/MyPackages/MainWindow.py` (session restore, approx. lines 592-595); `src/MyPackages/utils/plain_text_edit_methods.py` → `updatePManager`, `addParamToManager`. Source: A2 §2 point 1.
 - **Recommended solution:** make `addParamToManager` receive the target `params_manager` (keeping the current default value so other calls do not break) and have `updatePManager` pass it.
@@ -401,7 +401,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Manual check: with a session of 3 tabs with different parameters, each tab shows its own parameters at startup; editing parameters still works. ✅ (2026-12-03, developer)
 
 #### LUCK-061 — Editing any editor marks the active tab as unsaved
-- **Type:** Confirmed (code reading) · **Priority:** P3 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
 - **Problem:** `MyPlainTextEdit.onTextChanged` marks `saved = False` on `tabWidget.currentWidget()`, not on the tab that owns the editor. A text change in a background editor (for example `setPlainText` during the session restore) marks the active tab as unsaved; the restore loop later overwrites `saved` with the session value, so the visible effect is limited.
 - **Evidence:** `src/MyPackages/MyPlainTextEdit.py` → `onTextChanged`. Found during LUCK-020.
 - **Recommended solution:** mark the tab that owns the editor (for example with `findTabDataByEditor` from LUCK-020).
@@ -409,7 +409,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** test that a change in a background editor marks only its own tab; the unsaved icon still works in the active tab (manual check).
 
 #### LUCK-021 — `MyTooltip` does not escape HTML
-- **Type:** Confirmed (code reading) · **Priority:** P2 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
 - **Problem:** `setText` passes the text to `setHtml` without escaping it: values with `<`, `>` or `&` (XML, ODBC errors, comparisons) are shown incorrectly or disappear. The generated HTML is malformed (`<div pre-wrap;'>`). In addition, `clickPosition` is not initialized before `mouseMoveEvent_fm`.
 - **Evidence:** `src/MyPackages/MyTooltip.py` → `setText`, `mousePressEvent`, `mouseMoveEvent_fm`. Source: A2 §2 point 3.
 - **Recommended solution:** escape with `html.escape` before replacing line breaks, fix the style (`white-space: pre-wrap`) and initialize `clickPosition`. `toClipBoard` must keep copying the original text, not the HTML.
@@ -417,7 +417,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** a value such as `<a & b>` is displayed literally and copied intact (test recorded).
 
 #### LUCK-022 — Hidden numeric filters (between, top 10, average)
-- **Type:** Confirmed (code reading) · **Priority:** P2 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
 - **Problem:** the `between`, `top_10`, `above_avg` and `below_avg` actions have no text in `filtersTexts`, so `headerMenuH` treats them as separators and they never appear. If they were shown, they would fail, because `filterNumColumn` runs `float(value)` before checking the filter type (`float(None)` or `float(tuple)`).
 - **Evidence:** `src/MyPackages/MyResultTable.py` → `__init__` (`filtersTexts`, `numFilterActions`), `headerMenuH`, `showNumFilterInput`, `filterNumColumn`; `src/i18n/*.yaml` (`tab-result.filter-value-num`, `tab-result.between`). Source: A2 §2 point 6.
 - **Recommended solution:** after LUCK-032, add the texts in both languages and reorder the value conversion according to the filter type.
@@ -426,7 +426,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** the four filters appear and work with test data (including nulls); "Restore" returns to the original table.
 
 #### LUCK-023 — Minor syntax highlighting defects
-- **Type:** Confirmed (code reading) · **Priority:** P3 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
 - **Problem:**
   1. In `getParenFormat`, the line `error_color = bold = self.otherColors['error'][0]` overwrites `bold` with a color, so parentheses are always bold.
   2. The words from `config_syntax_list.yaml` are not escaped when building the regular expression; a word with special characters would break the pattern.
@@ -437,7 +437,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** manual test with profiles with and without bold, a word with special characters in the list, and a multi-line comment.
 
 #### LUCK-024 — Minor `MyParamsManager` defects
-- **Type:** Confirmed (code reading) · **Priority:** P3 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
 - **Problem:**
   1. `actionPaste`: if the clipboard contains JSON that is not an object (a list, for example), it raises `TypeError`.
   2. `createMenu`: the "Save" action (`actionSave`) is created and connected, but not added to the menu.
@@ -447,7 +447,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** pasting `[1,2]` does not raise an exception; the menu shows the agreed actions.
 
 #### LUCK-025 — Minor `MyTreeView` defects
-- **Type:** Confirmed (code reading) · **Priority:** P3 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
 - **Problem:**
   1. A database with no tables has no children, so `showMenu` treats it as a table and does not offer "Refresh".
   2. `updateTables` only adds tables; it never removes the ones deleted on the server.
@@ -458,7 +458,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** tests with an empty database, a deleted table, and a search that filters and restores.
 
 #### LUCK-026 — Copy as filter and non-rectangular selection
-- **Type:** Confirmed (code reading) · **Priority:** P3 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
 - **Problem:**
   1. `copyAsFilter` does not escape single quotes in values (`O'Brien` generates invalid SQL).
   2. `copySelected` uses the cross product of the selected rows and columns, so a non-rectangular selection copies unselected cells.
@@ -468,7 +468,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** tests with a value containing a quote and with an L-shaped selection.
 
 #### LUCK-027 — `replaceAll` does not group undo
-- **Type:** Confirmed (code reading) · **Priority:** P3 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
 - **Problem:** each replacement is an independent undo step; Ctrl+Z reverts them one by one.
 - **Evidence:** `src/MyPackages/utils/plain_text_edit_methods.py` → `replaceAll`. Source: A2 §2 point 16.
 - **Recommended solution:** wrap the replacements in `beginEditBlock()` / `endEditBlock()`.
@@ -476,7 +476,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** after "Replace all", a single Ctrl+Z restores the original text (test recorded).
 
 #### LUCK-063 — Log closing line is appended to the last entry
-- **Type:** Confirmed (test) · **Priority:** P3 · **Status:** VERIFIED (2026-12-05, Windows; automated tests also on Linux)
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-05, Windows; automated tests also on Linux)
 - **Problem:** when the log recording ends, the closing block (`=====` / "Log recording ended" / `=====`) starts on the same line as the last entry, for example `  [EXECUTION TIME]: 0 Sec=============`. Log entries are written with a leading line break and no trailing one (`AsyncExecute.toLog`, and the DSN change line in `execute_methods`), while the closing block in `recLog` assumes it starts on a new line.
 - **Evidence:** `src/MyPackages/utils/execute_methods.py` → `recLog` (closing write); `src/MyPackages/AsyncExecute.py` → `toLog`. Reported by the developer on 2026-12-05 from a real log file, during the manual check of LUCK-043. Note: "Confirmed (test)" here means reproduced by running the application; no xfail test exists yet.
 - **Recommended solution:** start the closing block with a line break in `recLog`, keeping the entry format unchanged.
@@ -489,7 +489,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 ### 3.5 Databases and SQL execution
 
 #### LUCK-028 — `cleanQ` and `split(';')` alter SQL
-- **Type:** Confirmed (code reading) · **Priority:** P0 · **Status:** VERIFIED (2026-12-03, Windows)
+- **Type:** Confirmed (code reading) · **Priority:** 🔴 P0 · **Status:** 🟩 VERIFIED (2026-12-03, Windows)
 - **Problem:** query preparation can run SQL different from what was written, without warning:
   - `re.sub(r'\s+', ' ', ...)` collapses whitespace inside quoted strings (`'a  b'` → `'a b'`).
   - `re.sub(r'\s*\-\-.*', '', ...)` deletes everything after a `--` inside a quoted string.
@@ -511,7 +511,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Manual check in the application (added because preserving line breaks changes how queries appear in the status table and the history): run a multi-line query with Ctrl+Enter, a selection with comments, a query with `;` inside quotes, and "Run all" on a text that starts with an unclosed `/*` (it must show the database error, not close the application). First attempt (2026-12-03): the developer's "Run all" test with an unclosed `/*` closed the application (LUCK-060). Second attempt (2026-12-03): the developer confirmed that everything works correctly. ✅
 
 #### LUCK-029 — pyodbc connection shared across threads
-- **Type:** Confirmed (code reading) · **Priority:** P1 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
 - **Problem:** the same `self.conn` is used at the same time by `AsyncExecute` (thread), `AsynTree` (thread) and the interface thread (`describeOfTree`, `runAssist`, `updateTables`). pyodbc declares `threadsafety = 1`: connections must not be shared across threads.
 - **Evidence:** `src/MyPackages/AsyncExecute.py` → `run`; `src/MyPackages/AsynTree.py` → `run`; `src/MyPackages/MyTreeView.py` → `describeOfTree`, `updateTables`; `src/MyPackages/utils/execute_methods.py` → `runAssist`. Source: A1 §6 point 3 and §8 point 3.
 - **Recommended solution:** a single owner of the connection and one connection (or serialized access) per worker thread. The concrete design will be proposed before implementing, because it affects several modules; do not change the architecture without authorization.
@@ -521,7 +521,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Manual test: a long query running while the tree is refreshed and a table is described, without errors or freezes.
 
 #### LUCK-030 — Reconnection and DSN change do not close the previous connection
-- **Type:** Confirmed (code reading) · **Priority:** P1 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
 - **Problem:** `reconnectDsn` (every 1795 s) and `applySelectedDSN` start a new connection, and `connectedDSN` replaces `self.conn` without closing the previous one, so open connections accumulate on the server. `applySelectedDSN` assigns `self.conn = None` without closing.
 - **Evidence:** `src/MyPackages/utils/execute_methods.py` → `applySelectedDSN`, `connectedDSN`, `reconnectDsn`; `MainWindow.__init__` (`timerDsn`). Source: A1 §6 point 3.
 - **Recommended solution:** safely close the previous connection (when it is not in use) before replacing it.
@@ -529,7 +529,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** after several reconnections and DSN changes, the number of open connections does not grow (verification recorded, for example with a test DSN or a mocked `pyodbc` that counts opens and closes).
 
 #### LUCK-031 — SQL queries run on the interface thread
-- **Type:** Confirmed (code reading) · **Priority:** P1 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
 - **Problem:** `describeOfTree` (`DESCRIBE` when clicking a table), `runAssist` (`DESCRIBE` for "Count by ingestion" and "Copy columns") and `MyTreeView.updateTables` (`SHOW TABLES`) run SQL on the main thread: the interface freezes while the server responds.
 - **Evidence:** `src/MyPackages/MyTreeView.py` → `describeOfTree`, `updateTables`; `src/MyPackages/utils/execute_methods.py` → `runAssist`. Source: A1 §6 point 4.
 - **Recommended solution:** move those queries to a worker thread (reusing the existing signal mechanism), following the connection design of LUCK-029.
@@ -537,7 +537,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** with a slow server (or a mocked query with a delay), the interface keeps responding during `DESCRIBE` and `SHOW TABLES` (test recorded).
 
 #### LUCK-032 — Numeric filters with `Float32` and unvalidated input
-- **Type:** Confirmed (code reading) · **Priority:** P1 · **Status:** VERIFIED (2026-12-03, Windows)
+- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** 🟩 VERIFIED (2026-12-03, Windows)
 - **Problem:** `filterNumColumn` casts the column with `.cast(pl.Float32)`, exact only up to about 7 digits: an "equal to 123456789" filter on an ID can return incorrect rows or none. If the user types something that is not a number, `float(value)` raises an uncaught `ValueError`. `Decimal` types are not in the list of numeric types in `headerMenuH`.
 - **Evidence:** `src/MyPackages/MyResultTable.py` → `filterNumColumn`, `showNumFilterInput`, `headerMenuH`. Source: A2 §2 point 2.
 - **Recommended solution:** compare in the column's original type (or `Float64`/`Int64` as appropriate) and validate the input with a message to the user.
@@ -556,7 +556,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Manual check: on a results table with large IDs and a DECIMAL column, "Equals" and "Greater than" return the right rows, and typing `abc` shows the warning without closing LUCK. ✅ (2026-12-03, confirmed by the developer on Windows)
 
 #### LUCK-033 — Text filters interpret the input as regex
-- **Type:** Confirmed (code reading) · **Priority:** P2 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
 - **Problem:** "Contains" and "Does not contain" use `str.contains(value)` in regular-expression mode: input with `(`, `[` or `*` raises an error or filters incorrectly.
 - **Evidence:** `src/MyPackages/MyResultTable.py` → `filterTextColumn`. Source: A2 §2 point 4.
 - **Recommended solution:** use `str.contains(value, literal=True)`.
@@ -564,7 +564,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** tests with `(`, `[`, `*` and `.` as the searched text.
 
 #### LUCK-057 — A `--` comment in a selection deletes the rest of the selection
-- **Type:** Confirmed (test) · **Priority:** P0 · **Status:** VERIFIED (2026-12-03, Windows; solved within LUCK-028)
+- **Type:** Confirmed (test) · **Priority:** 🔴 P0 · **Status:** 🟩 VERIFIED (2026-12-03, Windows; solved within LUCK-028)
 - **Problem:** `runLongTaskSelected` reads the selection with `QTextCursor.selectedText()`, which returns line breaks as U+2029 (paragraph separator) instead of `\n`. In the former `cleanQ`, the regex `\s*\-\-.*` matched U+2029 with `.`, so a line comment removed everything after it in the selection: `SELECT a -- c⏎FROM t⏎WHERE x = 1` became `SELECT a`. The former whitespace collapse also hid the fact that U+2029 must be converted before reaching the database.
 - **Evidence:** `src/MyPackages/utils/execute_methods.py` → `runLongTaskSelected`, `cleanQ`. Found while analyzing LUCK-028; reproduced with a script and with `tests/unit/test_executeMethods.py::testCleanQHandlesSelectionLineBreaks` and `::testCleanQHandlesRealEditorSelection` (both fail with the former code).
 - **Recommended solution:** convert U+2029, U+2028 and `\r\n` into `\n` before removing comments (done in `normalizeLineBreaks`).
@@ -572,7 +572,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** both tests pass ✅ (2026-12-03); manual check of a multi-line selection with comments ✅ (2026-12-03, developer, shared with LUCK-028).
 
 #### LUCK-058 — Previous/next query navigation ignores quotes
-- **Type:** Confirmed (code reading) · **Priority:** P3 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
 - **Problem:** "Previous query" / "Next query" and "Select up to previous/next query" move to the next `;` with `QPlainTextEdit.find`, including a `;` inside quotes or comments. After LUCK-028, execution already ignores those, so navigation and execution boundaries can differ.
 - **Evidence:** `src/MyPackages/utils/plain_text_edit_methods.py` → `specialFind`, `selectUpToPreviousQuery`, `selectUpToNextQuery`; `src/MyPackages/utils/create_menus.py` (`actionPrevQuery`, `actionNextQuery`). Found during LUCK-028.
 - **Recommended solution:** move the cursor to the next/previous position returned by `sqlSeparatorPositions` (LUCK-028 helper) instead of a plain text search.
@@ -580,7 +580,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** tests with a `;` inside quotes and inside a comment; the navigation shortcuts keep working (manual check).
 
 #### LUCK-059 — "Run below" drops the last character of the text
-- **Type:** Confirmed (test) · **Priority:** P0 · **Status:** VERIFIED (2026-12-03, Windows)
+- **Type:** Confirmed (test) · **Priority:** 🔴 P0 · **Status:** 🟩 VERIFIED (2026-12-03, Windows)
 - **Problem:** `runLongTaskBelow` takes the remaining text with `etl_text[right_index:-1]`, which excludes the last character of the editor. If the text does not end with `;` or a line break, the last query is changed without warning: `SELECT 1; SELECT 2; SELECT 30` (cursor on the first query) runs `SELECT 3`. It also prepends an empty statement (`query + ";" + text_right`, where `text_right` already starts with `;`), which is harmless because empty statements are discarded.
 - **Evidence:** `src/MyPackages/utils/execute_methods.py` → `runLongTaskBelow`. Found during LUCK-028; reproduced with a script on 2026-12-03 (offscreen `QPlainTextEdit`, mocked confirmation): `runQueries` received `'SELECT 1;; SELECT 2; SELECT 3'`.
 - **Recommended solution (implemented 2026-12-03, branch `fix/LUCK-059-run-below-last-char`):** use `etl_text[right_index:]`. The leading empty statement (`;;`) is left as is: `splitSqlStatements` discards it.
@@ -590,7 +590,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Manual check: "Run below" with the cursor on the first query of `SELECT 1; SELECT 2; SELECT 30` runs `SELECT 30` as the last query. ✅ (2026-12-03, developer, with a text that also had `;` inside a comment and `--` inside quotes)
 
 #### LUCK-060 — Running with nothing to execute closes the application
-- **Type:** Confirmed (test) · **Priority:** P1 · **Status:** VERIFIED (2026-12-03, Windows)
+- **Type:** Confirmed (test) · **Priority:** 🟠 P1 · **Status:** 🟩 VERIFIED (2026-12-03, Windows)
 - **Problem:** "Run all" (`runLongTask`) did not check whether the cleaned text was empty, and `runQueries` started `AsyncExecute` even with no statements. `AsyncExecute.run` then skipped its loop and raised `UnboundLocalError` on `data`; as an unhandled exception in the worker thread, it closed the whole application. It happened with an empty editor, only spaces, only comments or only `;` (pre-existing, reproduced with the former `cleanQ`), and, during LUCK-028, with a text starting with an unclosed `/*`.
 - **Evidence:** `src/MyPackages/utils/execute_methods.py` → `runLongTask`, `runQueries`; `src/MyPackages/AsyncExecute.py` → `run`. Reported by the developer on 2026-12-03 (traceback: `UnboundLocalError: cannot access local variable 'data'` at `AsyncExecute.run`) and reproduced with a script.
 - **Recommended solution (implemented):** `runQueries` returns before verifying the connection when `splitSqlStatements` finds no statement; `runLongTask` returns before the confirmation dialog when the cleaned text is empty, like the other run functions; `AsyncExecute.run` finishes normally (emits `finished` with the "executed" status) when it has no tasks.
@@ -600,7 +600,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Manual check: "Run all" on an empty editor and on a text with only comments does nothing and does not close the application. ✅ (2026-12-03, developer)
 
 #### LUCK-066 — "Save as" CSV filters write a different separator than their label
-- **Type:** Confirmed (test) · **Priority:** P1 · **Status:** VERIFIED (2026-12-05, Windows; automated tests also on Linux)
+- **Type:** Confirmed (test) · **Priority:** 🟠 P1 · **Status:** 🟩 VERIFIED (2026-12-05, Windows; automated tests also on Linux)
 - **Problem:** in `toFile` (results "Save as"), the dictionary `dic_clss` maps each filter label to a separator, but every label has the wrong separator:
   - "CSV files pipe-delimited" (`toFile3`, the first and default filter) writes `,`;
   - "CSV files comma-delimited" (`toFile1`) writes `;`;
@@ -621,7 +621,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 ### 3.6 Security and privacy
 
 #### LUCK-034 — Updater without integrity verification and with unsafe extraction
-- **Type:** Confirmed (code reading) · **Priority:** P1 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
 - **Problem:**
   - `Updater.downloadUpdate` takes `assets[0]` from the latest release without verifying a signature or checksum (`checksum:` is empty in `version.yaml`).
   - `Update.py` downloads it and extracts it with `zipfile.extractall` into the working folder, without protection against malicious paths in the zip.
@@ -636,7 +636,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Automated tests with local test files (no network), recorded.
 
 #### LUCK-035 — Sessions serialized with `pickle`
-- **Type:** Confirmed (code reading) · **Priority:** P2 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
 - **Problem:** `pickle.load(open(...))` and `pickle.dump(..., open(...))` do not close the files explicitly. `pickle` executes code if the file were tampered with (low risk, because the file is local to the user) and is fragile across library versions (the history stores a Polars `DataFrame`). `loadSession` catches the exception without logging it.
 - **Evidence:** `src/MyPackages/SessionHandler.py` → `loadSession`, `loadSessionTree`, `loadSessionHistory`, `saveSession`, `saveSessionTree`, `saveSessionHistory`. Source: A1 §6 point 11.
 - **Recommended solution:** in the short term, use `with open(...)` and log errors. In the medium term (with authorization, because it changes the format): migrate session data to JSON/YAML, reading old `.pkl` files so existing sessions are not lost.
@@ -646,7 +646,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 ### 3.7 File and path management
 
 #### LUCK-036 — `SessionHandler` depends on `LOCALAPPDATA`
-- **Type:** Confirmed (code reading) · **Priority:** P0 · **Status:** VERIFIED (2026-12-05, Windows)
+- **Type:** Confirmed (code reading) · **Priority:** 🔴 P0 · **Status:** 🟩 VERIFIED (2026-12-05, Windows)
 - **Problem:** `SessionHandler.__init__` builds `Path(os.getenv('LOCALAPPDATA')) / 'Luck' / 'Sessions'`. On Linux the variable does not exist: `Path(None)` raises `TypeError` and the application does not start. In addition, on Windows it duplicates the path logic instead of using `UserDataDir`, which `src/Luck.py` already computes (LOCALAPPDATA / XDG_DATA_HOME).
 - **Evidence:** `src/MyPackages/SessionHandler.py` → `__init__` (approx. line 48); `src/Luck.py` (computation of `UserDataDir` and `sessionsDir`); `MainWindow.__init__` (`self.UserDataDir`). Source: A1 summary, §5 and §8 point 1.
 - **Recommended solution:** have `SessionHandler` use `parent.UserDataDir / 'Sessions'`. On Windows the resulting path is the same as today (`%LOCALAPPDATA%\Luck\Sessions`), so no sessions are lost.
@@ -657,7 +657,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Unit test with a temporary `UserDataDir` and with `LOCALAPPDATA` undefined. ✅ (2026-12-05, `testUsesTheUserDataDirOfTheApplication`, `testWorksWithoutLocalAppData`; the former xfail marker was removed)
 
 #### LUCK-037 — All user Settings are overwritten when the version changes
-- **Type:** Confirmed (code reading) · **Priority:** P1 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
 - **Problem:** `prepareEnvironment` copies **all** files from `src/Settings` over the user's files when the version changes. The chosen DSN, theme, fonts, language, shortcuts, templates and custom autocomplete are lost (`config_session.yaml`, `config_shortcut.yaml`, `config_templates.yaml`…).
 - **Evidence:** `src/Luck.py` → `prepareEnvironment` (approx. lines 166-179). Source: A1 §6 point 7 and §8 point 5.
 - **Recommended solution:** merge the YAML files: add the new keys from the distributed version and keep the user's values. Only overwrite `version.yaml`. Optionally, save a backup before modifying.
@@ -665,7 +665,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** tests with a temporary user folder (custom values plus an old version): after startup the custom values are kept, the new keys appear and `version.yaml` is updated.
 
 #### LUCK-038 — `Luck-Debug.log` grows without limit
-- **Type:** Confirmed (code reading) · **Priority:** P2 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
 - **Problem:** `setupLogging` uses `logging.basicConfig(filemode='a')` without rotation; `RotatingFileHandler` is imported in `MainWindow.py` but not used.
 - **Evidence:** `src/Luck.py` → `setupLogging`; `src/MyPackages/MainWindow.py` (import of `RotatingFileHandler`). Source: A1 §6 point 12 and §8 point 10.
 - **Recommended solution:** configure a `RotatingFileHandler` (maximum size and number of backups) in `setupLogging`, keeping the location and format.
@@ -673,7 +673,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** test that writes beyond the limit and checks the rotation in a temporary folder.
 
 #### LUCK-039 — `disguiseFrame` writes to a temporary folder that does not exist
-- **Type:** Confirmed (code reading) · **Priority:** P3 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
 - **Problem:** the hidden message (3 right-clicks with Alt on the title icon) writes to `tempfile.gettempdir()/Luck/<rnd>.sql`. Nobody creates that folder, so on a fresh system `open()` fails with `FileNotFoundError`. Note: it decrypts with an AES key written in the code; **it is not a secret**, it only hides the message (observation, not a vulnerability).
 - **Evidence:** `src/MyPackages/utils/window_methods.py` → `disguiseFrame`, `labelTitleClicked`. Source: A1 §6 point 17.
 - **Recommended solution:** load the text directly into a new tab without a temporary file, or create the folder with `mkdir(parents=True, exist_ok=True)` and use `tempfile` safely.
@@ -683,7 +683,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 ### 3.8 Windows compatibility
 
 #### LUCK-040 — Updater depends on `cmd` and on `python` being on the PATH
-- **Type:** Confirmed (code reading) · **Priority:** P2 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
 - **Problem:** `Updater.UpdateAndExit` runs `cmd /k python Update.py ...` using `os.getcwd()`. In the packaged version (PyInstaller/Nuitka) there is no `python`, and not necessarily an `Update.py` in the working folder; on Linux `cmd` does not exist. It then calls `sys.exit()` without closing the application in an orderly way.
 - **Evidence:** `src/MyPackages/Updater.py` → `downloadUpdate`, `UpdateAndExit`; `src/Update.py`. Source: A1 §5 (table, Updater row).
 - **Recommended solution:** after LUCK-034, perform the download from within the application itself (in a thread) or just open the release page in the browser with `QDesktopServices`, in a portable way.
@@ -691,7 +691,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** the update flow works (or reports correctly) in local execution, packaged execution and on Linux (tests recorded per environment).
 
 #### LUCK-041 — MSIX detection through `APPX_PACKAGE_FAMILY_NAME`
-- **Type:** To verify · **Priority:** P2 · **Status:** PENDING
+- **Type:** To verify · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
 - **Problem:** `startUpdate` decides that it is running as MSIX if the `APPX_PACKAGE_FAMILY_NAME` environment variable exists. It must be confirmed that this variable actually exists inside the MSIX package; otherwise, the Store version would try to update through GitHub.
 - **Evidence:** `src/MyPackages/utils/window_methods.py` → `startUpdate`. Source: A1 §5 (table, MSIX detection row).
 - **Recommended solution:** verify on a real MSIX installation. If it is not reliable, use the Windows API `GetCurrentPackageFullName` (through `ctypes`, guarded for Windows).
@@ -699,7 +699,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** result of the verification on a real MSIX recorded; if the detection is changed, tests on MSIX and in local execution.
 
 #### LUCK-067 — Saving results to Excel closes LUCK on Windows (native crash loading pyarrow)
-- **Type:** Confirmed (test) · **Priority:** P1 · **Status:** IMPLEMENTED (verified on Windows and Linux from the source code; packaged build pending)
+- **Type:** Confirmed (test) · **Priority:** 🟠 P1 · **Status:** 🟨 IMPLEMENTED (verified on Windows and Linux from the source code; packaged build pending)
 - **Problem:** "Save as" with the Excel filter closes LUCK on Windows without any message. `toFile_save` converts the results with `data.to_pandas()`, which imports `pyarrow` (and pandas) for the first time inside the running application. The native code of pyarrow then raises an access violation (`Windows fatal exception: access violation` in `pyarrow/__init__.py` → `import pyarrow.lib`, and later in `pandas/core/arrays/string_arrow.py`), and the process ends with a segmentation fault (exit code 139). No Python traceback is produced, and `Luck-Debug.log` only shows that "Luck ended well" is missing. CSV exports do not use pyarrow and are not affected. The same flow works on Linux (WSL2).
 - **Evidence:** `src/MyPackages/utils/execute_methods.py` → `toFile_save` (`data.to_pandas()`); `src/Luck.py` (import order). Reproduced on 2026-12-05 on Windows 11 during the manual check of LUCK-066: two crashes at 12:42 and 12:44 (`Luck-Debug.log` without "Luck ended well") and a third run with `python -X faulthandler`, which recorded the stack above.
 - **Diagnosis so far (2026-12-05):**
@@ -720,7 +720,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 ### 3.9 Linux compatibility
 
 #### LUCK-042 — Unconditional `import winreg` prevents startup on Linux
-- **Type:** Confirmed (code reading) · **Priority:** P0 · **Status:** VERIFIED (2026-12-05, Windows)
+- **Type:** Confirmed (code reading) · **Priority:** 🔴 P0 · **Status:** 🟩 VERIFIED (2026-12-05, Windows)
 - **Problem:** `window_methods.py` imports `winreg` unconditionally; on Linux this raises `ModuleNotFoundError` when importing `MainWindow`, so the application does not start. No use of `winreg` was found in the module.
 - **Evidence:** `src/MyPackages/utils/window_methods.py` approx. line 3. Source: A1 summary, §5 and §8 point 1.
 - **Recommended solution:** remove the import if `grep` confirms it is not used, or import it only on Windows.
@@ -732,7 +732,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - The application still starts on Windows. ✅ (2026-12-05, confirmed by the developer)
 
 #### LUCK-043 — `import ctypes.wintypes` on Linux
-- **Type:** To verify · **Priority:** P0 · **Status:** VERIFIED (2026-12-05, Windows and Linux)
+- **Type:** To verify · **Priority:** 🔴 P0 · **Status:** 🟩 VERIFIED (2026-12-05, Windows and Linux)
 - **Problem:** `execute_methods.py` imports `ctypes.wintypes` unconditionally. That module defines `VARIANT_BOOL` with `_type_ = "v"`, which historically failed to import outside Windows. It has not been checked with Python 3.13.12 on Linux. It is only used in `getFullUsername` (Windows branch).
 - **Evidence:** `src/MyPackages/utils/execute_methods.py` (imports, `getFullUsername`); Python 3.13's `ctypes/wintypes.py` (`VARIANT_BOOL` class). Source: A1 §5 and §9.
 - **Recommended solution:** verify on Linux with `python -c "import ctypes.wintypes"`. Whether or not there is an error, moving the import inside the Windows branch is a safe improvement.
@@ -746,7 +746,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Manual check: LUCK starts on Windows and starting the log recording writes the user line. ✅ (2026-12-05, confirmed by the developer: `[USER]: (Js-TorreLocal) None`)
 
 #### LUCK-044 — Validate full startup on Linux
-- **Type:** To verify (requires a Linux environment) · **Priority:** P0 · **Status:** VERIFIED (2026-12-05, WSL2 Ubuntu 24.04, X11 and Wayland)
+- **Type:** To verify (requires a Linux environment) · **Priority:** 🔴 P0 · **Status:** 🟩 VERIFIED (2026-12-05, WSL2 Ubuntu 24.04, X11 and Wayland)
 - **Problem:** LUCK was never run on Linux during the audit. Once the known blockers are resolved, it must be checked that it starts and that the basic flow works, and any new failure must be recorded as a task.
 - **Evidence:** A1 §5 and §9 ("No tests on Linux").
 - **Recommended solution:** run on Linux (Wayland and X11 if possible): startup, new tab, open and save `.sql`, configuration in `XDG_DATA_HOME`, export CSV, close and reopen with the session. With a test unixODBC DSN if available.
@@ -762,7 +762,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - New failures recorded as new tasks. ✅ (LUCK-062, LUCK-064, LUCK-065, LUCK-066)
 
 #### LUCK-045 — Moving and resizing the frameless window on Wayland
-- **Type:** To verify · **Priority:** P2 · **Status:** PENDING
+- **Type:** To verify · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
 - **Problem:** dragging and resizing the frameless window use manual `move()` and `setGeometry()`, which Wayland does not allow applications to do. The system menu uses `windll` (guarded; on Linux it does nothing). Note: `MySearchWidget` does **not** have this problem (it is a child widget of the editor; correction in A2 §3).
 - **Evidence:** `src/MyPackages/MyTitleBar.py` → `mousePressEvent`, `mouseMoveEvent`, `showSystemMenu`; `src/MyPackages/utils/window_methods.py` → `changeSizeWindow`, `mouseMoveEvent_fmBarra`, `mouseMoveEvent_fmPrincipal`; `src/MyPackages/MyTooltip.py` → `mouseMoveEvent_fm`. Source: A1 §5 and §8 point 9; A2 §3.
 - **Recommended solution:** use `windowHandle().startSystemMove()` and `startSystemResize(edges)` when available, keeping the current behavior as a fallback.
@@ -771,7 +771,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** moving and resizing verified on Windows, Linux X11 and Linux Wayland (results per environment in the log).
 
 #### LUCK-046 — System tray not available on some desktops
-- **Type:** Improvement · **Priority:** P2 · **Status:** PENDING
+- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
 - **Problem:** `MainWindow.__init__` creates and shows `QSystemTrayIcon` without checking `QSystemTrayIcon.isSystemTrayAvailable()`. On desktops without a tray (GNOME without an extension) the icon and its menu (stop execution, close) do not appear; the execution status is also reflected in the window icon.
 - **Evidence:** `src/MyPackages/MainWindow.py` ("system tray icon" block); `window_methods.updateTrayIcon`. Source: A1 §5 and §8 point 10.
 - **Recommended solution:** check availability and create the tray only if it exists, without affecting anything else.
@@ -780,7 +780,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** test on a Linux desktop without a tray (no errors) and on Windows (tray as before).
 
 #### LUCK-047 — Windows-only default fonts
-- **Type:** Improvement (cosmetic only) · **Priority:** P3 · **Status:** PENDING
+- **Type:** Improvement (cosmetic only) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
 - **Problem:** Segoe UI and Consolas are Windows fonts; on Linux Qt substitutes other fonts.
 - **Evidence:** `src/Settings/config_app.yaml` (`1st-font`, `2nd-font`); `src/Settings/config_session.yaml` (`prede_font`); `src/Guis/MainWindow.ui` (approx. lines 31 and 180); `src/Guis/UploadLZ.ui` (approx. 276 and 377); `plain_text_edit_methods.addParamToManager` (default value `'Segoe UI'`). Source: A1 §5; A2 §4.
 - **Recommended solution:** define fallbacks (for example, `'Segoe UI', 'Noto Sans', sans-serif` in CSS) or choose defaults by platform, without changing the user's choice.
@@ -788,7 +788,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** screenshot or visual review on Linux recorded; no visible changes on Windows.
 
 #### LUCK-048 — Dragging `file:///` text loses the leading `/` on Linux
-- **Type:** Confirmed (code reading) · **Priority:** P3 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
 - **Problem:** when the dragged data has no URLs, `prepareUrlsDrop` splits the text by `'file:///'`; on Linux, `file:///home/u/a.sql` becomes `home/u/a.sql` (relative) and `os.path.exists` fails.
 - **Evidence:** `src/MyPackages/utils/window_methods.py` → `prepareUrlsDrop`. Source: A1 §5.
 - **Recommended solution:** convert each line with `QUrl(line).toLocalFile()`.
@@ -796,7 +796,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** unit test with `file:///C:/...` and `file:///home/...` texts.
 
 #### LUCK-062 — `getFullUsername` raises `OSError` on Linux without a terminal
-- **Type:** Confirmed (code reading) · **Priority:** P1 · **Status:** VERIFIED (2026-12-05, Windows and Linux)
+- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** 🟩 VERIFIED (2026-12-05, Windows and Linux)
 - **Problem:** the Linux branch of `getFullUsername` calls `os.getlogin()`, which raises `OSError` when the process has no controlling terminal (for example, LUCK started from a desktop launcher or from WSLg). Only `KeyError` is caught. `recLog` calls `getFullUsername` when the log recording starts, after the log file has been created; the exception leaves that slot unhandled, and PyQt6 ends the application on unhandled exceptions in slots. In addition, an empty GECOS field (`',,,'`, the Ubuntu default) returns an empty string instead of a name.
 - **Evidence:** `src/MyPackages/utils/execute_methods.py` → `getFullUsername` (Linux branch), `recLog`. Found during LUCK-043: in WSL2 Ubuntu 24.04 without a terminal, `os.getlogin()` raised `OSError: [Errno -25]` and `getFullUsername` propagated it; the GECOS field of the test user is `',,,'`. The crash of the whole application was not reproduced (code reading).
 - **Recommended solution:** use `pwd.getpwuid(os.getuid())` instead of `os.getlogin()`, catch `OSError` as well, and fall back to the login name (or `None`) when the GECOS name is empty.
@@ -808,7 +808,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Starting the log recording on Linux does not close LUCK. ✅ (2026-12-05, WSL2 without a terminal: the developer recorded a log with 6 queries on `dsn_impala`; the log contains `[USER]: (js-torrelocal) None`, and LUCK closed normally with exit code 0)
 
 #### LUCK-064 — Opening the downloads folder closes LUCK when the opener fails
-- **Type:** Confirmed (test) · **Priority:** P1 · **Status:** VERIFIED (2026-12-05, Windows and Linux)
+- **Type:** Confirmed (test) · **Priority:** 🟠 P1 · **Status:** 🟩 VERIFIED (2026-12-05, Windows and Linux)
 - **Problem:** `openDownloadsFolder` (downloads button of the title bar) runs `subprocess.run(['xdg-open', path])` on Linux and `os.startfile(path)` on Windows without handling errors. When `xdg-open` is not installed (`xdg-utils` is missing, as in a minimal WSL2 Ubuntu), `FileNotFoundError` leaves the slot unhandled and PyQt6 aborts the application; on Windows, `os.startfile` on a missing `dataPath` folder would fail the same way (not reproduced). The export flow (`execute_methods`, after writing a CSV) uses the same openers but catches every exception silently.
 - **Evidence:** `src/MyPackages/utils/window_methods.py` → `openDownloadsFolder`; `src/MyPackages/MyTitleBar.py` (`bt_downloads`); `src/MyPackages/utils/execute_methods.py` (opener after the CSV export). Reproduced on 2026-12-05 in WSL2 Ubuntu 24.04 during the manual check of LUCK-062: clicking the downloads button ended LUCK with `FileNotFoundError: 'xdg-open'` and `Aborted (core dumped)`, exit code 134. Note: "Confirmed (test)" here means reproduced by running the application; no xfail test exists yet.
 - **Recommended solution:** open the folder with `QDesktopServices.openUrl(QUrl.fromLocalFile(path))`, which is portable and reports failure with a return value instead of an exception, and show a warning when it returns `False` (also when the folder does not exist). Review the export opener for the same approach instead of the silent `except`.
@@ -825,7 +825,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Manual check on Windows (the folder opens as before). ✅ (2026-12-05, confirmed by the developer)
 
 #### LUCK-065 — Save dialogs do not add the file extension on Linux
-- **Type:** Confirmed (test) · **Priority:** P1 · **Status:** VERIFIED (automated tests and manual checks passed on Windows and Linux; the overwrite without warning found on Linux is tracked in LUCK-068)
+- **Type:** Confirmed (test) · **Priority:** 🟠 P1 · **Status:** 🟩 VERIFIED (automated tests and manual checks passed on Windows and Linux; the overwrite without warning found on Linux is tracked in LUCK-068)
 - **Problem:** the save dialogs use the static `QFileDialog.getSaveFileName` with a filter such as `SQL files (*.sql)`, and the returned name is used as is. The native Windows dialog appends the extension of the selected filter; on Linux the dialog does not, so a name typed without an extension is saved without it (for example `a` instead of `a.sql`). The file is written, but the open dialogs filter by extension (`*.sql`), so it does not appear and looks lost to the user. The results export (`*.csv`, `*.xlsx`) and the log recording (`*.log`) use the same pattern. In the results export the file type is decided only by the selected filter, not by the typed extension: on 2026-12-05 (WSL2), "Save as" with the name `prueba.xlsx` and a CSV filter selected wrote a CSV text file named `prueba.xlsx`, which Excel and pandas cannot open.
 - **Evidence:** `src/MyPackages/utils/window_methods.py` → `saveFileAs`, `saveFilePAs`; `src/MyPackages/utils/execute_methods.py` → `toFile` (save as), `recLog`. Reproduced on 2026-12-05 in WSL2 Ubuntu 24.04 (X11) during LUCK-044: "Save as" with the name `a` wrote `~/luck-test/a` (the SQL text, no extension), and the file did not appear in the open dialog. Note: "Confirmed (test)" here means reproduced by running the application; no xfail test exists yet.
 - **Recommended solution:** append the extension of the selected filter when the chosen name has none (one small shared helper used by every save dialog), keeping the Windows behavior unchanged. Alternative: a `QFileDialog` instance with `setDefaultSuffix`.
@@ -837,7 +837,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** tests for names with and without an extension and for each filter (SQL, SQL parameters, CSV, Excel, log), including a typed extension that does not match the selected filter; manual check on Linux (the saved file appears in the open dialog) and on Windows (unchanged).
 
 #### LUCK-068 — A name completed with the filter extension overwrites an existing file without warning
-- **Type:** Confirmed (test) · **Priority:** P1 · **Status:** VERIFIED (automated tests and manual checks passed on Windows and Linux)
+- **Type:** Confirmed (test) · **Priority:** 🟠 P1 · **Status:** 🟩 VERIFIED (automated tests and manual checks passed on Windows and Linux)
 - **Problem:** since LUCK-065, a name typed without an extension is completed with the extension of the selected filter after the dialog closes. The Qt dialog used on Linux only asks for confirmation when the typed name exists, so the completed name is not checked: typing `r1` when `r1.csv` exists overwrites `r1.csv` without any warning, and the previous file is lost. Typing the full name (`prueba.xlsx`) still shows the usual warning. On Windows the native dialog appends the extension itself and checks the completed name, so it is not affected.
 - **Evidence:** `src/MyPackages/utils/window_methods.py` → `ensureFileExtension` and its callers (`saveFileAs`, `saveFilePAs`; `execute_methods.py` → `toFile`, `recLog`). Reproduced on 2026-12-05 in WSL2 Ubuntu 24.04 (Wayland) during the manual check of LUCK-065: `~/Downloads/r1.csv` (93 bytes, `;` separator, 13:21) was replaced by a different comma-separated file (95 bytes, 13:28) after "Save as" with the name `r1`, and no warning was shown.
 - **Recommended solution:** let the dialog complete the name before its own overwrite check, using a `QFileDialog` instance with `setDefaultSuffix` (updated when the selected filter changes), keeping the static native dialog on Windows if needed. Alternative: when the completed name differs from the returned one and already exists, ask for confirmation with a `QMessageBox` before writing.
@@ -852,7 +852,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 ### 3.10 Performance and optimization
 
 #### LUCK-049 — `time.sleep(0.5)` on the interface thread (`reportLog`)
-- **Type:** Confirmed (code reading) · **Priority:** P1 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
 - **Problem:** `reportLog` (slot of `recInLog`, run on the interface thread) does `time.sleep(0.5)` for each query while the log is being recorded, which freezes the interface for half a second per query.
 - **Evidence:** `src/MyPackages/utils/execute_methods.py` → `reportLog`. Source: A1 §6 point 4.
 - **Recommended solution:** remove the wait (the file is already opened with `buffering=1`); if there was an ordering reason, solve it without blocking.
@@ -860,7 +860,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** while recording the log, running a block of several queries does not freeze the interface and the log contains all entries in order (test recorded).
 
 #### LUCK-050 — Cell-by-cell clipboard copy
-- **Type:** Confirmed (code reading) · **Priority:** P2 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
 - **Problem:** `copyWholeTable`, `copySelectedValue`, `copySelectedValueH`, `copySelectedRow` and `copyWholeColumn` iterate over the cells one by one in Python (`df[i, j]`); with 10,000 rows or more the interface freezes.
 - **Evidence:** `src/MyPackages/MyResultTable.py` (methods cited). Source: A2 §2 point 5.
 - **Recommended solution:** generate the text with vectorized Polars operations (for example, in-memory `write_csv(separator='\t')`) keeping the current format (tab separator, `None` for nulls if that is expected).
@@ -870,7 +870,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 ### 3.11 Dependencies and distribution
 
 #### LUCK-051 — `requirements.txt` mixes runtime, build and documentation
-- **Type:** Improvement · **Priority:** P2 · **Status:** PENDING
+- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
 - **Problem:** a single file includes runtime, build (nuitka, pyarmor, cython, PyInstaller **twice**), documentation and test dependencies. The comment states Python 3.13.7, but the environment uses 3.13.12.
 - **Evidence:** `requirements.txt`. Source: A1 §4 and §8 point 7.
 - **Recommended solution:** split it into files by purpose (for example, a runtime `requirements.txt` and `requirements-dev.txt`, `-build.txt`, `-docs.txt`) without changing versions in this task, and fix the version comment.
@@ -878,7 +878,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** a new environment created only from the runtime file starts the application (test recorded); PyInstaller appears only once.
 
 #### LUCK-052 — Unpinned dependency versions
-- **Type:** Improvement · **Priority:** P2 · **Status:** PENDING
+- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
 - **Problem:** almost everything uses `>=` with no upper bound. pandas is already at 3.x (3.0.3 installed), with a risk of regressions. Versions installed in `.venv` on 2026-12-02: PyQt6 6.7.1, polars 1.41.1, pandas 3.0.3, pyarrow 24.0.0, pyodbc 5.3.0, xlsxwriter 3.2.9, PyYAML 6.0.3, pycryptodome 3.23.0, requests 2.34.2.
 - **Evidence:** `requirements.txt`; `pip list` of `.venv`. Source: A1 §4 and §8 point 7.
 - **Recommended solution:** pin the tested versions (or ranges with an upper bound) for distribution. **Do not upgrade dependencies without authorization** (CLAUDE.md §3).
@@ -886,7 +886,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** clean installation with pinned versions, and startup and CSV/XLSX export tested (recorded).
 
 #### LUCK-053 — Declared dependencies with no apparent use
-- **Type:** To verify · **Priority:** P3 · **Status:** PENDING
+- **Type:** To verify · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
 - **Problem:** no import of `regex`, `openpyxl`, `PyJWT` or `cryptography` was found. `numpy` is not imported directly (it may be needed transitively by pandas/pyarrow). `datetime>=5.5` is Zope's `DateTime` package on PyPI, not the standard module.
 - **Evidence:** `requirements.txt`; search for imports in `src`. Source: A1 §4.
 - **Recommended solution:** confirm each one (including indirect uses: pandas engines, packaging) before removing it; remove only with authorization.
@@ -894,7 +894,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** per-package analysis recorded; after removal, the application starts and CSV/XLSX export works (tests recorded).
 
 #### LUCK-054 — Undocumented ODBC requirements (Windows and Linux)
-- **Type:** Improvement · **Priority:** P2 · **Status:** PENDING
+- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
 - **Problem:** LUCK needs an ODBC driver (`version.yaml` requires Cloudera ODBC ≥ 2.6) and a DSN already configured. On Linux, unixODBC, the driver and `odbc.ini` are also needed. None of this is documented. The syntax of the tree and the templates is Impala/Hive. `PRIVACY-POLICY.md` mentions the Windows Registry for DSNs.
 - **Evidence:** `src/Settings/version.yaml` (`dependencies`); `src/MyPackages/AsyncConnectionManager.py`; `create_menus.createPMenu` (`pyodbc.dataSources()`, with a guarded exception if it fails); `README.md`; `PRIVACY-POLICY.md`. Source: A1 §4 and §5; A2 §4.
 - **Recommended solution:** add a requirements and installation section per platform (README or a document in `docs/`).
@@ -929,8 +929,8 @@ Relevant facts from the audit that require no action for now. They are kept so n
 
 Tasks with no pending dependencies, by priority:
 
-1. **P0:** none pending; all 7 P0 tasks are VERIFIED (LUCK-028, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059).
-2. **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064, LUCK-065, LUCK-066, LUCK-067. Then LUCK-031 (after LUCK-029) and LUCK-068 (after LUCK-065). LUCK-020, LUCK-032, LUCK-062, LUCK-064, LUCK-065, LUCK-066 and LUCK-068 are VERIFIED.
+1. 🔴 **P0:** none pending; all 7 P0 tasks are VERIFIED (LUCK-028, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059).
+2. 🟠 **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064, LUCK-065, LUCK-066, LUCK-067. Then LUCK-031 (after LUCK-029) and LUCK-068 (after LUCK-065). LUCK-020, LUCK-032, LUCK-062, LUCK-064, LUCK-065, LUCK-066 and LUCK-068 are VERIFIED.
 3. **Recommended enabler:** LUCK-007 (tests), even though it is P2, because it makes it possible to verify many of the above. The general test infrastructure is already available through LUCK-000 (see `tests/README.md`); tasks with an `xfail` test (LUCK-021, LUCK-055, LUCK-056) already have an automated check.
 
 Main dependency chains:
