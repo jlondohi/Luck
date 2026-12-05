@@ -1001,3 +1001,33 @@
   - LUCK-069 and LUCK-070 remain PENDING; they were not part of this check.
 - **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals, recommended order, dependencies of LUCK-069 and LUCK-070) and this log.
 - **Commit:** none (no commit was requested).
+
+## 2026-12-05 — Manual test SQL script (`tests/manual/LuckShowcase.sql`)
+
+- **Task:** none (test material requested by the developer). No task status changed.
+- **Branch:** `test/manual-sql-showcase`, created from `dev_1.2.0` (`6a3349e`). The file was first committed by mistake together with LUCK-012; that commit was amended before it was pushed, so the file only reaches `dev_1.2.0` through this branch.
+- **Purpose:** a long, working SQL script for editor screenshots and for the manual checks of future tasks (editor, parenthesis coloring, execution, results, exports, parameters and log recording).
+- **Content:**
+  - 559 lines, 32 statements, with many explanatory comments, numbered super comments and `--#-` blocks.
+  - Section 1 creates three tables with fictitious data about a dog clinic: `luck_owners` (8 rows), `luck_dogs` (12) and `luck_visits` (24). The data includes edge cases: an owner without dogs, a dog without an owner or weight, a dog without visits, and a visit without cost.
+  - Sections 2 to 13 contain one query per major reading technique: `SELECT`, `WHERE`, `ORDER BY`/`LIMIT`, `DISTINCT`, `GROUP BY`/`HAVING`, `CASE`, joins, subqueries, `EXISTS`, `UNION ALL`, `WITH` and window functions.
+  - Section 14 is an advanced report: several CTEs, joins (including a `CROSS JOIN`), aggregation, `CASE` and window functions.
+  - Section 15 contains a `{min_weight_kg}` parameter.
+  - The script only uses `CREATE TABLE IF NOT EXISTS` and `INSERT`; running section 1 twice duplicates the rows.
+  - It is written in the common subset of SQLite (3.25 or later) and Impala (3.2 or later).
+  - It is not placed in `src/`, so it is not distributed with the application.
+- **Files modified:** `tests/manual/LuckShowcase.sql` (new), `tests/README.md` (layout table) and this log.
+- **Tests run:** each run split the script with `splitSqlStatements` and removed the comments with `cleanQ`, as LUCK does.
+  1. SQLite 3.50.4 (Python `sqlite3`, in-memory database).
+  2. SQLite ODBC driver 3.45.1 in WSL2 (the `LUCK_TEST` driver), on a temporary database file.
+  3. Impala 3.2.0-cdh6.3.2 (`dsn_impala`, test VM).
+- **Results:**
+  1. 32 of 32 statements succeeded. The advanced report returns 6 owners with the expected ranking.
+  2. 32 of 32 statements succeeded. With the comments left in, every statement failed; LUCK always removes them first, so LUCK is not affected.
+  3. 31 of 32 statements succeeded:
+     - The first version of the advanced report used a subquery in the select list, which Impala 3.2 does not support ("Subqueries are not supported in the select list"). It was replaced by a `CROSS JOIN` with a one-row CTE.
+     - With that change the report passes analysis, but its execution fails with an empty "Runtime Error".
+     - In the same sessions, other aggregations over joins failed and then succeeded without changes. Queries usually worked at the start of a session and failed later, and `SET NUM_NODES=1` helped only sometimes.
+     - Conclusion: an environment problem of the VM cluster (resources or communication between nodes), not of the SQL. To be confirmed with the full error in the Impala query log (Cloudera Manager).
+- **Test data left on the VM:** the tables `luck_owners`, `luck_dogs` and `luck_visits` exist in the `default` database of `dsn_impala`; section 1 must not be run again there.
+- **Commit:** none (no commit was requested).
