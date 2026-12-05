@@ -45,7 +45,8 @@ class SessionHandler:
             parent (object): The parent object containing configuration and user information.
         """
         self.parent       = parent
-        self.path         = Path(os.getenv('LOCALAPPDATA')) / 'Luck'/ 'Sessions'
+        #Same user data folder computed in Luck.py for each OS (LOCALAPPDATA, XDG_DATA_HOME, ...)
+        self.path         = Path(parent.UserDataDir) / 'Sessions'
         self.version      = parent.version.index.get('version')
         self.session      = None
         self.tree         = None

@@ -419,3 +419,39 @@
   - `docs/DEVELOPMENT_LOG.md` (this entry).
 - **Not run:** Linux.
 - **Commit:** none (the developer commits manually).
+
+## 2026-12-05 — LUCK-036 — Sessions folder taken from `UserDataDir`
+
+- **Task:** LUCK-036 (PENDING → IMPLEMENTED). The automated criteria passed on Windows; the manual check is pending.
+- **Branch:** `fix/LUCK-036-session-path`, created from `dev_1.2.0` (`626808c`, clean and synchronized with `origin`).
+- **Developer authorization:** the solution proposed on 2026-12-05 was approved without changes.
+- **Work description:**
+  - `SessionHandler.__init__` built the sessions folder with `Path(os.getenv('LOCALAPPDATA')) / 'Luck' / 'Sessions'`. On Linux `LOCALAPPDATA` does not exist, `Path(None)` raises `TypeError` and the main window cannot be created.
+  - `src/Luck.py` already computes the user data folder for each OS (`LOCALAPPDATA` on Windows, `XDG_DATA_HOME` or `~/.local/share` on Linux), creates `Sessions` inside it and passes it to `MainWindow` as `UserDataDir`.
+  - The handler now uses `Path(parent.UserDataDir) / 'Sessions'`. On Windows the path is the same as before (`%LOCALAPPDATA%\Luck\Sessions`, also under MSIX), so existing sessions are kept.
+- **Files modified:**
+  - `src/MyPackages/SessionHandler.py` (one line, plus a comment).
+  - `tests/unit/test_SessionHandler.py`:
+    - `makeParent` passes `UserDataDir` (computed as `Luck.py` does on Windows);
+    - the xfail marker of `testWorksWithoutLocalAppData` was removed and the test now checks the resulting path;
+    - new tests `testWindowsSessionsPathIsUnchanged` and `testUsesTheUserDataDirOfTheApplication` (save and reload in a non-`LOCALAPPDATA` folder).
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, implementation, criteria, totals, recommended order, xfail list) and this log.
+- **Tests run** (Windows 11, Python 3.13.12, `.venv`):
+  1. `.venv/Scripts/python.exe -m pytest`.
+  2. `tests/unit/test_SessionHandler.py` against the original `SessionHandler.py` (temporary copy, then restored).
+- **Results:**
+  1. 159 tests collected: 155 passed, 4 xfailed (LUCK-021, LUCK-055 ×2, LUCK-056), 0 failed.
+  2. With the original code, `testWorksWithoutLocalAppData` fails with `TypeError` and `testUsesTheUserDataDirOfTheApplication` fails (it reads `LOCALAPPDATA` instead of `UserDataDir`); `testWindowsSessionsPathIsUnchanged` passes with both versions, as expected, because the Windows path does not change.
+- **Not run:** the application (manual check pending: an existing session must be restored on Windows); Linux (full startup is validated in LUCK-044, which still requires LUCK-042 and LUCK-043).
+- **Pending issues:** none new.
+- **Commit:** none (no commit was requested).
+
+## 2026-12-05 — LUCK-036 — Manual check (IMPLEMENTED → VERIFIED)
+
+- **Task:** LUCK-036 (IMPLEMENTED → VERIFIED).
+- **Branch:** `fix/LUCK-036-session-path`.
+- **Manual check:** the developer ran the application on Windows and confirmed that the existing session is restored and saved correctly from `%LOCALAPPDATA%` (Luck/Sessions).
+- **Automated tests:** unchanged since the previous entry (155 passed, 4 xfailed, 0 failed).
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals, recommended order) and this log.
+- **Not run:** Linux (covered by LUCK-044).
+- **Commit:** none (the developer commits manually).

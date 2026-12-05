@@ -98,7 +98,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-033 | Text filters interpret the input as regex | SQL / Results | Confirmed (code reading) | P2 | — | PENDING |
 | LUCK-034 | Updater without integrity verification and with unsafe extraction | Security | Confirmed (code reading) | P1 | — | PENDING |
 | LUCK-035 | Sessions serialized with `pickle` | Security | Confirmed (code reading) | P2 | — | PENDING |
-| LUCK-036 | `SessionHandler` depends on `LOCALAPPDATA` | Files and paths | Confirmed (code reading) | P0 | — | PENDING |
+| LUCK-036 | `SessionHandler` depends on `LOCALAPPDATA` | Files and paths | Confirmed (code reading) | P0 | — | VERIFIED |
 | LUCK-037 | All user Settings are overwritten when the version changes | Files and paths | Confirmed (code reading) | P1 | — | PENDING |
 | LUCK-038 | `Luck-Debug.log` grows without limit | Files and paths | Confirmed (code reading) | P2 | — | PENDING |
 | LUCK-039 | `disguiseFrame` writes to a temporary folder that does not exist | Files and paths | Confirmed (code reading) | P3 | — | PENDING |
@@ -125,7 +125,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-060 | Running with nothing to execute closes the application | SQL | Confirmed (test) | P1 | — | VERIFIED |
 | LUCK-061 | Editing any editor marks the active tab as unsaved | Interface | Confirmed (code reading) | P3 | — | PENDING |
 
-**Total:** 62 tasks. P0: 7. P1: 11. P2: 19. P3: 25. Status: 55 PENDING, 1 IMPLEMENTED (LUCK-000), 6 VERIFIED (LUCK-020, LUCK-028, LUCK-032, LUCK-057, LUCK-059, LUCK-060).
+**Total:** 62 tasks. P0: 7. P1: 11. P2: 19. P3: 25. Status: 54 PENDING, 1 IMPLEMENTED (LUCK-000), 7 VERIFIED (LUCK-020, LUCK-028, LUCK-032, LUCK-036, LUCK-057, LUCK-059, LUCK-060).
 
 ---
 
@@ -608,14 +608,15 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 ### 3.7 File and path management
 
 #### LUCK-036 — `SessionHandler` depends on `LOCALAPPDATA`
-- **Type:** Confirmed (code reading) · **Priority:** P0 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** P0 · **Status:** VERIFIED (2026-12-05, Windows)
 - **Problem:** `SessionHandler.__init__` builds `Path(os.getenv('LOCALAPPDATA')) / 'Luck' / 'Sessions'`. On Linux the variable does not exist: `Path(None)` raises `TypeError` and the application does not start. In addition, on Windows it duplicates the path logic instead of using `UserDataDir`, which `src/Luck.py` already computes (LOCALAPPDATA / XDG_DATA_HOME).
 - **Evidence:** `src/MyPackages/SessionHandler.py` → `__init__` (approx. line 48); `src/Luck.py` (computation of `UserDataDir` and `sessionsDir`); `MainWindow.__init__` (`self.UserDataDir`). Source: A1 summary, §5 and §8 point 1.
 - **Recommended solution:** have `SessionHandler` use `parent.UserDataDir / 'Sessions'`. On Windows the resulting path is the same as today (`%LOCALAPPDATA%\Luck\Sessions`), so no sessions are lost.
 - **Dependencies:** none. Blocks LUCK-044.
+- **Implementation (2026-12-05, branch `fix/LUCK-036-session-path`):** `SessionHandler.__init__` now builds `Path(parent.UserDataDir) / 'Sessions'`, the folder that `src/Luck.py` already computes and creates for each OS. The public interface (`SessionHandler(parent)`) does not change. On Linux the sessions go to `$XDG_DATA_HOME/Luck/Sessions` (default `~/.local/share/Luck/Sessions`).
 - **Completion criteria:**
-  - On Windows, the sessions path is identical to the current one and an existing session is restored (test recorded).
-  - Unit test with a temporary `UserDataDir` and with `LOCALAPPDATA` undefined.
+  - On Windows, the sessions path is identical to the current one (✅ 2026-12-05, `testWindowsSessionsPathIsUnchanged`) and an existing session is restored (✅ 2026-12-05, confirmed by the developer on Windows).
+  - Unit test with a temporary `UserDataDir` and with `LOCALAPPDATA` undefined. ✅ (2026-12-05, `testUsesTheUserDataDirOfTheApplication`, `testWorksWithoutLocalAppData`; the former xfail marker was removed)
 
 #### LUCK-037 — All user Settings are overwritten when the version changes
 - **Type:** Confirmed (code reading) · **Priority:** P1 · **Status:** PENDING
@@ -797,9 +798,9 @@ Relevant facts from the audit that require no action for now. They are kept so n
 
 Tasks with no pending dependencies, by priority:
 
-1. **P0:** LUCK-036, LUCK-042, LUCK-043 (independent of each other; LUCK-028, LUCK-057, LUCK-059 and LUCK-060 are VERIFIED). Then LUCK-044 (requires a Linux environment).
+1. **P0:** LUCK-042, LUCK-043 (independent of each other; LUCK-036 is VERIFIED; LUCK-028, LUCK-057, LUCK-059 and LUCK-060 are VERIFIED). Then LUCK-044 (requires a Linux environment).
 2. **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049. Then LUCK-031 (after LUCK-029). LUCK-020 and LUCK-032 are VERIFIED.
-3. **Recommended enabler:** LUCK-007 (tests), even though it is P2, because it makes it possible to verify many of the above. The general test infrastructure is already available through LUCK-000 (see `tests/README.md`); tasks with an `xfail` test (LUCK-021, LUCK-036, LUCK-055, LUCK-056) already have an automated check.
+3. **Recommended enabler:** LUCK-007 (tests), even though it is P2, because it makes it possible to verify many of the above. The general test infrastructure is already available through LUCK-000 (see `tests/README.md`); tasks with an `xfail` test (LUCK-021, LUCK-055, LUCK-056) already have an automated check.
 
 Main dependency chains:
 
