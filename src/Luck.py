@@ -14,6 +14,11 @@ import os
 import shutil
 import sys
 from pathlib import Path
+#pyarrow and pandas (used by polars' to_pandas when saving results to Excel) must load
+#their native libraries before PyQt6: on Windows, when they were first loaded inside the
+#running application, pyarrow crashed with an access violation (LUCK-067)
+import pyarrow  # noqa: F401
+import pandas  # noqa: F401
 from PyQt6.QtWidgets import QApplication
 
 # Importación de paquetes propios

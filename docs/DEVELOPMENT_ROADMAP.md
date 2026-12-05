@@ -129,9 +129,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-064 | Opening the downloads folder closes LUCK when the opener fails | Linux | Confirmed (test) | P1 | — | VERIFIED |
 | LUCK-065 | Save dialogs do not add the file extension on Linux | Linux | Confirmed (test) | P1 | — | PENDING |
 | LUCK-066 | "Save as" CSV filters write a different separator than their label | SQL / Results | Confirmed (test) | P1 | — | VERIFIED |
-| LUCK-067 | Saving results to Excel closes LUCK on Windows (native crash loading pyarrow) | Windows | Confirmed (test) | P1 | — | PENDING |
+| LUCK-067 | Saving results to Excel closes LUCK on Windows (native crash loading pyarrow) | Windows | Confirmed (test) | P1 | — | IMPLEMENTED |
 
-**Total:** 68 tasks. P0: 7. P1: 16. P2: 19. P3: 26. Status: 53 PENDING, 1 IMPLEMENTED (LUCK-000), 14 VERIFIED (LUCK-020, LUCK-028, LUCK-032, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059, LUCK-060, LUCK-062, LUCK-063, LUCK-064, LUCK-066).
+**Total:** 68 tasks. P0: 7. P1: 16. P2: 19. P3: 26. Status: 52 PENDING, 2 IMPLEMENTED (LUCK-000, LUCK-067), 14 VERIFIED (LUCK-020, LUCK-028, LUCK-032, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059, LUCK-060, LUCK-062, LUCK-063, LUCK-064, LUCK-066).
 
 ---
 
@@ -698,7 +698,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** result of the verification on a real MSIX recorded; if the detection is changed, tests on MSIX and in local execution.
 
 #### LUCK-067 — Saving results to Excel closes LUCK on Windows (native crash loading pyarrow)
-- **Type:** Confirmed (test) · **Priority:** P1 · **Status:** PENDING
+- **Type:** Confirmed (test) · **Priority:** P1 · **Status:** IMPLEMENTED (verified on Windows and Linux from the source code; packaged build pending)
 - **Problem:** "Save as" with the Excel filter closes LUCK on Windows without any message. `toFile_save` converts the results with `data.to_pandas()`, which imports `pyarrow` (and pandas) for the first time inside the running application. The native code of pyarrow then raises an access violation (`Windows fatal exception: access violation` in `pyarrow/__init__.py` → `import pyarrow.lib`, and later in `pandas/core/arrays/string_arrow.py`), and the process ends with a segmentation fault (exit code 139). No Python traceback is produced, and `Luck-Debug.log` only shows that "Luck ended well" is missing. CSV exports do not use pyarrow and are not affected. The same flow works on Linux (WSL2).
 - **Evidence:** `src/MyPackages/utils/execute_methods.py` → `toFile_save` (`data.to_pandas()`); `src/Luck.py` (import order). Reproduced on 2026-12-05 on Windows 11 during the manual check of LUCK-066: two crashes at 12:42 and 12:44 (`Luck-Debug.log` without "Luck ended well") and a third run with `python -X faulthandler`, which recorded the stack above.
 - **Diagnosis so far (2026-12-05):**
@@ -709,7 +709,12 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Experiment: LUCK started unchanged from a launcher that imports `pyarrow` and `pandas` before `Luck.py` runs. The developer saved the same results to Excel without a crash: `d.xlsx`, 11 rows × 13 columns of Impala types (tinyint … boolean), values correct.
 - **Recommended solution:** import `pyarrow` (and pandas, as in the experiment) at the start of `src/Luck.py`, before PyQt6, with a comment explaining why. Optionally also catch errors other than `PermissionError` in `toFile_save` (Python-level errors only; a native crash cannot be caught). The packaged builds (MSIX) must be checked as well, because the DLL search order may differ.
 - **Dependencies:** none. Found during LUCK-066. Related to LUCK-005.
-- **Completion criteria:** "Save as" Excel works on Windows from the source code (manual check with `dsn_impala` results) and in the packaged build if available; startup time measured before and after; Linux unchanged (automated tests and one Excel save).
+- **Implementation (2026-12-05, branch `fix/LUCK-067-excel-pyarrow-crash`):** `src/Luck.py` imports `pyarrow` and `pandas` before PyQt6, with a comment explaining why. No other module was changed. `tests/unit/test_startupImports.py` reads `Luck.py` with `ast`, without running it, and fails if PyQt6 is imported before them.
+- **Completion criteria:**
+  - "Save as" Excel works on Windows from the source code. ✅ (2026-12-05: `dsn_impala` results saved as `d2.xlsx`, 11 rows × 13 columns, values correct; LUCK closed normally, exit code 0, nothing recorded by `faulthandler`)
+  - Packaged build (MSIX). ⏳ Pending.
+  - Startup time. ✅ (2026-12-05: loading `pyarrow` + `pandas` costs about 0.5 s on the development machine, pyarrow 0.14 s and pandas 0.37 s, average of 3 runs; it now happens before the splash screen instead of during the first Excel save)
+  - Linux unchanged. ✅ (2026-12-05: automated tests and startup; Excel save on WSL2 X11 by the developer, `d.xlsx` valid Excel 2007+, 5 rows × 3 columns, LUCK closed normally)
 
 ### 3.9 Linux compatibility
 

@@ -764,3 +764,42 @@
 - **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (LUCK-066 status and criteria; LUCK-067 added in "Windows compatibility"; totals; recommended order) and this log.
 - **Temporary files:** the diagnostic scripts and outputs were kept outside the repository (session scratchpad).
 - **Commit:** none (the developer commits manually).
+
+## 2026-12-05 — LUCK-067 — pyarrow and pandas loaded before PyQt6
+
+- **Task:** LUCK-067 (PENDING → IMPLEMENTED). Verified on Windows from the source code; one Excel save on Linux and the packaged build (MSIX) are pending.
+- **Branch:** `fix/LUCK-067-excel-pyarrow-crash`, at `d70ef7b`.
+- **Git incident (no data lost):**
+  - When merging LUCK-066, the merge command did not check that the commit existed. The developer had not committed yet, so `fix/LUCK-067-excel-pyarrow-crash` was created from `dev_1.2.0` (`ed37efc`), carrying the uncommitted LUCK-066 changes.
+  - The developer then committed LUCK-066 (`d70ef7b`) on that branch.
+  - `fix/LUCK-066-csv-separators` and `dev_1.2.0` were fast-forwarded to `d70ef7b`; no history was rewritten.
+  - From now on, the existence of the commit is checked before merging.
+- **Developer authorization:** the developer asked to continue with LUCK-067; the recommended solution, the one tested in the experiment, was applied.
+- **Work description:** `src/Luck.py` imports `pyarrow` and `pandas` before `PyQt6.QtWidgets`, with a comment that explains the crash.
+- **Files modified:**
+  - `src/Luck.py` (imports and comment).
+  - `tests/unit/test_startupImports.py` (new): reads `Luck.py` with `ast`, without running it, and checks that `pyarrow` and `pandas` are imported before the first PyQt6 import.
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, implementation, criteria, totals) and this log.
+- **Tests run:**
+  1. Windows: `.venv/Scripts/python.exe -m pytest`.
+  2. Windows: the new test without the `Luck.py` change.
+  3. Windows: import time of `pyarrow` and `pandas` (3 runs).
+  4. Linux (WSL2): changed files copied into the `~/Luck` clone, `pytest` run, LUCK started for 15 s on X11, clone restored.
+  5. Windows, manual check by the developer: LUCK started from this branch with `-X faulthandler`, `dsn_impala` results saved with the Excel filter.
+- **Results:**
+  1. 184 tests collected: 180 passed, 4 xfailed, 0 failed.
+  2. It fails, as expected.
+  3. pyarrow about 0.14 s, pandas about 0.37 s, total about 0.5 s.
+  4. 178 passed, 2 skipped (`windows_only`), 4 xfailed, 0 failed; LUCK started without errors.
+  5. `d2.xlsx` was saved: 11 rows × 13 columns, values correct, checked with openpyxl. LUCK closed normally (exit code 0, "Luck ended well"), and stderr and `faulthandler` recorded nothing.
+- **Not run:** an Excel save on Linux with this change; the packaged build (MSIX).
+- **Commit:** none (no commit was requested).
+
+## 2026-12-05 — LUCK-067 — Excel save checked on Linux
+
+- **Task:** LUCK-067 (remains IMPLEMENTED; only the packaged build (MSIX) is pending).
+- **Branch:** `fix/LUCK-067-excel-pyarrow-crash`.
+- **Procedure:** the changed `src/Luck.py` was copied temporarily into the WSL2 clone `~/Luck`; LUCK was started on X11 without a terminal and with `-X faulthandler`; the clone was restored afterwards.
+- **Result:** the developer saved `LUCK_TEST` results with the Excel filter. `~/Downloads/d.xlsx` is a valid Excel 2007+ file (5 rows × 3 columns, checked with openpyxl). LUCK closed normally (exit code 0, "Luck ended well"), and `faulthandler` recorded nothing.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status and Linux criterion) and this log.
+- **Commit:** none (no commit was requested).
