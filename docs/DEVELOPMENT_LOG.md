@@ -455,3 +455,37 @@
 - **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals, recommended order) and this log.
 - **Not run:** Linux (covered by LUCK-044).
 - **Commit:** none (the developer commits manually).
+
+## 2026-12-05 — LUCK-042 — Unused `winreg` import removed
+
+- **Task:** LUCK-042 (PENDING → IMPLEMENTED). The automated criteria passed on Windows; the manual check is pending.
+- **Branch:** `fix/LUCK-042-winreg-import`, created from `dev_1.2.0` (`2d9b91a`, after merging LUCK-036 as requested by the developer).
+- **Developer authorization:** the developer asked to continue with LUCK-042 after merging LUCK-036. The roadmap's recommended solution was applied: `grep` confirmed that the import is unused, so it was removed instead of being guarded.
+- **Work description:** `src/MyPackages/utils/window_methods.py` imported `winreg` unconditionally, without using it. On Linux the module does not exist, so importing `MainWindow` raised `ModuleNotFoundError` and the application could not start.
+- **Files modified:**
+  - `src/MyPackages/utils/window_methods.py` (import line only).
+  - `tests/unit/test_windowMethods.py` (new): the module no longer references `winreg`; the module loads when `winreg` is missing (`sys.modules['winreg'] = None`, loaded as a separate copy so the shared module is not reloaded); a sanity check of that simulation.
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, implementation, criteria, totals, recommended order) and this log.
+- **Tests run** (Windows 11, Python 3.13.12, `.venv`):
+  1. `grep -rn winreg src --include=*.py`.
+  2. `.venv/Scripts/python.exe -m pytest`.
+  3. `tests/unit/test_windowMethods.py` against the original `window_methods.py` (temporary copy, then restored).
+  4. `import MyPackages.MainWindow` from `src` with `sys.modules['winreg'] = None` and `QT_QPA_PLATFORM=offscreen`.
+- **Results:**
+  1. No references to `winreg` remain in `src`.
+  2. 162 tests collected: 158 passed, 4 xfailed (LUCK-021, LUCK-055 x2, LUCK-056), 0 failed.
+  3. With the original code, `testModuleDoesNotUseWinreg` and `testModuleLoadsWithoutWinreg` fail (`ModuleNotFoundError`); the sanity check passes.
+  4. `MainWindow` imported without errors. On Windows this does not exercise `ctypes.wintypes` (LUCK-043), which still has to be checked on Linux.
+- **Not run:** the application (manual check pending: LUCK starts on Windows); Linux.
+- **Pending issues:** none new.
+- **Commit:** none (no commit was requested).
+
+## 2026-12-05 — LUCK-042 — Manual check (IMPLEMENTED → VERIFIED)
+
+- **Task:** LUCK-042 (IMPLEMENTED → VERIFIED).
+- **Branch:** `fix/LUCK-042-winreg-import`.
+- **Manual check:** the developer ran the application on Windows and confirmed that it starts and works correctly.
+- **Automated tests:** unchanged since the previous entry (158 passed, 4 xfailed, 0 failed).
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals, recommended order) and this log.
+- **Not run:** Linux (covered by LUCK-044).
+- **Commit:** none (the developer commits manually).

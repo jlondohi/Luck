@@ -1,6 +1,6 @@
 
 #Importing native packages
-import os, sys, platform, subprocess, tempfile, winreg \
+import os, sys, platform, subprocess, tempfile \
     , string, random, base64, getpass, socket, logging
 from datetime import datetime
 from Crypto.Cipher import AES

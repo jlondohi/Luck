@@ -104,7 +104,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-039 | `disguiseFrame` writes to a temporary folder that does not exist | Files and paths | Confirmed (code reading) | P3 | — | PENDING |
 | LUCK-040 | Updater depends on `cmd` and on `python` being on the PATH | Windows | Confirmed (code reading) | P2 | LUCK-034 | PENDING |
 | LUCK-041 | MSIX detection through `APPX_PACKAGE_FAMILY_NAME` | Windows | To verify | P2 | — | PENDING |
-| LUCK-042 | Unconditional `import winreg` prevents startup on Linux | Linux | Confirmed (code reading) | P0 | — | PENDING |
+| LUCK-042 | Unconditional `import winreg` prevents startup on Linux | Linux | Confirmed (code reading) | P0 | — | VERIFIED |
 | LUCK-043 | `import ctypes.wintypes` on Linux | Linux | To verify | P0 | — | PENDING |
 | LUCK-044 | Validate full startup on Linux | Linux | To verify | P0 | LUCK-036, LUCK-042, LUCK-043 | PENDING |
 | LUCK-045 | Moving and resizing the frameless window on Wayland | Linux | To verify | P2 | LUCK-044 | PENDING |
@@ -125,7 +125,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-060 | Running with nothing to execute closes the application | SQL | Confirmed (test) | P1 | — | VERIFIED |
 | LUCK-061 | Editing any editor marks the active tab as unsaved | Interface | Confirmed (code reading) | P3 | — | PENDING |
 
-**Total:** 62 tasks. P0: 7. P1: 11. P2: 19. P3: 25. Status: 54 PENDING, 1 IMPLEMENTED (LUCK-000), 7 VERIFIED (LUCK-020, LUCK-028, LUCK-032, LUCK-036, LUCK-057, LUCK-059, LUCK-060).
+**Total:** 62 tasks. P0: 7. P1: 11. P2: 19. P3: 25. Status: 53 PENDING, 1 IMPLEMENTED (LUCK-000), 8 VERIFIED (LUCK-020, LUCK-028, LUCK-032, LUCK-036, LUCK-042, LUCK-057, LUCK-059, LUCK-060).
 
 ---
 
@@ -663,12 +663,16 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 ### 3.9 Linux compatibility
 
 #### LUCK-042 — Unconditional `import winreg` prevents startup on Linux
-- **Type:** Confirmed (code reading) · **Priority:** P0 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** P0 · **Status:** VERIFIED (2026-12-05, Windows)
 - **Problem:** `window_methods.py` imports `winreg` unconditionally; on Linux this raises `ModuleNotFoundError` when importing `MainWindow`, so the application does not start. No use of `winreg` was found in the module.
 - **Evidence:** `src/MyPackages/utils/window_methods.py` approx. line 3. Source: A1 summary, §5 and §8 point 1.
 - **Recommended solution:** remove the import if `grep` confirms it is not used, or import it only on Windows.
 - **Dependencies:** none. Blocks LUCK-044.
-- **Completion criteria:** `grep` confirms there are no uses (or they are guarded); the application still starts on Windows (test recorded).
+- **Implementation (2026-12-05, branch `fix/LUCK-042-winreg-import`):** `winreg` was removed from the import line of `src/MyPackages/utils/window_methods.py`; `grep -rn winreg src` finds no other reference.
+- **Completion criteria:**
+  - `grep` confirms there are no uses. ✅ (2026-12-05)
+  - The module and `MainWindow` load without `winreg`. ✅ (2026-12-05, `tests/unit/test_windowMethods.py`; manual import of `MyPackages.MainWindow` with `sys.modules['winreg'] = None`)
+  - The application still starts on Windows. ✅ (2026-12-05, confirmed by the developer)
 
 #### LUCK-043 — `import ctypes.wintypes` on Linux
 - **Type:** To verify · **Priority:** P0 · **Status:** PENDING
@@ -798,7 +802,7 @@ Relevant facts from the audit that require no action for now. They are kept so n
 
 Tasks with no pending dependencies, by priority:
 
-1. **P0:** LUCK-042, LUCK-043 (independent of each other; LUCK-036 is VERIFIED; LUCK-028, LUCK-057, LUCK-059 and LUCK-060 are VERIFIED). Then LUCK-044 (requires a Linux environment).
+1. **P0:** LUCK-043 (LUCK-036 and LUCK-042 are VERIFIED; LUCK-028, LUCK-057, LUCK-059 and LUCK-060 are VERIFIED). Then LUCK-044 (requires a Linux environment).
 2. **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049. Then LUCK-031 (after LUCK-029). LUCK-020 and LUCK-032 are VERIFIED.
 3. **Recommended enabler:** LUCK-007 (tests), even though it is P2, because it makes it possible to verify many of the above. The general test infrastructure is already available through LUCK-000 (see `tests/README.md`); tasks with an `xfail` test (LUCK-021, LUCK-055, LUCK-056) already have an automated check.
 
