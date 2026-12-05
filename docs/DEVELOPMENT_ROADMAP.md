@@ -75,7 +75,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-010 | Hard-coded `'Clasico'` profile in `lightenFrame` | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-011 | Ctrl+PgUp shortcut = next tab (reversed convention) | Quality | Decision | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-012 | `AsyncEditor` modifies the `QTextDocument` from another thread | PyQt6 | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
-| LUCK-013 | `AsynTree` error path broken | PyQt6 | Confirmed (code reading) | 🟠 P1 | — | ⬜ PENDING |
+| LUCK-013 | `AsynTree` error path broken | PyQt6 | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-014 | Incorrect thread shutdown in `closeEvent` | PyQt6 | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-015 | `AsyncExecute` hides the `QThread.finished` signal | PyQt6 | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-016 | `MyLineNumberArea.sizeHint` uses a nonexistent attribute | PyQt6 | Confirmed (code reading), latent | 🔵 P3 | — | ⬜ PENDING |
@@ -134,7 +134,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-069 | Parenthesis colors remain on a line after its parentheses are deleted | Interface | Confirmed (test) | 🟡 P2 | LUCK-012 | ⬜ PENDING |
 | LUCK-070 | Text typed while the parentheses are being computed is not processed | Interface | Confirmed (test) | 🟡 P2 | LUCK-012 | ⬜ PENDING |
 
-**Total:** 71 tasks. 🔴 P0: 7. 🟠 P1: 17. 🟡 P2: 21. 🔵 P3: 26. Status: ⬜ 52 PENDING, 🟨 2 IMPLEMENTED (LUCK-000, LUCK-067), 🟩 17 VERIFIED (LUCK-012, LUCK-020, LUCK-028, LUCK-032, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059, LUCK-060, LUCK-062, LUCK-063, LUCK-064, LUCK-065, LUCK-066, LUCK-068).
+**Total:** 71 tasks. 🔴 P0: 7. 🟠 P1: 17. 🟡 P2: 21. 🔵 P3: 26. Status: ⬜ 51 PENDING, 🟨 2 IMPLEMENTED (LUCK-000, LUCK-067), 🟩 18 VERIFIED (LUCK-012, LUCK-013, LUCK-020, LUCK-028, LUCK-032, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059, LUCK-060, LUCK-062, LUCK-063, LUCK-064, LUCK-065, LUCK-066, LUCK-068).
 
 ---
 
@@ -313,7 +313,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Unit test of the pair computation without the interface. ✅ (2026-12-05, `tests/gui/test_asyncEditorThread.py`)
 
 #### LUCK-013 — `AsynTree` error path broken
-- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** 🟩 VERIFIED (2026-12-05: automated tests on Windows and Linux; manual check on Linux)
 - **Problem:** if `SHOW DATABASES` fails, `AsynTree.run`:
   - uses `self.i18nNes`, which does not exist in the class (`AttributeError`);
   - touches `self.parent.lbl_status` from the worker thread;
@@ -323,7 +323,12 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Evidence:** `src/MyPackages/AsynTree.py` → `run`; `src/MyPackages/utils/ecosystem_methods.py` → `endAsynTree`. Source: A1 §6 point 6.
 - **Recommended solution:** declare the signal as `pyqtSignal(object)` (or emit an empty `dict` or an error signal), do not touch widgets from the thread, and let `endAsynTree` display the status.
 - **Dependencies:** related to LUCK-029 (it uses the shared connection).
-- **Completion criteria:** with a failing (mocked) connection, the interface shows the error message and the thread ends without an exception; the normal path still works.
+- **Implementation (2026-12-05, branch `fix/LUCK-013-asyntree-error-path`):**
+  - `asynTreeFinished` is now `pyqtSignal(object)`.
+  - The cursor is created inside the `try`. On failure, the thread writes a warning to the debug log (the exception type and message, no connection data) and emits `None`.
+  - The thread no longer touches widgets or language texts. `endAsynTree`, which runs on the interface thread, already showed `status-bar.update-error` for an empty result and is unchanged.
+  - The normal path is unchanged.
+- **Completion criteria:** with a failing (mocked) connection, the interface shows the error message and the thread ends without an exception; the normal path still works. ✅ automated (2026-12-05, `tests/sql/test_AsynTree.py`: failing `SHOW DATABASES`, failing cursor creation, normal path, a database whose tables fail, `endAsynTree` with `None`, and a real `QThread` delivering the failure to the interface thread); manual check ✅ (2026-12-05, Linux, `LUCK_TEST`: the status bar showed the error and LUCK kept working).
 
 #### LUCK-014 — Incorrect thread shutdown in `closeEvent`
 - **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
@@ -952,7 +957,7 @@ Relevant facts from the audit that require no action for now. They are kept so n
 Tasks with no pending dependencies, by priority:
 
 1. 🔴 **P0:** none pending; all 7 P0 tasks are VERIFIED (LUCK-028, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059).
-2. 🟠 **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064, LUCK-065, LUCK-066, LUCK-067. Then LUCK-031 (after LUCK-029) and LUCK-068 (after LUCK-065). LUCK-012, LUCK-020, LUCK-032, LUCK-062, LUCK-064, LUCK-065, LUCK-066 and LUCK-068 are VERIFIED.
+2. 🟠 **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064, LUCK-065, LUCK-066, LUCK-067. Then LUCK-031 (after LUCK-029) and LUCK-068 (after LUCK-065). LUCK-012, LUCK-013, LUCK-020, LUCK-032, LUCK-062, LUCK-064, LUCK-065, LUCK-066 and LUCK-068 are VERIFIED.
 3. **Recommended enabler:** LUCK-007 (tests), even though it is P2, because it makes it possible to verify many of the above. The general test infrastructure is already available through LUCK-000 (see `tests/README.md`); tasks with an `xfail` test (LUCK-021, LUCK-055, LUCK-056) already have an automated check.
 
 Main dependency chains:

@@ -1,4 +1,5 @@
 #Importing native packages
+import logging
 from datetime import datetime
 from PyQt6.QtCore import QThread, pyqtSignal
 
@@ -13,7 +14,8 @@ class AsynTree(QThread):
         QThread
 
     Signals:
-        asynTreeFinished (dict): Emitted when the tree retrieval is finished, passing the local tree dictionary.
+        asynTreeFinished (object): Emitted when the tree retrieval is finished, passing the
+            local tree dictionary, or None when the databases could not be listed.
 
     Attributes:
         parent (QObject): Parent object.
@@ -22,7 +24,8 @@ class AsynTree(QThread):
         __init__(self, parent): Initializes the AsynTree worker.
         run(self, *args): Executes the process to retrieve the tree structure and emits the result.
     """
-    asynTreeFinished = pyqtSignal(dict)
+    #object, not dict: None reports a failure (LUCK-013)
+    asynTreeFinished = pyqtSignal(object)
 
     def __init__(self, parent):
         """
@@ -42,17 +45,17 @@ class AsynTree(QThread):
             *args: Additional arguments (unused).
 
         Emits:
-            asynTreeFinished (dict): When the tree retrieval is complete.
+            asynTreeFinished (object): The local tree when the retrieval is complete, or
+                None when the databases could not be listed. This thread never touches
+                widgets: endAsynTree shows the status on the interface thread (LUCK-013).
         """
-        #Creating cursor for queries
-        cursor = self.parent.conn.cursor()
-
-        #Downloading the databases
+        #Creating cursor and downloading the databases
         try:
+            cursor = self.parent.conn.cursor()
             cursor.execute('SHOW DATABASES;')
             databases = [row[0] for row in cursor.fetchall()]
         except Exception as e:
-            self.parent.lbl_status.setText(self.i18nNes('status-bar', 'unex-error'))
+            logging.warning(f'Unable to download the database tree: {type(e).__name__}: {e}')
             self.asynTreeFinished.emit(None)
             return
 

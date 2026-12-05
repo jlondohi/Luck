@@ -1031,3 +1031,41 @@
      - Conclusion: an environment problem of the VM cluster (resources or communication between nodes), not of the SQL. To be confirmed with the full error in the Impala query log (Cloudera Manager).
 - **Test data left on the VM:** the tables `luck_owners`, `luck_dogs` and `luck_visits` exist in the `default` database of `dsn_impala`; section 1 must not be run again there.
 - **Commit:** none (no commit was requested).
+
+## 2026-12-05 — LUCK-013 — Tree download failure reported to the interface
+
+- **Task:** LUCK-013 (PENDING → IMPLEMENTED). The automated tests pass on Windows and Linux; the manual check is pending.
+- **Branch:** `fix/LUCK-013-asyntree-error-path`, created from `dev_1.2.0` (`f1ec0fc`).
+- **Developer authorization:** the proposed solution (signal of type `object`, no widget access from the thread, unchanged `endAsynTree`).
+- **Work description:** in `AsynTree.run`:
+  - the cursor creation moved inside the `try`;
+  - a failure is logged with `logging.warning` (exception type and message), and `None` is emitted on `asynTreeFinished`, now declared as `pyqtSignal(object)`;
+  - the calls to `self.i18nNes`, which did not exist, and to `self.parent.lbl_status` were removed.
+
+  `endAsynTree` already shows "Could not download tree" for an empty result and now receives it.
+- **Files modified:**
+  - `src/MyPackages/AsynTree.py` (`logging` import, signal, error path, docstrings).
+  - `tests/sql/test_AsynTree.py` (new, 6 tests, with a cursor that answers `SHOW DATABASES` / `SHOW TABLES IN` from a dictionary).
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, implementation, criteria, totals) and this log.
+- **Tests run:**
+  1. Windows: `pytest` with `QT_QPA_PLATFORM=offscreen`.
+  2. Linux (WSL2): the new tests against the original code, in the `~/Luck` clone updated to `f1ec0fc`.
+  3. Linux (WSL2): the changed file copied into the clone, full `pytest` run, clone restored.
+- **Results:**
+  1. 233 passed, 4 xfailed, 0 failed.
+  2. The 3 error-path tests failed (one also with an error). The 3 tests of the normal path and of `endAsynTree`, which were already correct, passed.
+  3. 231 passed, 2 skipped (`windows_only`), 4 xfailed, 0 failed.
+- **Not run:** the manual check. With `dsn_impala`, the tree must still load; with a DSN that cannot list databases (for example `LUCK_TEST`, SQLite, on Linux), the status bar must show "Could not download tree".
+- **Commit:** none (no commit was requested).
+
+## 2026-12-05 — LUCK-013 — Manual check on Linux (IMPLEMENTED → VERIFIED)
+
+- **Task:** LUCK-013 (IMPLEMENTED → VERIFIED). All completion criteria were run. The failing connection, the error message and the normal path were covered by automated tests on Windows and Linux; the error path was also checked manually.
+- **Branch:** `fix/LUCK-013-asyntree-error-path` (uncommitted changes).
+- **Procedure:** the changed `AsynTree.py` was copied temporarily into the WSL2 clone `~/Luck`. LUCK was started on Wayland without a terminal and with `-X faulthandler`. The developer connected `LUCK_TEST` (SQLite, which does not support `SHOW DATABASES`) and updated the tree. The clone was restored afterwards.
+- **Result:**
+  - The developer reported that it works correctly: the status bar showed the error and LUCK kept working.
+  - `Luck-Debug.log` recorded `[WARNING] Unable to download the database tree: Error: ('HY000', '[HY000] [SQLite]near "SHOW": syntax error ...')`, with no connection data.
+  - LUCK closed normally ("Luck ended well"), and stderr recorded only the usual WSLg graphics messages.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals, recommended order) and this log.
+- **Commit:** none (no commit was requested).
