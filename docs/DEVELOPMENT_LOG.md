@@ -489,3 +489,63 @@
 - **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals, recommended order) and this log.
 - **Not run:** Linux (covered by LUCK-044).
 - **Commit:** none (the developer commits manually).
+
+## 2026-12-05 — LUCK-043 — `ctypes.wintypes` imported only on Windows
+
+- **Task:** LUCK-043 (PENDING → IMPLEMENTED). The automated criteria passed on Windows and Linux; the manual check is pending.
+- **Branch:** `fix/LUCK-043-wintypes-import`, created from `dev_1.2.0` (`e68d862`, synchronized with `origin`).
+- **Developer authorization:** the developer asked to continue with LUCK-043; the roadmap's recommended solution was applied.
+- **Linux environment:** set up on 2026-12-05 with the developer's authorization:
+  - WSL2 with Ubuntu 24.04.5 and WSLg;
+  - Python 3.13.12 (installed with uv) and a separate clone in `~/Luck`;
+  - package versions aligned with the Windows `.venv`;
+  - SQLite test DSN `LUCK_TEST` with fictitious data;
+  - the developer's test-only Impala DSN `dsn_impala` (Cloudera ODBC 2.9.0.1000).
+- **Work description:**
+  - `import ctypes.wintypes` imports without error on Linux (Python 3.13.12), so the import did not block startup.
+  - It was moved anyway from the general import line of `src/MyPackages/utils/execute_methods.py` into the existing platform block (`else` branch of `if sys.platform != 'win32'`, next to `pwd`).
+  - `getFullUsername`, its only user, is unchanged.
+- **Files modified:**
+  - `src/MyPackages/utils/execute_methods.py` (import lines only).
+  - `tests/unit/test_executeMethodsPlatform.py` (new):
+    - the module loads with `ctypes.wintypes` blocked and `sys.platform = 'linux'` (separate copy, fake `pwd`);
+    - a sanity check of the simulation;
+    - two `windows_only` tests: `ctypes.wintypes` is still imported on Windows, and `getFullUsername` runs.
+  - `docs/DEVELOPMENT_ROADMAP.md` (LUCK-043; new task LUCK-062; totals; recommended order) and this log.
+- **Tests run:**
+  1. On Linux (WSL2): `python -c "import ctypes.wintypes"`.
+  2. On Windows: `.venv/Scripts/python.exe -m pytest`.
+  3. On Windows: `tests/unit/test_executeMethodsPlatform.py` against the original `execute_methods.py` (temporary copy, then restored).
+  4. On Windows: `getFullUsername` with the original and the new code, plus `GetUserNameExW` called directly.
+  5. On Linux: the changed files copied into the `~/Luck` clone, `pytest` run, then the clone restored.
+- **Results:**
+  1. The import worked without error.
+  2. 166 tests collected: 162 passed, 4 xfailed (LUCK-021, LUCK-055 x2, LUCK-056), 0 failed.
+  3. `testModuleLoadsWithoutWintypes` fails with the original code; the other 3 pass.
+  4. Both versions return `None`: `GetUserNameExW(NameDisplay)` fails with error 1332 (`ERROR_NONE_MAPPED`) for this local account without a display name. This is pre-existing behavior, not a regression.
+  5. 160 passed, 2 skipped (the `windows_only` tests), 4 xfailed, 0 failed.
+- **New problem found:**
+  - **LUCK-062 (P1):** in WSL without a terminal, `os.getlogin()` raised `OSError: [Errno -25]` and `getFullUsername` propagated it, because only `KeyError` is caught.
+  - `recLog` calls it when the log recording starts, so on Linux that action could end the application. This was not reproduced in the full application.
+  - The GECOS field of the test user is `',,,'`, which yields an empty name.
+  - It was recorded as a new task and was not fixed here.
+- **Not run:** the application on Windows (manual check pending: LUCK starts and the log recording writes the user line).
+- **Commit:** none (no commit was requested).
+
+## 2026-12-05 — LUCK-043 — Manual check (IMPLEMENTED → VERIFIED); new task LUCK-063
+
+- **Task:** LUCK-043 (IMPLEMENTED → VERIFIED).
+- **Branch:** `fix/LUCK-043-wintypes-import`.
+- **Manual check:**
+  - The developer ran LUCK on Windows: it starts normally.
+  - A recorded log starts with the user line `[USER]: (Js-TorreLocal) None`. `None` is the expected value for this local account, as recorded in the previous entry.
+- **New problem found (LUCK-063, P3, PENDING):**
+  - In the same log, the closing block was appended to the last entry: `  [EXECUTION TIME]: 0 Sec=====...`.
+  - Cause: entries are written with a leading line break and no trailing one, and `recLog` writes the closing block without a leading break.
+  - The problem existed before LUCK-043 and is unrelated to it.
+  - At the developer's request it was not mixed into this branch; it was recorded in the roadmap for a separate intervention.
+- **Automated tests:** unchanged since the previous entry (Windows: 162 passed, 4 xfailed; Linux: 160 passed, 2 skipped, 4 xfailed).
+- **Files modified:**
+  - `docs/DEVELOPMENT_ROADMAP.md` (LUCK-043 status and criteria; LUCK-063 added; totals; recommended order).
+  - This log.
+- **Commit:** none (the developer commits manually).

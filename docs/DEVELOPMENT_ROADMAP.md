@@ -105,7 +105,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-040 | Updater depends on `cmd` and on `python` being on the PATH | Windows | Confirmed (code reading) | P2 | LUCK-034 | PENDING |
 | LUCK-041 | MSIX detection through `APPX_PACKAGE_FAMILY_NAME` | Windows | To verify | P2 | — | PENDING |
 | LUCK-042 | Unconditional `import winreg` prevents startup on Linux | Linux | Confirmed (code reading) | P0 | — | VERIFIED |
-| LUCK-043 | `import ctypes.wintypes` on Linux | Linux | To verify | P0 | — | PENDING |
+| LUCK-043 | `import ctypes.wintypes` on Linux | Linux | To verify | P0 | — | VERIFIED |
 | LUCK-044 | Validate full startup on Linux | Linux | To verify | P0 | LUCK-036, LUCK-042, LUCK-043 | PENDING |
 | LUCK-045 | Moving and resizing the frameless window on Wayland | Linux | To verify | P2 | LUCK-044 | PENDING |
 | LUCK-046 | System tray not available on some desktops | Linux | Improvement | P2 | LUCK-044 | PENDING |
@@ -124,8 +124,10 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-059 | "Run below" drops the last character of the text | SQL | Confirmed (test) | P0 | — | VERIFIED |
 | LUCK-060 | Running with nothing to execute closes the application | SQL | Confirmed (test) | P1 | — | VERIFIED |
 | LUCK-061 | Editing any editor marks the active tab as unsaved | Interface | Confirmed (code reading) | P3 | — | PENDING |
+| LUCK-062 | `getFullUsername` raises `OSError` on Linux without a terminal | Linux | Confirmed (code reading) | P1 | — | PENDING |
+| LUCK-063 | Log closing line is appended to the last entry | Interface | Confirmed (test) | P3 | — | PENDING |
 
-**Total:** 62 tasks. P0: 7. P1: 11. P2: 19. P3: 25. Status: 53 PENDING, 1 IMPLEMENTED (LUCK-000), 8 VERIFIED (LUCK-020, LUCK-028, LUCK-032, LUCK-036, LUCK-042, LUCK-057, LUCK-059, LUCK-060).
+**Total:** 64 tasks. P0: 7. P1: 12. P2: 19. P3: 26. Status: 54 PENDING, 1 IMPLEMENTED (LUCK-000), 9 VERIFIED (LUCK-020, LUCK-028, LUCK-032, LUCK-036, LUCK-042, LUCK-043, LUCK-057, LUCK-059, LUCK-060).
 
 ---
 
@@ -467,6 +469,14 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Dependencies:** none.
 - **Completion criteria:** after "Replace all", a single Ctrl+Z restores the original text (test recorded).
 
+#### LUCK-063 — Log closing line is appended to the last entry
+- **Type:** Confirmed (test) · **Priority:** P3 · **Status:** PENDING
+- **Problem:** when the log recording ends, the closing block (`=====` / "Log recording ended" / `=====`) starts on the same line as the last entry, for example `  [EXECUTION TIME]: 0 Sec=============`. Log entries are written with a leading line break and no trailing one (`AsyncExecute.toLog`, and the DSN change line in `execute_methods`), while the closing block in `recLog` assumes it starts on a new line.
+- **Evidence:** `src/MyPackages/utils/execute_methods.py` → `recLog` (closing write); `src/MyPackages/AsyncExecute.py` → `toLog`. Reported by the developer on 2026-12-05 from a real log file, during the manual check of LUCK-043. Note: "Confirmed (test)" here means reproduced by running the application; no xfail test exists yet.
+- **Recommended solution:** start the closing block with a line break in `recLog`, keeping the entry format unchanged.
+- **Dependencies:** none.
+- **Completion criteria:** test that the closing block starts on its own line after an entry; manual check of a recorded log on Windows.
+
 ### 3.5 Databases and SQL execution
 
 #### LUCK-028 — `cleanQ` and `split(';')` alter SQL
@@ -675,12 +685,18 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - The application still starts on Windows. ✅ (2026-12-05, confirmed by the developer)
 
 #### LUCK-043 — `import ctypes.wintypes` on Linux
-- **Type:** To verify · **Priority:** P0 · **Status:** PENDING
+- **Type:** To verify · **Priority:** P0 · **Status:** VERIFIED (2026-12-05, Windows and Linux)
 - **Problem:** `execute_methods.py` imports `ctypes.wintypes` unconditionally. That module defines `VARIANT_BOOL` with `_type_ = "v"`, which historically failed to import outside Windows. It has not been checked with Python 3.13.12 on Linux. It is only used in `getFullUsername` (Windows branch).
 - **Evidence:** `src/MyPackages/utils/execute_methods.py` (imports, `getFullUsername`); Python 3.13's `ctypes/wintypes.py` (`VARIANT_BOOL` class). Source: A1 §5 and §9.
 - **Recommended solution:** verify on Linux with `python -c "import ctypes.wintypes"`. Whether or not there is an error, moving the import inside the Windows branch is a safe improvement.
 - **Dependencies:** none. Blocks LUCK-044.
-- **Completion criteria:** result of the verification on Linux recorded; import guarded; `getFullUsername` still returns the name on Windows.
+- **Linux verification (2026-12-05, WSL2 Ubuntu 24.04, Python 3.13.12):** `python -c "import ctypes.wintypes"` imports without error, so the import did not block startup. The guard is applied anyway, as recommended.
+- **Implementation (2026-12-05, branch `fix/LUCK-043-wintypes-import`):** `ctypes.wintypes` was removed from the general import line of `src/MyPackages/utils/execute_methods.py` and is imported in the existing platform block (`else` branch of `if sys.platform != 'win32'`, next to `pwd`). `getFullUsername` is unchanged.
+- **Completion criteria:**
+  - Result of the verification on Linux recorded. ✅ (2026-12-05)
+  - Import guarded. ✅ (2026-12-05, `tests/unit/test_executeMethodsPlatform.py`: the module loads with `ctypes.wintypes` blocked and `sys.platform = 'linux'`)
+  - `getFullUsername` behaves as before on Windows. ✅ (2026-12-05: on the development machine it returns `None` with both the original and the new code, because `GetUserNameExW(NameDisplay)` fails with error 1332 on a local account without a display name; this is not a regression)
+  - Manual check: LUCK starts on Windows and starting the log recording writes the user line. ✅ (2026-12-05, confirmed by the developer: `[USER]: (Js-TorreLocal) None`)
 
 #### LUCK-044 — Validate full startup on Linux
 - **Type:** To verify (requires a Linux environment) · **Priority:** P0 · **Status:** PENDING
@@ -721,6 +737,14 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Recommended solution:** convert each line with `QUrl(line).toLocalFile()`.
 - **Dependencies:** none (full verification on Linux after LUCK-044).
 - **Completion criteria:** unit test with `file:///C:/...` and `file:///home/...` texts.
+
+#### LUCK-062 — `getFullUsername` raises `OSError` on Linux without a terminal
+- **Type:** Confirmed (code reading) · **Priority:** P1 · **Status:** PENDING
+- **Problem:** the Linux branch of `getFullUsername` calls `os.getlogin()`, which raises `OSError` when the process has no controlling terminal (for example, LUCK started from a desktop launcher or from WSLg). Only `KeyError` is caught. `recLog` calls `getFullUsername` when the log recording starts, after the log file has been created; the exception leaves that slot unhandled, and PyQt6 ends the application on unhandled exceptions in slots. In addition, an empty GECOS field (`',,,'`, the Ubuntu default) returns an empty string instead of a name.
+- **Evidence:** `src/MyPackages/utils/execute_methods.py` → `getFullUsername` (Linux branch), `recLog`. Found during LUCK-043: in WSL2 Ubuntu 24.04 without a terminal, `os.getlogin()` raised `OSError: [Errno -25]` and `getFullUsername` propagated it; the GECOS field of the test user is `',,,'`. The crash of the whole application was not reproduced (code reading).
+- **Recommended solution:** use `pwd.getpwuid(os.getuid())` instead of `os.getlogin()`, catch `OSError` as well, and fall back to the login name (or `None`) when the GECOS name is empty.
+- **Dependencies:** none. Related to LUCK-043 and LUCK-044.
+- **Completion criteria:** tests for the Linux branch without a terminal and with an empty GECOS field; starting the log recording on Linux does not close LUCK (manual check); Windows behavior unchanged.
 
 ### 3.10 Performance and optimization
 
@@ -802,8 +826,8 @@ Relevant facts from the audit that require no action for now. They are kept so n
 
 Tasks with no pending dependencies, by priority:
 
-1. **P0:** LUCK-043 (LUCK-036 and LUCK-042 are VERIFIED; LUCK-028, LUCK-057, LUCK-059 and LUCK-060 are VERIFIED). Then LUCK-044 (requires a Linux environment).
-2. **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049. Then LUCK-031 (after LUCK-029). LUCK-020 and LUCK-032 are VERIFIED.
+1. **P0:** LUCK-044, now unblocked (LUCK-036, LUCK-042 and LUCK-043 are VERIFIED; LUCK-028, LUCK-057, LUCK-059 and LUCK-060 are VERIFIED). LUCK-044 requires the Linux environment (WSL2).
+2. **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062. Then LUCK-031 (after LUCK-029). LUCK-020 and LUCK-032 are VERIFIED.
 3. **Recommended enabler:** LUCK-007 (tests), even though it is P2, because it makes it possible to verify many of the above. The general test infrastructure is already available through LUCK-000 (see `tests/README.md`); tasks with an `xfail` test (LUCK-021, LUCK-055, LUCK-056) already have an automated check.
 
 Main dependency chains:

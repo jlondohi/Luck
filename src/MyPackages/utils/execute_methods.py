@@ -1,11 +1,12 @@
 #Importing native packages
 import re, os, sys, yaml, time, platform \
-    , subprocess , ctypes, ctypes.wintypes, locale \
+    , subprocess , ctypes, locale \
     , logging
-#Trying to import pwd only on Linux
+#Platform-specific modules: pwd only on Linux/macOS, ctypes.wintypes only on Windows
 if sys.platform != 'win32':
     import pwd
 else:
+    import ctypes.wintypes
     pwd = None
 
 import polars as pl
