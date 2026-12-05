@@ -106,7 +106,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-041 | MSIX detection through `APPX_PACKAGE_FAMILY_NAME` | Windows | To verify | P2 | — | PENDING |
 | LUCK-042 | Unconditional `import winreg` prevents startup on Linux | Linux | Confirmed (code reading) | P0 | — | VERIFIED |
 | LUCK-043 | `import ctypes.wintypes` on Linux | Linux | To verify | P0 | — | VERIFIED |
-| LUCK-044 | Validate full startup on Linux | Linux | To verify | P0 | LUCK-036, LUCK-042, LUCK-043 | PENDING |
+| LUCK-044 | Validate full startup on Linux | Linux | To verify | P0 | LUCK-036, LUCK-042, LUCK-043 | VERIFIED |
 | LUCK-045 | Moving and resizing the frameless window on Wayland | Linux | To verify | P2 | LUCK-044 | PENDING |
 | LUCK-046 | System tray not available on some desktops | Linux | Improvement | P2 | LUCK-044 | PENDING |
 | LUCK-047 | Windows-only default fonts | Linux | Improvement | P3 | — | PENDING |
@@ -127,8 +127,10 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-062 | `getFullUsername` raises `OSError` on Linux without a terminal | Linux | Confirmed (code reading) | P1 | — | VERIFIED |
 | LUCK-063 | Log closing line is appended to the last entry | Interface | Confirmed (test) | P3 | — | VERIFIED |
 | LUCK-064 | Opening the downloads folder closes LUCK when the opener fails | Linux | Confirmed (test) | P1 | — | VERIFIED |
+| LUCK-065 | Save dialogs do not add the file extension on Linux | Linux | Confirmed (test) | P1 | — | PENDING |
+| LUCK-066 | "Save as" CSV filters write a different separator than their label | SQL / Results | Confirmed (test) | P1 | — | PENDING |
 
-**Total:** 65 tasks. P0: 7. P1: 13. P2: 19. P3: 26. Status: 52 PENDING, 1 IMPLEMENTED (LUCK-000), 12 VERIFIED (LUCK-020, LUCK-028, LUCK-032, LUCK-036, LUCK-042, LUCK-043, LUCK-057, LUCK-059, LUCK-060, LUCK-062, LUCK-063, LUCK-064).
+**Total:** 67 tasks. P0: 7. P1: 15. P2: 19. P3: 26. Status: 53 PENDING, 1 IMPLEMENTED (LUCK-000), 13 VERIFIED (LUCK-020, LUCK-028, LUCK-032, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059, LUCK-060, LUCK-062, LUCK-063, LUCK-064).
 
 ---
 
@@ -214,6 +216,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Source: A1 §6 point 21 ("for example"; the list is not exhaustive).
 - **Recommended solution:** catch specific exceptions and log with `logging` (and warn the user where applicable), without changing the normal flow.
 - **Dependencies:** related to LUCK-031.
+- **Observation (2026-12-05, LUCK-044):** on Linux without `xdg-utils`, the quick export (F5) writes the CSV correctly but the silenced `except` in `toFile` hides that the file could not be opened; the user gets no feedback.
 - **Completion criteria:**
   - Inventory of the silent `except` blocks recorded in the log.
   - Each one logs the error or has a documented justification.
@@ -594,6 +597,19 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Tests for `runQueries` (empty text, spaces, `;`), `runLongTask` (empty, only comments) and `AsyncExecute` with zero tasks. ✅ (2026-12-03; the 8 tests fail when the three guards are removed)
   - Manual check: "Run all" on an empty editor and on a text with only comments does nothing and does not close the application. ✅ (2026-12-03, developer)
 
+#### LUCK-066 — "Save as" CSV filters write a different separator than their label
+- **Type:** Confirmed (test) · **Priority:** P1 · **Status:** PENDING
+- **Problem:** in `toFile` (results "Save as"), the dictionary `dic_clss` maps each filter label to a separator, but every label has the wrong separator:
+  - "CSV files pipe-delimited" (`toFile3`, the first and default filter) writes `,`;
+  - "CSV files comma-delimited" (`toFile1`) writes `;`;
+  - "CSV files semicolon-delimited" (`toFile2`) writes `|`.
+
+  A user who picks a delimiter gets another one, so the file is read incorrectly by the program that opens it. This is independent of the platform.
+- **Evidence:** `src/MyPackages/utils/execute_methods.py` → `toFile` (`dic_clss`); `src/i18n/en-US.yaml` / `es-CO.yaml` → `save-files.toFile1`–`toFile3`. Reproduced on 2026-12-05 in WSL2 during LUCK-044: "Save as" with the default filter (labelled pipe-delimited) wrote `~/Downloads/prueba.csv` with commas. Note: "Confirmed (test)" here means reproduced by running the application; no xfail test exists yet.
+- **Recommended solution:** map each label to its own separator (`toFile1` → `,`, `toFile2` → `;`, `toFile3` → `|`). Decide with the developer which filter should be the default (today the first one is the pipe-delimited label).
+- **Dependencies:** none. Related to LUCK-065 (same dialog).
+- **Completion criteria:** test that each filter writes the separator named in its label; manual check on Windows and Linux.
+
 ### 3.6 Security and privacy
 
 #### LUCK-034 — Updater without integrity verification and with unsafe extraction
@@ -703,19 +719,28 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Manual check: LUCK starts on Windows and starting the log recording writes the user line. ✅ (2026-12-05, confirmed by the developer: `[USER]: (Js-TorreLocal) None`)
 
 #### LUCK-044 — Validate full startup on Linux
-- **Type:** To verify (requires a Linux environment) · **Priority:** P0 · **Status:** PENDING
+- **Type:** To verify (requires a Linux environment) · **Priority:** P0 · **Status:** VERIFIED (2026-12-05, WSL2 Ubuntu 24.04, X11 and Wayland)
 - **Problem:** LUCK was never run on Linux during the audit. Once the known blockers are resolved, it must be checked that it starts and that the basic flow works, and any new failure must be recorded as a task.
 - **Evidence:** A1 §5 and §9 ("No tests on Linux").
 - **Recommended solution:** run on Linux (Wayland and X11 if possible): startup, new tab, open and save `.sql`, configuration in `XDG_DATA_HOME`, export CSV, close and reopen with the session. With a test unixODBC DSN if available.
 - **Dependencies:** depends on LUCK-036, LUCK-042 and LUCK-043. Blocks LUCK-045 and LUCK-046.
-- **Completion criteria:** checklist run on Linux with real results in the log; new failures recorded as new tasks.
+- **Result (2026-12-05, branch `test/LUCK-044-linux-startup`):**
+  - LUCK starts and works on Linux under X11 and Wayland (WSLg): clean start with a custom `XDG_DATA_HOME`, editor and parameters, open and save `.sql`, queries on `LUCK_TEST` (SQLite) and `dsn_impala` (Impala), filters and sorting, CSV and Excel export, session restore, and closing from the window and from the menu.
+  - Every run ended with exit code 0 and no errors in `Luck-Debug.log`. Details are in the log entry of 2026-12-05.
+  - New tasks: LUCK-062, LUCK-064 (found while preparing and running the checks; both VERIFIED), LUCK-065 and LUCK-066.
+  - Evidence added to LUCK-005, LUCK-045 and LUCK-046.
+  - Limitation: WSLg has no full desktop environment and no system tray; LUCK-045 and LUCK-046 still need a Linux desktop (for example an Ubuntu Desktop virtual machine).
+- **Completion criteria:**
+  - Checklist run on Linux with real results in the log. ✅ (2026-12-05)
+  - New failures recorded as new tasks. ✅ (LUCK-062, LUCK-064, LUCK-065, LUCK-066)
 
 #### LUCK-045 — Moving and resizing the frameless window on Wayland
 - **Type:** To verify · **Priority:** P2 · **Status:** PENDING
 - **Problem:** dragging and resizing the frameless window use manual `move()` and `setGeometry()`, which Wayland does not allow applications to do. The system menu uses `windll` (guarded; on Linux it does nothing). Note: `MySearchWidget` does **not** have this problem (it is a child widget of the editor; correction in A2 §3).
 - **Evidence:** `src/MyPackages/MyTitleBar.py` → `mousePressEvent`, `mouseMoveEvent`, `showSystemMenu`; `src/MyPackages/utils/window_methods.py` → `changeSizeWindow`, `mouseMoveEvent_fmBarra`, `mouseMoveEvent_fmPrincipal`; `src/MyPackages/MyTooltip.py` → `mouseMoveEvent_fm`. Source: A1 §5 and §8 point 9; A2 §3.
 - **Recommended solution:** use `windowHandle().startSystemMove()` and `startSystemResize(edges)` when available, keeping the current behavior as a fallback.
-- **Dependencies:** depends on LUCK-044. Related to LUCK-017.
+- **Dependencies:** depends on LUCK-044 (VERIFIED). Related to LUCK-017.
+- **Observation (2026-12-05, LUCK-044):** on WSLg Wayland the developer could resize the window but not move it, as described above. Moving was not checked on X11. WSLg is not a full desktop, so the final check still needs GNOME or KDE.
 - **Completion criteria:** moving and resizing verified on Windows, Linux X11 and Linux Wayland (results per environment in the log).
 
 #### LUCK-046 — System tray not available on some desktops
@@ -723,7 +748,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Problem:** `MainWindow.__init__` creates and shows `QSystemTrayIcon` without checking `QSystemTrayIcon.isSystemTrayAvailable()`. On desktops without a tray (GNOME without an extension) the icon and its menu (stop execution, close) do not appear; the execution status is also reflected in the window icon.
 - **Evidence:** `src/MyPackages/MainWindow.py` ("system tray icon" block); `window_methods.updateTrayIcon`. Source: A1 §5 and §8 point 10.
 - **Recommended solution:** check availability and create the tray only if it exists, without affecting anything else.
-- **Dependencies:** depends on LUCK-044.
+- **Dependencies:** depends on LUCK-044 (VERIFIED).
+- **Observation (2026-12-05, LUCK-044):** on WSLg (no tray), Qt prints `QDBusTrayIcon encountered a D-Bus error ... org.kde.StatusNotifierWatcher was not provided`; LUCK keeps working and closes normally, but the tray icon and its menu are not available.
 - **Completion criteria:** test on a Linux desktop without a tray (no errors) and on Windows (tray as before).
 
 #### LUCK-047 — Windows-only default fonts
@@ -770,6 +796,14 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Test that a failing opener shows a warning and does not raise. ✅ (2026-12-05, `tests/gui/test_openDownloadsFolder.py`)
   - Manual check on Linux without `xdg-utils` (LUCK stays open). ✅ (2026-12-05, WSL2: the warning was logged and LUCK closed normally with exit code 0)
   - Manual check on Windows (the folder opens as before). ✅ (2026-12-05, confirmed by the developer)
+
+#### LUCK-065 — Save dialogs do not add the file extension on Linux
+- **Type:** Confirmed (test) · **Priority:** P1 · **Status:** PENDING
+- **Problem:** the save dialogs use the static `QFileDialog.getSaveFileName` with a filter such as `SQL files (*.sql)`, and the returned name is used as is. The native Windows dialog appends the extension of the selected filter; on Linux the dialog does not, so a name typed without an extension is saved without it (for example `a` instead of `a.sql`). The file is written, but the open dialogs filter by extension (`*.sql`), so it does not appear and looks lost to the user. The results export (`*.csv`, `*.xlsx`) and the log recording (`*.log`) use the same pattern. In the results export the file type is decided only by the selected filter, not by the typed extension: on 2026-12-05 (WSL2), "Save as" with the name `prueba.xlsx` and a CSV filter selected wrote a CSV text file named `prueba.xlsx`, which Excel and pandas cannot open.
+- **Evidence:** `src/MyPackages/utils/window_methods.py` → `saveFileAs`, `saveFilePAs`; `src/MyPackages/utils/execute_methods.py` → `toFile` (save as), `recLog`. Reproduced on 2026-12-05 in WSL2 Ubuntu 24.04 (X11) during LUCK-044: "Save as" with the name `a` wrote `~/luck-test/a` (the SQL text, no extension), and the file did not appear in the open dialog. Note: "Confirmed (test)" here means reproduced by running the application; no xfail test exists yet.
+- **Recommended solution:** append the extension of the selected filter when the chosen name has none (one small shared helper used by every save dialog), keeping the Windows behavior unchanged. Alternative: a `QFileDialog` instance with `setDefaultSuffix`.
+- **Dependencies:** none. Found during LUCK-044.
+- **Completion criteria:** tests for names with and without an extension and for each filter (SQL, SQL parameters, CSV, Excel, log), including a typed extension that does not match the selected filter; manual check on Linux (the saved file appears in the open dialog) and on Windows (unchanged).
 
 ### 3.10 Performance and optimization
 
@@ -851,8 +885,8 @@ Relevant facts from the audit that require no action for now. They are kept so n
 
 Tasks with no pending dependencies, by priority:
 
-1. **P0:** LUCK-044, now unblocked (LUCK-036, LUCK-042 and LUCK-043 are VERIFIED; LUCK-028, LUCK-057, LUCK-059 and LUCK-060 are VERIFIED). LUCK-044 requires the Linux environment (WSL2).
-2. **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064. Then LUCK-031 (after LUCK-029). LUCK-020 and LUCK-032 are VERIFIED.
+1. **P0:** none pending; all 7 P0 tasks are VERIFIED (LUCK-028, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059).
+2. **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064, LUCK-065, LUCK-066. Then LUCK-031 (after LUCK-029). LUCK-020, LUCK-032, LUCK-062 and LUCK-064 are VERIFIED.
 3. **Recommended enabler:** LUCK-007 (tests), even though it is P2, because it makes it possible to verify many of the above. The general test infrastructure is already available through LUCK-000 (see `tests/README.md`); tasks with an `xfail` test (LUCK-021, LUCK-055, LUCK-056) already have an automated check.
 
 Main dependency chains:

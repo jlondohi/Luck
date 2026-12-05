@@ -675,3 +675,47 @@
 - **Automated tests:** unchanged since the previous entry (Windows: 173 passed, 4 xfailed; Linux: 171 passed, 2 skipped, 4 xfailed).
 - **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals) and this log.
 - **Commit:** none (the developer commits manually).
+
+## 2026-12-05 — LUCK-044 — Full startup and basic flow validated on Linux
+
+- **Task:** LUCK-044 (PENDING → VERIFIED).
+- **Branch:** `test/LUCK-044-linux-startup`, created from `dev_1.2.0` (`201ba2f`). Documentation only; no source code was changed.
+- **Developer authorization:** the checklist proposed on 2026-12-05 was approved.
+- **Environment:**
+  - WSL2 Ubuntu 24.04.5 with WSLg, Python 3.13.12 (uv), and the `~/Luck` clone at `201ba2f`.
+  - Package versions are aligned with the Windows `.venv` (PyQt6 6.7.1, Qt 6.7.1, Polars 1.41.1).
+  - Two DSNs: `LUCK_TEST` (SQLite, fictitious data) and `dsn_impala` (Impala 3.2.0-cdh6.3.2, test-only VM).
+  - LUCK was always started from `wsl.exe` with stdin from `/dev/null`, so without a controlling terminal, as from a desktop launcher.
+  - `xdg-utils` is not installed.
+- **Checklist and results:**
+
+  | # | Check | X11 | Wayland |
+  |---|---|---|---|
+  | 1 | `pytest` on Linux | 171 passed, 2 skipped (`windows_only`), 4 xfailed | — |
+  | 2 | Clean start (no previous user data): `Logs`, `Settings` (8 files), `Sessions` created, 0 errors | OK | OK |
+  | 3 | Custom `XDG_DATA_HOME` respected; nothing written to `~/.local/share/Luck` | OK | OK |
+  | 4 | New tab, SQL editor, syntax highlighting, parameter `{minWeight}` | OK | — |
+  | 5 | Open `Sample Query.sql` (space and capitals in the name) and save `.sql` files | OK, see LUCK-065 | OK (open) |
+  | 6 | Queries on `LUCK_TEST` and `dsn_impala` (single and block); connection tree | OK | OK |
+  | 7 | Sorting, text filter and numeric filter (`weight_kg > 30`) | OK | — |
+  | 8 | Export: F5 quick CSV, "Save as" CSV and Excel | Files correct, see LUCK-065/066 and LUCK-005 | Excel OK |
+  | 9 | Close and reopen: 3 tabs, each with its own parameters (`{a}` = `3`, `{minWeight}` = `30`), history | OK | OK |
+  | 10 | Close from the window and from the menu: exit code 0, "Luck ended well", no errors | OK (window and menu) | OK (menu) |
+
+- **Further results:**
+  - LUCK was started 8 times on Linux during this task: 2 automatic clean starts and 6 sessions used by the developer. All ended with exit code 0.
+  - Besides the known WSLg messages (`MESA`/`libEGL`, and the tray D-Bus error on Wayland), stderr showed only Qt's "Unable to detect a launcher" line, expected without `xdg-utils`.
+  - Excel export: `prueba2` is a valid Excel 2007+ file. Pandas reads the 4 rows with the large IDs exact and the null weight as an empty cell.
+  - Session restore with a query run immediately after opening, without changing tabs: the right parameters and results were used (LUCK-020 behavior also holds on Linux).
+- **Findings:**
+  - **LUCK-065 (new, P1):** the save dialogs do not add the extension on Linux. "Save as" with the name `a` wrote `~/luck-test/a`, which does not appear in the open dialog. The file type is decided by the selected filter, not by the typed extension: `prueba.xlsx`, saved with a CSV filter, is a CSV text file. With the Excel filter, `prueba2` (no extension) is a real Excel file.
+  - **LUCK-066 (new, P1):** the CSV "Save as" filters write a different separator than their label. The default filter, labelled pipe-delimited, wrote commas.
+  - **LUCK-005 (evidence):** F5 writes `~/Downloads/<timestamp>.csv` correctly, but the silenced `except` hides that the file could not be opened (no `xdg-open`).
+  - **LUCK-003 (confirmed, not Linux-specific):** the export button of the title bar is connected to `print`.
+  - **LUCK-045 (evidence):** on Wayland the window can be resized but not moved.
+  - **LUCK-046 (evidence):** no tray on WSLg (D-Bus error); LUCK keeps working.
+  - Found earlier while preparing this task, recorded and fixed separately: LUCK-062 and LUCK-064 (both VERIFIED).
+- **Observation (no task):** the log labels were written in English while LUCK was started with `LANG=es_CO.UTF-8`; the language comes from LUCK's configuration.
+- **Limitations:** WSLg is not a full desktop (no GNOME/KDE, no tray, its own Wayland compositor). LUCK-045 and LUCK-046 still need a Linux desktop. Moving the window was not checked on X11.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (LUCK-044 status and result; LUCK-065 and LUCK-066 added; evidence in LUCK-005, LUCK-045 and LUCK-046; totals; recommended order) and this log.
+- **Commit:** none (no commit was requested).
