@@ -585,3 +585,53 @@
 - **Automated tests:** unchanged since the previous entry (Windows: 165 passed, 4 xfailed; Linux: 163 passed, 2 skipped, 4 xfailed).
 - **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals) and this log.
 - **Commit:** none (the developer commits manually).
+
+## 2026-12-05 — LUCK-062 — `getFullUsername` without a terminal on Linux
+
+- **Task:** LUCK-062 (PENDING → IMPLEMENTED). The automated criteria passed on Windows and Linux; the manual check is pending.
+- **Branch:** `fix/LUCK-062-full-username-linux`, created from `dev_1.2.0` (`93f3600`, after merging LUCK-063 as requested by the developer).
+- **Developer authorization:** the developer asked to continue with LUCK-062; the roadmap's recommended solution was applied. For an empty GECOS name, `None` was chosen instead of the login name, because `recLog` already writes the login name on the same line, and `None` is what Windows returns for a local account.
+- **Work description:**
+  - `os.getlogin()` raises `OSError` when the process has no controlling terminal (desktop launcher, WSLg), and only `KeyError` was caught.
+  - The Linux/macOS branch now uses `pwd.getpwuid(os.getuid())`.
+  - It returns `None` for an empty GECOS name (`',,,'`, the Ubuntu default) and for an unknown account.
+- **Files modified:**
+  - `src/MyPackages/utils/execute_methods.py` (`getFullUsername`, Linux/macOS branch only).
+  - `tests/unit/test_executeMethodsPlatform.py`. New tests simulate the Linux branch with a fake `pwd`; they run on both platforms:
+    - full name with `os.getlogin()` raising `OSError`;
+    - empty GECOS values (3 cases);
+    - unknown account.
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, implementation, criteria, totals) and this log.
+- **Tests run:**
+  1. Windows: `.venv/Scripts/python.exe -m pytest`.
+  2. Windows: `tests/unit/test_executeMethodsPlatform.py` against the original `execute_methods.py` (temporary copy, then restored).
+  3. Linux (WSL2): changed files copied into the `~/Luck` clone, `pytest` run, `getFullUsername` called without a terminal, clone restored.
+- **Results:**
+  1. 174 tests collected: 170 passed, 4 xfailed, 0 failed.
+  2. The 5 new test cases fail with the original code; the 4 existing ones pass.
+  3. 168 passed, 2 skipped (`windows_only`), 4 xfailed, 0 failed. `getFullUsername` returns `None` without a terminal; it raised `OSError: [Errno -25]` before the change.
+- **Not run:** starting the log recording in the Linux application (manual check pending).
+- **Commit:** none (no commit was requested).
+
+## 2026-12-05 — LUCK-062 — Manual check on Linux (IMPLEMENTED → VERIFIED); new task LUCK-064
+
+- **Task:** LUCK-062 (IMPLEMENTED → VERIFIED).
+- **Branch:** `fix/LUCK-062-full-username-linux`.
+- **Procedure:**
+  - The changed `execute_methods.py` was copied temporarily into the WSL2 clone `~/Luck`.
+  - LUCK was started on WSLg (X11) from `wsl.exe` with stdin from `/dev/null`, so there was no controlling terminal; under those conditions `os.getlogin()` raises `OSError`, as checked beforehand.
+  - The developer ran the test. The clone was restored afterwards.
+- **First attempt (interrupted):**
+  - Clicking the downloads button of the title bar ended LUCK: `FileNotFoundError: 'xdg-open'`, then `Aborted (core dumped)`, exit code 134.
+  - `xdg-utils` is not installed in this WSL2 Ubuntu, and `openDownloadsFolder` does not handle the error.
+  - This is unrelated to LUCK-062. It was recorded as **LUCK-064 (P1, PENDING)** and not fixed. `xdg-utils` was deliberately left uninstalled, so that LUCK-064 can be reproduced.
+- **Second attempt (result):**
+  - The developer connected to `dsn_impala` and started the log recording without a terminal, and LUCK stayed open.
+  - The developer ran 3 single and 3 block executions, then ended the recording and closed LUCK normally (exit code 0, no errors in `Luck-Debug.log`).
+  - The log file contains `[USER]: (js-torrelocal) None` (empty GECOS name, as expected).
+  - The closing block starts on its own line, which also confirms LUCK-063 on Linux.
+- **Observation (no task):** the log labels were written in English although LUCK was started with `LANG=es_CO.UTF-8`. The language is expected to come from LUCK's own configuration, not from the system locale.
+- **Files modified:**
+  - `docs/DEVELOPMENT_ROADMAP.md` (LUCK-062 status and criteria; LUCK-064 added; totals; recommended order).
+  - This log.
+- **Commit:** none (the developer commits manually).

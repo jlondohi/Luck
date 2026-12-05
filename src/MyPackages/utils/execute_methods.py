@@ -974,14 +974,13 @@ def getFullUsername(self, *args):
 
     elif platform.system() in ['Linux', 'Darwin']:  #Darwin is the identifier for macOS
         try:
-            #Gets the current username
-            username = os.getlogin()
-            #Use the pwd module to find user information
-            user_info = pwd.getpwnam(username)
-            #Returns the full name field
-            return user_info.pw_gecos.split(',')[0]
+            #Account of the current process (os.getlogin() fails without a terminal)
+            user_info = pwd.getpwuid(os.getuid())
         except KeyError:
             return None
+        #The full name is the first GECOS field; it may be empty (e.g. ',,,')
+        fullName = user_info.pw_gecos.split(',')[0].strip()
+        return fullName or None
     else:
         return None
 

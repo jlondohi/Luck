@@ -1,4 +1,4 @@
-"""Platform-specific imports of MyPackages.utils.execute_methods (LUCK-043).
+"""Platform-specific code of MyPackages.utils.execute_methods (LUCK-043, LUCK-062).
 
 ``ctypes.wintypes`` is only needed by ``getFullUsername`` on Windows, so the
 module must load where it cannot be imported, as on Linux.
@@ -39,6 +39,48 @@ def testWintypesIsMissingInTheSimulation(monkeypatch):
 
     with pytest.raises(ImportError):
         import ctypes.wintypes  # noqa: F401
+
+
+@pytest.fixture
+def linuxAccount(monkeypatch):
+    """Simulate the Linux branch of getFullUsername; returns a setter for the GECOS field."""
+    account = types.SimpleNamespace(pw_gecos='')
+    fakePwd = types.SimpleNamespace(getpwuid=lambda uid: account)
+    monkeypatch.setattr(execute_methods.platform, 'system', lambda: 'Linux')
+    monkeypatch.setattr(execute_methods, 'pwd', fakePwd)
+    monkeypatch.setattr(execute_methods.os, 'getuid', lambda: 1000, raising=False)
+
+    def setGecos(gecos):
+        account.pw_gecos = gecos
+    return setGecos
+
+
+def testFullNameWithoutTerminal(linuxAccount, monkeypatch):
+    """os.getlogin() fails without a controlling terminal (LUCK-062): it must not be used."""
+    def noTerminal():
+        raise OSError(-25, 'Unknown error -25')
+    monkeypatch.setattr(execute_methods.os, 'getlogin', noTerminal)
+    linuxAccount('Luck Tester,Room 1,,')
+
+    assert execute_methods.getFullUsername(None) == 'Luck Tester'
+
+
+@pytest.mark.parametrize('gecos', ['', ',,,', '  ,,,'])
+def testEmptyFullNameReturnsNone(linuxAccount, gecos):
+    """Ubuntu creates accounts with an empty GECOS field (',,,')."""
+    linuxAccount(gecos)
+
+    assert execute_methods.getFullUsername(None) is None
+
+
+def testUnknownAccountReturnsNone(monkeypatch):
+    def missing(uid):
+        raise KeyError(uid)
+    monkeypatch.setattr(execute_methods.platform, 'system', lambda: 'Linux')
+    monkeypatch.setattr(execute_methods, 'pwd', types.SimpleNamespace(getpwuid=missing))
+    monkeypatch.setattr(execute_methods.os, 'getuid', lambda: 4242, raising=False)
+
+    assert execute_methods.getFullUsername(None) is None
 
 
 @pytest.mark.windows_only

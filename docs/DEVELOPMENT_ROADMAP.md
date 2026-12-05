@@ -124,10 +124,11 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-059 | "Run below" drops the last character of the text | SQL | Confirmed (test) | P0 | — | VERIFIED |
 | LUCK-060 | Running with nothing to execute closes the application | SQL | Confirmed (test) | P1 | — | VERIFIED |
 | LUCK-061 | Editing any editor marks the active tab as unsaved | Interface | Confirmed (code reading) | P3 | — | PENDING |
-| LUCK-062 | `getFullUsername` raises `OSError` on Linux without a terminal | Linux | Confirmed (code reading) | P1 | — | PENDING |
+| LUCK-062 | `getFullUsername` raises `OSError` on Linux without a terminal | Linux | Confirmed (code reading) | P1 | — | VERIFIED |
 | LUCK-063 | Log closing line is appended to the last entry | Interface | Confirmed (test) | P3 | — | VERIFIED |
+| LUCK-064 | Opening the downloads folder closes LUCK when the opener fails | Linux | Confirmed (test) | P1 | — | PENDING |
 
-**Total:** 64 tasks. P0: 7. P1: 12. P2: 19. P3: 26. Status: 53 PENDING, 1 IMPLEMENTED (LUCK-000), 10 VERIFIED (LUCK-020, LUCK-028, LUCK-032, LUCK-036, LUCK-042, LUCK-043, LUCK-057, LUCK-059, LUCK-060, LUCK-063).
+**Total:** 65 tasks. P0: 7. P1: 13. P2: 19. P3: 26. Status: 53 PENDING, 1 IMPLEMENTED (LUCK-000), 11 VERIFIED (LUCK-020, LUCK-028, LUCK-032, LUCK-036, LUCK-042, LUCK-043, LUCK-057, LUCK-059, LUCK-060, LUCK-062, LUCK-063).
 
 ---
 
@@ -742,12 +743,24 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** unit test with `file:///C:/...` and `file:///home/...` texts.
 
 #### LUCK-062 — `getFullUsername` raises `OSError` on Linux without a terminal
-- **Type:** Confirmed (code reading) · **Priority:** P1 · **Status:** PENDING
+- **Type:** Confirmed (code reading) · **Priority:** P1 · **Status:** VERIFIED (2026-12-05, Windows and Linux)
 - **Problem:** the Linux branch of `getFullUsername` calls `os.getlogin()`, which raises `OSError` when the process has no controlling terminal (for example, LUCK started from a desktop launcher or from WSLg). Only `KeyError` is caught. `recLog` calls `getFullUsername` when the log recording starts, after the log file has been created; the exception leaves that slot unhandled, and PyQt6 ends the application on unhandled exceptions in slots. In addition, an empty GECOS field (`',,,'`, the Ubuntu default) returns an empty string instead of a name.
 - **Evidence:** `src/MyPackages/utils/execute_methods.py` → `getFullUsername` (Linux branch), `recLog`. Found during LUCK-043: in WSL2 Ubuntu 24.04 without a terminal, `os.getlogin()` raised `OSError: [Errno -25]` and `getFullUsername` propagated it; the GECOS field of the test user is `',,,'`. The crash of the whole application was not reproduced (code reading).
 - **Recommended solution:** use `pwd.getpwuid(os.getuid())` instead of `os.getlogin()`, catch `OSError` as well, and fall back to the login name (or `None`) when the GECOS name is empty.
 - **Dependencies:** none. Related to LUCK-043 and LUCK-044.
-- **Completion criteria:** tests for the Linux branch without a terminal and with an empty GECOS field; starting the log recording on Linux does not close LUCK (manual check); Windows behavior unchanged.
+- **Implementation (2026-12-05, branch `fix/LUCK-062-full-username-linux`):** the Linux/macOS branch of `getFullUsername` reads the account of the current process with `pwd.getpwuid(os.getuid())` instead of `os.getlogin()` + `pwd.getpwnam()`, and returns `None` when the GECOS name is empty (the same value Windows returns for a local account without a display name; the login name is already written next to it by `recLog`). An unknown account still returns `None`. The Windows branch is unchanged.
+- **Completion criteria:**
+  - Tests for the Linux branch without a terminal and with an empty GECOS field. ✅ (2026-12-05, `tests/unit/test_executeMethodsPlatform.py`; on WSL2 without a terminal the function now returns `None` instead of raising `OSError`)
+  - Windows behavior unchanged. ✅ (2026-12-05, the `windows_only` tests and the full suite pass; the Windows branch was not modified)
+  - Starting the log recording on Linux does not close LUCK. ✅ (2026-12-05, WSL2 without a terminal: the developer recorded a log with 6 queries on `dsn_impala`; the log contains `[USER]: (js-torrelocal) None`, and LUCK closed normally with exit code 0)
+
+#### LUCK-064 — Opening the downloads folder closes LUCK when the opener fails
+- **Type:** Confirmed (test) · **Priority:** P1 · **Status:** PENDING
+- **Problem:** `openDownloadsFolder` (downloads button of the title bar) runs `subprocess.run(['xdg-open', path])` on Linux and `os.startfile(path)` on Windows without handling errors. When `xdg-open` is not installed (`xdg-utils` is missing, as in a minimal WSL2 Ubuntu), `FileNotFoundError` leaves the slot unhandled and PyQt6 aborts the application; on Windows, `os.startfile` on a missing `dataPath` folder would fail the same way (not reproduced). The export flow (`execute_methods`, after writing a CSV) uses the same openers but catches every exception silently.
+- **Evidence:** `src/MyPackages/utils/window_methods.py` → `openDownloadsFolder`; `src/MyPackages/MyTitleBar.py` (`bt_downloads`); `src/MyPackages/utils/execute_methods.py` (opener after the CSV export). Reproduced on 2026-12-05 in WSL2 Ubuntu 24.04 during the manual check of LUCK-062: clicking the downloads button ended LUCK with `FileNotFoundError: 'xdg-open'` and `Aborted (core dumped)`, exit code 134. Note: "Confirmed (test)" here means reproduced by running the application; no xfail test exists yet.
+- **Recommended solution:** open the folder with `QDesktopServices.openUrl(QUrl.fromLocalFile(path))`, which is portable and reports failure with a return value instead of an exception, and show a warning when it returns `False` (also when the folder does not exist). Review the export opener for the same approach instead of the silent `except`.
+- **Dependencies:** none. Related to LUCK-044.
+- **Completion criteria:** test that a failing opener shows a warning and does not raise; manual check on Linux without `xdg-utils` (LUCK stays open) and on Windows (the folder opens as before).
 
 ### 3.10 Performance and optimization
 
@@ -830,7 +843,7 @@ Relevant facts from the audit that require no action for now. They are kept so n
 Tasks with no pending dependencies, by priority:
 
 1. **P0:** LUCK-044, now unblocked (LUCK-036, LUCK-042 and LUCK-043 are VERIFIED; LUCK-028, LUCK-057, LUCK-059 and LUCK-060 are VERIFIED). LUCK-044 requires the Linux environment (WSL2).
-2. **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062. Then LUCK-031 (after LUCK-029). LUCK-020 and LUCK-032 are VERIFIED.
+2. **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064. Then LUCK-031 (after LUCK-029). LUCK-020 and LUCK-032 are VERIFIED.
 3. **Recommended enabler:** LUCK-007 (tests), even though it is P2, because it makes it possible to verify many of the above. The general test infrastructure is already available through LUCK-000 (see `tests/README.md`); tasks with an `xfail` test (LUCK-021, LUCK-055, LUCK-056) already have an automated check.
 
 Main dependency chains:
