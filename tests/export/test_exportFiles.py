@@ -93,3 +93,43 @@ def testQuickExportUsesLocaleSeparatorAndOpensTheFile(exporter, sampleData, tmp_
     [exported] = list(tmp_path.glob('*.csv'))
     assert pl.read_csv(exported, separator=separator).equals(sampleData)
     uiMocks['openFolder'].assert_called_once()
+
+
+# --- "Save as" CSV filters (LUCK-066) ---------------------------------------------------------
+
+@pytest.mark.parametrize(('labelKey', 'separator'), [('toFile1', ','), ('toFile2', ';'), ('toFile3', '|')])
+def testSaveAsCsvFilterWritesTheSeparatorOfItsLabel(exporter, sampleData, tmp_path, uiMocks,
+                                                    labelKey, separator):
+    target = tmp_path / 'chosen.csv'
+    chosenFilter = f"{fakeI18n('save-files', labelKey)} (*.csv)"
+    uiMocks['fileDialog'].getSaveFileName.return_value = (str(target), chosenFilter)
+
+    exporter.toFile(sampleData, saveAs=True)
+
+    assert target.read_text(encoding='utf-8').splitlines()[0] == separator.join(sampleData.columns)
+    assert pl.read_csv(target, separator=separator).equals(sampleData)
+
+
+def testCommaFilterIsTheDefault(exporter, sampleData, uiMocks):
+    uiMocks['fileDialog'].getSaveFileName.return_value = ('', '')
+
+    exporter.toFile(sampleData, saveAs=True)
+
+    fileFilter = uiMocks['fileDialog'].getSaveFileName.call_args.args[3]
+    assert fileFilter.split(';;') == [
+        f"{fakeI18n('save-files', key)} ({pattern})"
+        for key, pattern in (('toFile1', '*.csv'), ('toFile2', '*.csv'), ('toFile3', '*.csv'), ('toFile4', '*.xlsx'))
+    ]
+
+
+@pytest.mark.parametrize(('language', 'expected'), [
+    ('en-US', {'toFile1': 'comma-delimited', 'toFile2': 'semicolon-delimited', 'toFile3': 'pipe-delimited'}),
+    ('es-CO', {'toFile1': 'por coma', 'toFile2': 'por punto y coma', 'toFile3': 'por pipe'}),
+])
+def testLabelsNameTheSeparatorTheyWrite(srcPath, language, expected):
+    """toFile1/2/3 are mapped to ',' / ';' / '|' in toFile: their texts must say so."""
+    import yaml
+    labels = yaml.safe_load((srcPath / 'i18n' / f'{language}.yaml').read_text(encoding='utf-8'))['save-files']
+
+    for key, ending in expected.items():
+        assert labels[key].endswith(ending), (key, labels[key])

@@ -719,3 +719,48 @@
 - **Limitations:** WSLg is not a full desktop (no GNOME/KDE, no tray, its own Wayland compositor). LUCK-045 and LUCK-046 still need a Linux desktop. Moving the window was not checked on X11.
 - **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (LUCK-044 status and result; LUCK-065 and LUCK-066 added; evidence in LUCK-005, LUCK-045 and LUCK-046; totals; recommended order) and this log.
 - **Commit:** none (no commit was requested).
+
+## 2026-12-05 — LUCK-066 — CSV "Save as" filters write the separator of their label
+
+- **Task:** LUCK-066 (PENDING → IMPLEMENTED). The automated criteria passed on Windows and Linux; the manual check is pending.
+- **Branch:** `fix/LUCK-066-csv-separators`, created from `dev_1.2.0` (`ed37efc`). The merged branch `test/LUCK-044-linux-startup` was deleted at the developer's request.
+- **Developer authorization:** the solution proposed on 2026-12-05 was approved: fix the labels and keep comma as the default.
+- **Work description:**
+  - In `toFile`, the filter labels were in the order `toFile3`, `toFile1`, `toFile2` (pipe, comma, semicolon) next to the separators `,`, `;`, `|`. Every CSV filter therefore wrote a different separator than it announced.
+  - The labels are now in the order `toFile1`, `toFile2`, `toFile3`, so each matches its separator.
+  - The default (first) filter still writes commas and is now labelled "comma-delimited".
+- **Files modified:**
+  - `src/MyPackages/utils/execute_methods.py` (`toFile`: `dic_clss` labels and comments).
+  - `tests/export/test_exportFiles.py`. Five new test cases:
+    - each CSV filter writes the separator named by its label (3 cases);
+    - the order of the dialog filters, with comma first;
+    - the en-US and es-CO texts of `toFile1`–`toFile3` name the separators `,` `;` `|` (2 cases).
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, implementation, criteria, totals) and this log.
+- **Tests run:**
+  1. Windows: `.venv/Scripts/python.exe -m pytest`.
+  2. Windows: `tests/export/test_exportFiles.py` against the original `execute_methods.py` (temporary copy, then restored).
+  3. Linux (WSL2): changed files copied into the `~/Luck` clone, `pytest` run, clone restored.
+- **Results:**
+  1. 183 tests collected: 179 passed, 4 xfailed, 0 failed.
+  2. The 4 behavior tests fail with the original code (wrong separator for each filter; pipe label first). The 2 label-text tests pass with both versions, because the texts did not change.
+  3. 177 passed, 2 skipped (`windows_only`), 4 xfailed, 0 failed.
+- **Not run:** the manual check ("Save as" with each CSV filter, typing the `.csv` extension because of LUCK-065).
+- **Commit:** none (no commit was requested).
+
+## 2026-12-05 — LUCK-066 — Manual check (IMPLEMENTED → VERIFIED); new task LUCK-067
+
+- **Task:** LUCK-066 (IMPLEMENTED → VERIFIED).
+- **Branch:** `fix/LUCK-066-csv-separators`.
+- **Manual check (Windows):** the developer saved results with the comma, semicolon and pipe filters; each file used the separator named by its filter.
+- **New problem found (LUCK-067, P1, PENDING):** saving the same results with the Excel filter closed LUCK without any message. It is not related to LUCK-066, because the Excel branch was not changed. Diagnosis:
+  1. `Luck-Debug.log` showed two sessions (12:42, 12:44) without "Luck ended well".
+  2. LUCK was started with stderr captured to a file and ended with a segmentation fault (exit code 139), without a Python traceback.
+  3. Run with `python -X faulthandler`, it showed `Windows fatal exception: access violation` while importing `pyarrow.lib`. The import was triggered by `data.to_pandas()` in `toFile_save` (`execute_methods.py`, line 885), and a second access violation followed in `pandas/core/arrays/string_arrow.py`.
+  4. Isolated scripts (data types, `QApplication` first, Impala ODBC connection first, native save dialog first) did not crash.
+  5. PyQt6 loads `Qt6/bin/MSVCP140.dll` v14.26, but the pyarrow DLLs import a private renamed runtime (`pyarrow.libs/msvcp140-f22b….dll`, v14.44), checked by reading their PE import tables. The C++ runtime is therefore not the cause.
+  6. `arrow.dll` also imports shared system DLLs (`dbghelp.dll`, `webservices.dll`, `winhttp.dll`, `wininet.dll`, …). A conflict with a version already loaded in the running application is the working hypothesis; the exact DLL was not identified.
+  7. Experiment without code changes: LUCK was started from a launcher that imports `pyarrow` and `pandas` before running `Luck.py`. The developer saved the same results to Excel without a crash. `d.xlsx` was checked with openpyxl: 11 rows × 13 columns of Impala types (tinyint, smallint, int, bigint, float, double, decimal, string, varchar, char, timestamp, date, boolean), values correct.
+- **Recommended solution (not implemented):** import `pyarrow` (and pandas) at the start of `src/Luck.py`, before PyQt6. Recorded in LUCK-067 with its completion criteria.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (LUCK-066 status and criteria; LUCK-067 added in "Windows compatibility"; totals; recommended order) and this log.
+- **Temporary files:** the diagnostic scripts and outputs were kept outside the repository (session scratchpad).
+- **Commit:** none (the developer commits manually).

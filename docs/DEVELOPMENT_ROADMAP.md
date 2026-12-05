@@ -128,9 +128,10 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-063 | Log closing line is appended to the last entry | Interface | Confirmed (test) | P3 | — | VERIFIED |
 | LUCK-064 | Opening the downloads folder closes LUCK when the opener fails | Linux | Confirmed (test) | P1 | — | VERIFIED |
 | LUCK-065 | Save dialogs do not add the file extension on Linux | Linux | Confirmed (test) | P1 | — | PENDING |
-| LUCK-066 | "Save as" CSV filters write a different separator than their label | SQL / Results | Confirmed (test) | P1 | — | PENDING |
+| LUCK-066 | "Save as" CSV filters write a different separator than their label | SQL / Results | Confirmed (test) | P1 | — | VERIFIED |
+| LUCK-067 | Saving results to Excel closes LUCK on Windows (native crash loading pyarrow) | Windows | Confirmed (test) | P1 | — | PENDING |
 
-**Total:** 67 tasks. P0: 7. P1: 15. P2: 19. P3: 26. Status: 53 PENDING, 1 IMPLEMENTED (LUCK-000), 13 VERIFIED (LUCK-020, LUCK-028, LUCK-032, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059, LUCK-060, LUCK-062, LUCK-063, LUCK-064).
+**Total:** 68 tasks. P0: 7. P1: 16. P2: 19. P3: 26. Status: 53 PENDING, 1 IMPLEMENTED (LUCK-000), 14 VERIFIED (LUCK-020, LUCK-028, LUCK-032, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059, LUCK-060, LUCK-062, LUCK-063, LUCK-064, LUCK-066).
 
 ---
 
@@ -598,7 +599,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Manual check: "Run all" on an empty editor and on a text with only comments does nothing and does not close the application. ✅ (2026-12-03, developer)
 
 #### LUCK-066 — "Save as" CSV filters write a different separator than their label
-- **Type:** Confirmed (test) · **Priority:** P1 · **Status:** PENDING
+- **Type:** Confirmed (test) · **Priority:** P1 · **Status:** VERIFIED (2026-12-05, Windows; automated tests also on Linux)
 - **Problem:** in `toFile` (results "Save as"), the dictionary `dic_clss` maps each filter label to a separator, but every label has the wrong separator:
   - "CSV files pipe-delimited" (`toFile3`, the first and default filter) writes `,`;
   - "CSV files comma-delimited" (`toFile1`) writes `;`;
@@ -608,7 +609,13 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Evidence:** `src/MyPackages/utils/execute_methods.py` → `toFile` (`dic_clss`); `src/i18n/en-US.yaml` / `es-CO.yaml` → `save-files.toFile1`–`toFile3`. Reproduced on 2026-12-05 in WSL2 during LUCK-044: "Save as" with the default filter (labelled pipe-delimited) wrote `~/Downloads/prueba.csv` with commas. Note: "Confirmed (test)" here means reproduced by running the application; no xfail test exists yet.
 - **Recommended solution:** map each label to its own separator (`toFile1` → `,`, `toFile2` → `;`, `toFile3` → `|`). Decide with the developer which filter should be the default (today the first one is the pipe-delimited label).
 - **Dependencies:** none. Related to LUCK-065 (same dialog).
-- **Completion criteria:** test that each filter writes the separator named in its label; manual check on Windows and Linux.
+- **Implementation (2026-12-05, branch `fix/LUCK-066-csv-separators`):**
+  - `dic_clss` in `toFile` now maps `toFile1` (comma) → `,`, `toFile2` (semicolon) → `;` and `toFile3` (pipe) → `|`.
+  - The separators keep their order, so the first (default) filter is now "comma-delimited" and still writes commas. A user who saves without changing the filter gets the same file as before, and the label now matches it.
+  - No i18n text was changed.
+- **Completion criteria:**
+  - Test that each filter writes the separator named in its label. ✅ (2026-12-05, `tests/export/test_exportFiles.py`: one test per filter, the default filter order, and the en-US/es-CO label texts)
+  - Manual check on Windows and Linux. ✅ (2026-12-05, Windows: the developer saved with the comma, semicolon and pipe filters and each file used its separator; Linux covered by the automated tests)
 
 ### 3.6 Security and privacy
 
@@ -689,6 +696,20 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Recommended solution:** verify on a real MSIX installation. If it is not reliable, use the Windows API `GetCurrentPackageFullName` (through `ctypes`, guarded for Windows).
 - **Dependencies:** related to LUCK-034, LUCK-040 and LUCK-009 (dialog title).
 - **Completion criteria:** result of the verification on a real MSIX recorded; if the detection is changed, tests on MSIX and in local execution.
+
+#### LUCK-067 — Saving results to Excel closes LUCK on Windows (native crash loading pyarrow)
+- **Type:** Confirmed (test) · **Priority:** P1 · **Status:** PENDING
+- **Problem:** "Save as" with the Excel filter closes LUCK on Windows without any message. `toFile_save` converts the results with `data.to_pandas()`, which imports `pyarrow` (and pandas) for the first time inside the running application. The native code of pyarrow then raises an access violation (`Windows fatal exception: access violation` in `pyarrow/__init__.py` → `import pyarrow.lib`, and later in `pandas/core/arrays/string_arrow.py`), and the process ends with a segmentation fault (exit code 139). No Python traceback is produced, and `Luck-Debug.log` only shows that "Luck ended well" is missing. CSV exports do not use pyarrow and are not affected. The same flow works on Linux (WSL2).
+- **Evidence:** `src/MyPackages/utils/execute_methods.py` → `toFile_save` (`data.to_pandas()`); `src/Luck.py` (import order). Reproduced on 2026-12-05 on Windows 11 during the manual check of LUCK-066: two crashes at 12:42 and 12:44 (`Luck-Debug.log` without "Luck ended well") and a third run with `python -X faulthandler`, which recorded the stack above.
+- **Diagnosis so far (2026-12-05):**
+  - Not caused by the data: an isolated script converted and saved integers, large integers, `Decimal`, dates, datetimes, booleans and nulls without errors, also with a `QApplication` created first.
+  - Not caused by the PyQt6 C++ runtime: PyQt6 loads `Qt6/bin/MSVCP140.dll` v14.26, but pyarrow 24.0.0 links its own renamed copy (`pyarrow.libs/msvcp140-f22b….dll`, v14.44).
+  - Not caused by PyQt6 + the Impala ODBC driver alone, or by opening the native save dialog alone: pyarrow imported correctly in those scripts.
+  - `arrow.dll` also loads shared system DLLs (`dbghelp.dll`, `webservices.dll`, `winhttp.dll`, `wininet.dll`, …). A conflict with a version already loaded by the running application is the working hypothesis; the exact DLL was not identified.
+  - Experiment: LUCK started unchanged from a launcher that imports `pyarrow` and `pandas` before `Luck.py` runs. The developer saved the same results to Excel without a crash: `d.xlsx`, 11 rows × 13 columns of Impala types (tinyint … boolean), values correct.
+- **Recommended solution:** import `pyarrow` (and pandas, as in the experiment) at the start of `src/Luck.py`, before PyQt6, with a comment explaining why. Optionally also catch errors other than `PermissionError` in `toFile_save` (Python-level errors only; a native crash cannot be caught). The packaged builds (MSIX) must be checked as well, because the DLL search order may differ.
+- **Dependencies:** none. Found during LUCK-066. Related to LUCK-005.
+- **Completion criteria:** "Save as" Excel works on Windows from the source code (manual check with `dsn_impala` results) and in the packaged build if available; startup time measured before and after; Linux unchanged (automated tests and one Excel save).
 
 ### 3.9 Linux compatibility
 
@@ -886,7 +907,7 @@ Relevant facts from the audit that require no action for now. They are kept so n
 Tasks with no pending dependencies, by priority:
 
 1. **P0:** none pending; all 7 P0 tasks are VERIFIED (LUCK-028, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059).
-2. **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064, LUCK-065, LUCK-066. Then LUCK-031 (after LUCK-029). LUCK-020, LUCK-032, LUCK-062 and LUCK-064 are VERIFIED.
+2. **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064, LUCK-065, LUCK-066, LUCK-067. Then LUCK-031 (after LUCK-029). LUCK-020, LUCK-032, LUCK-062, LUCK-064 and LUCK-066 are VERIFIED.
 3. **Recommended enabler:** LUCK-007 (tests), even though it is P2, because it makes it possible to verify many of the above. The general test infrastructure is already available through LUCK-000 (see `tests/README.md`); tasks with an `xfail` test (LUCK-021, LUCK-055, LUCK-056) already have an automated check.
 
 Main dependency chains:

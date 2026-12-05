@@ -827,11 +827,12 @@ def toFile(self, data:pl.DataFrame, saveAs=False, *args):
     download_folder = os.path.join( self.cfg_app.index.get('dataPath'), f'{formatted_date}.csv' )
     
     if saveAs:
-        #Defining file type dictionary
+        #Defining file type dictionary (each label names its own separator;
+        #the first filter is the default one in the dialog)
         dic_clss = {
-            f'{_toFile3} (*.csv)': ',',
-            f'{_toFile1} (*.csv)': ';',
-            f'{_toFile2} (*.csv)': '|',
+            f'{_toFile1} (*.csv)': ',',  #Comma-delimited
+            f'{_toFile2} (*.csv)': ';',  #Semicolon-delimited
+            f'{_toFile3} (*.csv)': '|',  #Pipe-delimited
             f'{_toFile4} (*.xlsx)': ''
         }
         
