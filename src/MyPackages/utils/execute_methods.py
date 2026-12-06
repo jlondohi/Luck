@@ -136,7 +136,8 @@ def applySelectedDSN(self, *args):
     self.cfg_session.index['prede_dsn'] = self.dsn
     #Saving the session
     self.cfg_session.save()
-    #Requesting new connection
+    #Requesting new connection; the previous one is closed (LUCK-030)
+    self.retireConnection(self.conn)
     self.conn = None
     self.asyncConnMan.start()
 
@@ -158,6 +159,9 @@ def connectedDSN(self, conn, *args):
     self.dsn = self.cfg_session.index.get('prede_dsn')
 
     if conn:
+        #The replaced connection is closed instead of being left open (LUCK-030)
+        if self.conn is not conn:
+            self.retireConnection(self.conn)
         self.conn = conn
         self.lbl_status.setText(_c_db.format(self.dsn))
         self.bt_connect.setProperty('connected', True)
@@ -178,6 +182,43 @@ def connectedDSN(self, conn, *args):
         self.bt_connect.setProperty('connected', False)
         self.bt_connect.style().unpolish(self.bt_connect)
         self.bt_connect.style().polish(self.bt_connect)
+
+#Function to close a connection that is no longer the shared one (LUCK-030)
+def retireConnection(self, conn, *args):
+    """
+    Closes a replaced shared connection. While a query is running, AsyncExecute may
+    still be using it, so it is kept in `retiredConnections` and closed when the
+    query ends (endAsyncExecute).
+
+    Args:
+        conn (pyodbc.Connection | None): The replaced connection; None is ignored.
+    """
+    if conn is None:
+        return None
+    if self.cursorIsWorking:
+        self.retiredConnections.append(conn)
+    else:
+        closeConnection(conn)
+
+#Function to close the connections retired while a query was running (LUCK-030)
+def closeRetiredConnections(self, *args):
+    """Closes every connection waiting in `retiredConnections`."""
+    connections, self.retiredConnections = self.retiredConnections, []
+    for conn in connections:
+        closeConnection(conn)
+
+#Function to close one connection; a failure is only logged (LUCK-030)
+def closeConnection(conn, *args):
+    """
+    Closes `conn`. A failure to close is logged and does not stop LUCK.
+
+    Args:
+        conn (pyodbc.Connection): Connection to close.
+    """
+    try:
+        conn.close()
+    except Exception as e:
+        logging.warning(f'Unable to close a replaced connection: {type(e).__name__}: {e}')
 
 #Function to reconnect DSN
 def reconnectDsn(self, *args):
@@ -345,6 +386,8 @@ def animationExcWorker(self, *args):
 def endAsyncExecute(self, status, *args):
     #Status bar
     self.cursorIsWorking = False
+    #Closing the connections replaced while the query was running (LUCK-030)
+    self.closeRetiredConnections()
     self.lbl_status.setText(self.i18nNes('status-bar', 'end'))
     #Finishing the working animation
     self.animationTimer.stop()

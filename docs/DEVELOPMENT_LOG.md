@@ -1173,3 +1173,30 @@
 - **Content:** the counts were computed by a script from the rows of the summary (72 tasks) and match the previous totals line.
 - **Note for future updates:** when the status or priority of a task changes, update the counts of its row and of the total row.
 - **Commit:** none (no commit was requested).
+
+## 2026-12-06 — LUCK-030 — The replaced shared connection is closed
+
+- **Task:** LUCK-030 (PENDING → IMPLEMENTED → VERIFIED). The automated tests and the manual checks pass on Windows and Linux.
+- **Branch:** `fix/LUCK-030-close-replaced-connection`, created from `dev_1.2.0` (`4e203f9`).
+- **Developer authorization:** 2026-12-06, solution as proposed (close the replaced connection, deferred while a query is running).
+- **Work description:** see the implementation in the roadmap entry. In short, `retireConnection` closes the shared connection replaced by `applySelectedDSN` and `connectedDSN`, or keeps it in `retiredConnections` until `endAsyncExecute` when a query is running; `closeEvent` closes the connections when LUCK exits.
+- **Behavior changes:** the periodic reconnection (every 1795 s), the connect button and the DSN change no longer leave the previous connection open on the server. A failed reconnection still keeps the current connection.
+- **Files modified:**
+  - `src/MyPackages/utils/execute_methods.py` (`applySelectedDSN`, `connectedDSN`, `endAsyncExecute`; new `retireConnection`, `closeRetiredConnections`, `closeConnection`).
+  - `src/MyPackages/MainWindow.py` (`retiredConnections` attribute and docstring, method bindings).
+  - `src/MyPackages/utils/window_methods.py` (`closeEvent`).
+  - `tests/sql/test_connectionLifecycle.py` (new, 9 tests): reconnections and DSN changes keep one open connection, the DSN change closes the current connection, the connection of a running query is closed when it ends, a failed reconnection or the same connection is not closed, a close failure is logged, and closing LUCK closes the connections except during a query.
+  - `tests/gui/test_asyncMetadata.py` (the helper of the `connectedDSN` test binds `retireConnection`).
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, implementation, criteria, totals) and this log.
+- **Tests run:**
+  1. Windows: the new file against the previous code (source changes stashed).
+  2. Windows: `pytest` with `QT_QPA_PLATFORM=offscreen`.
+  3. Linux (WSL2): the `~/Luck` clone updated to `4e203f9`, the changed files copied in, full `pytest`.
+- **Results:**
+  1. 6 failed (open connections accumulate, nothing closed), 3 passed (the cases that keep the current behavior).
+  2. 267 passed, 4 xfailed, 0 failed.
+  3. 265 passed, 2 skipped (`windows_only`), 4 xfailed, 0 failed.
+- **Manual check, Windows (2026-12-06, `dsn_impala`):** run by the developer with LUCK started from this branch; result: works as expected. Covered: repeated manual reconnections without growing sessions, a DSN change and back to `dsn_impala`, a reconnection during `SELECT sleep(30000);` (the query ended correctly), and closing LUCK. The developer also changed to a DSN that is not enabled: the connection failed as expected (driver error 1110 logged by `AsyncConnectionManager`), the previous connection had already been closed, and LUCK kept running. LUCK exited with code 0, with no console output and "Luck ended well" in the debug log.
+- **Manual check, Linux (2026-12-06, WSL2 Ubuntu 24.04, `dsn_impala`):** run by the developer with LUCK started from the `~/Luck` clone with the changed files; result: all cases work as expected (same cases as on Windows). LUCK exited with code 0 and "Luck ended well" in the debug log; the console only shows the usual WSLg messages (EGL, D-Bus tray, Wayland popups).
+- **Status:** LUCK-030 IMPLEMENTED → VERIFIED.
+- **Commit:** none (no commit was requested).

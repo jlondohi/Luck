@@ -380,7 +380,9 @@ def makeConnectedWindow(dsn):
     window = makeFakeMain(
         cfg_session=FakeConfig({'prede_dsn': dsn}), lbl_status=MagicMock(), bt_connect=MagicMock(),
         firstConexionSignal=MagicMock(), recordingLog=False, metadataDsn=None,
-        openMetadataConnection=MagicMock())
+        openMetadataConnection=MagicMock(), cursorIsWorking=False, retiredConnections=[])
+    #connectedDSN closes the replaced connection (LUCK-030)
+    window.retireConnection = partial(execute_methods.retireConnection, window)
     return window
 
 

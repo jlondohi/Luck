@@ -588,6 +588,11 @@ def closeEvent(self, event, *args):
     self.asyncExecute.deleteLater
     self.asyncConnMan.quit()
     self.asyncConnMan.deleteLater()
+    #Shared connection (LUCK-030): closed unless a query is still using it
+    if not self.cursorIsWorking:
+        self.retireConnection(self.conn)
+        self.conn = None
+        self.closeRetiredConnections()
     #Metadata worker: its connection is closed in its own thread before stopping it
     if self.metadataThread.isRunning():
         QMetaObject.invokeMethod(self.asyncMetadata, 'closeConnection'

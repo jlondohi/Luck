@@ -92,7 +92,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-027 | `replaceAll` does not group undo | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-028 | `cleanQ` and `split(';')` alter SQL | SQL | Confirmed (code reading) | 🔴 P0 | — | 🟩 VERIFIED |
 | LUCK-029 | pyodbc connection shared across threads | SQL | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
-| LUCK-030 | Reconnection and DSN change do not close the previous connection | SQL | Confirmed (code reading) | 🟠 P1 | — | ⬜ PENDING |
+| LUCK-030 | Reconnection and DSN change do not close the previous connection | SQL | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-031 | SQL queries run on the interface thread | SQL | Confirmed (code reading) | 🟠 P1 | LUCK-029 | 🟩 VERIFIED |
 | LUCK-032 | Numeric filters with `Float32` and unvalidated input | SQL / Results | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-033 | Text filters interpret the input as regex | SQL / Results | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
@@ -140,10 +140,10 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | Priority | ⬜ Pending | 🟨 Implemented | 🟩 Verified | Verified / total |
 |---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 7 | 7/7 |
-| 🟠 P1 | 4 | 1 | 12 | 12/17 |
+| 🟠 P1 | 3 | 1 | 13 | 13/17 |
 | 🟡 P2 | 20 | 1 | 0 | 0/21 |
 | 🔵 P3 | 26 | 0 | 1 | 1/27 |
-| **Total** | **50** | **2** | **20** | **20/72** |
+| **Total** | **49** | **2** | **21** | **21/72** |
 
 ---
 
@@ -584,12 +584,21 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Manual test: a long query running while the tree is refreshed and a table is described, without errors or freezes. ✅ (2026-12-05, Windows, `dsn_impala`, confirmed by the developer)
 
 #### LUCK-030 — Reconnection and DSN change do not close the previous connection
-- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** 🟩 VERIFIED (2026-12-06, Windows and Linux)
 - **Problem:** `reconnectDsn` (every 1795 s) and `applySelectedDSN` start a new connection, and `connectedDSN` replaces `self.conn` without closing the previous one, so open connections accumulate on the server. `applySelectedDSN` assigns `self.conn = None` without closing.
 - **Evidence:** `src/MyPackages/utils/execute_methods.py` → `applySelectedDSN`, `connectedDSN`, `reconnectDsn`; `MainWindow.__init__` (`timerDsn`). Source: A1 §6 point 3.
 - **Recommended solution:** safely close the previous connection (when it is not in use) before replacing it.
 - **Dependencies:** related to LUCK-029 (worth designing together, but it can be implemented on its own).
-- **Completion criteria:** after several reconnections and DSN changes, the number of open connections does not grow (verification recorded, for example with a test DSN or a mocked `pyodbc` that counts opens and closes).
+- **Implementation (2026-12-06, branch `fix/LUCK-030-close-replaced-connection`):**
+  - New `retireConnection` in `execute_methods.py`: closes a replaced shared connection. While a query is running, `AsyncExecute` may still use it, so it waits in `MainWindow.retiredConnections` and `endAsyncExecute` closes it (`closeRetiredConnections`).
+  - `applySelectedDSN` retires the current connection before requesting the new one; `connectedDSN` retires the previous connection when a different one arrives (periodic reconnection, connect button, DSN change). A failed connection attempt keeps the current one, as before.
+  - `closeEvent` closes the shared connection and the retired ones, unless a query is still running.
+  - A failure to close is only logged (`closeConnection`).
+  - Unchanged: the reconnection interval and the own connections of `AsynTree` (LUCK-029) and `AsyncMetadata` (LUCK-031).
+- **Completion criteria:**
+  - After several reconnections and DSN changes, the number of open connections does not grow (mocked `pyodbc` that counts opens and closes). ✅ (2026-12-06, `tests/sql/test_connectionLifecycle.py`, Windows and Linux)
+  - The connection of a running query is closed only when the query ends; closing LUCK closes the connections. ✅ (same file)
+  - Manual check with `dsn_impala` on Windows and Linux (reconnection, DSN change, closing LUCK; the open sessions do not grow). ✅ (2026-12-06, Windows and Linux, confirmed by the developer).
 
 #### LUCK-031 — SQL queries run on the interface thread
 - **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** 🟩 VERIFIED (2026-12-05, Windows; automated tests also on Linux)
@@ -1010,7 +1019,7 @@ Relevant facts from the audit that require no action for now. They are kept so n
 Tasks with no pending dependencies, by priority:
 
 1. 🔴 **P0:** none pending; all 7 P0 tasks are VERIFIED (LUCK-028, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059).
-2. 🟠 **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064, LUCK-065, LUCK-066, LUCK-067. Then LUCK-031 (after LUCK-029) and LUCK-068 (after LUCK-065). LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-031, LUCK-032, LUCK-062, LUCK-064, LUCK-065, LUCK-066 and LUCK-068 are VERIFIED.
+2. 🟠 **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064, LUCK-065, LUCK-066, LUCK-067. Then LUCK-031 (after LUCK-029) and LUCK-068 (after LUCK-065). LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-031, LUCK-032, LUCK-062, LUCK-064, LUCK-065, LUCK-066 and LUCK-068 are VERIFIED.
 3. **Recommended enabler:** LUCK-007 (tests), even though it is P2, because it makes it possible to verify many of the above. The general test infrastructure is already available through LUCK-000 (see `tests/README.md`); tasks with an `xfail` test (LUCK-021, LUCK-055, LUCK-056) already have an automated check.
 
 Main dependency chains:

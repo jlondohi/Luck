@@ -81,6 +81,7 @@ class MainWindow(QMainWindow):
         num_Stab (int): Counter for editor tabs.
         num_Rtab (int): Counter for result tabs.
         cursorIsWorking (bool): Flag for cursor working state.
+        retiredConnections (list): Shared connections replaced during a query, closed when it ends.
         fetch (int): Fetch limit for queries.
         draggable (bool): Window draggable flag.
         dragPosition (QPoint): Position for dragging.
@@ -457,6 +458,8 @@ class MainWindow(QMainWindow):
         #Shared connection: used only by AsyncExecute (second thread). Other threads open
         #their own connection: AsynTree (LUCK-029) and AsyncMetadata (LUCK-031).
         self.conn = None
+        #Shared connections replaced during a query, closed when it ends (LUCK-030)
+        self.retiredConnections = []
         self.asyncExecute = AsyncExecute(None, self)
         self.asyncExecute.status.connect(self.reportData)
         self.asyncExecute.inProcess.connect(self.processHistory)
@@ -780,6 +783,8 @@ MainWindow.applySelectedDSN = execute_methods.applySelectedDSN
 MainWindow.connectingDSN = execute_methods.connectingDSN
 MainWindow.connectedDSN = execute_methods.connectedDSN
 MainWindow.reconnectDsn = execute_methods.reconnectDsn
+MainWindow.retireConnection = execute_methods.retireConnection
+MainWindow.closeRetiredConnections = execute_methods.closeRetiredConnections
 MainWindow.endAsyncExecute = execute_methods.endAsyncExecute
 
 MainWindow.changeWordWrap = execute_methods.changeWordWrap
