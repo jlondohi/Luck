@@ -1,14 +1,17 @@
 
 #Importing native packages
 import os, sys, platform, subprocess, tempfile \
-    , string, random, base64, getpass, socket, logging
+    , string, random, base64, getpass, socket \
+    , logging, threading, time
 from datetime import datetime
 from Crypto.Cipher import AES
 from Crypto.Util.Padding import pad, unpad
 from functools import partial
 #Importing PyQt6 packages
-from PyQt6.QtWidgets import (QFileDialog, QMessageBox, QTabBar, QToolButton)
-from PyQt6.QtGui import (QCursor, QDragEnterEvent, QDropEvent, QIcon, QDesktopServices)
+from PyQt6.QtWidgets import (QApplication
+    , QFileDialog, QMessageBox, QTabBar, QToolButton)
+from PyQt6.QtGui import (QCursor
+    , QDragEnterEvent, QDropEvent, QIcon, QDesktopServices)
 from PyQt6.QtCore import (Qt, QUrl, QMetaObject)
 #Importing custom classes and methods
 from MyPackages import (AboutWidget, Updater, YamlHandler
@@ -570,6 +573,14 @@ def showMenu(self, cls, *args):
 
 #Defining what to do when closing the window
 def closeEvent(self, event, *args):
+    #A query is running: the user chooses what to do (LUCK-014)
+    closeMode = 'cancel'
+    if self.asyncExecute.isRunning():
+        closeMode = self.askCloseWithRunningQuery()
+        if closeMode == 'keep':
+            event.ignore()
+            return
+
     #Saving settings when closing the window
     self.cfg_session.save()
     #Saving session
@@ -579,17 +590,47 @@ def closeEvent(self, event, *args):
         self.recLog()
     #Closing
     logging.info(f"Luck ended well")
-    
-    #Closing second thread
-    #---------------------
+
+    #Closing without waiting for the running query (LUCK-014): everything is saved, so
+    ##the process ends when the event loop ends, before Python would destroy the
+    ##QThread that is still running (Qt aborts in that case)
+    if closeMode == 'exit':
+        logging.info("LUCK was closed without waiting for the running query")
+        self.trayIcon.hide()
+        QApplication.instance().aboutToQuit.connect(exitWithoutWaiting)
+        event.accept()
+        return
+
+    #Closing second threads (LUCK-014)
+    #---------------------------------
+    #quit() does not stop the QThreads that override run(): a running query is
+    ##cancelled and every thread is waited for, with a time limit. The cancel request
+    ##is sent from a helper thread, because some drivers block it until the query
+    ##ends (Impala), which would freeze the interface beyond the time limit
+    executeStopped = True
+    if self.asyncExecute.isRunning():
+        logging.info("Cancelling the running query to close LUCK")
+        cancelStart = time.monotonic()
+        threading.Thread(target=cancelRunningQuery, args=(self.asyncExecute,), daemon=True).start()
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            executeStopped = waitForThread(self.asyncExecute, 'query execution')
+        finally:
+            QApplication.restoreOverrideCursor()
+        if executeStopped:
+            logging.info(f"The running query stopped {time.monotonic() - cancelStart:.1f} s after the cancel request")
+    connManStopped = waitForThread(self.asyncConnMan, 'connection')
+    waitForThread(self.asynTree, 'tree')
     self.editorThread.quit()
-    self.editorThread.deleteLater
-    self.asyncExecute.quit()
-    self.asyncExecute.deleteLater
-    self.asyncConnMan.quit()
-    self.asyncConnMan.deleteLater()
-    #Shared connection (LUCK-030): closed unless a query is still using it
-    if not self.cursorIsWorking:
+    editorStopped = waitForThread(self.editorThread, 'editor')
+    for thread, stopped in ((self.asyncExecute, executeStopped), (self.asyncConnMan, connManStopped)
+                            , (self.editorThread, editorStopped)):
+        if stopped:
+            thread.deleteLater()
+    #Shared connection (LUCK-030): closed once no query can be using it. The query
+    ##thread has stopped, but endAsyncExecute is not run anymore while closing
+    if executeStopped:
+        self.cursorIsWorking = False
         self.retireConnection(self.conn)
         self.conn = None
         self.closeRetiredConnections()
@@ -600,8 +641,93 @@ def closeEvent(self, event, *args):
         self.metadataThread.quit()
         self.metadataThread.wait(3000)
 
+    #The engine did not stop the query within the time limit: everything is saved, so
+    ##the process ends as with "close without waiting" instead of letting Qt abort
+    ##while destroying the running QThread
+    if not executeStopped:
+        logging.info("LUCK ends without waiting for the query that did not stop")
+        self.trayIcon.hide()
+        QApplication.instance().aboutToQuit.connect(exitWithoutWaiting)
+
     #Closing
     event.accept()
+
+#Function to ask what to do when LUCK is closed while a query is running (LUCK-014)
+def askCloseWithRunningQuery(self, *args) -> str:
+    """
+    Asks the user what to do with the running query when LUCK is closed. The query
+    runs on the server: depending on the database engine, it may keep running there.
+
+    Returns:
+        str: 'keep' (do not close, the default and the Escape key), 'cancel' (cancel
+        the query and close) or 'exit' (close without waiting for the query).
+    """
+    msg = QMessageBox(self)
+    msg.setStyleSheet(self.dict_styledSheets['QMessageBox'])
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(QMessageBox.Icon.Warning)
+    msg.setWindowTitle(self.i18nNes('close-app', 'title'))
+    msg.setText(self.i18nNes('close-app', 'running-query'))
+    keepButton = msg.addButton(self.i18nNes('close-app', 'keep'), QMessageBox.ButtonRole.RejectRole)
+    cancelButton = msg.addButton(self.i18nNes('close-app', 'cancel'), QMessageBox.ButtonRole.DestructiveRole)
+    exitButton = msg.addButton(self.i18nNes('close-app', 'exit'), QMessageBox.ButtonRole.DestructiveRole)
+    msg.setDefaultButton(keepButton)
+    msg.setEscapeButton(keepButton)
+    msg.exec()
+    clicked = msg.clickedButton()
+    if clicked is cancelButton:
+        return 'cancel'
+    if clicked is exitButton:
+        return 'exit'
+    return 'keep'
+
+#Function to cancel the running query from a helper thread when LUCK is closed (LUCK-014)
+def cancelRunningQuery(asyncExecute, *args):
+    """
+    Asks the database to cancel the running query. Run in a helper thread: some
+    drivers do not return until the query ends. A failure is only logged.
+
+    Args:
+        asyncExecute (AsyncExecute): The query execution thread.
+    """
+    try:
+        asyncExecute.killProcess()
+    except Exception as e:
+        logging.warning(f"Unable to cancel the running query while closing LUCK: {e}")
+
+#Function to end the process without waiting for the running query (LUCK-014)
+def exitWithoutWaiting(*args):
+    """
+    Ends the process at once, after flushing the debug log. Used when the user closes
+    LUCK without waiting for a running query: the settings, the session and the
+    recorded log were already saved, and the connections end with the process.
+    """
+    logging.shutdown()
+    os._exit(0)
+
+#Time limit to wait for each second thread when LUCK is closed (LUCK-014)
+threadStopTimeout = 10000
+
+#Function to wait for a second thread when LUCK is closed (LUCK-014)
+def waitForThread(thread, name: str, timeout: int | None = None) -> bool:
+    """
+    Waits until `thread` stops, at most `timeout` milliseconds.
+
+    Args:
+        thread (QThread): Thread to wait for.
+        name (str): Name of the thread for the log.
+        timeout (int | None): Time limit in milliseconds; None uses threadStopTimeout.
+
+    Returns:
+        bool: True if the thread is not running; False if it was still running after
+        the time limit (a warning is logged).
+    """
+    if timeout is None:
+        timeout = threadStopTimeout
+    if not thread.isRunning() or thread.wait(timeout):
+        return True
+    logging.warning(f"The {name} thread did not stop within {timeout} ms while closing LUCK")
+    return False
 
 #Function to open SQL files
 def openFile(self, dialog=True, fileNames=[], *args):

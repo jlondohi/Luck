@@ -316,6 +316,12 @@ upload-to-db:
   option3: Append to DB source
   state: State
   time: Time
+close-app:
+  title: Query running
+  running-query: "A query is still running. If you close LUCK, the query may keep running on the server, depending on the database engine.\nWhat do you want to do?"
+  keep: Keep working
+  cancel: Cancel the query and close
+  exit: Close without waiting
 msgs:
   msg1: No results
   msg2: Unknown error

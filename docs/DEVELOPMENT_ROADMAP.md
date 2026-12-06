@@ -76,7 +76,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-011 | Ctrl+PgUp shortcut = next tab (reversed convention) | Quality | Decision | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-012 | `AsyncEditor` modifies the `QTextDocument` from another thread | PyQt6 | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-013 | `AsynTree` error path broken | PyQt6 | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
-| LUCK-014 | Incorrect thread shutdown in `closeEvent` | PyQt6 | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-014 | Incorrect thread shutdown in `closeEvent` | PyQt6 | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-015 | `AsyncExecute` hides the `QThread.finished` signal | PyQt6 | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-016 | `MyLineNumberArea.sizeHint` uses a nonexistent attribute | PyQt6 | Confirmed (code reading), latent | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-017 | `MyTitleBar.nativeEvent` never runs (str vs bytes) | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
@@ -143,6 +143,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-078 | An uncaught exception in a slot closes LUCK silently | PyQt6 | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-079 | `saveSessionHistory(object)` fails with a DataFrame | Quality | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-080 | Restarting the packaged application may pass its own path as an argument | Interface | To verify | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-081 | The process stays alive after an error message shown once the main window is closed | PyQt6 | Confirmed (test) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-082 | Abandon a running query and keep working with a new connection | SQL | Improvement | 🔵 P3 | LUCK-014 | ⬜ PENDING |
 
 **Totals**
 
@@ -150,9 +152,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 7 | 7/7 |
 | 🟠 P1 | 0 | 1 | 17 | 17/18 |
-| 🟡 P2 | 22 | 1 | 2 | 2/25 |
-| 🔵 P3 | 30 | 0 | 1 | 1/31 |
-| **Total** | **52** | **2** | **27** | **27/81** |
+| 🟡 P2 | 22 | 1 | 3 | 3/26 |
+| 🔵 P3 | 31 | 0 | 1 | 1/32 |
+| **Total** | **53** | **2** | **28** | **28/83** |
 
 ---
 
@@ -357,18 +359,39 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** with a failing (mocked) connection, the interface shows the error message and the thread ends without an exception; the normal path still works. ✅ automated (2026-12-05, `tests/sql/test_AsynTree.py`: failing `SHOW DATABASES`, failing cursor creation, normal path, a database whose tables fail, `endAsynTree` with `None`, and a real `QThread` delivering the failure to the interface thread); manual check ✅ (2026-12-05, Linux, `LUCK_TEST`: the status bar showed the error and LUCK kept working).
 
 #### LUCK-014 — Incorrect thread shutdown in `closeEvent`
-- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-06, Windows and Linux)
 - **Problem:** `closeEvent` calls `quit()` on QThreads that override `run()` (`AsyncExecute`, `AsyncConnectionManager`), which does not stop them. If a query is running, Qt may abort with "QThread: Destroyed while thread is still running". In addition, `deleteLater` is written without parentheses in two places (`editorThread.deleteLater`, `asyncExecute.deleteLater`), so it does nothing.
 - **Evidence:** `src/MyPackages/utils/window_methods.py` → `closeEvent`. Source: A1 §6 point 9.
 - **Recommended solution:** on close, cancel the running query (`killProcess`), wait for the threads with `wait()` and a timeout, and fix the `deleteLater()` calls.
 - **Dependencies:** related to LUCK-015 and LUCK-029.
-- **Completion criteria:** closing the application with a long query running does not produce the Qt warning or an abnormal exit (manual test recorded); a normal close saves the session and configuration as before.
+- **Implementation (2026-12-06, branch `fix/LUCK-014-thread-shutdown-on-close`):** authorized by the developer. In `closeEvent` (`src/MyPackages/utils/window_methods.py`):
+  - A running query is cancelled with `asyncExecute.killProcess()`; a failure to cancel is logged ("Unable to cancel the running query while closing LUCK") and the close goes on.
+  - New `waitForThread(thread, name, timeout=None)` waits for a thread up to `threadStopTimeout` (10 000 ms) and logs a warning if it is still running. It is used for the query execution, the connection attempt (`asyncConnMan`), the tree (`asynTree`) and the editor thread (`quit()` first, because that one has an event loop).
+  - `deleteLater()` is now called (with parentheses) only for the threads that stopped.
+  - The shared connection (LUCK-030) is closed when the query thread has stopped, instead of when `cursorIsWorking` is false: `endAsyncExecute` is not run anymore while closing, so that flag could stay true. A query thread still running after the time limit keeps its connection.
+  - Not changed: the `self.deleteLater` without parentheses in `AsyncExecute.closeCursor` (noted in LUCK-015).
+- **First manual check and design change (2026-12-06):**
+  - Windows, closing with a long `dsn_impala` query running: "Luck ended well" at 12:07:33; at 12:07:55 the queued `closeCursor` slot raised `pyodbc.ProgrammingError: The cursor's connection has been closed.` (the close had already closed the shared connection) and the message of LUCK-078 was shown. The process then stayed alive without windows (see LUCK-081) and was ended by hand with the developer's authorization. No thread time limit was reached.
+  - The developer decided that LUCK must not choose for the user: whether a query can be cancelled depends on the engine and its driver. When a query is running, closing LUCK (or restarting it after a language change) now asks with `askCloseWithRunningQuery`:
+    - **Keep working** (default and Escape): nothing is closed (`event.ignore()`; a language restart is not done, LUCK-072).
+    - **Cancel the query and close:** the behavior described above.
+    - **Close without waiting:** settings, session and recorded log are saved and "Luck ended well" is written; the tray icon is hidden and `exitWithoutWaiting` (flush of the debug log, then `os._exit(0)`) is connected to `aboutToQuit`, so the process ends when the event loop ends, before Python would destroy the still running QThread. The query is left to the server.
+  - `AsyncExecute.closeCursor` tolerates a cursor whose connection is already closed (logged at DEBUG level).
+  - New texts in `src/i18n/en-US.yaml` and `src/i18n/es-CO.yaml` (`close-app`).
+- **Second manual check and adjustment (2026-12-06, Windows):**
+  - Keep working: LUCK stayed open and the query went on (confirmed by the developer). Close without waiting: "Luck ended well" and "LUCK was closed without waiting for the running query" at 12:27:09, exit code 0, no Qt warning, no process left.
+  - Cancel the query and close, with `select sleep(30000)` on `dsn_impala`: the close took the 30 s of the query, with the window frozen and no time limit warning. Cause: `cursor.cancel()` was called on the interface thread and the Impala driver did not return from it until the query ended, so the time limit never applied.
+  - Adjustment authorized by the developer (10 s limit kept): the cancel request is sent from a helper thread (`cancelRunningQuery`); the query thread is waited for with the time limit and a wait cursor; the time the query took to stop is logged; if it did not stop within the limit, the close ends the process as with "close without waiting" (everything already saved), instead of letting Qt abort.
+- **Completion criteria:**
+  - Tests with real threads: a running query is cancelled, every thread is stopped and the connection is closed; a cancel error is logged; a thread that does not stop is logged and keeps its connection; a normal close saves the session and configuration; the three choices of the dialog (keep working, cancel and close, close without waiting) and its default; `closeCursor` with a closed connection; a cancel request that blocks does not freeze the close beyond the limit, and a query that does not stop ends the process cleanly. ✅ (2026-12-06, `tests/gui/test_closeThreads.py`, `tests/sql/test_AsyncExecute.py`, Windows and Linux)
+  - Closing the application with a long query running does not produce the Qt warning or an abnormal exit, with each of the three choices (manual test recorded). Windows ✅ (2026-12-06): keep working, close without waiting, and cancel the query and close (`select sleep(30000)` on `dsn_impala`: the window closed after 10 s; the log has the time limit warning and "LUCK ends without waiting for the query that did not stop"; exit code 0, no process left). Linux (WSL2, launched with `setsid`) ✅ (2026-12-06): keep working (confirmed by the developer); close without waiting (12:37:58, chosen by mistake in the first attempt, closed at once); cancel the query and close (12:40:19, time limit warning at 12:40:29, closed after 10 s); no Qt warnings, no process left. On Linux the buttons are shown in the order "Cancel the query and close", "Close without waiting", "Keep working" (Qt places them by platform).
 
 #### LUCK-015 — `AsyncExecute` hides the `QThread.finished` signal
 - **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
 - **Problem:** `AsyncExecute` declares `finished = pyqtSignal(str)`, which hides the inherited `QThread.finished` signal. It is confusing and may interfere with Qt mechanisms that rely on the original signal.
 - **Evidence:** `src/MyPackages/AsyncExecute.py` (signal declarations, `closeCursor`); connections in `MainWindow.__init__` (`self.asyncExecute.finished.connect(self.endAsyncExecute)`). Source: A1 §6 point 10.
 - **Recommended solution:** rename the custom signal (for example, `executionFinished`) and update its connections, keeping the behavior.
+- **Note (2026-12-06, found during LUCK-014):** `closeCursor` ends with `self.deleteLater` without parentheses, so it does nothing. Adding the parentheses would be wrong: the same `AsyncExecute` object is reused for every execution, so it would be destroyed after the first query. The line should be removed when this task is done.
 - **Dependencies:** related to LUCK-014.
 - **Completion criteria:** running one and several queries, cancellation and errors still update the interface and close the cursor (test recorded).
 
@@ -796,6 +819,22 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - No file is downloaded, extracted or run by the update flow; accepting the update opens the release page; the latest release is requested with a timeout; an unexpected release URL is not opened. ✅ (2026-12-06, `tests/unit/test_Updater.py`, Windows and Linux)
   - The checksum and zip criteria no longer apply: nothing is downloaded or extracted.
   - Manual check on Windows and Linux: "Check for updates" reports the version or opens the release page. ✅ Linux (2026-12-06, WSL2, simulated version `1.0.0`: the dialog offered `v1.0.1`, "No" did nothing, "Yes" sent the release page `https://github.com/jlondohi/Luck/releases/tag/v1.0.1` to the browser, with no download and LUCK kept running). Windows: only the error path was reached, because the antivirus of the test machine blocks the request (LUCK-073); verified with this reservation, by decision of the developer.
+
+#### LUCK-081 — The process stays alive after an error message shown once the main window is closed
+- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Problem:** `showUncaughtExceptionMessage` (LUCK-078) uses the main window as the parent of the message, also when that window is already closed. A dialog with a parent is not a primary window for Qt, so closing it does not end the application: the process stays alive without any visible window (and with the debug log open) until it is ended by hand.
+- **Evidence:** `src/Luck.py` → `showUncaughtExceptionMessage`, `findMainWindow`. Seen on 2026-12-06 during the first manual check of LUCK-014 on Windows: an error raised after the close (12:07:55) showed the message; after it, two `python.exe` processes of LUCK stayed alive without windows and had to be ended with `Stop-Process`.
+- **Recommended solution:** use the main window as the parent only while it is visible; otherwise show the message without a parent, so that closing it ends the application as the last window.
+- **Dependencies:** related to LUCK-078 and LUCK-014.
+- **Completion criteria:** test that the message has no parent when the main window is hidden; manual check that an error after closing the window does not leave the process alive.
+
+#### LUCK-082 — Abandon a running query and keep working with a new connection
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Problem:** when a query does not respond to a cancellation (it depends on the engine and its driver), the user can only wait or close LUCK. The developer prefers that the user can keep working, even if leaving a query on the server is not a good practice.
+- **Evidence:** proposed by the developer on 2026-12-06 while designing the close choices of LUCK-014. `src/MyPackages/utils/execute_methods.py` → `retireConnection`, `closeRetiredConnections` (LUCK-030 already keeps a replaced connection until the query that uses it ends).
+- **Recommended solution:** an "Abandon query" action, available while a query is running, with a warning that the query may keep running on the server. It retires the current shared connection (closed when the abandoned query thread ends), opens a new connection and lets the user run new queries. The abandoned thread must not update the interface or the results when it ends.
+- **Dependencies:** depends on LUCK-014 (handling of a running query at close). Related to LUCK-030, LUCK-015 and LUCK-031.
+- **Completion criteria:** tests that abandoning a running query opens a new connection, lets a new query run, and closes the old connection when the abandoned thread ends without changing the interface; manual check with a long query on Windows and Linux.
 
 #### LUCK-079 — `saveSessionHistory(object)` fails with a DataFrame
 - **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING

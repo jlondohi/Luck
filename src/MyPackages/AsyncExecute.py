@@ -1,4 +1,4 @@
-import re, yaml, gc, pyodbc
+import re, yaml, gc, pyodbc, logging
 import polars as pl
 from datetime import datetime
 from PyQt6.QtCore import pyqtSignal, QThread
@@ -403,8 +403,12 @@ class AsyncExecute(QThread):
         Args:
             *args: Additional arguments (unused).
         """
-        #Finishing cursor
-        self.cursor.close()
+        #Finishing cursor. When LUCK is closed with a query running, the shared
+        ##connection may already be closed when this slot runs (LUCK-014)
+        try:
+            self.cursor.close()
+        except pyodbc.Error as e:
+            logging.debug(f"The cursor was not closed, its connection is already closed: {e}")
         self.deleteLater
     
     #Function to prepare and send information to the registry

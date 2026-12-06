@@ -316,6 +316,12 @@ upload-to-db:
   option3: Concatenar a fuente de DB
   state:
   time:
+close-app:
+  title: Consulta en ejecución
+  running-query: "Hay una consulta en ejecución. Si cierras LUCK, la consulta puede seguir ejecutándose en el servidor según el motor de base de datos.\n¿Qué deseas hacer?"
+  keep: Seguir trabajando
+  cancel: Cancelar la consulta y cerrar
+  exit: Cerrar sin esperar
 msgs:
   msg1: Sin resultados
   msg2: Error desconocido

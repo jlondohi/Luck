@@ -149,8 +149,9 @@ def testCloseFailureIsLoggedAndDoesNotStopLuck(caplog):
 
 def makeClosingWindow(**attributes):
     window = makeWindow(
-        actualSession=MagicMock(), editorThread=MagicMock(), asyncExecute=MagicMock(),
-        asyncConnMan=MagicMock(), metadataThread=MagicMock(isRunning=MagicMock(return_value=False)),
+        actualSession=MagicMock(), editorThread=MagicMock(),
+        asyncExecute=MagicMock(isRunning=MagicMock(return_value=False)),
+        asyncConnMan=MagicMock(), asynTree=MagicMock(), metadataThread=MagicMock(isRunning=MagicMock(return_value=False)),
         **attributes)
     window.cfg_session.save = MagicMock()
     return window
@@ -168,8 +169,13 @@ def testClosingLuckClosesTheConnections():
     assert window.conn is None
 
 
-def testClosingLuckDuringAQueryDoesNotCloseItsConnection():
-    window = makeClosingWindow()
+def testClosingLuckDuringAQueryThatDoesNotStopDoesNotCloseItsConnection(monkeypatch):
+    """A query thread still running after the time limit keeps its connection (LUCK-014)."""
+    monkeypatch.setattr(window_methods, 'QApplication', MagicMock())     #no real process exit
+    window = makeClosingWindow(askCloseWithRunningQuery=MagicMock(return_value='cancel'),
+                               trayIcon=MagicMock())
+    window.asyncExecute.isRunning.return_value = True
+    window.asyncExecute.wait.return_value = False
     current = window.conn = FakeConnection()
     window.cursorIsWorking = True
 

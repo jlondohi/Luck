@@ -45,8 +45,9 @@ class ClosingWindow(QMainWindow):
         self.recordingLog = True
         self.recLog = MagicMock(side_effect=lambda *args: steps.append('log saved'))
         self.editorThread = MagicMock()
-        self.asyncExecute = MagicMock()
+        self.asyncExecute = MagicMock(isRunning=MagicMock(return_value=False))
         self.asyncConnMan = MagicMock()
+        self.asynTree = MagicMock()
         self.metadataThread = MagicMock(isRunning=MagicMock(return_value=False))
         self.cursorIsWorking = False
         self.conn = FakeConnection()

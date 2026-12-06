@@ -1384,3 +1384,54 @@
   - Second run, launched with `setsid` (es-CO → en-US): the developer confirmed the restart in English, the tabs and the recorded log. "Luck ended well" at 11:57:11, new start at 11:57:12; no Qt warnings or errors.
 - **Final status:** LUCK-072 VERIFIED (Windows and Linux).
 - **Commit:** none (no commit was requested).
+
+## 2026-12-06 — LUCK-014 — The second threads are stopped when LUCK is closed
+
+- **Task:** LUCK-014 (PENDING → IMPLEMENTED). The automated tests pass on Windows and Linux; the manual check is pending.
+- **Branch:** `fix/LUCK-014-thread-shutdown-on-close`, created from `dev_1.2.0` (`f6208a0`).
+- **Developer authorization:** 2026-12-06, with the proposed solution.
+- **Work description:** see the implementation in the roadmap entry. In short, `closeEvent` cancels a running query and waits for each second thread, with a 10 s limit, instead of calling `quit()` on threads that override `run()`.
+- **Behavior changes:** closing LUCK (or restarting it after a language change) with a query running cancels the query and waits for it before closing the shared connection; a thread that does not stop within 10 s is logged. Without anything running, the close does not wait.
+- **Files modified:**
+  - `src/MyPackages/utils/window_methods.py` (`closeEvent`; new `threadStopTimeout` and `waitForThread`).
+  - `tests/gui/test_closeThreads.py` (new, 5 tests with real `QThread`s and a fake query that blocks until it is cancelled).
+  - `tests/sql/test_connectionLifecycle.py`: the close helper also has the tree thread; `testClosingLuckDuringAQueryDoesNotCloseItsConnection` became `testClosingLuckDuringAQueryThatDoesNotStopDoesNotCloseItsConnection`, because a query that stops is now cancelled and its connection closed (intended change).
+  - `tests/gui/test_restartApp.py`: the fake window also has the tree thread.
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, implementation, criteria, totals; note in LUCK-015) and this log.
+- **Tests run:**
+  1. Windows: the new file against the previous code (source change stashed).
+  2. Windows: `pytest` with `QT_QPA_PLATFORM=offscreen`.
+  3. Linux (WSL2): the `~/Luck` clone updated to `f6208a0`, the changed files copied in, full `pytest`.
+- **Results:**
+  1. 5 failed (the query was not cancelled, the cancel error was not logged, the editor thread was still running after the close, `waitForThread` did not exist).
+  2. 316 passed, 4 xfailed, 0 failed.
+  3. 314 passed, 2 skipped (`windows_only`), 4 xfailed, 0 failed.
+- **First manual check (2026-12-06, Windows):** a long read-only query on `dsn_impala` was running when the developer closed LUCK. "Luck ended well" at 12:07:33; at 12:07:55 the queued `closeCursor` slot raised `pyodbc.ProgrammingError: The cursor's connection has been closed.`, because the close had already closed the shared connection, and the LUCK-078 message was shown. Afterwards the process stayed alive without windows (registered as LUCK-081); it was ended with `Stop-Process`, with the developer's authorization. No thread time limit warning was logged.
+- **Design change (developer's decision, 2026-12-06):** whether a query can be cancelled depends on the engine, so LUCK asks instead of deciding. With a query running, closing (or restarting after a language change) shows three choices: keep working (default and Escape), cancel the query and close, or close without waiting (everything saved, then the process ends with `os._exit(0)` when the event loop ends; the query is left to the server).
+- **Additional files modified:**
+  - `src/MyPackages/utils/window_methods.py` (new `askCloseWithRunningQuery` and `exitWithoutWaiting`; `closeEvent` asks first; `QApplication` import).
+  - `src/MyPackages/MainWindow.py` (binding of `askCloseWithRunningQuery`).
+  - `src/MyPackages/AsyncExecute.py` (`closeCursor` tolerates a closed connection; `logging` import).
+  - `src/i18n/en-US.yaml`, `src/i18n/es-CO.yaml` (`close-app`).
+  - `tests/gui/test_closeThreads.py` (now 13 tests: keep working, close without waiting, no question without a running query, `exitWithoutWaiting`, and the dialog choices including Escape); `tests/sql/test_AsyncExecute.py` (closed connection in `closeCursor`); `tests/sql/test_connectionLifecycle.py` and `tests/gui/test_restartApp.py` (fake windows without a running query by default).
+- **Tests run after the design change:**
+  1. Windows: the new tests against the previous code (source changes stashed): 13 failed, 8 passed (the tests that describe unchanged behavior).
+  2. Windows: `pytest` with `QT_QPA_PLATFORM=offscreen`: 325 passed, 4 xfailed, 0 failed.
+  3. Linux (WSL2), clone at `f6208a0` with the changed files: 323 passed, 2 skipped (`windows_only`), 4 xfailed, 0 failed.
+- **New tasks registered (not implemented):**
+  - LUCK-081 (Confirmed (test), P2, PENDING): the process stays alive after the LUCK-078 message is shown once the main window is closed.
+  - LUCK-082 (Improvement, P3, PENDING, depends on LUCK-014): abandon a running query and keep working with a new connection, requested by the developer.
+- **Second manual check (2026-12-06, Windows, `dsn_impala`):**
+  - Keep working: LUCK stayed open and the query went on (confirmed by the developer).
+  - Close without waiting: "Luck ended well" and "LUCK was closed without waiting for the running query" at 12:27:09; exit code 0; nothing on the console; no LUCK process left.
+  - Cancel the query and close, with `select sleep(30000)`: "Luck ended well" and "Cancelling the running query to close LUCK" at 12:28:00; exit code 0, no `closeCursor` error, no process left. But the developer reported that the close took the 30 s of the query: `cursor.cancel()` ran on the interface thread and the Impala driver did not return from it until the query ended, so the window froze and the 10 s limit never applied.
+- **Adjustment (authorized by the developer, 10 s limit kept):** `closeEvent` sends the cancel request from a helper thread (new `cancelRunningQuery`), waits for the query thread with the time limit and a wait cursor, logs how long the query took to stop and, if it did not stop within the limit, ends the process as with "close without waiting" (tray icon hidden, `exitWithoutWaiting` connected to `aboutToQuit`).
+  - Tests: `tests/gui/test_closeThreads.py` now has 14 tests (new: a cancel request that blocks does not freeze the close beyond the limit; a query that does not stop ends the process cleanly). `tests/sql/test_connectionLifecycle.py`: the test of a query that does not stop mocks `QApplication` and has a tray icon.
+  - Windows `pytest`: 326 passed, 4 xfailed, 0 failed. Linux (WSL2) `pytest`: 324 passed, 2 skipped, 4 xfailed, 0 failed.
+- **Third manual check (2026-12-06, Windows, after the adjustment):** cancel the query and close with `select sleep(30000)`: "Cancelling the running query to close LUCK" at 12:35:24, the time limit warning at 12:35:34 and "LUCK ends without waiting for the query that did not stop"; the developer confirmed that the window closed after 10 s; exit code 0, nothing on the console, no process left. The three choices are correct on Windows.
+- **Manual check (2026-12-06, Linux, WSL2, LUCK launched with `setsid`, `select sleep(30000)` on `dsn_impala`):**
+  - Keep working: LUCK stayed open (confirmed by the developer).
+  - First attempt at "cancel the query and close": the log shows "LUCK was closed without waiting for the running query" at 12:37:58, so "Close without waiting" was pressed; it closed at once, with no Qt warnings and no process left. On Linux the buttons are shown in another order than on Windows ("Cancel the query and close", "Close without waiting", "Keep working"): Qt places buttons by platform. The choice is identified by the button object, not by its position.
+  - Second attempt: "Cancelling the running query to close LUCK" at 12:40:19, time limit warning at 12:40:29 and "LUCK ends without waiting for the query that did not stop"; the developer confirmed the close after 10 s; nothing on the console; no process left.
+- **Final status:** LUCK-014 VERIFIED (Windows and Linux).
+- **Commit:** none (no commit was requested).

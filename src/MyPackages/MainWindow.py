@@ -685,6 +685,7 @@ MainWindow.dropEvent = window_methods.dropEvent
 MainWindow.mousePressEvent = window_methods.mousePressEvent
 MainWindow.mouseReleaseEvent = window_methods.mouseReleaseEvent
 MainWindow.closeEvent = window_methods.closeEvent
+MainWindow.askCloseWithRunningQuery = window_methods.askCloseWithRunningQuery
 MainWindow.leaveEvent = window_methods.leaveEvent
 
 MainWindow.prepareFramework = window_methods.prepareFramework

@@ -3,6 +3,9 @@
 ``run()`` is called directly (synchronously) instead of starting the QThread:
 the execution logic is the same, and the test stays deterministic.
 """
+import logging
+from unittest.mock import MagicMock
+
 import polars as pl
 import pyodbc
 import pytest
@@ -115,3 +118,15 @@ def testSeveralQueriesRunInOrderWithoutDownloadingResults(runExecutor):
 
     assert cursor.executed == ['SELECT 1', 'SELECT 2']
     assert resultFrames(emitted) == []
+
+
+def testClosingTheCursorOfAClosedConnectionIsTolerated(caplog):
+    """When LUCK is closed with a query running, the shared connection may be closed
+    before the queued closeCursor slot runs (LUCK-014)."""
+    executor = MagicMock()
+    executor.cursor.close.side_effect = pyodbc.ProgrammingError("The cursor's connection has been closed.")
+
+    with caplog.at_level(logging.DEBUG):
+        AsyncExecute.closeCursor(executor)
+
+    assert 'its connection is already closed' in caplog.text
