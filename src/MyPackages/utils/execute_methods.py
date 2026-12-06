@@ -792,44 +792,91 @@ def endMetadataRequest(self, requestId, kind, payload, result, error, *args):
     if callback is not None:
         callback(requestId, result, error)
 
+#Query history: stored with fixed internal names, translated only when shown (LUCK-077)
+historyColumns = ('type', 'time', 'query', 'params')
+##i18n keys (tab-eco > history) of the column headers and of the type values
+historyHeaderKeys = {'type': 'type', 'time': 'time', 'query': 'query', 'params': 'param'}
+historyTypeKeys = {'single': 'type-u', 'block': 'type-b'}
+
+def emptyHistory() -> pl.DataFrame:
+    """Return an empty query history with the internal columns."""
+    return pl.DataFrame({column: pl.Series([], dtype=pl.String) for column in historyColumns})
+
+#Function to convert a saved history to the internal format (LUCK-077)
+def normalizeHistory(self, history, *args) -> pl.DataFrame:
+    """
+    Return `history` with the internal column names and type values.
+
+    Previous versions saved the history with the column names and type values of the
+    language in use, so a history saved in another language could not be extended.
+    The columns are renamed by position (type, time, query, parameters: the order has
+    never changed) and the type values of every known language are mapped back. A
+    history that does not have that shape is replaced by an empty one, and logged.
+
+    Args:
+        history (pl.DataFrame | None): History loaded from the session file.
+
+    Returns:
+        pl.DataFrame: History with the internal columns.
+    """
+    if history is None:
+        return emptyHistory()
+    if not isinstance(history, pl.DataFrame) or history.width != len(historyColumns):
+        logging.warning(f'The query history has an unexpected shape and was restarted: {type(history).__name__}')
+        return emptyHistory()
+    try:
+        history = history.rename(dict(zip(history.columns, historyColumns))).cast(pl.String)
+    except Exception as e:
+        logging.warning(f'The query history could not be read and was restarted: {type(e).__name__}: {e}')
+        return emptyHistory()
+    #Type values saved translated by previous versions
+    translated = {}
+    for language in self.dict_languages.values():
+        texts = ((language or {}).get('tab-eco') or {}).get('history') or {}
+        for internal, key in historyTypeKeys.items():
+            if texts.get(key):
+                translated[texts[key]] = internal
+    return history.with_columns(pl.col('type').replace(translated))
+
+#Function to translate the history to the current language, only to show it (LUCK-077)
+def historyForDisplay(self, history, *args) -> pl.DataFrame:
+    """
+    Return a copy of the internal `history` with the headers and type values of the
+    current language.
+
+    Args:
+        history (pl.DataFrame): History with the internal columns.
+
+    Returns:
+        pl.DataFrame: History to show in the Ecosystem tab.
+    """
+    headers = {column: self.i18nNes('tab-eco', 'history', key) for column, key in historyHeaderKeys.items()}
+    types = {internal: self.i18nNes('tab-eco', 'history', key) for internal, key in historyTypeKeys.items()}
+    return history.with_columns(pl.col('type').replace(types)).rename(headers)
+
 #Function to process and store query history
 def processHistory(self, queries, params, *args):
-    #Headers
-    _type  = self.i18nNes('tab-eco', 'history', 'type')
-    _typeU = self.i18nNes('tab-eco', 'history', 'type-u')
-    _typeB = self.i18nNes('tab-eco', 'history', 'type-b')
-    _query = self.i18nNes('tab-eco', 'history', 'query')
-    _time  = self.i18nNes('tab-eco', 'history', 'time')
-    _param = self.i18nNes('tab-eco', 'history', 'param')
-
-    #Creating history structure if it does not exist
-    if not self.actualSession.sessionHistoryExists:
-        prev = pl.DataFrame({
-            _type:  pl.Series([], dtype=pl.String),
-            _time:  pl.Series([], dtype=pl.String),
-            _query: pl.Series([], dtype=pl.String),
-            _param: pl.Series([], dtype=pl.String)
-        })
-    else:
-        prev = self.actualSession.history
+    #Previous history in the internal format (empty if it does not exist)
+    saved = self.actualSession.history if self.actualSession.sessionHistoryExists else None
+    prev = self.normalizeHistory(saved)
     #Defining type
-    cls = _typeB if len(sqlSeparatorPositions(queries)) > 0 else _typeU
+    cls = 'block' if len(sqlSeparatorPositions(queries)) > 0 else 'single'
     #Defining time
     now = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     #Creating the new row
     new_row = pl.DataFrame({
-        _type:  [cls],
-        _time:  [now],
-        _query: [str(queries)],
-        _param: [str(params)]
+        'type':   [cls],
+        'time':   [now],
+        'query':  [str(queries)],
+        'params': [str(params)]
     })
     #Concatenate the new record and the previous ones, and limit 100 rows
     historial = new_row.vstack(prev.slice(0, 99))
     self.actualSession.history = historial
     #Watching
     self.actualSession.saveSessionHistory()
-    #Showing
-    self.hitoricResult.loadData(historial, 'base')
+    #Showing, in the current language
+    self.hitoricResult.loadData(self.historyForDisplay(historial), 'base')
 
 #Function to add the template to the text
 def runTemplate(self, *args):

@@ -128,7 +128,9 @@ def ecosystemTab(self, *args):
     groupBoxHistory.setLayout(historyLayout)
     #Loading previous results
     if self.actualSession.sessionHistoryExists:
-        self.hitoricResult.loadData(self.actualSession.history, 'base')
+        #Saved histories may use the names of another language (LUCK-077)
+        self.actualSession.history = self.normalizeHistory(self.actualSession.history)
+        self.hitoricResult.loadData(self.historyForDisplay(self.actualSession.history), 'base')
 
         sizes = self.cfg_session.getNested('eco', 'history-frame')
         #Taking the size only of the active columns

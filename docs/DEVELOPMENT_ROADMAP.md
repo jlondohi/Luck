@@ -139,18 +139,19 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-074 | No message when the release page cannot be opened | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-075 | Optional automatic update check, disabled by default | Interface | Improvement | 🔵 P3 | LUCK-073 | ⬜ PENDING |
 | LUCK-076 | Connection errors never reach the recorded log | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
-| LUCK-077 | LUCK closes when a query runs after a language change (history columns) | Interface | Confirmed (test) | 🟠 P1 | — | ⬜ PENDING |
+| LUCK-077 | LUCK closes when a query runs after a language change (history columns) | Interface | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-078 | An uncaught exception in a slot closes LUCK silently | PyQt6 | Confirmed (test) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-079 | `saveSessionHistory(object)` fails with a DataFrame | Quality | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
 
 **Totals**
 
 | Priority | ⬜ Pending | 🟨 Implemented | 🟩 Verified | Verified / total |
 |---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 7 | 7/7 |
-| 🟠 P1 | 1 | 1 | 16 | 16/18 |
+| 🟠 P1 | 0 | 1 | 17 | 17/18 |
 | 🟡 P2 | 23 | 1 | 0 | 0/24 |
-| 🔵 P3 | 29 | 0 | 1 | 1/30 |
-| **Total** | **53** | **2** | **24** | **24/79** |
+| 🔵 P3 | 30 | 0 | 1 | 1/31 |
+| **Total** | **53** | **2** | **25** | **25/80** |
 
 ---
 
@@ -567,12 +568,19 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** test that `restartApp` runs the closing tasks (session saved, log saved, connections closed) before starting the new process; manual check on Windows and Linux: change the language with open tabs and a log being recorded, and check that the tabs are restored, the log is saved and "Luck ended well" is written.
 
 #### LUCK-077 — LUCK closes when a query runs after a language change (history columns)
-- **Type:** Confirmed (test) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🟠 P1 · **Status:** 🟩 VERIFIED (2026-12-06, Windows)
 - **Problem:** `processHistory` builds the query history with column names translated to the current language (`tab-eco.history.*`) and stacks the new row on the saved history (`session_history.pkl`). After a language change, the saved history has the column names of the other language, so `vstack` raises `polars.exceptions.ShapeError: unable to vstack, column names don't match: "Tipo" and "Type"`. The exception is raised in a Qt slot (`asyncExecute.inProcess`) and is not caught: LUCK closes without a message at the first query (see LUCK-078), every time, until the language is changed back or the history file is removed. The type values (`type-u`, `type-b`) are stored translated too.
 - **Evidence:** `src/MyPackages/utils/execute_methods.py` → `processHistory`; `src/MyPackages/SessionHandler.py` (history saved with pickle). Reproduced on 2026-12-06 during the manual check of LUCK-049 on Windows: with a diagnostic launcher that catches uncaught exceptions, 25 `ShapeError` were recorded, one per query of the block; without it, LUCK closed at the first query and the recorded log only had its header.
 - **Recommended solution:** store the history with fixed internal column names (and type values) and translate them only when the history is shown; when loading a history saved with translated names, rename its columns to the internal names (both languages are known), and if it cannot be read, start a new history instead of failing.
 - **Dependencies:** related to LUCK-078 (silent closing), LUCK-072 (language change) and LUCK-035 (pickle sessions).
-- **Completion criteria:** tests that a history saved in one language is extended after changing to the other language without error, and that an unreadable history does not stop the execution; manual check on Windows and Linux: run queries, change the language, run queries again.
+- **Implementation (2026-12-06, branch `fix/LUCK-077-language-independent-history`):** option A, authorized by the developer.
+  - `execute_methods.py`: the history is stored with internal columns (`type`, `time`, `query`, `params`) and type values (`single`, `block`). New `normalizeHistory` converts a saved history to that format: the columns are renamed by position (their order never changed) and the type values of every language in `i18n` are mapped back; a history with another shape is replaced by an empty one and logged. New `historyForDisplay` returns a copy with the headers and type values of the current language. `processHistory` uses both.
+  - `ecosystem_methods.py`: the history loaded at startup is normalized and shown translated.
+  - `MainWindow.py`: method bindings.
+  - Existing histories are converted the first time they are loaded or extended; no row is lost.
+- **Completion criteria:**
+  - Tests that a history saved in one language is extended after changing to the other language without error, and that an unreadable history does not stop the execution. ✅ (2026-12-06, `tests/unit/test_queryHistory.py`, Windows and Linux)
+  - Manual check: run queries, change the language, run queries again. ✅ (2026-12-06, Windows: the developer confirmed that LUCK does not close and the whole history is shown in the new language). Not run on Linux, by the developer's decision: the change does not touch code that behaves differently on Linux, and the automated tests pass there.
 
 ### 3.5 Databases and SQL execution
 
@@ -768,6 +776,14 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - No file is downloaded, extracted or run by the update flow; accepting the update opens the release page; the latest release is requested with a timeout; an unexpected release URL is not opened. ✅ (2026-12-06, `tests/unit/test_Updater.py`, Windows and Linux)
   - The checksum and zip criteria no longer apply: nothing is downloaded or extracted.
   - Manual check on Windows and Linux: "Check for updates" reports the version or opens the release page. ✅ Linux (2026-12-06, WSL2, simulated version `1.0.0`: the dialog offered `v1.0.1`, "No" did nothing, "Yes" sent the release page `https://github.com/jlondohi/Luck/releases/tag/v1.0.1` to the browser, with no download and LUCK kept running). Windows: only the error path was reached, because the antivirus of the test machine blocks the request (LUCK-073); verified with this reservation, by decision of the developer.
+
+#### LUCK-079 — `saveSessionHistory(object)` fails with a DataFrame
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Problem:** `SessionHandler.saveSessionHistory` decides what to save with `if object==None`. With a polars DataFrame the comparison is done cell by cell, so the condition raises; the error is logged and `sessionHistoryExists` becomes `False`. LUCK only calls it without arguments today, so the problem is latent.
+- **Evidence:** `src/MyPackages/SessionHandler.py` → `saveSessionHistory` (also `object==None` pattern to check in the other save methods). Found on 2026-12-06 while writing the tests of LUCK-077.
+- **Recommended solution:** use `if object is None`.
+- **Dependencies:** related to LUCK-035 and LUCK-077.
+- **Completion criteria:** test that `saveSessionHistory(dataFrame)` saves the given history.
 
 #### LUCK-035 — Sessions serialized with `pickle`
 - **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
@@ -1106,7 +1122,7 @@ Relevant facts from the audit that require no action for now. They are kept so n
 Tasks with no pending dependencies, by priority:
 
 1. 🔴 **P0:** none pending; all 7 P0 tasks are VERIFIED (LUCK-028, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059).
-2. 🟠 **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064, LUCK-065, LUCK-066, LUCK-067. Then LUCK-031 (after LUCK-029) and LUCK-068 (after LUCK-065). LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-031, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064, LUCK-065, LUCK-066 and LUCK-068 are VERIFIED.
+2. 🟠 **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064, LUCK-065, LUCK-066, LUCK-067. Then LUCK-031 (after LUCK-029) and LUCK-068 (after LUCK-065). LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-031, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064, LUCK-065, LUCK-066, LUCK-068 and LUCK-077 are VERIFIED.
 3. **Recommended enabler:** LUCK-007 (tests), even though it is P2, because it makes it possible to verify many of the above. The general test infrastructure is already available through LUCK-000 (see `tests/README.md`); tasks with an `xfail` test (LUCK-021, LUCK-055, LUCK-056) already have an automated check.
 
 Main dependency chains:

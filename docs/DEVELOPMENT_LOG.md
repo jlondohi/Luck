@@ -1305,3 +1305,30 @@
 - **Manual check, Linux (2026-12-06, WSL2 Ubuntu 24.04):** the language of the developer's WSL settings was set to `en-US` first (LUCK-077). In a first session, "run this and the following queries" showed its confirmation but no status table or results, with nothing in the debug log or the console. The next session was started with a diagnostic launcher (session scratchpad, not in the repository) that traced the execution: the same action worked twice (26 queries sent, status table and results shown, no exception). The second run was recorded: `Luck Log-2026-12-06 11-14-43.log` has 8 entries in order (11:14:49 to 11:14:51) and its closing block; the 8th query failed with the intermittent Impala "Runtime Error" of the test VM, which ended the block. The developer confirmed that it works. The first symptom could not be reproduced and was recorded as observation 7 in section 4 of the roadmap.
 - **Status:** LUCK-049 IMPLEMENTED → VERIFIED.
 - **Commit:** none (no commit was requested).
+
+## 2026-12-06 — LUCK-077 — The query history no longer depends on the language
+
+- **Task:** LUCK-077 (PENDING → IMPLEMENTED). The automated tests pass on Windows and Linux; the manual check is pending.
+- **Branch:** `fix/LUCK-077-language-independent-history`, created from `dev_1.2.0` (`09d8a96`).
+- **Developer authorization:** 2026-12-06, option A (internal names, translated only when shown).
+- **Work description:** see the implementation in the roadmap entry. In short, the history is stored with internal column names and type values, and translated only to show it; saved histories of any language are converted (`normalizeHistory`) and shown in the current language (`historyForDisplay`).
+- **Behavior changes:** running a query after a language change no longer closes LUCK; the history table shows every row in the current language, including the rows saved in the other one; a history file with an unexpected shape is restarted (logged) instead of failing.
+- **Files modified:**
+  - `src/MyPackages/utils/execute_methods.py` (`processHistory`; new `historyColumns`, `historyHeaderKeys`, `historyTypeKeys`, `emptyHistory`, `normalizeHistory`, `historyForDisplay`).
+  - `src/MyPackages/utils/ecosystem_methods.py` (history loaded at startup).
+  - `src/MyPackages/MainWindow.py` (method bindings).
+  - `tests/unit/test_queryHistory.py` (new, 8 tests with the real language files and a real `SessionHandler`): a history of the other language is extended (both directions), saved with internal names and shown translated, a new history, the 100-row limit, an unexpected history restarted without stopping the execution (two cases), and a loaded history shown in the current language.
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, implementation, criteria, totals, new task) and this log.
+- **Tests run:**
+  1. Windows: the new file against the previous code (source changes stashed).
+  2. Windows: `pytest` with `QT_QPA_PLATFORM=offscreen`.
+  3. Linux (WSL2): the `~/Luck` clone updated to `09d8a96`, the changed files copied in, full `pytest`.
+- **Results:**
+  1. 8 failed (the language change tests with the real `ShapeError`).
+  2. 299 passed, 4 xfailed, 0 failed.
+  3. 297 passed, 2 skipped (`windows_only`), 4 xfailed, 0 failed.
+- **New task registered (not implemented):** LUCK-079 (Confirmed (test), P3, PENDING): `SessionHandler.saveSessionHistory(object)` uses `object==None`, which fails with a DataFrame; LUCK only calls it without arguments, so it is latent. Found while writing the tests.
+- **Manual check (2026-12-06, Windows):** LUCK started in English with the developer's real history; queries were run, the language was changed to Spanish (LUCK restarted, see LUCK-072) and more queries were run. The developer confirmed that LUCK did not close and that the whole history, including the rows saved before the change, is shown in Spanish. The debug log recorded no errors.
+- **Not run:** the manual check on Linux, by the developer's decision (the change does not touch code that behaves differently on Linux; the automated tests pass there).
+- **Final status:** LUCK-077 VERIFIED (Windows).
+- **Commit:** none (no commit was requested).
