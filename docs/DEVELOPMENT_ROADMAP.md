@@ -95,7 +95,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-030 | Reconnection and DSN change do not close the previous connection | SQL | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-031 | SQL queries run on the interface thread | SQL | Confirmed (code reading) | 🟠 P1 | LUCK-029 | 🟩 VERIFIED |
 | LUCK-032 | Numeric filters with `Float32` and unvalidated input | SQL / Results | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
-| LUCK-033 | Text filters interpret the input as regex | SQL / Results | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-033 | Text filters interpret the input as regex | SQL / Results | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-034 | Updater without integrity verification and with unsafe extraction | Security | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-035 | Sessions serialized with `pickle` | Security | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-036 | `SessionHandler` depends on `LOCALAPPDATA` | Files and paths | Confirmed (code reading) | 🔴 P0 | — | 🟩 VERIFIED |
@@ -154,9 +154,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 7 | 7/7 |
 | 🟠 P1 | 0 | 1 | 17 | 17/18 |
-| 🟡 P2 | 21 | 1 | 5 | 5/27 |
+| 🟡 P2 | 20 | 1 | 6 | 6/27 |
 | 🔵 P3 | 32 | 0 | 1 | 1/33 |
-| **Total** | **53** | **2** | **30** | **30/85** |
+| **Total** | **52** | **2** | **31** | **31/85** |
 
 ---
 
@@ -737,12 +737,14 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Manual check: on a results table with large IDs and a DECIMAL column, "Equals" and "Greater than" return the right rows, and typing `abc` shows the warning without closing LUCK. ✅ (2026-12-03, confirmed by the developer on Windows)
 
 #### LUCK-033 — Text filters interpret the input as regex
-- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-06, Windows and Linux, automated tests)
 - **Problem:** "Contains" and "Does not contain" use `str.contains(value)` in regular-expression mode: input with `(`, `[` or `*` raises an error or filters incorrectly.
 - **Evidence:** `src/MyPackages/MyResultTable.py` → `filterTextColumn`. Source: A2 §2 point 4.
 - **Recommended solution:** use `str.contains(value, literal=True)`.
 - **Dependencies:** none.
-- **Completion criteria:** tests with `(`, `[`, `*` and `.` as the searched text.
+- **Confirmation (2026-12-06):** with polars on made-up data, `contains('S.A.')` also matched `'SXAX'`, and `(`, `[` and `*` raised `ComputeError` (now caught by LUCK-078, but shown as a generic unexpected error).
+- **Implementation (2026-12-06, branch `fix/LUCK-033-literal-text-filters`):** authorized by the developer. `filterTextColumn` (`src/MyPackages/MyResultTable.py`) uses `str.contains(value, literal=True)` for "Contains" and "Does not contain". The other text filters already compared literally; the comparison is still case-insensitive and rows with null values are still left out. No regular expression option was visible to the user, so no feature is lost. By the developer's decision no manual check is needed: the change does not involve Qt.
+- **Completion criteria:** tests with `(`, `[`, `*` and `.` as the searched text. ✅ (2026-12-06, `tests/unit/test_textFilters.py`, Windows and Linux)
 
 #### LUCK-057 — A `--` comment in a selection deletes the rest of the selection
 - **Type:** Confirmed (test) · **Priority:** 🔴 P0 · **Status:** 🟩 VERIFIED (2026-12-03, Windows; solved within LUCK-028)

@@ -1060,10 +1060,12 @@ class MyResultTable(QTableView):
             mask = series.str.starts_with(value)
         elif filter_type == 'end_with':
             mask = series.str.ends_with(value)
+        #The text is searched literally, as typed: as a regular expression, '.' matched
+        ##any character and '(', '[' or '*' raised an error (LUCK-033)
         elif filter_type == 'contains':
-            mask = series.str.contains(value)
+            mask = series.str.contains(value, literal=True)
         elif filter_type == 'not_contains':
-            mask = ~series.str.contains(value)
+            mask = ~series.str.contains(value, literal=True)
         else:
             return
 

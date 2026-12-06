@@ -1488,3 +1488,25 @@
 - **Not run:** the manual check on Linux (the automated real application test passes on Linux).
 - **Final status:** LUCK-081 VERIFIED (Windows).
 - **Commit:** none (no commit was requested).
+
+## 2026-12-06 — LUCK-033 — Text filters search the typed text literally
+
+- **Task:** LUCK-033 (PENDING → VERIFIED).
+- **Branch:** `fix/LUCK-033-literal-text-filters`, created from `dev_1.2.0` (`0e0a77e`).
+- **Developer authorization:** 2026-12-06, with the proposed solution; the developer decided that the automated tests are enough, because the change does not involve Qt.
+- **Work description:** "Contains" and "Does not contain" of the results grid use `str.contains(value, literal=True)` instead of a regular expression.
+- **Behavior changes:** searching `S.A.` only finds rows with that text (before, `.` matched any character, so "Contains" showed extra rows and "Does not contain" hid rows it should show); searching `(`, `[` or `*` filters instead of raising an error.
+- **Files modified:**
+  - `src/MyPackages/MyResultTable.py` (`filterTextColumn`).
+  - `tests/unit/test_textFilters.py` (new, 14 tests: `S.A.`, `(`, `[0]`, `*`, `.` and case-insensitive search with "Contains"; `S.A.`, `(`, `[` and `*` with "Does not contain"; the original data kept for restoring; the other text filters unchanged).
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, confirmation, implementation, criteria, totals) and this log.
+- **Tests run:**
+  1. Windows: the new file against the previous code (source change stashed).
+  2. Windows: `pytest` with `QT_QPA_PLATFORM=offscreen`.
+  3. Linux (WSL2): the `~/Luck` clone updated to `0e0a77e`, the changed files copied in, full `pytest`; the clone was restored afterwards.
+- **Results:**
+  1. 10 failed (wrong rows with `.` and errors with `(`, `[` and `*`), 4 passed (the unchanged filters and `[0]`, which as a regular expression happens to match the same row).
+  2. 351 passed, 4 xfailed, 0 failed.
+  3. 349 passed, 2 skipped (`windows_only`), 4 xfailed, 0 failed.
+- **Final status:** LUCK-033 VERIFIED (automated tests, Windows and Linux).
+- **Commit:** none (no commit was requested).
