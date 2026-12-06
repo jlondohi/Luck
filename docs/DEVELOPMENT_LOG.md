@@ -1435,3 +1435,31 @@
   - Second attempt: "Cancelling the running query to close LUCK" at 12:40:19, time limit warning at 12:40:29 and "LUCK ends without waiting for the query that did not stop"; the developer confirmed the close after 10 s; nothing on the console; no process left.
 - **Final status:** LUCK-014 VERIFIED (Windows and Linux).
 - **Commit:** none (no commit was requested).
+
+## 2026-12-06 — LUCK-083 — Stop execution no longer freezes the interface
+
+- **Task:** LUCK-083, registered and implemented in the same intervention (PENDING → IMPLEMENTED). The automated tests pass on Windows and Linux; the manual check is pending.
+- **Branch:** `fix/LUCK-083-stop-execution`, created from `dev_1.2.0` (`1833719`).
+- **Developer authorization:** 2026-12-06. The developer asked to review "stop execution" and align it with the close of LUCK-014; the registration of the task and the proposed solution were authorized.
+- **Work description:** see the roadmap entry. In short, the cancel request is sent from a helper thread, the status bar shows that the query is being stopped, repeated stops are ignored, a cancel error is reported with a clear message, and new queries are refused while a stop is pending.
+- **Behavior changes:** pressing Stop never freezes LUCK. While the query stops, the status bar shows "Stopping the query ..." and a new query in the queue shows "The previous query is being stopped. Try again when it ends." If the driver rejects the cancel, a warning explains that the query may keep running until it ends.
+- **Files modified:**
+  - `src/MyPackages/utils/execute_methods.py` (`stopExcWorker`, `runQueries`, `endAsyncExecute`; new `requestQueryCancel`, `showQueryCancelFailed`; `threading` import).
+  - `src/MyPackages/MainWindow.py` (`queryCancelFailed` signal and connection, `stoppingQuery` flag and its docstring line, binding).
+  - `src/i18n/en-US.yaml`, `src/i18n/es-CO.yaml` (`status-bar.stopping`, `execution.msgs.msg12`, `execution.msgs.msg13`).
+  - `tests/gui/test_stopExecution.py` (new, 8 tests; the executor and the dialogs are mocked, the cancel runs in a real helper thread).
+  - `docs/DEVELOPMENT_ROADMAP.md` (new task, totals) and this log.
+- **Tests run:**
+  1. Diagnostic script (not in the repository) with the real `AsyncExecute` and a query that ignores the cancel: after Stop and a new block `SELECT 2; SELECT 3`, the executed queries were `SELECT sleep(30000)` and `SELECT 3` (`SELECT 2` skipped, the stop undone).
+  2. Windows: the new file against the previous code (source changes stashed).
+  3. Windows: `pytest` with `QT_QPA_PLATFORM=offscreen`.
+  4. Linux (WSL2): the `~/Luck` clone updated to `1833719`, the changed files copied in, full `pytest`.
+- **Results:**
+  1. Problem 4 confirmed.
+  2. 6 failed, 2 passed (the two tests that describe unchanged behavior); the blocking cancel test took 5 s, the interface was frozen.
+  3. 334 passed, 4 xfailed, 0 failed.
+  4. 332 passed, 2 skipped (`windows_only`), 4 xfailed, 0 failed.
+- **Manual check (2026-12-06, Windows, `select sleep(30000)` on `dsn_impala`):** after Stop, LUCK kept responding and the status bar showed "Stopping the query ..."; a new query showed "The previous query is being stopped…"; when the `sleep` ended, queries ran normally (confirmed by the developer). Debug log: "The user asked to stop the running query" at 12:59:21, "Luck ended well" at 13:00:06; exit code 0, nothing on the console, no process left. Two LUCK instances were open during the test; the developer closed the older one (12:59:08) before running the query.
+- **Not run:** the manual check on Linux, by the developer's decision (a helper thread and a Qt signal behave the same on both systems; the automated tests with real threads pass on Linux).
+- **Final status:** LUCK-083 VERIFIED (Windows).
+- **Commit:** none (no commit was requested).

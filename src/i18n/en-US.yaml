@@ -110,6 +110,8 @@ execution:
     msg10a: "All the above queries will be executed.\nDo you want to continue?"
     msg10b: "This and all queries below will be executed.\nDo you want to continue?"
     msg11: Queue limit reached for chained queries
+    msg12: "The database could not cancel the query.\nIt may keep running until it ends."
+    msg13: "The previous query is being stopped.\nTry again when it ends."
     msgE: Error
     msgI: Single execution
     msgBE: Block execution
@@ -155,6 +157,7 @@ tooltips:
 status-bar:
   starting: Starting ...
   working: Working ...
+  stopping: Stopping the query ...
   end: Finished
   end-e: Finished with error
   cmic: Check, missing or incorrect data

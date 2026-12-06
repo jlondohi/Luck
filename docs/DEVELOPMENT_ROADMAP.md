@@ -145,6 +145,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-080 | Restarting the packaged application may pass its own path as an argument | Interface | To verify | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-081 | The process stays alive after an error message shown once the main window is closed | PyQt6 | Confirmed (test) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-082 | Abandon a running query and keep working with a new connection | SQL | Improvement | 🔵 P3 | LUCK-014 | ⬜ PENDING |
+| LUCK-083 | Stop execution freezes the interface and a new query undoes the stop | SQL | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 
 **Totals**
 
@@ -152,9 +153,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 7 | 7/7 |
 | 🟠 P1 | 0 | 1 | 17 | 17/18 |
-| 🟡 P2 | 22 | 1 | 3 | 3/26 |
+| 🟡 P2 | 22 | 1 | 4 | 4/27 |
 | 🔵 P3 | 31 | 0 | 1 | 1/32 |
-| **Total** | **53** | **2** | **28** | **28/83** |
+| **Total** | **53** | **2** | **29** | **29/84** |
 
 ---
 
@@ -835,6 +836,25 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Recommended solution:** an "Abandon query" action, available while a query is running, with a warning that the query may keep running on the server. It retires the current shared connection (closed when the abandoned query thread ends), opens a new connection and lets the user run new queries. The abandoned thread must not update the interface or the results when it ends.
 - **Dependencies:** depends on LUCK-014 (handling of a running query at close). Related to LUCK-030, LUCK-015 and LUCK-031.
 - **Completion criteria:** tests that abandoning a running query opens a new connection, lets a new query run, and closes the old connection when the abandoned thread ends without changing the interface; manual check with a long query on Windows and Linux.
+
+#### LUCK-083 — Stop execution freezes the interface and a new query undoes the stop
+- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-06, Windows)
+- **Problem:** "Stop execution" (`stopExcWorker`, from the menu, the tray and the working button) calls `asyncExecute.killProcess()` on the interface thread:
+  1. `killProcess` calls `cursor.cancel()`, and some drivers do not return from it until the query ends (Impala, seen in LUCK-014 with `select sleep(30000)`): LUCK froze until the query ended.
+  2. A cancel error (a driver without cancel support) escaped from the slot and showed the generic message of LUCK-078 instead of a clear one.
+  3. Nothing showed that a stop had been requested.
+  4. `killProcess` marks the executor as not working. A query run while the stopped one is still running is passed to `prepareTask`, which replaces the task list and clears the stop flag while the thread still walks the old list: the stop is undone and queries are skipped.
+- **Evidence:** `src/MyPackages/utils/execute_methods.py` → `stopExcWorker`, `runQueries`; `src/MyPackages/AsyncExecute.py` → `killProcess`, `prepareTask`, `run`. Problem 1 seen during the manual checks of LUCK-014 (the same call on the close). Problem 4 reproduced on 2026-12-06 with a diagnostic script (not in the repository) that ran the real `AsyncExecute` with a query that ignores the cancel: after Stop and a new block `SELECT 2; SELECT 3`, the executor ran `SELECT 3` and skipped `SELECT 2`, and the original task list was lost.
+- **Recommended solution:** send the cancel from a helper thread; show that the query is being stopped and ignore repeated stops; report a cancel error with a clear message; do not accept new queries in the queue while a stop is pending.
+- **Dependencies:** related to LUCK-014 (same cancel on the close) and LUCK-082 (abandoning a query that the engine does not cancel).
+- **Implementation (2026-12-06, branch `fix/LUCK-083-stop-execution`):** authorized by the developer together with the registration of the task.
+  - `execute_methods.py`: `stopExcWorker` does nothing without a running query or while a stop is pending; otherwise it sets `stoppingQuery`, shows "Stopping the query ..." in the status bar, logs the request and starts `requestQueryCancel` in a helper (daemon) thread. `requestQueryCancel` calls `killProcess`; a failure is logged and sent through the new `queryCancelFailed` signal to `showQueryCancelFailed`, which explains that the query may keep running until it ends (with the driver error as details). `runQueries` refuses new queries while `stoppingQuery` is set, with a message. `endAsyncExecute` clears `stoppingQuery`.
+  - `MainWindow.py`: `queryCancelFailed` signal and its connection, `stoppingQuery` flag, binding of `showQueryCancelFailed`.
+  - `src/i18n/en-US.yaml`, `src/i18n/es-CO.yaml`: `status-bar.stopping`, `execution.msgs.msg12`, `execution.msgs.msg13`.
+  - No time limit is needed: the interface is never blocked. If the engine does not cancel, the query ends by itself; abandoning it is LUCK-082.
+- **Completion criteria:**
+  - Tests: a cancel that blocks does not freeze the interface; a second stop is ignored while one is pending; a cancel error is logged and reported; a new query is not queued while a stop is pending, and is queued otherwise; the end of the execution clears the pending stop. ✅ (2026-12-06, `tests/gui/test_stopExecution.py`, Windows and Linux)
+  - Manual check on Windows and Linux with `select sleep(30000)` on `dsn_impala`: press Stop, check that the interface responds and shows that the query is being stopped, that a new query in the same tab shows the message, and that LUCK works normally when the query ends. Windows ✅ (2026-12-06: the developer confirmed that LUCK kept responding with "Stopping the query ..." in the status bar, that a new query showed the message, and that queries ran normally after the `sleep` ended; the debug log has the stop request at 12:59:21 and "Luck ended well" at 13:00:06; exit code 0, no process left). Not run on Linux, by the developer's decision: the change (a helper thread and a Qt signal) behaves the same on both systems, and the automated tests with real threads pass on Linux.
 
 #### LUCK-079 — `saveSessionHistory(object)` fails with a DataFrame
 - **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING

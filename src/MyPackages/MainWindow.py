@@ -81,6 +81,7 @@ class MainWindow(QMainWindow):
         num_Stab (int): Counter for editor tabs.
         num_Rtab (int): Counter for result tabs.
         cursorIsWorking (bool): Flag for cursor working state.
+        stoppingQuery (bool): A stop of the running query was requested and has not ended yet.
         retiredConnections (list): Shared connections replaced during a query, closed when it ends.
         fetch (int): Fetch limit for queries.
         draggable (bool): Window draggable flag.
@@ -128,6 +129,8 @@ class MainWindow(QMainWindow):
     #Metadata worker (LUCK-031): (requestId, kind, dsn, query, payload) and (dsn)
     sendMetadataRequest = pyqtSignal(int, str, str, str, object)
     openMetadataConnection = pyqtSignal(str)
+    #A cancel request of the running query failed (LUCK-083): (error)
+    queryCancelFailed = pyqtSignal(str)
 
     #Flags
     #--------------------------
@@ -370,6 +373,7 @@ class MainWindow(QMainWindow):
         self.num_Rtab = 0   #Class variable to identify the results tabs
 
         self.cursorIsWorking = False
+        self.stoppingQuery = False
         self.fetch = self.cfg_session.index.get('fetch-limit', 1000)
         
         #Rescaling Settings
@@ -470,6 +474,7 @@ class MainWindow(QMainWindow):
         self.asyncExecute.inProcess.connect(self.processHistory)
         self.asyncExecute.recInLog.connect(self.reportLog)
         self.asyncExecute.finished.connect(self.endAsyncExecute)
+        self.queryCancelFailed.connect(self.showQueryCancelFailed)
         self.asyncExecute.toFile.connect(self.toFile)
     
         #Connection with data source
@@ -808,6 +813,7 @@ MainWindow.runLongTaskAbove = execute_methods.runLongTaskAbove
 MainWindow.runLongTaskBelow = execute_methods.runLongTaskBelow
 MainWindow.runQueries = execute_methods.runQueries
 MainWindow.stopExcWorker = execute_methods.stopExcWorker
+MainWindow.showQueryCancelFailed = execute_methods.showQueryCancelFailed
 MainWindow.runAssist = execute_methods.runAssist
 MainWindow.finishAssist = execute_methods.finishAssist
 MainWindow.requestMetadata = execute_methods.requestMetadata

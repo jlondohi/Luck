@@ -110,6 +110,8 @@ execution:
     msg10a: "Se ejecutarán todas las consultas anteriores.\n¿Deseas continuar?"
     msg10b: "Se ejecutará esta y todas las consultas siguientes.\n¿Deseas continuar?"
     msg11: Límite de cola alcanzado para consultas encadenadas
+    msg12: "La base de datos no pudo cancelar la consulta.\nPuede seguir ejecutándose hasta que termine."
+    msg13: "Se está deteniendo la consulta anterior.\nVuelve a intentarlo cuando termine."
     msgE: Error
     msgI: Ejecución individual
     msgBE: Ejecución en bloque
@@ -155,6 +157,7 @@ tooltips:
 status-bar:
   starting: Iniciando ...
   working: Trabajando ...
+  stopping: Deteniendo la consulta ...
   end: Finalizó
   end-e: Finalizado con error
   cmic: Revisar, datos faltantes o erroneos

@@ -1,7 +1,7 @@
 #Importing native packages
 import re, os, sys, yaml, platform \
     , subprocess , ctypes, locale \
-    , logging
+    , logging, threading
 #Platform-specific modules: pwd only on Linux/macOS, ctypes.wintypes only on Windows
 if sys.platform != 'win32':
     import pwd
@@ -334,6 +334,16 @@ def runQueries(self, queries, cls: Literal['console', 'file']='console', saveAs=
     tasks = pl.DataFrame(tasks)
     #Determining whether to send the block or add it to the existing
     if self.cursorIsWorking:
+        #While a stop is pending, new queries would undo it and be lost (LUCK-083)
+        if self.stoppingQuery:
+            msg = QMessageBox(self)
+            msg.setStyleSheet(self.dict_styledSheets['QMessageBox'])
+            msg.setWindowIcon(self.icon)
+            msg.setIcon(QMessageBox.Icon.Information)
+            msg.setWindowTitle(self.i18nNes('execution', 'status', 'running'))
+            msg.setText(self.i18nNes('execution', 'msgs', 'msg13'))
+            msg.exec()
+            return None
         #Showing new queries
         all_tasks = pl.concat([self.asyncExecute.tasks, tasks], how='vertical')
         #Do not exceed app limit
@@ -386,6 +396,7 @@ def animationExcWorker(self, *args):
 def endAsyncExecute(self, status, *args):
     #Status bar
     self.cursorIsWorking = False
+    self.stoppingQuery = False
     #Closing the connections replaced while the query was running (LUCK-030)
     self.closeRetiredConnections()
     self.lbl_status.setText(self.i18nNes('status-bar', 'end'))
@@ -647,10 +658,40 @@ def runLongTaskBelow(self, *args):
     else:
         return None
 
-#Function to stop the asyncExecute from executing
+#Function to stop the asyncExecute from executing. The cancel request is sent from a
+##helper thread: some drivers (Impala) do not return from it until the query ends,
+##which froze the interface (LUCK-083)
 def stopExcWorker(self, *args):
-    if self.cursorIsWorking:
+    if not self.cursorIsWorking or self.stoppingQuery:
+        return
+    self.stoppingQuery = True
+    self.lbl_status.setText(self.i18nNes('status-bar', 'stopping'))
+    logging.info("The user asked to stop the running query")
+    threading.Thread(target=requestQueryCancel, args=(self,), daemon=True).start()
+
+#Function run in a helper thread to cancel the running query (LUCK-083)
+def requestQueryCancel(self, *args):
+    """
+    Asks the database to cancel the running query. Runs in a helper thread, so a
+    driver that blocks the cancel does not freeze the interface. A failure is logged
+    and reported to the interface thread through `queryCancelFailed`.
+    """
+    try:
         self.asyncExecute.killProcess()
+    except Exception as e:
+        logging.warning(f"Unable to cancel the running query: {e}")
+        self.queryCancelFailed.emit(str(e))
+
+#Function to tell the user that the database could not cancel the query (LUCK-083)
+def showQueryCancelFailed(self, error, *args):
+    msg = QMessageBox(self)
+    msg.setStyleSheet(self.dict_styledSheets['QMessageBox'])
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(QMessageBox.Icon.Warning)
+    msg.setWindowTitle(self.i18nNes('execution', 'msgs', 'msgE'))
+    msg.setText(self.i18nNes('execution', 'msgs', 'msg12'))
+    msg.setDetailedText(str(error))
+    msg.exec()
 
 #Function linked directly to execute.
 ##Find the inputs to run query between ';'
