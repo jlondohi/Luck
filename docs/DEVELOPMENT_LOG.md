@@ -1463,3 +1463,28 @@
 - **Not run:** the manual check on Linux, by the developer's decision (a helper thread and a Qt signal behave the same on both systems; the automated tests with real threads pass on Linux).
 - **Final status:** LUCK-083 VERIFIED (Windows).
 - **Commit:** none (no commit was requested).
+
+## 2026-12-06 — LUCK-081 — An error message after the close no longer leaves the process alive
+
+- **Task:** LUCK-081 (PENDING → IMPLEMENTED). The automated tests pass on Windows and Linux; the manual check is pending.
+- **Branch:** `fix/LUCK-081-message-after-close`, created from `dev_1.2.0` (`540ed6b`).
+- **Developer authorization:** 2026-12-06, with the proposed solution.
+- **Work description:** the message of an uncaught exception (LUCK-078) uses the main window as its parent only while that window is visible; after the window was closed it has no parent, so closing the message ends the application.
+- **Behavior changes:** an unexpected error raised while LUCK closes still shows the translated message, and accepting it ends the process instead of leaving it alive without windows.
+- **Files modified:**
+  - `src/Luck.py` (`showUncaughtExceptionMessage`).
+  - `tests/gui/test_uncaughtExceptions.py` (3 new tests: a visible main window is the parent; a closed one is not, but still gives the texts and the style; a real application in a child process with an error raised while the main window closes ends after the message is accepted).
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, implementation, criteria, totals) and this log.
+- **Tests run:**
+  1. Windows: the test file against the previous code (source change stashed).
+  2. Windows: `pytest` with `QT_QPA_PLATFORM=offscreen`.
+  3. Linux (WSL2): the `~/Luck` clone updated to `540ed6b`, the changed files copied in, full `pytest`.
+- **Results:**
+  1. 2 failed, 10 passed: the closed window was used as the parent, and the real application printed "message shown" and stayed alive until its safety timer ended it (the defect reproduced).
+  2. 337 passed, 4 xfailed, 0 failed.
+  3. 335 passed, 2 skipped (`windows_only`), 4 xfailed, 0 failed.
+- **Manual check (2026-12-06, Windows):** LUCK was run unchanged from a launcher outside the repository that raises a test error from a slot of `QApplication.lastWindowClosed`. The developer closed LUCK, saw the message and LUCK ended when it was accepted. Debug log: "Luck ended well" and the test error (CRITICAL) at 13:10:51; exit code 0; no process left.
+- **Finding:** when the message was accepted (13:10:56), `msg.exec()` raised `SystemError: ... returned a result with an exception set`; it was caught and logged as "Unable to show the message of an uncaught exception", and the close went on normally. Registered as LUCK-084 (To verify, P3).
+- **Not run:** the manual check on Linux (the automated real application test passes on Linux).
+- **Final status:** LUCK-081 VERIFIED (Windows).
+- **Commit:** none (no commit was requested).

@@ -80,6 +80,30 @@ def testTheMessageUsesTheLanguageOfTheMainWindow(Luck, qapp, monkeypatch):
     msg.setStyleSheet.assert_called_once_with('css')
 
 
+def testAVisibleMainWindowIsTheParentOfTheMessage(Luck, qapp, monkeypatch):
+    window = MagicMock(i18nNes=lambda *keys: '/'.join(keys), dict_styledSheets={})
+    window.isVisible.return_value = True
+    monkeypatch.setattr(Luck, 'findMainWindow', lambda: window)
+
+    Luck.showUncaughtExceptionMessage()
+
+    Luck.QMessageBox.assert_called_once_with(window)
+
+
+def testAClosedMainWindowIsNotTheParentButGivesTheTexts(Luck, qapp, monkeypatch):
+    """A dialog with a parent does not end the application when closed (LUCK-081)."""
+    window = MagicMock(i18nNes=lambda *keys: '/'.join(keys), dict_styledSheets={'QMessageBox': 'css'})
+    window.isVisible.return_value = False
+    monkeypatch.setattr(Luck, 'findMainWindow', lambda: window)
+
+    Luck.showUncaughtExceptionMessage()
+
+    Luck.QMessageBox.assert_called_once_with(None)
+    msg = Luck.QMessageBox.return_value
+    msg.setText.assert_called_once_with('msgs/msg4')
+    msg.setStyleSheet.assert_called_once_with('css')
+
+
 def testWithoutTheMainWindowTheMessageIsInEnglish(Luck, qapp, monkeypatch):
     monkeypatch.setattr(Luck, 'findMainWindow', lambda: None)
 
@@ -155,3 +179,45 @@ def testWithTheHandlerOfLuckTheApplicationKeepsRunning(srcPath):
 
     assert result.returncode == 0, result.stderr
     assert result.stdout.split() == ['message', 'shown', 'still', 'running']
+
+
+#An error raised while the main window closes (LUCK-081): the message is shown and,
+##once it is accepted, the application ends instead of staying alive without windows.
+##The message is accepted by a timer; a safety timer ends a process that stays alive.
+closeScript = textwrap.dedent('''
+    import os, sys
+    from PyQt6.QtCore import QTimer
+    from PyQt6.QtWidgets import QApplication, QMainWindow
+    import Luck
+    sys.excepthook = Luck.handleUncaughtException
+    app = QApplication(sys.argv)
+    window = QMainWindow()
+    window.i18nNes = lambda *keys: ''
+    window.dict_styledSheets = {}
+    window.show()
+    def acceptMessage():
+        dialog = QApplication.activeModalWidget()
+        print('message shown' if dialog else 'no message')
+        if dialog:
+            dialog.accept()
+    def stillAlive():
+        print('still alive')
+        sys.stdout.flush()
+        os._exit(3)
+    def closeThenFail():
+        QTimer.singleShot(300, acceptMessage)
+        QTimer.singleShot(5000, stillAlive)
+        window.close()
+        raise ValueError('failure while closing')
+    QTimer.singleShot(0, closeThenFail)
+    app.exec()
+    print('ended')
+''')
+
+
+def testAnErrorWhileClosingDoesNotLeaveTheProcessAlive(srcPath):
+    result = subprocess.run([sys.executable, '-c', closeScript], cwd=srcPath,
+                            capture_output=True, text=True, timeout=60)
+
+    assert result.stdout.split() == ['message', 'shown', 'ended'], result.stdout + result.stderr
+    assert result.returncode == 0

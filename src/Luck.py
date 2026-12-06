@@ -330,7 +330,11 @@ def showUncaughtExceptionMessage():
     try:
         window = findMainWindow()
         title, text = uncaughtExceptionMessage['title'], uncaughtExceptionMessage['text']
-        msg = QMessageBox(window)
+        #A closed main window is not used as the parent: a dialog with a parent does not
+        ##end the application when it is closed, so the process would stay alive
+        ##without windows (LUCK-081)
+        parent = window if window is not None and window.isVisible() else None
+        msg = QMessageBox(parent)
         if window is not None:
             title = window.i18nNes('msgs', 'msg3') or title
             text = window.i18nNes('msgs', 'msg4') or text

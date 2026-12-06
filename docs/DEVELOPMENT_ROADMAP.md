@@ -143,9 +143,10 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-078 | An uncaught exception in a slot closes LUCK silently | PyQt6 | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-079 | `saveSessionHistory(object)` fails with a DataFrame | Quality | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-080 | Restarting the packaged application may pass its own path as an argument | Interface | To verify | 🟡 P2 | — | ⬜ PENDING |
-| LUCK-081 | The process stays alive after an error message shown once the main window is closed | PyQt6 | Confirmed (test) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-081 | The process stays alive after an error message shown once the main window is closed | PyQt6 | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-082 | Abandon a running query and keep working with a new connection | SQL | Improvement | 🔵 P3 | LUCK-014 | ⬜ PENDING |
 | LUCK-083 | Stop execution freezes the interface and a new query undoes the stop | SQL | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
+| LUCK-084 | The uncaught exception message raises `SystemError` when the error comes from a signal emitted during the close | PyQt6 | To verify | 🔵 P3 | — | ⬜ PENDING |
 
 **Totals**
 
@@ -153,9 +154,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 7 | 7/7 |
 | 🟠 P1 | 0 | 1 | 17 | 17/18 |
-| 🟡 P2 | 22 | 1 | 4 | 4/27 |
-| 🔵 P3 | 31 | 0 | 1 | 1/32 |
-| **Total** | **53** | **2** | **29** | **29/84** |
+| 🟡 P2 | 21 | 1 | 5 | 5/27 |
+| 🔵 P3 | 32 | 0 | 1 | 1/33 |
+| **Total** | **53** | **2** | **30** | **30/85** |
 
 ---
 
@@ -822,12 +823,15 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Manual check on Windows and Linux: "Check for updates" reports the version or opens the release page. ✅ Linux (2026-12-06, WSL2, simulated version `1.0.0`: the dialog offered `v1.0.1`, "No" did nothing, "Yes" sent the release page `https://github.com/jlondohi/Luck/releases/tag/v1.0.1` to the browser, with no download and LUCK kept running). Windows: only the error path was reached, because the antivirus of the test machine blocks the request (LUCK-073); verified with this reservation, by decision of the developer.
 
 #### LUCK-081 — The process stays alive after an error message shown once the main window is closed
-- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-06, Windows)
 - **Problem:** `showUncaughtExceptionMessage` (LUCK-078) uses the main window as the parent of the message, also when that window is already closed. A dialog with a parent is not a primary window for Qt, so closing it does not end the application: the process stays alive without any visible window (and with the debug log open) until it is ended by hand.
 - **Evidence:** `src/Luck.py` → `showUncaughtExceptionMessage`, `findMainWindow`. Seen on 2026-12-06 during the first manual check of LUCK-014 on Windows: an error raised after the close (12:07:55) showed the message; after it, two `python.exe` processes of LUCK stayed alive without windows and had to be ended with `Stop-Process`.
 - **Recommended solution:** use the main window as the parent only while it is visible; otherwise show the message without a parent, so that closing it ends the application as the last window.
 - **Dependencies:** related to LUCK-078 and LUCK-014.
-- **Completion criteria:** test that the message has no parent when the main window is hidden; manual check that an error after closing the window does not leave the process alive.
+- **Implementation (2026-12-06, branch `fix/LUCK-081-message-after-close`):** authorized by the developer. `showUncaughtExceptionMessage` (`src/Luck.py`) uses the main window as the parent of the message only while it is visible; otherwise the message has no parent, so closing it ends the application as the last window. The texts and the style still come from the main window. LUCK does not hide the main window in the tray, and a minimized window is still visible for Qt, so only a closed window is affected.
+- **Completion criteria:**
+  - Test that the message has no parent when the main window is hidden. ✅ (2026-12-06, `tests/gui/test_uncaughtExceptions.py`, Windows and Linux; includes a real application in a child process where an error is raised while the main window closes: the message is shown and, once accepted, the process ends. With the previous code the same run printed "message shown" and stayed alive until a safety timer ended it.)
+  - Manual check that an error after closing the window does not leave the process alive. ✅ (2026-12-06, Windows: LUCK run unchanged from a launcher outside the repository that raised a test error from `lastWindowClosed`; the developer saw the message and LUCK ended when it was accepted; exit code 0, no process left. The close of the message logged a `SystemError`, registered as LUCK-084.)
 
 #### LUCK-082 — Abandon a running query and keep working with a new connection
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
@@ -855,6 +859,14 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:**
   - Tests: a cancel that blocks does not freeze the interface; a second stop is ignored while one is pending; a cancel error is logged and reported; a new query is not queued while a stop is pending, and is queued otherwise; the end of the execution clears the pending stop. ✅ (2026-12-06, `tests/gui/test_stopExecution.py`, Windows and Linux)
   - Manual check on Windows and Linux with `select sleep(30000)` on `dsn_impala`: press Stop, check that the interface responds and shows that the query is being stopped, that a new query in the same tab shows the message, and that LUCK works normally when the query ends. Windows ✅ (2026-12-06: the developer confirmed that LUCK kept responding with "Stopping the query ..." in the status bar, that a new query showed the message, and that queries ran normally after the `sleep` ended; the debug log has the stop request at 12:59:21 and "Luck ended well" at 13:00:06; exit code 0, no process left). Not run on Linux, by the developer's decision: the change (a helper thread and a Qt signal) behaves the same on both systems, and the automated tests with real threads pass on Linux.
+
+#### LUCK-084 — The uncaught exception message raises `SystemError` when the error comes from a signal emitted during the close
+- **Type:** To verify · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Problem:** during the manual check of LUCK-081, a test error was raised from a slot of `QApplication.lastWindowClosed`, a signal that Qt emits while it processes the close. The message of LUCK-078 was shown, but when it was accepted `msg.exec()` raised `SystemError: <built-in method exec of QMessageBox object> returned a result with an exception set`. It was caught and logged ("Unable to show the message of an uncaught exception") and LUCK ended normally. The probable cause is that PyQt calls `sys.excepthook` with the original exception still set in that context, and a nested event loop inside the hook then fails. It did not happen with errors from a timer (manual check of LUCK-078) or from a queued slot during the close (first manual check of LUCK-014). It is not known whether a real error of LUCK can take this path.
+- **Evidence:** `src/Luck.py` → `handleUncaughtException`, `showUncaughtExceptionMessage`; `Luck-Debug.log` of 2026-12-06 at 13:10:51 (the error) and 13:10:56 (the `SystemError`). The launcher is not in the repository.
+- **Recommended solution:** first find out in which contexts PyQt calls the hook with the exception still set. A probable solution is to show the message after the hook returns (for example with `QTimer.singleShot(0, ...)`) instead of inside it; this changes LUCK-078 (for example, an error during the close might end without a message), so it needs the developer's decision.
+- **Dependencies:** related to LUCK-078 and LUCK-081.
+- **Completion criteria:** a test that reproduces the `SystemError` with an error raised from a signal emitted by Qt during the close, and the same test passing after the change; the tests of LUCK-078 and LUCK-081 still pass.
 
 #### LUCK-079 — `saveSessionHistory(object)` fails with a DataFrame
 - **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
