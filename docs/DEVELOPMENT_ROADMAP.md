@@ -111,7 +111,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-046 | System tray not available on some desktops | Linux | Improvement | 🟡 P2 | LUCK-044 | ⬜ PENDING |
 | LUCK-047 | Windows-only default fonts | Linux | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-048 | Dragging `file:///` text loses the leading `/` on Linux | Linux | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
-| LUCK-049 | `time.sleep(0.5)` on the interface thread (`reportLog`) | Performance | Confirmed (code reading) | 🟠 P1 | — | ⬜ PENDING |
+| LUCK-049 | `time.sleep(0.5)` on the interface thread (`reportLog`) | Performance | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-050 | Cell-by-cell clipboard copy | Performance | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-051 | `requirements.txt` mixes runtime, build and documentation | Dependencies | Improvement | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-052 | Unpinned dependency versions | Dependencies | Improvement | 🟡 P2 | LUCK-051 | ⬜ PENDING |
@@ -138,16 +138,19 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-073 | The update check fails when HTTPS is inspected by an antivirus or a proxy | Security | Confirmed (test) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-074 | No message when the release page cannot be opened | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-075 | Optional automatic update check, disabled by default | Interface | Improvement | 🔵 P3 | LUCK-073 | ⬜ PENDING |
+| LUCK-076 | Connection errors never reach the recorded log | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-077 | LUCK closes when a query runs after a language change (history columns) | Interface | Confirmed (test) | 🟠 P1 | — | ⬜ PENDING |
+| LUCK-078 | An uncaught exception in a slot closes LUCK silently | PyQt6 | Confirmed (test) | 🟡 P2 | — | ⬜ PENDING |
 
 **Totals**
 
 | Priority | ⬜ Pending | 🟨 Implemented | 🟩 Verified | Verified / total |
 |---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 7 | 7/7 |
-| 🟠 P1 | 1 | 1 | 15 | 15/17 |
-| 🟡 P2 | 22 | 1 | 0 | 0/23 |
-| 🔵 P3 | 28 | 0 | 1 | 1/29 |
-| **Total** | **51** | **2** | **23** | **23/76** |
+| 🟠 P1 | 1 | 1 | 16 | 16/18 |
+| 🟡 P2 | 23 | 1 | 0 | 0/24 |
+| 🔵 P3 | 29 | 0 | 1 | 1/30 |
+| **Total** | **53** | **2** | **24** | **24/79** |
 
 ---
 
@@ -308,6 +311,14 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Dependencies:** none.
 - **Completion criteria:** the xfail marker is removed and the test passes.
 
+#### LUCK-076 — Connection errors never reach the recorded log
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Problem:** `AsyncConnectionManager.__init__` copies `parent.log_file` once, when LUCK starts and no log is being recorded (`None`). When a connection fails later, `run` checks that copy, so the error is never written to the recorded log; it only goes to the debug log. If the copy were a file, it would be written from the connection thread, while the interface thread writes the same file, and it could point to a file already closed by `recLog`.
+- **Evidence:** `src/MyPackages/AsyncConnectionManager.py` → `__init__` (`self.log_file = parent.log_file`), `run` (`self.log_file.write(...)`); `src/MyPackages/utils/execute_methods.py` → `recLog`, `reportLog`. Found on 2026-12-06 while preparing LUCK-049.
+- **Recommended solution:** do not write the log from the connection thread: report the error to the interface thread (for example with the existing `conManFinished` signal or a new signal carrying the message) and write it there with the other entries, only while the log is being recorded.
+- **Dependencies:** related to LUCK-049 (log written only on the interface thread) and LUCK-030.
+- **Completion criteria:** test that a failed connection while recording adds a `[DSN]` error line to the recorded log, written on the interface thread, and that nothing is written when the log is not being recorded; manual check with a DSN that is not available, on Windows and Linux.
+
 ### 3.3 Python and PyQt6
 
 #### LUCK-012 — `AsyncEditor` modifies the `QTextDocument` from another thread
@@ -403,6 +414,14 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Recommended solution:** return 0 when `parent.isValid()`, keeping the current signatures.
 - **Dependencies:** none.
 - **Completion criteria:** both xfail markers are removed and the tests pass; the results table still displays, sorts and filters data (manual check).
+
+#### LUCK-078 — An uncaught exception in a slot closes LUCK silently
+- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Problem:** PyQt6 ends the application when a Python exception escapes from a slot and no `sys.excepthook` handles it. LUCK does not install one, so any such error closes the application with no message, without `closeEvent` (session, recorded log and connections are not closed) and without a line in the debug log. Seen on 2026-12-06 with LUCK-077: the process ended and nothing explained why.
+- **Evidence:** `src/Luck.py` (no `sys.excepthook`); `src/MyPackages/utils/execute_methods.py` → `processHistory` (example of an exception in a slot). During the check of LUCK-049 a diagnostic launcher with its own `sys.excepthook` kept LUCK running and recorded the exceptions.
+- **Recommended solution:** install a `sys.excepthook` in `Luck.py` that writes the full traceback to the debug log and shows a short error message to the user, keeping LUCK running; keep the default behavior for `KeyboardInterrupt`.
+- **Dependencies:** related to LUCK-077.
+- **Completion criteria:** test that an exception raised in a slot is written to the debug log and does not end the application; manual check on Windows and Linux.
 
 ### 3.4 Graphical interface and user experience
 
@@ -546,6 +565,14 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Recommended solution:** run the closing tasks before the restart, for example by closing the main window (so that `closeEvent` runs) and starting the new process only when the close is accepted; keep the language saved before the restart.
 - **Dependencies:** related to LUCK-030 and LUCK-031 (closing of the connections and of the metadata thread).
 - **Completion criteria:** test that `restartApp` runs the closing tasks (session saved, log saved, connections closed) before starting the new process; manual check on Windows and Linux: change the language with open tabs and a log being recorded, and check that the tabs are restored, the log is saved and "Luck ended well" is written.
+
+#### LUCK-077 — LUCK closes when a query runs after a language change (history columns)
+- **Type:** Confirmed (test) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
+- **Problem:** `processHistory` builds the query history with column names translated to the current language (`tab-eco.history.*`) and stacks the new row on the saved history (`session_history.pkl`). After a language change, the saved history has the column names of the other language, so `vstack` raises `polars.exceptions.ShapeError: unable to vstack, column names don't match: "Tipo" and "Type"`. The exception is raised in a Qt slot (`asyncExecute.inProcess`) and is not caught: LUCK closes without a message at the first query (see LUCK-078), every time, until the language is changed back or the history file is removed. The type values (`type-u`, `type-b`) are stored translated too.
+- **Evidence:** `src/MyPackages/utils/execute_methods.py` → `processHistory`; `src/MyPackages/SessionHandler.py` (history saved with pickle). Reproduced on 2026-12-06 during the manual check of LUCK-049 on Windows: with a diagnostic launcher that catches uncaught exceptions, 25 `ShapeError` were recorded, one per query of the block; without it, LUCK closed at the first query and the recorded log only had its header.
+- **Recommended solution:** store the history with fixed internal column names (and type values) and translate them only when the history is shown; when loading a history saved with translated names, rename its columns to the internal names (both languages are known), and if it cannot be read, start a new history instead of failing.
+- **Dependencies:** related to LUCK-078 (silent closing), LUCK-072 (language change) and LUCK-035 (pickle sessions).
+- **Completion criteria:** tests that a history saved in one language is extended after changing to the other language without error, and that an unreadable history does not stop the execution; manual check on Windows and Linux: run queries, change the language, run queries again.
 
 ### 3.5 Databases and SQL execution
 
@@ -997,12 +1024,15 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 ### 3.10 Performance and optimization
 
 #### LUCK-049 — `time.sleep(0.5)` on the interface thread (`reportLog`)
-- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** 🟩 VERIFIED (2026-12-06, Windows and Linux)
 - **Problem:** `reportLog` (slot of `recInLog`, run on the interface thread) does `time.sleep(0.5)` for each query while the log is being recorded, which freezes the interface for half a second per query.
 - **Evidence:** `src/MyPackages/utils/execute_methods.py` → `reportLog`. Source: A1 §6 point 4.
 - **Recommended solution:** remove the wait (the file is already opened with `buffering=1`); if there was an ordering reason, solve it without blocking.
 - **Dependencies:** none.
-- **Completion criteria:** while recording the log, running a block of several queries does not freeze the interface and the log contains all entries in order (test recorded).
+- **Implementation (2026-12-06, branch `fix/LUCK-049-log-without-sleep`):** the `time.sleep(0.5)` of `reportLog` was removed, and so was the `time` import of `execute_methods.py`, no longer used. No ordering reason was found: the entries arrive through the queued `recInLog` signal of `AsyncExecute`, which keeps their order, and the file is line-buffered. The three test files that replaced the wait with a mock no longer need it (`test_logRecording.py`, `test_saveDialogExtensions.py`, `test_saveOverwriteConfirmation.py`).
+- **Completion criteria:**
+  - While recording the log, running a block of several queries does not freeze the interface and the log contains all entries in order (test recorded). ✅ (2026-12-06, `tests/unit/test_logRecording.py`: 10 entries reported in less than 0.5 s; 20 entries emitted from a second thread written in order in less than 2 s; Windows and Linux)
+  - Manual check on Windows and Linux: record the log while a block of queries runs. ✅ (2026-12-06, Windows and Linux, confirmed by the developer: all entries in order, interface more fluid).
 
 #### LUCK-050 — Cell-by-cell clipboard copy
 - **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
@@ -1067,6 +1097,7 @@ Relevant facts from the audit that require no action for now. They are kept so n
    - Configuration, languages, themes and shortcuts in YAML.
    - Polars as the internal format, with `fetch+1` to detect truncation.
    - Consistent docstrings and camelCase.
+7. **Block execution without visible results, not reproduced (2026-12-06, Linux WSL2):** during the manual check of LUCK-049, the developer reported that "run this and the following queries" asked for confirmation but showed no status table or results. Nothing was written to the debug log or the console. In the next session, started with a diagnostic launcher that traced the execution, the same action worked twice (26 queries sent, status table updated, results shown). Cause unknown; if it happens again, it should be traced with the same kind of launcher before opening a task.
 
 ---
 
@@ -1075,7 +1106,7 @@ Relevant facts from the audit that require no action for now. They are kept so n
 Tasks with no pending dependencies, by priority:
 
 1. 🔴 **P0:** none pending; all 7 P0 tasks are VERIFIED (LUCK-028, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059).
-2. 🟠 **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064, LUCK-065, LUCK-066, LUCK-067. Then LUCK-031 (after LUCK-029) and LUCK-068 (after LUCK-065). LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-031, LUCK-032, LUCK-034, LUCK-037, LUCK-062, LUCK-064, LUCK-065, LUCK-066 and LUCK-068 are VERIFIED.
+2. 🟠 **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064, LUCK-065, LUCK-066, LUCK-067. Then LUCK-031 (after LUCK-029) and LUCK-068 (after LUCK-065). LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-031, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064, LUCK-065, LUCK-066 and LUCK-068 are VERIFIED.
 3. **Recommended enabler:** LUCK-007 (tests), even though it is P2, because it makes it possible to verify many of the above. The general test infrastructure is already available through LUCK-000 (see `tests/README.md`); tasks with an `xfail` test (LUCK-021, LUCK-055, LUCK-056) already have an automated check.
 
 Main dependency chains:

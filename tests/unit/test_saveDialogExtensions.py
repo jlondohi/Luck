@@ -72,7 +72,6 @@ def testSqlDialogsCancelledReturnEmpty(fileDialog, function):
 
 
 def testLogRecordingAppendsTheExtension(fileDialog, tmp_path, monkeypatch):
-    monkeypatch.setattr(execute_methods.time, 'sleep', lambda seconds: None)
     fileDialog.getSaveFileName.return_value = (str(tmp_path / 'session'), 'save-files.toFile5 (*.log)')
     window = makeFakeMain(
         recordingLog=False, cfg_app=FakeConfig({'dataPath': str(tmp_path)}),

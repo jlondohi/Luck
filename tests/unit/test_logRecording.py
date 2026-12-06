@@ -1,10 +1,12 @@
-"""Log recording tests for MyPackages.utils.execute_methods (recLog / reportLog, LUCK-063).
+"""Log recording tests for MyPackages.utils.execute_methods (recLog / reportLog, LUCK-063, LUCK-049).
 
 The log file is written in a temporary folder; the save dialog is replaced by a mock.
 """
+import time
 from unittest.mock import MagicMock
 
 import pytest
+from PyQt6.QtCore import Q_ARG, QMetaObject, QObject, Qt, QThread, pyqtSignal, pyqtSlot
 
 from MyPackages.utils import execute_methods, window_methods
 from helpers.fakes import FakeConfig, makeFakeMain
@@ -21,7 +23,6 @@ def window(tmp_path, monkeypatch):
     dialog.getSaveFileName.return_value = (str(logPath), '')
     monkeypatch.setattr(execute_methods, 'QFileDialog', dialog)
     monkeypatch.setattr(window_methods, 'QFileDialog', dialog)  #askSaveFileName
-    monkeypatch.setattr(execute_methods.time, 'sleep', lambda seconds: None)
     fake = makeFakeMain(
         recordingLog=False,
         cfg_app=FakeConfig({'dataPath': str(tmp_path)}),
@@ -71,3 +72,75 @@ def testRecordingWithoutEntries(window):
     assert lines[5] == ''
     assert set(lines[6]) == {'='}
     assert window.log_file is None and window.recordingLog is False
+
+
+def numberedEntry(number):
+    return logEntry.replace('cursor-1', f'cursor-{number}')
+
+
+def testReportingAnEntryDoesNotWait(window):
+    """LUCK-049: reportLog runs on the interface thread; it used to sleep 0.5 s per entry."""
+    execute_methods.recLog(window)
+    start = time.perf_counter()
+    for number in range(10):
+        execute_methods.reportLog(window, numberedEntry(number))
+    elapsed = time.perf_counter() - start
+    execute_methods.recLog(window)
+
+    assert elapsed < 0.5
+
+
+def testNothingIsWrittenWhenNotRecording(window):
+    window.log_file = None
+
+    execute_methods.reportLog(window, logEntry)   #no file: it must not fail
+
+    assert not window.logPath.exists()
+
+
+class EntryEmitter(QObject):
+    """Emits log entries from its own thread, like AsyncExecute.recInLog."""
+    entry = pyqtSignal(object)
+
+    @pyqtSlot(int)
+    def emitAll(self, count):
+        for number in range(count):
+            self.entry.emit(numberedEntry(number))
+
+
+class EntryReceiver(QObject):
+    """Receiver living on the interface thread, like MainWindow.reportLog."""
+
+    def __init__(self, window):
+        super().__init__()
+        self.window = window
+        self.received = 0
+
+    def report(self, data):
+        execute_methods.reportLog(self.window, data)
+        self.received += 1
+
+
+def testEntriesFromTheExecutionThreadAreWrittenInOrderWithoutWaiting(window, qtbot):
+    count = 20
+    execute_methods.recLog(window)
+    receiver = EntryReceiver(window)
+    emitter = EntryEmitter()
+    thread = QThread()
+    emitter.moveToThread(thread)
+    emitter.entry.connect(receiver.report)   #queued: the receiver lives on this thread
+    thread.start()
+    try:
+        qtbot.waitUntil(thread.isRunning, timeout=2000)
+        start = time.perf_counter()
+        QMetaObject.invokeMethod(emitter, 'emitAll', Qt.ConnectionType.QueuedConnection, Q_ARG(int, count))
+        qtbot.waitUntil(lambda: receiver.received == count, timeout=3000)
+        elapsed = time.perf_counter() - start
+    finally:
+        thread.quit()
+        thread.wait(2000)
+    execute_methods.recLog(window)
+
+    cursors = [line for line in window.logPath.read_text(encoding='utf-8').splitlines() if line.startswith('[cursor-')]
+    assert cursors == [f'[cursor-{number}]' for number in range(count)]
+    assert elapsed < 2   #20 x 0.5 s = 10 s with the previous wait

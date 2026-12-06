@@ -1276,3 +1276,32 @@
 - **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (summary row, task entry, totals, dependency chain) and this log.
 - **Tests:** none (documentation only).
 - **Commit:** none (no commit was requested).
+
+## 2026-12-06 — LUCK-049 — The log entries are written without waiting
+
+- **Task:** LUCK-049 (PENDING → IMPLEMENTED → VERIFIED). The automated tests and the manual checks pass on Windows and Linux.
+- **Branch:** `fix/LUCK-049-log-without-sleep`, created from `dev_1.2.0` (`000e233`).
+- **Developer authorization:** 2026-12-06, solution as proposed (remove the wait), and registration of the problem found while preparing it as a new task.
+- **Work description:** `reportLog`, the slot that writes each log entry on the interface thread, no longer sleeps 0.5 s before writing. The `time` import of `execute_methods.py` was removed (no other use). The entries keep their order because they arrive through the queued `recInLog` signal of `AsyncExecute`.
+- **Behavior change:** while the log is being recorded, the interface no longer freezes half a second per query.
+- **Files modified:**
+  - `src/MyPackages/utils/execute_methods.py` (`reportLog`, imports).
+  - `tests/unit/test_logRecording.py` (3 new tests: no wait per entry, nothing written when not recording, entries from a second thread written in order without waiting; the mock of the wait was removed).
+  - `tests/unit/test_saveDialogExtensions.py`, `tests/unit/test_saveOverwriteConfirmation.py` (mock of the wait removed).
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, implementation, criteria, totals, new task) and this log.
+- **Tests run:**
+  1. Windows: `tests/unit/test_logRecording.py` against the previous code (source change stashed).
+  2. Windows: `pytest` with `QT_QPA_PLATFORM=offscreen`.
+  3. Linux (WSL2): the `~/Luck` clone updated to `000e233`, the changed files copied in, full `pytest`.
+- **Results:**
+  1. 2 failed (the two timing tests), 4 passed; the file took 17.3 s.
+  2. 291 passed, 4 xfailed, 0 failed.
+  3. 289 passed, 2 skipped (`windows_only`), 4 xfailed, 0 failed.
+- **New task registered (not implemented):** LUCK-076 (Confirmed (code reading), P3, PENDING): `AsyncConnectionManager` copies `parent.log_file` at startup (`None`), so connection errors never reach the recorded log; writing it from the connection thread would also be unsafe.
+- **Manual check, Windows, first attempt (2026-12-06):** the developer recorded the log and ran a block of queries on `dsn_impala`; LUCK closed by itself without a message (exit code 0, no "Luck ended well", the recorded log only had its header). A diagnostic launcher (session scratchpad, not in the repository) that records uncaught exceptions, Qt messages and the quit path showed the cause: `processHistory` raised `ShapeError` (history columns "Type" saved in English, "Tipo" built in Spanish after the language change made during the check of LUCK-037). It is not caused by this change. With the launcher, the same block ran: the recorded log has the 25 queries in order (11:02:57 to 11:03:04) and its closing block; LUCK was closed by the developer ("Luck ended well"). Why the process exit code was 0 in the first attempt was not explained.
+- **Workaround for the checks:** the language of the developer's Windows settings was set back to `en-US` (option (a), chosen by the developer).
+- **New tasks registered (not implemented):** LUCK-077 (Confirmed (test), P1, PENDING): a query after a language change closes LUCK (translated history columns). LUCK-078 (Confirmed (test), P2, PENDING): an uncaught exception in a slot closes LUCK silently, without logging it.
+- **Manual check, Windows, second attempt (2026-12-06):** LUCK started normally (without the launcher) with the language in `en-US`; the developer ran blocks of queries while recording the log and confirmed that it works correctly and that the interface is more fluid. LUCK exited with "Luck ended well".
+- **Manual check, Linux (2026-12-06, WSL2 Ubuntu 24.04):** the language of the developer's WSL settings was set to `en-US` first (LUCK-077). In a first session, "run this and the following queries" showed its confirmation but no status table or results, with nothing in the debug log or the console. The next session was started with a diagnostic launcher (session scratchpad, not in the repository) that traced the execution: the same action worked twice (26 queries sent, status table and results shown, no exception). The second run was recorded: `Luck Log-2026-12-06 11-14-43.log` has 8 entries in order (11:14:49 to 11:14:51) and its closing block; the 8th query failed with the intermittent Impala "Runtime Error" of the test VM, which ended the block. The developer confirmed that it works. The first symptom could not be reproduced and was recorded as observation 7 in section 4 of the roadmap.
+- **Status:** LUCK-049 IMPLEMENTED → VERIFIED.
+- **Commit:** none (no commit was requested).

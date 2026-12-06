@@ -142,7 +142,6 @@ def testExcelExportConfirmsTheReplacement(ui, exporter, tmp_path, answer, replac
 @pytest.mark.parametrize(('answer', 'replaced'), [(Yes, True), (No, False)])
 def testLogRecordingConfirmsTheReplacement(ui, tmp_path, monkeypatch, answer, replaced):
     dialog, question = ui
-    monkeypatch.setattr(execute_methods.time, 'sleep', lambda seconds: None)
     target = tmp_path / 'session.log'
     target.write_text('old')
     dialog.getSaveFileName.side_effect = [(str(tmp_path / 'session'), 'Log file (*.log)'), ('', '')]

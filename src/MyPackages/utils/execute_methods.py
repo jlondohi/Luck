@@ -1,5 +1,5 @@
 #Importing native packages
-import re, os, sys, yaml, time, platform \
+import re, os, sys, yaml, platform \
     , subprocess , ctypes, locale \
     , logging
 #Platform-specific modules: pwd only on Linux/macOS, ctypes.wintypes only on Windows
@@ -893,7 +893,8 @@ def reportLog(self, data, *args):
     #Reporting in the log
     if not self.recordingLog:
         return
-    time.sleep(0.5)
+    #No wait here: this slot runs on the interface thread, and the queued signal of
+    ##AsyncExecute already delivers the entries in order (LUCK-049)
     self.log_file.write(data)
     return
 
