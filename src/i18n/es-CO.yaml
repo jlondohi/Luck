@@ -320,3 +320,4 @@ msgs:
   msg1: Sin resultados
   msg2: Error desconocido
   msg3: ¡Ups! Algo salió mal
+  msg4: "Ocurrió un error inesperado. LUCK sigue funcionando y el detalle quedó en el log de depuración. Si algo no responde, guarda tu trabajo y reinicia LUCK."

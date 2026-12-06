@@ -140,7 +140,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-075 | Optional automatic update check, disabled by default | Interface | Improvement | 🔵 P3 | LUCK-073 | ⬜ PENDING |
 | LUCK-076 | Connection errors never reach the recorded log | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-077 | LUCK closes when a query runs after a language change (history columns) | Interface | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
-| LUCK-078 | An uncaught exception in a slot closes LUCK silently | PyQt6 | Confirmed (test) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-078 | An uncaught exception in a slot closes LUCK silently | PyQt6 | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-079 | `saveSessionHistory(object)` fails with a DataFrame | Quality | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
 
 **Totals**
@@ -149,9 +149,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 7 | 7/7 |
 | 🟠 P1 | 0 | 1 | 17 | 17/18 |
-| 🟡 P2 | 23 | 1 | 0 | 0/24 |
+| 🟡 P2 | 22 | 1 | 1 | 1/24 |
 | 🔵 P3 | 30 | 0 | 1 | 1/31 |
-| **Total** | **53** | **2** | **25** | **25/80** |
+| **Total** | **52** | **2** | **26** | **26/80** |
 
 ---
 
@@ -417,12 +417,18 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** both xfail markers are removed and the tests pass; the results table still displays, sorts and filters data (manual check).
 
 #### LUCK-078 — An uncaught exception in a slot closes LUCK silently
-- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-06, Windows)
 - **Problem:** PyQt6 ends the application when a Python exception escapes from a slot and no `sys.excepthook` handles it. LUCK does not install one, so any such error closes the application with no message, without `closeEvent` (session, recorded log and connections are not closed) and without a line in the debug log. Seen on 2026-12-06 with LUCK-077: the process ended and nothing explained why.
 - **Evidence:** `src/Luck.py` (no `sys.excepthook`); `src/MyPackages/utils/execute_methods.py` → `processHistory` (example of an exception in a slot). During the check of LUCK-049 a diagnostic launcher with its own `sys.excepthook` kept LUCK running and recorded the exceptions.
 - **Recommended solution:** install a `sys.excepthook` in `Luck.py` that writes the full traceback to the debug log and shows a short error message to the user, keeping LUCK running; keep the default behavior for `KeyboardInterrupt`.
 - **Dependencies:** related to LUCK-077.
-- **Completion criteria:** test that an exception raised in a slot is written to the debug log and does not end the application; manual check on Windows and Linux.
+- **Implementation (2026-12-06, branch `fix/LUCK-078-uncaught-exception-handler`):** authorized by the developer.
+  - `src/Luck.py`: new `handleUncaughtException`, installed as `sys.excepthook` in `main()` right after `setupLogging()`. It writes the full traceback to the debug log (CRITICAL, "Uncaught exception, LUCK keeps running") and calls `showUncaughtExceptionMessage`, which shows a short critical message in the language of the main window (found by `findMainWindow`; in English before it exists). The message is only shown from the interface thread (an exception in a worker thread is only logged) and never while it is already shown. `KeyboardInterrupt` keeps the default behavior.
+  - `src/i18n/en-US.yaml`, `src/i18n/es-CO.yaml`: new `msgs.msg4`; the title reuses `msgs.msg3`.
+  - LUCK is not restored to a consistent state after the error (that belongs to the task of each error); the message advises saving the work and restarting if something does not respond.
+- **Completion criteria:**
+  - Test that an exception raised in a slot is written to the debug log and does not end the application. ✅ (2026-12-06, `tests/gui/test_uncaughtExceptions.py`, Windows and Linux; includes a real application run in a child process, with a control run that shows PyQt6 ending it without the handler)
+  - Manual check. ✅ (2026-12-06, Windows: LUCK was run unchanged from a launcher outside the repository that raised a test error in a slot 20 seconds after start; the developer saw the message in Spanish and LUCK kept responding normally; `Luck-Debug.log` recorded the error with its traceback and, at the end, "Luck ended well"). Not run on Linux, by the developer's decision: the change does not touch code that behaves differently on Linux, and the automated tests there include a real application run.
 
 ### 3.4 Graphical interface and user experience
 

@@ -1332,3 +1332,28 @@
 - **Not run:** the manual check on Linux, by the developer's decision (the change does not touch code that behaves differently on Linux; the automated tests pass there).
 - **Final status:** LUCK-077 VERIFIED (Windows).
 - **Commit:** none (no commit was requested).
+
+## 2026-12-06 — LUCK-078 — Uncaught exceptions no longer close LUCK silently
+
+- **Task:** LUCK-078 (PENDING → IMPLEMENTED). The automated tests pass on Windows and Linux; the manual check is pending.
+- **Branch:** `fix/LUCK-078-uncaught-exception-handler`, created from `dev_1.2.0` (`c12fe9c`).
+- **Developer authorization:** 2026-12-06, with the proposed solution.
+- **Work description:** see the implementation in the roadmap entry. In short, `Luck.py` installs its own `sys.excepthook`: the traceback goes to the debug log, the user gets a translated message and LUCK keeps running.
+- **Behavior changes:** an error that escapes from a slot no longer ends LUCK without a trace. It is written to `Luck-Debug.log` with its traceback and a critical message is shown ("An unexpected error occurred. LUCK is still running…"). Errors in worker threads are only logged. Ctrl+C in a console behaves as before.
+- **Files modified:**
+  - `src/Luck.py` (`threading` and `QMessageBox` imports; new `uncaughtExceptionMessage`, `showingUncaughtException`, `findMainWindow`, `showUncaughtExceptionMessage`, `handleUncaughtException`; handler installed in `main()`).
+  - `src/i18n/en-US.yaml`, `src/i18n/es-CO.yaml` (`msgs.msg4`).
+  - `tests/gui/test_uncaughtExceptions.py` (new, 9 tests, message box mocked): an exception in a slot is logged with its traceback and shown; an exception in a `QThread` is only logged; the message uses the language of the main window, or English without it; no second message while one is shown; a failing message is logged and released; `KeyboardInterrupt` keeps the default hook; and a real application run in a child process, without a handler (PyQt6 ends it) and with the handler of LUCK (the event loop goes on).
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, implementation, criteria, totals) and this log.
+- **Tests run:**
+  1. Windows: the new file against the previous code (source changes stashed).
+  2. Windows: `pytest` with `QT_QPA_PLATFORM=offscreen`.
+  3. Linux (WSL2): the `~/Luck` clone updated to `c12fe9c`, the changed files copied in, full `pytest`.
+- **Results:**
+  1. 7 errors and 1 failure (the handler does not exist); the control run passed, confirming that PyQt6 ends the application without a handler.
+  2. 308 passed, 4 xfailed, 0 failed.
+  3. 306 passed, 2 skipped (`windows_only`), 4 xfailed, 0 failed.
+- **Manual check (2026-12-06, Windows):** LUCK was run unchanged from a launcher outside the repository that raised a `RuntimeError` in a slot 20 seconds after start. The developer saw the message in Spanish and LUCK kept responding normally. `Luck-Debug.log` recorded the error at 11:41:50 (CRITICAL, with its traceback) and "Luck ended well" at 11:42:44; nothing was written to the console.
+- **Not run:** the manual check on Linux, by the developer's decision (the change does not touch code that behaves differently on Linux; the automated tests there include a real application run).
+- **Final status:** LUCK-078 VERIFIED (Windows).
+- **Commit:** none (no commit was requested).

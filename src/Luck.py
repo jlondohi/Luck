@@ -13,6 +13,7 @@ import logging
 import os
 import shutil
 import sys
+import threading
 from pathlib import Path
 import yaml
 #pyarrow and pandas (used by polars' to_pandas when saving results to Excel) must load
@@ -20,7 +21,7 @@ import yaml
 #running application, pyarrow crashed with an access violation (LUCK-067)
 import pyarrow  # noqa: F401
 import pandas  # noqa: F401
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtWidgets import QApplication, QMessageBox
 
 # Importación de paquetes propios
 from MyPackages import YamlHandler
@@ -295,6 +296,69 @@ def prepareEnvironment():
         logging.info("The user environment is complete and up-to-date. No copy was required.")
 
 #==============================================================================
+#2. UNCAUGHT EXCEPTIONS (LUCK-078)
+#==============================================================================
+#PyQt6 ends the application when an exception escapes from a slot and the default
+##sys.excepthook is in use. LUCK installs its own: the error is logged, the user is
+##told and LUCK keeps running.
+uncaughtExceptionMessage = {'title': 'Oops! Something went wrong',
+                            'text': 'An unexpected error occurred. LUCK is still running and the details '
+                                    'were written to the debug log. If something does not respond, '
+                                    'save your work and restart LUCK.'}
+showingUncaughtException = False
+
+def findMainWindow():
+    """Return the main window of LUCK if it is already open, otherwise None."""
+    app = QApplication.instance()
+    if app is None:
+        return None
+    for widget in app.topLevelWidgets():
+        if hasattr(widget, 'i18nNes') and hasattr(widget, 'dict_styledSheets'):
+            return widget
+    return None
+
+def showUncaughtExceptionMessage():
+    """
+    Tell the user that an unexpected error occurred (LUCK-078). Only from the interface
+    thread, and never while the same message is already shown.
+    """
+    global showingUncaughtException
+    if (QApplication.instance() is None or showingUncaughtException
+            or threading.current_thread() is not threading.main_thread()):
+        return
+    showingUncaughtException = True
+    try:
+        window = findMainWindow()
+        title, text = uncaughtExceptionMessage['title'], uncaughtExceptionMessage['text']
+        msg = QMessageBox(window)
+        if window is not None:
+            title = window.i18nNes('msgs', 'msg3') or title
+            text = window.i18nNes('msgs', 'msg4') or text
+            msg.setStyleSheet(window.dict_styledSheets.get('QMessageBox', ''))
+            msg.setWindowIcon(window.windowIcon())
+        msg.setIcon(QMessageBox.Icon.Critical)
+        msg.setWindowTitle(title)
+        msg.setText(text)
+        msg.exec()
+    except Exception:
+        logging.exception('Unable to show the message of an uncaught exception')
+    finally:
+        showingUncaughtException = False
+
+def handleUncaughtException(excType, excValue, excTraceback):
+    """
+    sys.excepthook of LUCK (LUCK-078): write the full traceback to the debug log and
+    tell the user, instead of letting PyQt6 end the application. KeyboardInterrupt
+    keeps the default behavior.
+    """
+    if issubclass(excType, KeyboardInterrupt):
+        sys.__excepthook__(excType, excValue, excTraceback)
+        return
+    logging.critical('Uncaught exception, LUCK keeps running',
+                     exc_info=(excType, excValue, excTraceback))
+    showUncaughtExceptionMessage()
+
+#==============================================================================
 #3. MAIN ENTRY POINT
 #==============================================================================
 def main():
@@ -308,6 +372,7 @@ def main():
     
     #2. Initialize environment and Logs before the interface
     setupLogging()
+    sys.excepthook = handleUncaughtException
     prepareEnvironment()
     setApplicationId()
     

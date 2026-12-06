@@ -320,3 +320,4 @@ msgs:
   msg1: No results
   msg2: Unknown error
   msg3: Oops! Something went wrong
+  msg4: "An unexpected error occurred. LUCK is still running and the details were written to the debug log. If something does not respond, save your work and restart LUCK."
