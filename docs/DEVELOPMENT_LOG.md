@@ -1266,3 +1266,13 @@
 - **Status:** LUCK-034 IMPLEMENTED → VERIFIED, by decision of the developer, with the Windows reservation recorded in the roadmap.
 - **New task registered (not implemented):** LUCK-074 (Improvement, P3, PENDING): no message is shown when the release page cannot be opened (no browser); the URL should be shown to the user.
 - **Commit:** none (no commit was requested).
+
+## 2026-12-06 — Roadmap — New task LUCK-075 (optional automatic update check)
+
+- **Task:** none implemented; a new task was registered at the request of the developer. No task status changed.
+- **Branch:** `docs/register-LUCK-075`, created from `dev_1.2.0` (`e21e568`).
+- **Context:** the developer asked how often LUCK checks for updates automatically. It never does: `startUpdate` only runs from Help → Update (its `silent` mode is unused). After discussing the usual practice for corporate security (no automatic connections by default, updates through managed channels such as signed MSIX packages, at most a notice that links to the official page), the developer asked to register an optional automatic check, disabled by default.
+- **New task:** LUCK-075 (Improvement, P3, PENDING, depends on LUCK-073): a setting in `config_app.yaml`, disabled by default; when enabled, a silent check at most once every N days, without freezing the interface and without downloading anything; not in MSIX; optionally lockable by an administrator later.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (summary row, task entry, totals, dependency chain) and this log.
+- **Tests:** none (documentation only).
+- **Commit:** none (no commit was requested).

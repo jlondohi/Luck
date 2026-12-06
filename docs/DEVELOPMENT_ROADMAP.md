@@ -137,6 +137,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-072 | Restarting LUCK after a language change skips the closing tasks | Interface | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-073 | The update check fails when HTTPS is inspected by an antivirus or a proxy | Security | Confirmed (test) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-074 | No message when the release page cannot be opened | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-075 | Optional automatic update check, disabled by default | Interface | Improvement | 🔵 P3 | LUCK-073 | ⬜ PENDING |
 
 **Totals**
 
@@ -145,8 +146,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 7 | 7/7 |
 | 🟠 P1 | 1 | 1 | 15 | 15/17 |
 | 🟡 P2 | 22 | 1 | 0 | 0/23 |
-| 🔵 P3 | 27 | 0 | 1 | 1/28 |
-| **Total** | **50** | **2** | **23** | **23/75** |
+| 🔵 P3 | 28 | 0 | 1 | 1/29 |
+| **Total** | **51** | **2** | **23** | **23/76** |
 
 ---
 
@@ -765,6 +766,19 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Dependencies:** related to LUCK-034 and LUCK-064.
 - **Completion criteria:** test that a failed `openUrl` shows a message with the release URL; manual check on Linux without a browser and on Windows.
 
+#### LUCK-075 — Optional automatic update check, disabled by default
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Problem:** LUCK only checks for updates when the user asks for it (Help → Update). `startUpdate` already has a `silent` mode (no message when the version is the latest), but nothing calls it. Some users may want to be told about new versions without checking by hand. In corporate environments, connections that the user did not request must not happen by default and must be controllable by the administrator.
+- **Evidence:** `src/MyPackages/utils/window_methods.py` → `startUpdate(silent)`; `src/MyPackages/utils/create_menus.py` (only caller, through `actionUpdate`). Requested by the developer on 2026-12-06.
+- **Recommended solution:**
+  - A new setting in `config_app.yaml` (for example `update-check-days`, `null` or `0` = disabled), **disabled by default**, merged into existing user settings by LUCK-037.
+  - When enabled, check at startup at most once every N days (date of the last check stored in the user's settings), with `startUpdate(silent=True)`: only a message when a newer version exists, which offers the release page; never download anything (LUCK-034).
+  - The check must not freeze the interface at startup (run the request outside the interface thread) and must fail silently (logged only).
+  - Not in the MSIX version, which is updated by the Microsoft Store.
+  - Optional, later: a setting that an administrator can lock (for example through a policy), for managed corporate environments.
+- **Dependencies:** depends on LUCK-073 (certificate store, otherwise the check fails behind HTTPS inspection). Related to LUCK-034, LUCK-041 (MSIX detection) and LUCK-074.
+- **Completion criteria:** tests that nothing is requested when the setting is disabled (default), that the check runs at most once every N days when enabled, that a failure is only logged, and that the interface is not blocked; manual check on Windows and Linux.
+
 ### 3.7 File and path management
 
 #### LUCK-036 — `SessionHandler` depends on `LOCALAPPDATA`
@@ -1074,6 +1088,7 @@ LUCK-028 ─┬─► LUCK-004
           └─► LUCK-058
 LUCK-000 ─► LUCK-007
 LUCK-029 ─► LUCK-031 ─► LUCK-071
+LUCK-073 ─► LUCK-075
 LUCK-032 ─► LUCK-022
 LUCK-034 ─► LUCK-040
 LUCK-051 ─┬─► LUCK-052
