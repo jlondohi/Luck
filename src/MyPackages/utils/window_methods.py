@@ -871,10 +871,10 @@ def startUpdate(self, silent=False, *args):
         msg.setText(f'{web_version}')
         msg.setText(f"{self.i18nNes('update-app', 'outdated')}: {web_version}")
         answer = msg.exec()
-        #Downloading or discarding
+        #Opening the release page or discarding: the update is downloaded by the user
+        ##from the browser, LUCK does not download or extract files (LUCK-034)
         if answer == QMessageBox.StandardButton.Yes:
-            #Downloading the update
-            web_version = updater.downloadUpdate()
+            QDesktopServices.openUrl(QUrl(updater.releasePageUrl()))
         elif answer == QMessageBox.StandardButton.No:
             return
     else:

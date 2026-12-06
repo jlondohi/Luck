@@ -1,4 +1,4 @@
-import sys, os, requests, subprocess
+import os, requests
 from PyQt6.QtCore import QObject
 
 #==============================================================================
@@ -49,24 +49,22 @@ class Updater(QObject):
             self.version = version
         return version    
 
-    #Function to download and update
-    def downloadUpdate(self, *args):
-        route_actual = os.getcwd()
-        if not self.latest:
-            return
-        
-        github_url = self.latest['assets'][0]['browser_download_url']
-        self.UpdateAndExit(github_url, route_actual, self.version)
+    #Function to get the page of the latest release (LUCK-034)
+    def releasePageUrl(self, *args) -> str:
+        """
+        Return the GitHub page of the latest release, opened in the browser so that the
+        user downloads the update. LUCK no longer downloads or extracts files itself.
+        Only a page of this repository on github.com is accepted; otherwise the page
+        of the latest release of the repository is returned.
 
-    #Opening a window in CMD to download the new version
-    def UpdateAndExit(self, github_url, route_actual, version, *args):
-        #Build the command to open CMD and run the update script
-        comand = [
-            'cmd', '/k',  # /k To keep the window open after running
-            f'python Update.py {github_url} {route_actual} {version}'
-        ]
-        subprocess.Popen(comand)
-        sys.exit()  #Close the main program
+        Returns:
+            str: URL of the release page.
+        """
+        repoUrl = f'https://github.com/{self.OWNER}/{self.REPO}/'
+        url = (self.latest or {}).get('html_url') or ''
+        if isinstance(url, str) and url.startswith(repoUrl):
+            return url
+        return f'{repoUrl}releases/latest'
 
     #-------------------------------------------------------------------------------
     # Connection functions
@@ -76,7 +74,7 @@ class Updater(QObject):
         headers = {
             'Accept': 'application/vnd.github.v3+json'
         }
-        r = requests.get(url, headers=headers)
+        r = requests.get(url, headers=headers, timeout=10)
         r.raise_for_status()
         releases = r.json()
 

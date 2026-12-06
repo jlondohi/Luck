@@ -96,7 +96,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-031 | SQL queries run on the interface thread | SQL | Confirmed (code reading) | 🟠 P1 | LUCK-029 | 🟩 VERIFIED |
 | LUCK-032 | Numeric filters with `Float32` and unvalidated input | SQL / Results | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-033 | Text filters interpret the input as regex | SQL / Results | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
-| LUCK-034 | Updater without integrity verification and with unsafe extraction | Security | Confirmed (code reading) | 🟠 P1 | — | ⬜ PENDING |
+| LUCK-034 | Updater without integrity verification and with unsafe extraction | Security | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-035 | Sessions serialized with `pickle` | Security | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-036 | `SessionHandler` depends on `LOCALAPPDATA` | Files and paths | Confirmed (code reading) | 🔴 P0 | — | 🟩 VERIFIED |
 | LUCK-037 | All user Settings are overwritten when the version changes | Files and paths | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
@@ -135,16 +135,18 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-070 | Text typed while the parentheses are being computed is not processed | Interface | Confirmed (test) | 🟡 P2 | LUCK-012 | ⬜ PENDING |
 | LUCK-071 | Table assistants are not available in the tree context menu | Interface | Improvement | 🔵 P3 | LUCK-031 | ⬜ PENDING |
 | LUCK-072 | Restarting LUCK after a language change skips the closing tasks | Interface | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-073 | The update check fails when HTTPS is inspected by an antivirus or a proxy | Security | Confirmed (test) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-074 | No message when the release page cannot be opened | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
 
 **Totals**
 
 | Priority | ⬜ Pending | 🟨 Implemented | 🟩 Verified | Verified / total |
 |---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 7 | 7/7 |
-| 🟠 P1 | 2 | 1 | 14 | 14/17 |
-| 🟡 P2 | 21 | 1 | 0 | 0/22 |
-| 🔵 P3 | 26 | 0 | 1 | 1/27 |
-| **Total** | **49** | **2** | **22** | **22/73** |
+| 🟠 P1 | 1 | 1 | 15 | 15/17 |
+| 🟡 P2 | 22 | 1 | 0 | 0/23 |
+| 🔵 P3 | 27 | 0 | 1 | 1/28 |
+| **Total** | **50** | **2** | **23** | **23/75** |
 
 ---
 
@@ -719,7 +721,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 ### 3.6 Security and privacy
 
 #### LUCK-034 — Updater without integrity verification and with unsafe extraction
-- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** 🟩 VERIFIED (2026-12-06, Linux; on Windows the opening of the page could not be checked, see LUCK-073)
 - **Problem:**
   - `Updater.downloadUpdate` takes `assets[0]` from the latest release without verifying a signature or checksum (`checksum:` is empty in `version.yaml`).
   - `Update.py` downloads it and extracts it with `zipfile.extractall` into the working folder, without protection against malicious paths in the zip.
@@ -728,10 +730,16 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Evidence:** `src/MyPackages/Updater.py` → `checkForUpdate`, `downloadUpdate`, `getLatestRelease`; `src/Update.py` → `download`, `decompressing`; `src/Settings/version.yaml`; `window_methods.startUpdate`. Source: A1 §6 point 8 and §8 point 6.
 - **Recommended solution:** verify the SHA-256 published with the release before using the file, validate every path in the zip before extracting, download to a temporary user folder (never the installation folder), and set timeouts on requests. As a minimal alternative, have the updater only open the release page.
 - **Dependencies:** related to LUCK-040 and LUCK-041.
-- **Completion criteria:**
-  - A file with an incorrect checksum is rejected.
-  - A zip with `../` paths does not write outside the destination.
-  - Automated tests with local test files (no network), recorded.
+- **Decision of the developer (2026-12-06):** the minimal alternative (option A): LUCK no longer downloads or extracts updates; it only checks the latest version and opens the release page. `src/Update.py` is deleted. The removal of the download was explicitly authorized.
+- **Implementation (2026-12-06, branch `fix/LUCK-034-updater-release-page`):**
+  - `Updater`: `downloadUpdate` and `UpdateAndExit` removed (no more `cmd /k python Update.py` nor `sys.exit()`); new `releasePageUrl`, which returns the `html_url` of the latest release only if it is a page of this repository on github.com, and otherwise the page of its latest release; `getLatestRelease` uses a 10 s timeout.
+  - `startUpdate`: when the user accepts the update, the release page is opened with `QDesktopServices.openUrl`. The MSIX branch is unchanged.
+  - `src/Update.py` deleted.
+  - i18n `update-app.outdated` (en-US, es-CO): the question now asks to open the download page.
+- **Completion criteria (adapted to the decision):**
+  - No file is downloaded, extracted or run by the update flow; accepting the update opens the release page; the latest release is requested with a timeout; an unexpected release URL is not opened. ✅ (2026-12-06, `tests/unit/test_Updater.py`, Windows and Linux)
+  - The checksum and zip criteria no longer apply: nothing is downloaded or extracted.
+  - Manual check on Windows and Linux: "Check for updates" reports the version or opens the release page. ✅ Linux (2026-12-06, WSL2, simulated version `1.0.0`: the dialog offered `v1.0.1`, "No" did nothing, "Yes" sent the release page `https://github.com/jlondohi/Luck/releases/tag/v1.0.1` to the browser, with no download and LUCK kept running). Windows: only the error path was reached, because the antivirus of the test machine blocks the request (LUCK-073); verified with this reservation, by decision of the developer.
 
 #### LUCK-035 — Sessions serialized with `pickle`
 - **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
@@ -740,6 +748,22 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Recommended solution:** in the short term, use `with open(...)` and log errors. In the medium term (with authorization, because it changes the format): migrate session data to JSON/YAML, reading old `.pkl` files so existing sessions are not lost.
 - **Dependencies:** related to LUCK-036.
 - **Completion criteria:** saving and restoring session, tree and history still work, including an existing session created with the previous version (test recorded).
+
+#### LUCK-073 — The update check fails when HTTPS is inspected by an antivirus or a proxy
+- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Problem:** `Updater.getLatestRelease` uses `requests`, which validates certificates only against its own bundle (`certifi`), not against the certificate store of the operating system. When an antivirus or a corporate proxy inspects HTTPS, it presents a certificate signed by its own root, which it installs in the system store: the request fails with `CERTIFICATE_VERIFY_FAILED` and LUCK shows "Error connecting to Luck repository". The reason of the failure is not written to the debug log (`checkForUpdate` returns an `error: …` text and `startUpdate` only shows the generic message).
+- **Evidence:** `src/MyPackages/Updater.py` → `getLatestRelease`, `checkForUpdate`; `src/MyPackages/utils/window_methods.py` → `startUpdate`. Reproduced manually on 2026-12-06 during the check of LUCK-034, on Windows with AVG Web/Mail Shield (issuer of the certificate received for `api.github.com`: `CN=AVG Web/Mail Shield Root`); the same request from WSL2 succeeds. It also happened before LUCK-034 (same request).
+- **Recommended solution (chosen by the developer on 2026-12-06, option B):** use the certificate store of the operating system with the `truststore` package (a new dependency, to be authorized before the implementation and added to `requirements.txt`), applied only to the request of the update check (an `ssl.SSLContext` from `truststore`), not to the whole process; write the reason of a failed check to the debug log. Discarded alternative (option A): `QNetworkAccessManager`, which would also make the request asynchronous but needs a larger rewrite.
+- **Dependencies:** related to LUCK-034 (same code). The packaged distributions (MSIX) must include the new dependency.
+- **Completion criteria:** test that the update request uses a `truststore` context and that a failed check is logged with its reason; manual check on Windows with HTTPS inspection active (AVG) and on Linux: "Check for updates" reaches GitHub.
+
+#### LUCK-074 — No message when the release page cannot be opened
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Problem:** after LUCK-034, accepting an update opens the release page with `QDesktopServices.openUrl`. When no browser is available (for example in WSL2 without `xdg-open`), Qt only prints "Unable to detect a web browser to launch …" to the console: the user sees nothing and does not get the address of the release.
+- **Evidence:** `src/MyPackages/utils/window_methods.py` → `startUpdate`. Observed on 2026-12-06 during the Linux check of LUCK-034 (WSL2 Ubuntu 24.04).
+- **Recommended solution:** check the value returned by `QDesktopServices.openUrl` and, when it is `False`, show a message with the URL of the release (selectable, so that it can be copied), also in the MSIX branch.
+- **Dependencies:** related to LUCK-034 and LUCK-064.
+- **Completion criteria:** test that a failed `openUrl` shows a message with the release URL; manual check on Linux without a browser and on Windows.
 
 ### 3.7 File and path management
 
@@ -793,6 +817,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Problem:** `Updater.UpdateAndExit` runs `cmd /k python Update.py ...` using `os.getcwd()`. In the packaged version (PyInstaller/Nuitka) there is no `python`, and not necessarily an `Update.py` in the working folder; on Linux `cmd` does not exist. It then calls `sys.exit()` without closing the application in an orderly way.
 - **Evidence:** `src/MyPackages/Updater.py` → `downloadUpdate`, `UpdateAndExit`; `src/Update.py`. Source: A1 §5 (table, Updater row).
 - **Recommended solution:** after LUCK-034, perform the download from within the application itself (in a thread) or just open the release page in the browser with `QDesktopServices`, in a portable way.
+- **Note (2026-12-06):** LUCK-034 (option A) removed `UpdateAndExit`, `downloadUpdate` and `Update.py`, so the cause of this task no longer exists in the code. Its status is kept until the developer decides how to close it; its completion criteria (update flow checked in local execution, packaged execution and on Linux) are still pending.
 - **Dependencies:** depends on LUCK-034. Related to LUCK-041 and LUCK-044.
 - **Completion criteria:** the update flow works (or reports correctly) in local execution, packaged execution and on Linux (tests recorded per environment).
 
@@ -1036,7 +1061,7 @@ Relevant facts from the audit that require no action for now. They are kept so n
 Tasks with no pending dependencies, by priority:
 
 1. 🔴 **P0:** none pending; all 7 P0 tasks are VERIFIED (LUCK-028, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059).
-2. 🟠 **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064, LUCK-065, LUCK-066, LUCK-067. Then LUCK-031 (after LUCK-029) and LUCK-068 (after LUCK-065). LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-031, LUCK-032, LUCK-037, LUCK-062, LUCK-064, LUCK-065, LUCK-066 and LUCK-068 are VERIFIED.
+2. 🟠 **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064, LUCK-065, LUCK-066, LUCK-067. Then LUCK-031 (after LUCK-029) and LUCK-068 (after LUCK-065). LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-031, LUCK-032, LUCK-034, LUCK-037, LUCK-062, LUCK-064, LUCK-065, LUCK-066 and LUCK-068 are VERIFIED.
 3. **Recommended enabler:** LUCK-007 (tests), even though it is P2, because it makes it possible to verify many of the above. The general test infrastructure is already available through LUCK-000 (see `tests/README.md`); tasks with an `xfail` test (LUCK-021, LUCK-055, LUCK-056) already have an automated check.
 
 Main dependency chains:

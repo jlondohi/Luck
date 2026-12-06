@@ -304,7 +304,7 @@ update-app:
   title1: Updated
   update: You are currently using the latest version
   title2: Update available
-  outdated: "We have a new version!\nDo you want to update now?\nNew version"
+  outdated: "We have a new version!\nDo you want to open its download page?\nNew version"
   title3: Error
   connection-error: Error connecting to Luck repository
   tile4: Microsoft Store Update

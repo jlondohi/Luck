@@ -1231,3 +1231,38 @@
 - **Added to LUCK-072:** the developer also changed the language on Linux; the restart printed `QObject::killTimer: Timers cannot be stopped from another thread` (the metadata thread is not stopped without `closeEvent`). The restarted instance did not appear, probably because the new process belonged to the `wsl.exe` session used to start LUCK, which ended with the original process (not confirmed).
 - **Status:** LUCK-037 IMPLEMENTED → VERIFIED.
 - **Commit:** none (no commit was requested).
+
+## 2026-12-06 — LUCK-034 — The updater opens the release page instead of downloading
+
+- **Task:** LUCK-034 (PENDING → IMPLEMENTED → VERIFIED, with a reservation on Windows). The automated tests pass on Windows and Linux; the manual check passed on Linux.
+- **Branch:** `fix/LUCK-034-updater-release-page`, created from `dev_1.2.0` (`fa32d50`).
+- **Developer authorization (2026-12-06):** option A, the minimal alternative of the roadmap, with explicit authorization to remove the download flow and to delete `src/Update.py`.
+- **Work description:** see the implementation in the roadmap entry. In short, "Check for updates" still compares the latest GitHub release with the current version (now with a timeout), and when the user accepts, it opens the release page in the browser. LUCK no longer downloads the first release asset, runs `cmd /k python Update.py`, extracts a zip or closes itself with `sys.exit()`.
+- **Behavior changes:**
+  - Accepting an update opens the release page; the user downloads the new version from there.
+  - The question of the dialog changed accordingly (en-US and es-CO).
+  - The request to GitHub ends after 10 s instead of possibly freezing the interface.
+  - The MSIX branch (Microsoft Store page) is unchanged.
+- **Files modified:**
+  - `src/MyPackages/Updater.py` (`downloadUpdate` and `UpdateAndExit` removed, new `releasePageUrl`, timeout in `getLatestRelease`, unused imports removed).
+  - `src/MyPackages/utils/window_methods.py` (`startUpdate`).
+  - `src/Update.py` (deleted).
+  - `src/i18n/en-US.yaml`, `src/i18n/es-CO.yaml` (`update-app.outdated`).
+  - `tests/unit/test_Updater.py` (new, 10 tests).
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, decision, implementation, adapted criteria, totals, note in LUCK-040) and this log.
+- **Tests run:**
+  1. Windows: the new file against the previous code (source changes stashed).
+  2. Windows: `pytest` with `QT_QPA_PLATFORM=offscreen`.
+  3. Linux (WSL2): the `~/Luck` clone updated to `fa32d50`, the changed files copied in and `Update.py` removed, full `pytest`.
+- **Results:**
+  1. 9 failed (no timeout, no `releasePageUrl`, download flow present, accepting the update ran the download and `sys.exit()`), 1 passed (declining the update).
+  2. 288 passed, 4 xfailed, 0 failed.
+  3. 286 passed, 2 skipped (`windows_only`), 4 xfailed, 0 failed.
+- **Related task:** LUCK-040 (`cmd` and `python` on the PATH) no longer has a cause in the code; a note was added to it, and its status is unchanged until the developer decides how to close it.
+- **Manual check, Windows (2026-12-06):** `src/Settings/version.yaml` was set to `1.0.0` temporarily (and restored after the check) so that a newer release would be offered. "Check for updates" showed "Error connecting to Luck repository". Cause: AVG Web/Mail Shield inspects HTTPS and presents its own root certificate, which `requests` (`certifi`) does not trust (`CERTIFICATE_VERIFY_FAILED`); the previous code made the same request, so it is not caused by this change. From WSL2 the same request succeeds (latest release: `v1.0.1`). The page opening could not be checked on Windows. LUCK exited with "Luck ended well".
+- **New task registered (not implemented):** LUCK-073 (Confirmed (test), P2, PENDING): the update check fails under HTTPS inspection, and the reason is not logged. The developer chose option B (`truststore`, a new dependency to be authorized before implementing it).
+- **Manual check, Linux (2026-12-06, WSL2 Ubuntu 24.04):** `src/Settings/version.yaml` of the clone was set to `1.0.0` temporarily (restored after the check). The developer confirmed: the dialog offered `v1.0.1`, "No" did nothing, and "Yes" sent `https://github.com/jlondohi/Luck/releases/tag/v1.0.1` to the browser; WSL2 has no browser, so Qt printed "Unable to detect a web browser to launch …". Nothing was downloaded or run, LUCK kept running and exited with "Luck ended well".
+- **Not run:** the opening of the release page on Windows (the request is blocked on the test machine by LUCK-073).
+- **Status:** LUCK-034 IMPLEMENTED → VERIFIED, by decision of the developer, with the Windows reservation recorded in the roadmap.
+- **New task registered (not implemented):** LUCK-074 (Improvement, P3, PENDING): no message is shown when the release page cannot be opened (no browser); the URL should be shown to the user.
+- **Commit:** none (no commit was requested).
