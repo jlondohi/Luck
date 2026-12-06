@@ -14,6 +14,7 @@ import os
 import shutil
 import sys
 from pathlib import Path
+import yaml
 #pyarrow and pandas (used by polars' to_pandas when saving results to Excel) must load
 #their native libraries before PyQt6: on Windows, when they were first loaded inside the
 #running application, pyarrow crashed with an access violation (LUCK-067)
@@ -139,10 +140,97 @@ def setApplicationId(app=None):
         except Exception as exc:
             logging.error(f"Failed to register Windows AppUserModelID: {exc}")
 
+#Settings files owned by the application: replaced by the distributed version on a
+##version change, instead of being merged with the user's file (LUCK-037). Files that
+##are not YAML (such as .sqlfluff) cannot be merged and are replaced too.
+replacedSettingsFiles = ('version.yaml', 'config_syntax_list.yaml')
+
+def isReplacedSettingsFile(item: Path) -> bool:
+    """Return True if the settings file `item` is replaced instead of merged (LUCK-037)."""
+    return item.name in replacedSettingsFiles or item.suffix.lower() != '.yaml'
+
+def mergeSettings(userValue, distValue):
+    """
+    Merge a distributed settings value into the user's value (LUCK-037).
+
+    Dictionaries are merged key by key: the user's values are kept, keys that only the
+    distributed version has are added, and keys that only the user has are kept. Any other
+    value (lists included) keeps the user's value, unless the distributed value is a
+    dictionary and the user's is not (the structure changed).
+
+    Args:
+        userValue: Value of the user's settings.
+        distValue: Value of the distributed settings.
+
+    Returns:
+        The merged value.
+    """
+    if isinstance(distValue, dict):
+        if not isinstance(userValue, dict):
+            return distValue
+        merged = dict(userValue)
+        for key, value in distValue.items():
+            merged[key] = mergeSettings(userValue[key], value) if key in userValue else value
+        return merged
+    return userValue
+
+def mergeSettingsFile(srcFile: Path, destFile: Path) -> bool:
+    """
+    Merge the distributed settings file `srcFile` into the user's file `destFile`.
+    The user's file is only rewritten when the merge adds something, so an unchanged
+    file keeps its comments. A file that cannot be read is kept as it is (LUCK-037).
+
+    Args:
+        srcFile (Path): Settings file of the distribution.
+        destFile (Path): Settings file of the user.
+
+    Returns:
+        bool: True if the user's file was rewritten.
+    """
+    try:
+        with open(srcFile, 'r', encoding='utf-8') as file:
+            distData = yaml.safe_load(file)
+        with open(destFile, 'r', encoding='utf-8') as file:
+            userData = yaml.safe_load(file)
+    except (OSError, yaml.YAMLError) as e:
+        logging.error(f"Unable to merge {destFile.name}, the user's file is kept: {e}")
+        return False
+
+    merged = mergeSettings(userData, distData)
+    if merged == userData:
+        return False
+    handler = YamlHandler(str(destFile))
+    handler.index = merged
+    return handler.save()
+
+def backupSettings(version: str) -> Path | None:
+    """
+    Copy the user's settings files to `Settings/backup-<version>` before they are
+    changed by a version update (LUCK-037).
+
+    Args:
+        version (str): Version of the user's settings.
+
+    Returns:
+        Path | None: The backup folder, or None if the backup failed.
+    """
+    backupDir = settingsDir / f'backup-{version}'
+    try:
+        backupDir.mkdir(exist_ok=True)
+        for item in settingsDir.iterdir():
+            if item.is_file():
+                shutil.copy2(item, backupDir / item.name)
+    except OSError as e:
+        logging.error(f"Unable to back up the user's settings: {e}")
+        return None
+    return backupDir
+
 def prepareEnvironment():
     """
     Prepare the user environment. Copy the initial settings from the 
-    base directory to AppData if files are missing or the version changed.
+    base directory to AppData if files are missing. When the version changed,
+    merge the user's settings with the distributed ones, keeping the user's
+    values, after backing them up (LUCK-037).
     """
     
     srcSettingsDir = baseDir / 'Settings'
@@ -157,6 +245,7 @@ def prepareEnvironment():
     
     #By default we assume it changed if we cannot verify it
     versionChanged = True
+    destVersion = 'unknown'
     
     if srcVersionPath.exists() and destVersionPath.exists():
         try:
@@ -181,15 +270,23 @@ def prepareEnvironment():
         logging.info(f"Updating Luck configuration files (Reason: Different version={versionChanged}, Incomplete={isIncomplete})")
         
         try:
+            #Backing up the user's settings before a version update changes them
+            if versionChanged and any(f.is_file() for f in settingsDir.iterdir()):
+                backupDir = backupSettings(destVersion)
+                if backupDir:
+                    logging.info(f"User settings backed up in: {backupDir}")
+
             for item in srcSettingsDir.iterdir():
                 if item.is_file():
                     destFile = settingsDir / item.name
                     
-                    # If the version changed, we overwrite EVERYTHING to update parameters.
-                    # If only files were missing, we copy only those that do not exist.
-                    if versionChanged or not destFile.exists():
+                    #Missing files are copied. On a version change, the application files
+                    ##are replaced and the user's files are merged, keeping the user's values.
+                    if not destFile.exists() or (versionChanged and isReplacedSettingsFile(item)):
                         shutil.copy2(item, destFile)
                         logging.debug(f"File copied/updated: {item.name}")
+                    elif versionChanged and mergeSettingsFile(item, destFile):
+                        logging.debug(f"File merged: {item.name}")
                         
             logging.info("Environment synchronization completed successfully.")
         except Exception as e:

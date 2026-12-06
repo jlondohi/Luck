@@ -1200,3 +1200,34 @@
 - **Manual check, Linux (2026-12-06, WSL2 Ubuntu 24.04, `dsn_impala`):** run by the developer with LUCK started from the `~/Luck` clone with the changed files; result: all cases work as expected (same cases as on Windows). LUCK exited with code 0 and "Luck ended well" in the debug log; the console only shows the usual WSLg messages (EGL, D-Bus tray, Wayland popups).
 - **Status:** LUCK-030 IMPLEMENTED → VERIFIED.
 - **Commit:** none (no commit was requested).
+
+## 2026-12-06 — LUCK-037 — User settings are merged on a version change
+
+- **Task:** LUCK-037 (PENDING → IMPLEMENTED → VERIFIED). The automated tests and the manual checks pass on Windows and Linux.
+- **Branch:** `fix/LUCK-037-merge-user-settings`, created from `dev_1.2.0` (`fbb421b`).
+- **Developer authorization and decisions (2026-12-06):** the proposed merge, with the recommended options: `config_syntax_list.yaml` is replaced like `version.yaml`; keys removed from the distribution are kept; comments may be lost when a file is rewritten, without a new dependency.
+- **Work description:** see the implementation in the roadmap entry. In short, `prepareEnvironment` no longer overwrites every user settings file when the version changes: it backs them up to `Settings/backup-<previous version>`, replaces the application files and merges the user's files (`mergeSettings`, `mergeSettingsFile`, `backupSettings`).
+- **Behavior changes:**
+  - On a version update, the user keeps the DSN, language, theme, fonts, shortcuts, templates, assistants and autocomplete list; new settings keys appear with their default values.
+  - A file is only rewritten when keys are added; then its comments are lost.
+  - A backup folder is created in the user's `Settings` on every version change.
+- **Files modified:**
+  - `src/Luck.py` (`prepareEnvironment`; new `replacedSettingsFiles`, `mergeSettings`, `mergeSettingsFile`, `backupSettings`; `yaml` import).
+  - `tests/unit/test_prepareEnvironment.py` (new, 10 tests): user values kept and new keys added (nested keys, lists, user-only keys), application files replaced, backup before the update, comments kept when nothing is added, unreadable file kept, same version unchanged, missing files copied, first installation, changed structure, and the real distributed files of an older version are kept.
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, decisions, implementation, criteria, totals) and this log.
+- **Tests run:**
+  1. Windows: the new file against the previous code (source changes stashed).
+  2. Windows: `pytest` with `QT_QPA_PLATFORM=offscreen`.
+  3. Linux (WSL2): the `~/Luck` clone updated to `fbb421b`, the changed files copied in, full `pytest`.
+- **Results:**
+  1. 5 failed (values overwritten, no backup, comments lost, unreadable file replaced, `mergeSettings` missing), 5 passed (the cases that keep the current behavior).
+  2. 277 passed, 4 xfailed, 0 failed.
+  3. 275 passed, 2 skipped (`windows_only`), 4 xfailed, 0 failed.
+- **Correction after the tests above (2026-12-06):** before the manual check, the user's folder showed that the distribution includes `.sqlfluff`, an INI file that the merge would try to read as YAML (one logged error per update). Only `.yaml` files are merged now; other distributed files are replaced on a version change, as before (`isReplacedSettingsFile`). A test was added (`tests/unit/test_prepareEnvironment.py`, now 11 tests). Windows: 278 passed, 4 xfailed, 0 failed.
+- **Manual check, Windows (2026-12-06):** the user's settings were copied to the session scratchpad and the user's `version.yaml` was set to `1.0.0`; LUCK was started from this branch. Result: `Settings/backup-1.0.0` holds the 9 previous files; `version.yaml` is `1.1.0` again; `config_syntax_list.yaml` was replaced; `config_assistant.yaml` was merged (4 distributed assistants added, the user's kept, the file reformatted by the YAML writer); the other 6 files are byte-identical. The developer confirmed that the preferences were kept and the new assistants appear: works correctly.
+- **New task registered (not implemented):** LUCK-072 (Confirmed (code reading), P2, PENDING): during this check the developer changed the language; `restartApp` ends the process with `QApplication.exit(0)` without `closeEvent`, so the session, the log and "Luck ended well" are not written.
+- **Linux tests after the correction:** full `pytest` in the WSL2 clone: 276 passed, 2 skipped (`windows_only`), 4 xfailed, 0 failed.
+- **Manual check, Linux (2026-12-06, WSL2 Ubuntu 24.04):** the user's settings were copied to `~/luck-test/settings-before-037` and the user's `version.yaml` was set to `1.0.0`; LUCK was started from the clone with the changed files. Result: `Settings/backup-1.0.0` holds the 9 previous files, `version.yaml` is `1.1.0` again, and the other files are byte-identical (this user copy already had every distributed key); no merge error was logged. The developer confirmed that it works correctly.
+- **Added to LUCK-072:** the developer also changed the language on Linux; the restart printed `QObject::killTimer: Timers cannot be stopped from another thread` (the metadata thread is not stopped without `closeEvent`). The restarted instance did not appear, probably because the new process belonged to the `wsl.exe` session used to start LUCK, which ended with the original process (not confirmed).
+- **Status:** LUCK-037 IMPLEMENTED → VERIFIED.
+- **Commit:** none (no commit was requested).

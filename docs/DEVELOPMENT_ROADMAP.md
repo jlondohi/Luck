@@ -99,7 +99,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-034 | Updater without integrity verification and with unsafe extraction | Security | Confirmed (code reading) | 🟠 P1 | — | ⬜ PENDING |
 | LUCK-035 | Sessions serialized with `pickle` | Security | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-036 | `SessionHandler` depends on `LOCALAPPDATA` | Files and paths | Confirmed (code reading) | 🔴 P0 | — | 🟩 VERIFIED |
-| LUCK-037 | All user Settings are overwritten when the version changes | Files and paths | Confirmed (code reading) | 🟠 P1 | — | ⬜ PENDING |
+| LUCK-037 | All user Settings are overwritten when the version changes | Files and paths | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-038 | `Luck-Debug.log` grows without limit | Files and paths | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-039 | `disguiseFrame` writes to a temporary folder that does not exist | Files and paths | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-040 | Updater depends on `cmd` and on `python` being on the PATH | Windows | Confirmed (code reading) | 🟡 P2 | LUCK-034 | ⬜ PENDING |
@@ -134,16 +134,17 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-069 | Parenthesis colors remain on a line after its parentheses are deleted | Interface | Confirmed (test) | 🟡 P2 | LUCK-012 | ⬜ PENDING |
 | LUCK-070 | Text typed while the parentheses are being computed is not processed | Interface | Confirmed (test) | 🟡 P2 | LUCK-012 | ⬜ PENDING |
 | LUCK-071 | Table assistants are not available in the tree context menu | Interface | Improvement | 🔵 P3 | LUCK-031 | ⬜ PENDING |
+| LUCK-072 | Restarting LUCK after a language change skips the closing tasks | Interface | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
 
 **Totals**
 
 | Priority | ⬜ Pending | 🟨 Implemented | 🟩 Verified | Verified / total |
 |---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 7 | 7/7 |
-| 🟠 P1 | 3 | 1 | 13 | 13/17 |
-| 🟡 P2 | 20 | 1 | 0 | 0/21 |
+| 🟠 P1 | 2 | 1 | 14 | 14/17 |
+| 🟡 P2 | 21 | 1 | 0 | 0/22 |
 | 🔵 P3 | 26 | 0 | 1 | 1/27 |
-| **Total** | **49** | **2** | **21** | **21/72** |
+| **Total** | **49** | **2** | **22** | **22/73** |
 
 ---
 
@@ -535,6 +536,14 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Dependencies:** depends on LUCK-031 (same assistant flow and metadata worker).
 - **Completion criteria:** tests that the submenu contains only the allowed assistants, that the query uses the table of the tree item and goes to the active tab, that the rows are limited to the fetch limit, and that a warning is shown and nothing is run while a query is running in the active tab; manual check with `dsn_impala` on Windows and Linux.
 
+#### LUCK-072 — Restarting LUCK after a language change skips the closing tasks
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Problem:** `applySelectedLanguage` saves the language and calls `restartApp`, which starts a new process and ends the current one with `QApplication.exit(0)`. The window is not closed, so `closeEvent` does not run: the tab session is not saved (`saveSession`), a log being recorded is not saved (`recLog`), the threads are not stopped in order, the connections are not closed by LUCK (LUCK-030, LUCK-031) and "Luck ended well" is not written. Tabs changed since the last save of the session may not be restored after the restart.
+- **Evidence:** `src/MyPackages/MainWindow.py` → `restartApp`; `src/MyPackages/utils/window_methods.py` → `applySelectedLanguage`, `closeEvent`. Observed on 2026-12-06 during the manual check of LUCK-037: after a language change, the debug log has a new start without the "Luck ended well" line of the previous session. On Linux (WSL2), the same restart also printed `QObject::killTimer: Timers cannot be stopped from another thread` and `QObject::~QObject: Timers cannot be stopped from another thread`: the metadata thread (LUCK-031) is not stopped, so its idle timer is destroyed from the main thread at exit.
+- **Recommended solution:** run the closing tasks before the restart, for example by closing the main window (so that `closeEvent` runs) and starting the new process only when the close is accepted; keep the language saved before the restart.
+- **Dependencies:** related to LUCK-030 and LUCK-031 (closing of the connections and of the metadata thread).
+- **Completion criteria:** test that `restartApp` runs the closing tasks (session saved, log saved, connections closed) before starting the new process; manual check on Windows and Linux: change the language with open tabs and a log being recorded, and check that the tabs are restored, the log is saved and "Luck ended well" is written.
+
 ### 3.5 Databases and SQL execution
 
 #### LUCK-028 — `cleanQ` and `split(';')` alter SQL
@@ -746,12 +755,20 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Unit test with a temporary `UserDataDir` and with `LOCALAPPDATA` undefined. ✅ (2026-12-05, `testUsesTheUserDataDirOfTheApplication`, `testWorksWithoutLocalAppData`; the former xfail marker was removed)
 
 #### LUCK-037 — All user Settings are overwritten when the version changes
-- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** 🟩 VERIFIED (2026-12-06, Windows and Linux)
 - **Problem:** `prepareEnvironment` copies **all** files from `src/Settings` over the user's files when the version changes. The chosen DSN, theme, fonts, language, shortcuts, templates and custom autocomplete are lost (`config_session.yaml`, `config_shortcut.yaml`, `config_templates.yaml`…).
 - **Evidence:** `src/Luck.py` → `prepareEnvironment` (approx. lines 166-179). Source: A1 §6 point 7 and §8 point 5.
 - **Recommended solution:** merge the YAML files: add the new keys from the distributed version and keep the user's values. Only overwrite `version.yaml`. Optionally, save a backup before modifying.
 - **Dependencies:** related to LUCK-011.
-- **Completion criteria:** tests with a temporary user folder (custom values plus an old version): after startup the custom values are kept, the new keys appear and `version.yaml` is updated.
+- **Decisions of the developer (2026-12-06):** `config_syntax_list.yaml` belongs to the application and is replaced, like `version.yaml`; keys removed from the distribution are kept in the user's files; the comments of a rewritten file are lost (as when LUCK saves a file), with no new dependency.
+- **Implementation (2026-12-06, branch `fix/LUCK-037-merge-user-settings`):** in `src/Luck.py`:
+  - New `mergeSettings`: dictionaries are merged key by key, keeping the user's values and adding the distributed keys; lists and other values keep the user's value, unless the distributed value is a dictionary and the user's is not (changed structure).
+  - New `mergeSettingsFile`: merges one file and rewrites it only when something was added, so a file without new keys keeps its comments. A file that cannot be read is kept as it is and the error is logged.
+  - New `backupSettings`: copies the user's settings files to `Settings/backup-<previous version>` before the update.
+  - `prepareEnvironment`: on a version change, backs up, replaces `version.yaml`, `config_syntax_list.yaml` (`replacedSettingsFiles`) and the files that are not YAML, such as `.sqlfluff` (`isReplacedSettingsFile`), and merges the other files. Missing files are copied as before.
+- **Completion criteria:**
+  - Tests with a temporary user folder (custom values plus an old version): after startup the custom values are kept, the new keys appear and `version.yaml` is updated. ✅ (2026-12-06, `tests/unit/test_prepareEnvironment.py`, Windows and Linux)
+  - Manual check on Windows and Linux with an older version in the user's `version.yaml`. ✅ (2026-12-06, Windows and Linux, confirmed by the developer).
 
 #### LUCK-038 — `Luck-Debug.log` grows without limit
 - **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
@@ -1019,7 +1036,7 @@ Relevant facts from the audit that require no action for now. They are kept so n
 Tasks with no pending dependencies, by priority:
 
 1. 🔴 **P0:** none pending; all 7 P0 tasks are VERIFIED (LUCK-028, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059).
-2. 🟠 **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064, LUCK-065, LUCK-066, LUCK-067. Then LUCK-031 (after LUCK-029) and LUCK-068 (after LUCK-065). LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-031, LUCK-032, LUCK-062, LUCK-064, LUCK-065, LUCK-066 and LUCK-068 are VERIFIED.
+2. 🟠 **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064, LUCK-065, LUCK-066, LUCK-067. Then LUCK-031 (after LUCK-029) and LUCK-068 (after LUCK-065). LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-031, LUCK-032, LUCK-037, LUCK-062, LUCK-064, LUCK-065, LUCK-066 and LUCK-068 are VERIFIED.
 3. **Recommended enabler:** LUCK-007 (tests), even though it is P2, because it makes it possible to verify many of the above. The general test infrastructure is already available through LUCK-000 (see `tests/README.md`); tasks with an `xfail` test (LUCK-021, LUCK-055, LUCK-056) already have an automated check.
 
 Main dependency chains:
