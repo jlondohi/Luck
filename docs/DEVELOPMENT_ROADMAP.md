@@ -134,7 +134,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-069 | Parenthesis colors remain on a line after its parentheses are deleted | Interface | Confirmed (test) | 🟡 P2 | LUCK-012 | ⬜ PENDING |
 | LUCK-070 | Text typed while the parentheses are being computed is not processed | Interface | Confirmed (test) | 🟡 P2 | LUCK-012 | ⬜ PENDING |
 | LUCK-071 | Table assistants are not available in the tree context menu | Interface | Improvement | 🔵 P3 | LUCK-031 | ⬜ PENDING |
-| LUCK-072 | Restarting LUCK after a language change skips the closing tasks | Interface | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-072 | Restarting LUCK after a language change skips the closing tasks | Interface | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-073 | The update check fails when HTTPS is inspected by an antivirus or a proxy | Security | Confirmed (test) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-074 | No message when the release page cannot be opened | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-075 | Optional automatic update check, disabled by default | Interface | Improvement | 🔵 P3 | LUCK-073 | ⬜ PENDING |
@@ -142,6 +142,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-077 | LUCK closes when a query runs after a language change (history columns) | Interface | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-078 | An uncaught exception in a slot closes LUCK silently | PyQt6 | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-079 | `saveSessionHistory(object)` fails with a DataFrame | Quality | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-080 | Restarting the packaged application may pass its own path as an argument | Interface | To verify | 🟡 P2 | — | ⬜ PENDING |
 
 **Totals**
 
@@ -149,9 +150,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 7 | 7/7 |
 | 🟠 P1 | 0 | 1 | 17 | 17/18 |
-| 🟡 P2 | 22 | 1 | 1 | 1/24 |
+| 🟡 P2 | 22 | 1 | 2 | 2/25 |
 | 🔵 P3 | 30 | 0 | 1 | 1/31 |
-| **Total** | **52** | **2** | **26** | **26/80** |
+| **Total** | **52** | **2** | **27** | **27/81** |
 
 ---
 
@@ -566,12 +567,25 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** tests that the submenu contains only the allowed assistants, that the query uses the table of the tree item and goes to the active tab, that the rows are limited to the fetch limit, and that a warning is shown and nothing is run while a query is running in the active tab; manual check with `dsn_impala` on Windows and Linux.
 
 #### LUCK-072 — Restarting LUCK after a language change skips the closing tasks
-- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-06, Windows and Linux)
 - **Problem:** `applySelectedLanguage` saves the language and calls `restartApp`, which starts a new process and ends the current one with `QApplication.exit(0)`. The window is not closed, so `closeEvent` does not run: the tab session is not saved (`saveSession`), a log being recorded is not saved (`recLog`), the threads are not stopped in order, the connections are not closed by LUCK (LUCK-030, LUCK-031) and "Luck ended well" is not written. Tabs changed since the last save of the session may not be restored after the restart.
 - **Evidence:** `src/MyPackages/MainWindow.py` → `restartApp`; `src/MyPackages/utils/window_methods.py` → `applySelectedLanguage`, `closeEvent`. Observed on 2026-12-06 during the manual check of LUCK-037: after a language change, the debug log has a new start without the "Luck ended well" line of the previous session. On Linux (WSL2), the same restart also printed `QObject::killTimer: Timers cannot be stopped from another thread` and `QObject::~QObject: Timers cannot be stopped from another thread`: the metadata thread (LUCK-031) is not stopped, so its idle timer is destroyed from the main thread at exit.
 - **Recommended solution:** run the closing tasks before the restart, for example by closing the main window (so that `closeEvent` runs) and starting the new process only when the close is accepted; keep the language saved before the restart.
 - **Dependencies:** related to LUCK-030 and LUCK-031 (closing of the connections and of the metadata thread).
-- **Completion criteria:** test that `restartApp` runs the closing tasks (session saved, log saved, connections closed) before starting the new process; manual check on Windows and Linux: change the language with open tabs and a log being recorded, and check that the tabs are restored, the log is saved and "Luck ended well" is written.
+- **Implementation (2026-12-06, branch `fix/LUCK-072-restart-runs-closing-tasks`):** authorized by the developer. `restartApp` (`src/MyPackages/MainWindow.py`) first closes the window, so `closeEvent` runs its closing tasks (settings, session, recorded log, "Luck ended well", connections and threads), and only then starts the new process and ends the current one. If the close is refused, nothing is restarted. The new process now reads a session that was already saved. `applySelectedLanguage` is unchanged: the language is still saved before `restartApp`.
+- **Completion criteria:**
+  - Test that `restartApp` runs the closing tasks (session saved, log saved, connections closed) before starting the new process. ✅ (2026-12-06, `tests/gui/test_restartApp.py`, Windows and Linux)
+  - Manual check on Windows and Linux: change the language with open tabs and a log being recorded, and check that the tabs are restored, the log is saved and "Luck ended well" is written. ✅ (2026-12-06)
+    - Windows: es-CO → en-US. The developer confirmed the tabs and the recorded log; `Luck-Debug.log` has "Luck ended well" at 11:54:16 and the new start at 11:54:17; the session files were saved at 11:54.
+    - Linux (WSL2): en-US → es-CO and es-CO → en-US. The closing tasks ran ("Luck ended well", session saved) and the `QObject::killTimer` warnings no longer appear. In the first run the new process did not start: WSL ends the child processes when the `wsl.exe` command that launched LUCK returns (checked with a `sleep` child: it survives only when started in its own session with `setsid`). This is a test environment effect, also present before the change. Launched with `setsid`, the developer confirmed the restart, the tabs and the recorded log; "Luck ended well" at 11:57:11 and the new start at 11:57:12, with no Qt warnings.
+
+#### LUCK-080 — Restarting the packaged application may pass its own path as an argument
+- **Type:** To verify · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Problem:** `restartApp` starts the new process with `[sys.executable] + sys.argv`. From the source code this is `python Luck.py`, which is correct. In a PyInstaller build (the code of `Luck.py` handles its `_internal` folder), `sys.executable` is the executable and `sys.argv[0]` is the executable too, so the command would be `Luck.exe Luck.exe`. `parseArguments` would then reject the extra argument (`unrecognized arguments`) and the new process would end at once: after a language change LUCK would close and not open again. Not checked: no packaged build was available.
+- **Evidence:** `src/MyPackages/MainWindow.py` → `restartApp`; `src/Luck.py` → `parseArguments`. Found on 2026-12-06 while analyzing LUCK-072.
+- **Recommended solution:** first check it with a packaged build (Windows, MSIX and Linux if applicable). If confirmed, start the new process with `sys.argv[1:]` when `sys.frozen` is set (`[sys.executable] + sys.argv[1:]`), keeping the current command from the source code.
+- **Dependencies:** related to LUCK-072 and LUCK-067 (checks with the packaged build).
+- **Completion criteria:** with a packaged build, changing the language restarts LUCK in the new language (manual check recorded); test of the restart command for the source and frozen cases.
 
 #### LUCK-077 — LUCK closes when a query runs after a language change (history columns)
 - **Type:** Confirmed (test) · **Priority:** 🟠 P1 · **Status:** 🟩 VERIFIED (2026-12-06, Windows)

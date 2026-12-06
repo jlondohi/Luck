@@ -101,7 +101,7 @@ class MainWindow(QMainWindow):
 
     Methods:
         __init__(self): Initializes the main window, loads settings, themes, and sets up the UI.
-        restartApp(self): Restarts the application.
+        restartApp(self): Closes the window (running its closing tasks) and restarts the application.
         tabChanged(self, index:int=0): Updates references and status bar when the tab changes.
         changeEvent(self, event): Handles window state changes.
         ... (many methods are dynamically bound at the end of the file)
@@ -184,6 +184,11 @@ class MainWindow(QMainWindow):
 
     #Launch a new process with the same arguments
     def restartApp(self):
+        #The window is closed first so that closeEvent runs the closing tasks (session,
+        ##recorded log, connections and threads); the new process starts only after
+        ##the session was saved, and not at all if the close was refused (LUCK-072)
+        if not self.close():
+            return
         subprocess.Popen([sys.executable] + sys.argv)
         QApplication.exit(0)
     

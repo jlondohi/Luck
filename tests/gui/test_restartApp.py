@@ -1,0 +1,108 @@
+"""Restart after a language change runs the closing tasks (LUCK-072).
+
+``restartApp`` used to start the new process and end the current one with
+``QApplication.exit(0)``, without closing the window: ``closeEvent`` did not run,
+so the session, the recorded log and the connections were not saved or closed.
+The new process and the exit are mocked: nothing is started and pytest goes on.
+"""
+import importlib
+import logging
+from functools import partial
+from unittest.mock import MagicMock
+
+import pytest
+from PyQt6.QtWidgets import QApplication, QMainWindow
+
+from MyPackages.utils import execute_methods, window_methods
+from helpers.fakes import FakeConfig, FakeConnection
+
+#The package re-exports the class under the module name, so the module is loaded by path
+mainWindowModule = importlib.import_module('MyPackages.MainWindow')
+
+
+@pytest.fixture
+def restart(monkeypatch):
+    """Mock the new process and the exit, recording the order of the steps in `steps`."""
+    steps = []
+    popen = MagicMock(side_effect=lambda *args, **kwargs: steps.append('new process'))
+    exitApp = MagicMock(side_effect=lambda *args: steps.append('exit'))
+    monkeypatch.setattr(mainWindowModule.subprocess, 'Popen', popen)
+    monkeypatch.setattr(QApplication, 'exit', exitApp)
+    return steps, popen, exitApp
+
+
+class ClosingWindow(QMainWindow):
+    """Window with the closeEvent and restartApp of LUCK and fake components."""
+    restartApp = mainWindowModule.MainWindow.restartApp
+
+    def __init__(self, steps):
+        super().__init__()
+        self.cfg_session = FakeConfig({'language': 'es-CO'})
+        self.cfg_session.save = MagicMock()
+        self.actualSession = MagicMock()
+        self.actualSession.saveSession.side_effect = lambda *args: steps.append('session saved')
+        self.tabInfo = {'tab-1': {}}
+        self.recordingLog = True
+        self.recLog = MagicMock(side_effect=lambda *args: steps.append('log saved'))
+        self.editorThread = MagicMock()
+        self.asyncExecute = MagicMock()
+        self.asyncConnMan = MagicMock()
+        self.metadataThread = MagicMock(isRunning=MagicMock(return_value=False))
+        self.cursorIsWorking = False
+        self.conn = FakeConnection()
+        self.retiredConnections = []
+        self.retireConnection = partial(execute_methods.retireConnection, self)
+        self.closeRetiredConnections = partial(execute_methods.closeRetiredConnections, self)
+
+    def closeEvent(self, event):
+        window_methods.closeEvent(self, event)
+
+
+class RefusingWindow(QMainWindow):
+    restartApp = mainWindowModule.MainWindow.restartApp
+
+    def closeEvent(self, event):
+        event.ignore()
+
+
+def testTheClosingTasksRunBeforeTheNewProcessStarts(qtbot, restart, caplog):
+    steps, popen, exitApp = restart
+    window = ClosingWindow(steps)
+    qtbot.addWidget(window)
+    window.show()
+    connection = window.conn
+
+    with caplog.at_level(logging.INFO):
+        window.restartApp()
+
+    assert steps == ['session saved', 'log saved', 'new process', 'exit']
+    window.actualSession.saveSession.assert_called_once_with(window.tabInfo)
+    assert connection.closed
+    assert 'Luck ended well' in caplog.text
+    assert not window.isVisible()
+
+
+def testARefusedCloseDoesNotRestart(qtbot, restart):
+    steps, popen, exitApp = restart
+    window = RefusingWindow()
+    qtbot.addWidget(window)
+    window.show()
+
+    window.restartApp()
+
+    popen.assert_not_called()
+    exitApp.assert_not_called()
+    assert window.isVisible()
+
+
+def testTheLanguageIsSavedBeforeTheRestart():
+    """applySelectedLanguage keeps saving the language before calling restartApp."""
+    steps = []
+    window = MagicMock(cfg_session=FakeConfig({'language': 'en-US'}))
+    window.sender.return_value.text.return_value = 'es-CO'
+    window.cfg_session.save = MagicMock(side_effect=lambda: steps.append(dict(window.cfg_session.index)))
+    window.restartApp.side_effect = lambda: steps.append('restart')
+
+    window_methods.applySelectedLanguage(window)
+
+    assert steps == [{'language': 'es-CO'}, 'restart']

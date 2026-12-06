@@ -1357,3 +1357,30 @@
 - **Not run:** the manual check on Linux, by the developer's decision (the change does not touch code that behaves differently on Linux; the automated tests there include a real application run).
 - **Final status:** LUCK-078 VERIFIED (Windows).
 - **Commit:** none (no commit was requested).
+
+## 2026-12-06 — LUCK-072 — The language change restart runs the closing tasks
+
+- **Task:** LUCK-072 (PENDING → IMPLEMENTED). The automated tests pass on Windows and Linux; the manual check is pending.
+- **Branch:** `fix/LUCK-072-restart-runs-closing-tasks`, created from `dev_1.2.0` (`f4f9bdb`).
+- **Developer authorization:** 2026-12-06, with the proposed solution and the registration of the new task.
+- **Work description:** `restartApp` closes the window before restarting, so `closeEvent` runs, and starts the new process only if the close was accepted.
+- **Behavior changes:** after a language change, the tab session and a log being recorded are saved, the connections and the metadata thread are closed, and "Luck ended well" is written before the new process starts. The new process reads the saved session.
+- **Files modified:**
+  - `src/MyPackages/MainWindow.py` (`restartApp` and its docstring line).
+  - `tests/gui/test_restartApp.py` (new, 3 tests; the new process and the exit are mocked): the closing tasks run before the new process (session saved, log saved, connection closed, "Luck ended well", window closed); a refused close does not restart; the language is still saved before the restart.
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, implementation, criteria, totals, new task) and this log.
+- **Tests run:**
+  1. Windows: the new file against the previous code (source change stashed).
+  2. Windows: `pytest` with `QT_QPA_PLATFORM=offscreen`.
+  3. Linux (WSL2): the `~/Luck` clone updated to `f4f9bdb`, the changed files copied in, full `pytest`.
+- **Results:**
+  1. 2 failed (the new process started without saving anything; a refused close still restarted), 1 passed (the language test describes unchanged behavior).
+  2. 311 passed, 4 xfailed, 0 failed.
+  3. 309 passed, 2 skipped (`windows_only`), 4 xfailed, 0 failed.
+- **New task registered (not implemented):** LUCK-080 (To verify, P2, PENDING): in a PyInstaller build, `[sys.executable] + sys.argv` may pass the executable path as an argument, which `parseArguments` would reject, so LUCK would not open again after a language change. It needs a packaged build to be checked.
+- **Manual check (2026-12-06, Windows):** with modified tabs and a log being recorded, the language was changed from es-CO to en-US. The developer confirmed that LUCK restarted in English with the tabs and the recorded log saved. `Luck-Debug.log`: "Luck ended well" at 11:54:16, new start at 11:54:17; session files saved at 11:54; nothing written to the console.
+- **Manual check (2026-12-06, Linux, WSL2):**
+  - First run (en-US → es-CO): the closing tasks ran ("Luck ended well" at 11:55:54, session saved, language saved) and the `QObject::killTimer` warnings seen before no longer appear, but the new process did not start. Cause: WSL ends the child processes when the `wsl.exe` command that launched LUCK returns. Checked with a harmless `sleep` child: it was gone after `wsl.exe` returned, and it survived when started in its own session with `setsid`. The same happened before the change (no automatic restart in the LUCK-037 check); it is an effect of the test environment, not of LUCK.
+  - Second run, launched with `setsid` (es-CO → en-US): the developer confirmed the restart in English, the tabs and the recorded log. "Luck ended well" at 11:57:11, new start at 11:57:12; no Qt warnings or errors.
+- **Final status:** LUCK-072 VERIFIED (Windows and Linux).
+- **Commit:** none (no commit was requested).
