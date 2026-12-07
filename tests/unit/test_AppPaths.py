@@ -49,7 +49,7 @@ def testEveryFolderNameIsLowercase(srcPath):
             assert str(relative) == str(relative).lower(), name
 
 
-@pytest.mark.parametrize('oldFolder', ['Guis', 'Styles', 'i18n', 'Settings'])
+@pytest.mark.parametrize('oldFolder', ['Guis', 'Styles', 'i18n', 'Settings', 'Examples.sql'])
 def testTheOldFoldersAreGone(srcPath, oldFolder):
     #Compared by name, because Windows paths are not case-sensitive
     assert oldFolder not in [child.name for child in srcPath.iterdir()]
@@ -93,7 +93,7 @@ def testEveryResourceNamedByTheCodeExists(srcPath):
 
 
 def testNoCodeBuildsAPathToADistributedFolderByHand(srcPath):
-    folders = 'Guis|Resources|Styles|i18n|resources|ui|icons|app|images|licenses|styles|themes|profiles|widgets|settings'
+    folders = 'Guis|Resources|Styles|i18n|resources|ui|icons|app|images|licenses|styles|themes|profiles|widgets|settings|examples'
     pattern = re.compile(rf"/\s*['\"]({folders})['\"]")
     found = []
     for sourceFile in sourceFiles(srcPath):

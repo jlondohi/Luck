@@ -2854,3 +2854,16 @@
 - **Pending issues:** the packaged build (MSIX, Linux) must copy `src/resources` as `resources`; to be checked when one is available. `src/Examples.sql` was not moved (developer's decision pending).
 - **Final status:** LUCK-098 VERIFIED.
 - **Commit:** `refactor(resources): move the distributed files to one resources folder` (same commit as the implementation; authorized by the developer on 2026-12-07).
+
+## 2026-12-07 — LUCK-098 — Follow-up: `Examples.sql` moved to `resources/examples`
+
+- **Task:** LUCK-098 (P3, VERIFIED). Closes the decision that the task left pending.
+- **Branch:** `refactor/LUCK-098-examples-file`.
+- **Developer authorization:** 2026-12-07: "src/Examples.sql pasa a resources".
+- **Work description:** `src/Examples.sql` (the welcome page with examples of comments and syntax) was moved with `git mv` to `src/resources/examples/Examples.sql`. `AppPaths` has a new `examplesDir`, so the layout is still described in one place. No code, document or test referred to the file.
+- **Behavior changes:** none (the application does not open the file).
+- **Files modified:** `src/resources/examples/Examples.sql` (moved); `src/MyPackages/AppPaths.py`; `tests/unit/test_AppPaths.py` (the old file must be gone; `examples` added to the folder names that only `AppPaths` may use); the roadmap and this log.
+- **Tests run:** `tests/unit/test_AppPaths.py`, 13 passed. Full suite: Windows 682 passed, 3 skipped; Linux (WSL, the change applied as a git patch) 683 passed, 2 skipped. No manual review: the file is not opened by the application.
+- **Pending issues:** the packaged build must also include `resources/examples` (it copies the whole `src/resources`).
+- **Final status:** LUCK-098 VERIFIED.
+- **Commit:** `refactor(resources): move Examples.sql to resources/examples` (authorized by the developer on 2026-12-07).

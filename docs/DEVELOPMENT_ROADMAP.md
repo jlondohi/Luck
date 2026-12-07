@@ -263,6 +263,7 @@ Discarded tasks are not counted in "Verified / total".
       styles/      themes, profiles and widgets
       i18n/        translations
       settings/    distributed default settings
+      examples/    example SQL files (Examples.sql), added on 2026-12-07
   ```
   - One module builds every path from `baseDir` (name to be agreed, for example `MyPackages/utils/path_methods.py`), and every class uses it instead of building paths by hand.
   - Qt compiled resources (`.qrc`) are not used: PyQt6 no longer includes `pyrcc`, and the files must stay readable from the packaged builds.
@@ -280,7 +281,7 @@ Discarded tasks are not counted in "Verified / total".
   - The `.ui` files refer to `../icons/<file>`: `uic` reads them relative to the folder of the `.ui` file.
   - New `resources/licenses/THIRD_PARTY_NOTICES.md` (Flaticon source, license, authors and files). `README.md` (logo path and a pointer to the licenses folder), `docs/source/conf.py` (version file through `AppPaths`) and `docs/source/src.MyPackages.rst` (new module) were updated.
   - The user data folders (`Settings`, `Sessions`, `Logs` under the user folder) did not change.
-  - Not moved: `src/Examples.sql`, which the code does not use and which is not part of the agreed layout; to be decided by the developer.
+  - Not moved at first: `src/Examples.sql`, which the code does not use and which was not part of the agreed layout. Follow-up (2026-12-07, branch `refactor/LUCK-098-examples-file`): the developer decided to move it ("src/Examples.sql pasa a resources"); it is now `resources/examples/Examples.sql`, `AppPaths` has `examplesDir`, and `tests/unit/test_AppPaths.py` checks that `src/Examples.sql` is gone (13 tests). Full suite: Windows 682 passed, 3 skipped; Linux 683 passed, 2 skipped.
   - Not in the repository: the build configuration of the packaged versions (PyInstaller, MSIX). It must copy `src/resources` as `resources` next to the executable instead of `Guis`, `Styles`, `i18n` and `Settings`.
 - **Completion criteria:**
   - Layout agreed with the developer and documented. ✅ (2026-12-07)

@@ -27,6 +27,7 @@ class AppPaths:
         widgetsDir (Path): Style sheets of the widgets.
         i18nDir (Path): Translations, one file per language.
         settingsDir (Path): Default settings, copied to the user folder at the start.
+        examplesDir (Path): Example SQL files for the user.
     """
 
     def __init__(self, baseDir):
@@ -50,3 +51,4 @@ class AppPaths:
         self.widgetsDir   = self.stylesDir / 'widgets'
         self.i18nDir      = self.resourcesDir / 'i18n'
         self.settingsDir  = self.resourcesDir / 'settings'
+        self.examplesDir  = self.resourcesDir / 'examples'
