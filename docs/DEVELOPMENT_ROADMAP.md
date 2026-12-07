@@ -155,7 +155,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-090 | Docstrings that break the reStructuredText of the Sphinx build | Quality | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-091 | The privacy policy only mentions the Windows Registry for the DSNs | Security | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-092 | A query run in a new tab executes the text of the previous tab | Interface | Confirmed (test) | 🔴 P0 | — | 🟩 VERIFIED |
-| LUCK-093 | Damaged or missing style profiles prevent LUCK from starting | Files and paths | Confirmed (test) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-093 | Damaged or missing style profiles prevent LUCK from starting | Files and paths | Confirmed (test) | 🟡 P2 | — | 🟨 IMPLEMENTED |
 
 **Totals**
 
@@ -163,9 +163,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 0 | 1 | 18 | 0 | 18/19 |
-| 🟡 P2 | 10 | 1 | 18 | 0 | 18/29 |
+| 🟡 P2 | 9 | 2 | 18 | 0 | 18/29 |
 | 🔵 P3 | 20 | 0 | 16 | 2 | 16/36 |
-| **Total** | **30** | **2** | **60** | **2** | **60/92** |
+| **Total** | **29** | **3** | **60** | **2** | **60/92** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1171,7 +1171,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** the message opens on a system without the `%TEMP%/Luck` folder (test recorded on Windows; on Linux after LUCK-044). ✅ automated (2026-12-07: new `tests/unit/test_disguiseFrame.py`, 2 tests with an empty temporary folder; both fail without the change. Full suite: Windows and Linux 511 passed, 2 skipped). Manual check on Windows ✅ (2026-12-07: without a `%TEMP%\Luck` folder, the hidden message opened in a new tab; confirmed by the developer in the batch review).
 
 #### LUCK-093 — Damaged or missing style profiles prevent LUCK from starting
-- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-07, manual check pending)
 - **Problem:** `MainWindow.__init__` loads every file of `Styles/profiles` with `YamlHandler` and then reads the profile of the session (`internal_profile` of `config_session.yaml`) without checking it. When that profile is missing (or the session names one that does not exist), when its file is not valid YAML, is empty, or lacks a key, or when no profile or no `profiles` folder is left, building the main window raises an exception. The window is built from the timer of the splash screen, so the handler of LUCK-078 logs the error and shows its message, but the main window is never created and the user is left in front of the splash screen. The profile files are application resources: read-only in the MSIX version, but editable when LUCK runs from the source code or on Linux; the session file is in the user folder and can always be edited. A damaged profile that is not the session profile only fails when it is chosen in the menu.
 - **Evidence:** `src/MyPackages/MainWindow.py` → `__init__` (profile loop, approx. line 310; `self.profile = self.dict_profiles[self.internalProfile]`, approx. line 438); `src/MyPackages/utils/window_methods.py` → `styler`; `src/MyPackages/YamlHandler.py` → `load` (an invalid file leaves `{}`, an empty one `None`); `src/MyPackages/MySplashScreen.py` → `showMainWindow`. Reproduced on 2026-12-07 with the real `MainWindow` and a temporary copy of `src`, one process per case: session profile missing → `KeyError` (MainWindow, approx. line 438); invalid YAML or missing key → `KeyError: 'editor-color_text'` (`styler`); empty file → `TypeError: 'NoneType' object is not subscriptable` (`styler`); no profile → `KeyError`; no `profiles` folder → `FileNotFoundError` (approx. line 310). Only `Clasico` missing is handled, by LUCK-010. Found while reviewing LUCK-010, at the developer's question. In the same check, the class-level `dict_profiles` kept the profiles of an earlier window of the same process (see LUCK-001).
 - **Recommended solution:**
@@ -1179,7 +1179,15 @@ Discarded tasks are not counted in "Verified / total".
   2. When the session profile is not among the valid ones, use `Clasico` (or the first valid profile) and correct the session.
   3. When no valid profile is left, show a clear message (the installation is damaged and must be reinstalled) and close LUCK in an orderly way instead of leaving the splash screen. Alternative, not preferred: a minimal profile written in the code, which would duplicate the styles.
 - **Dependencies:** related to LUCK-010 (light profile), LUCK-078 (uncaught exceptions) and LUCK-001 (class-level state).
-- **Completion criteria:** tests with the real `MainWindow` for each case above (session profile missing or unknown, invalid YAML, empty file, missing key, no profile, no folder); manual check on Windows and Linux with a damaged profile in a copy of the application.
+- **Implementation (2026-12-07, branch `fix/LUCK-093-damaged-profiles`):** authorized by the developer (option a: registered first, implemented after the review of the previous batch).
+  - `window_methods.py`: `requiredProfileKeys` (the 19 keys the code reads) and `requiredOtherColors` (the 11 editor colors); `isValidProfile` (a dictionary with every required key, `other_colors` with its colors, and a `result-trafficlight` of three colors); `loadProfiles(profilesDir)`, which skips with a warning a file that cannot be read or decoded, is not valid YAML, is empty or is incomplete, and returns no profiles for a missing folder; `chooseProfile`, which keeps the session profile when it is valid and otherwise takes `defaultProfileName` (`Clasico`) or the first valid profile by name; and `NoValidProfileError`, with the title and text for the user.
+  - `MainWindow.__init__`: the profiles are loaded with `loadProfiles` into a dictionary of the window (no longer the class-level one, see LUCK-001). Right after the language, the session profile is checked with `chooseProfile`: when it was replaced, a warning is logged and `internal_profile` is corrected and saved, so every widget that reads it gets a valid profile; when no profile is valid, a critical line is logged and `NoValidProfileError` is raised with the texts of the session language, before any thread or connection starts.
+  - `MySplashScreen.showMainWindow`: on `NoValidProfileError` it closes the splash screen, shows a critical message ("the installation may be damaged; please reinstall LUCK") and ends the application with exit code 1.
+  - New i18n key `msgs.no-profiles` in `en-US.yaml` and `es-CO.yaml`.
+  - Not done: a minimal profile written in the code, which would duplicate the styles.
+- **Completion criteria:**
+  - Tests with the real `MainWindow` for each case above (session profile missing or unknown, invalid YAML, empty file, missing key, no profile, no folder). ✅ (2026-12-07: new `tests/gui/test_damagedProfiles.py`, 10 tests over a temporary copy of `src`: a missing, invalid, empty or incomplete session profile, or an unknown name, is replaced by `Clasico` and the session is corrected; a valid one is kept; with no profile, no folder or every profile damaged the window is not built, `NoValidProfileError` carries the texts and no connection is attempted; the splash screen shows the message and exits with code 1. New `tests/unit/test_styleProfiles.py`, 16 tests: the distributed profiles are valid and have exactly the required keys, the damaged ones are rejected, `loadProfiles` skips them with a warning, and `chooseProfile`. The failures before the change were reproduced when the task was registered. Full suite: Windows and Linux 581 passed, 2 skipped)
+  - Manual check on Windows and Linux with a damaged profile in a copy of the application. Pending.
 
 ### 3.8 Windows compatibility
 

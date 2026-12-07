@@ -141,6 +141,108 @@ def captureProfileFormat(self, *args):
     self.cfg_session.save()
     self.applyProfileFormat(profileName)
 
+#Style profiles (LUCK-093)
+#-------------------------
+#Keys that the code reads from every style profile, and the editor colors
+##(other_colors) that the syntax highlighter and the editor read
+requiredProfileKeys = (
+    'editor-background-color', 'editor-color_num', 'editor-color_text', 'editor-line-highlight',
+    'editor-selection-bg-color', 'other_colors', 'result-alternate-background-color',
+    'result-background-color', 'result-color_bolean', 'result-color_cat', 'result-color_date',
+    'result-color_float', 'result-color_number', 'result-color_string', 'result-color_text',
+    'result-gridline-color', 'result-header-color', 'result-highlight', 'result-trafficlight')
+requiredOtherColors = (
+    'block_format', 'command_format', 'comment_format', 'numbers', 'operator_format',
+    'parameter_format', 'parenthesis', 'searching', 'semicolon', 'strings', 'error')
+#Profile used when the one of the session cannot be used
+defaultProfileName = 'Clasico'
+
+class NoValidProfileError(Exception):
+    """
+    Raised while the main window is built when no style profile can be used.
+
+    Attributes:
+        title (str): Title of the message for the user.
+        text (str): Text of the message for the user.
+    """
+    def __init__(self, title='', text=''):
+        self.title = title or 'LUCK'
+        self.text = text or 'LUCK cannot start: no style profile could be read. Please reinstall LUCK.'
+        super().__init__(self.text)
+
+def isValidProfile(profile) -> bool:
+    """
+    Tells whether a loaded style profile has everything the code reads from it.
+
+    Args:
+        profile: The content of the profile file (None for an empty file).
+
+    Returns:
+        bool: True when the profile can be used.
+    """
+    if not isinstance(profile, dict):
+        return False
+    if any(profile.get(key) is None for key in requiredProfileKeys):
+        return False
+    otherColors = profile['other_colors']
+    if not isinstance(otherColors, dict) or any(otherColors.get(key) is None for key in requiredOtherColors):
+        return False
+    trafficLight = profile['result-trafficlight']
+    return isinstance(trafficLight, list) and len(trafficLight) == 3
+
+def loadProfiles(profilesDir) -> dict:
+    """
+    Loads the style profiles of a folder, skipping the ones that cannot be used.
+
+    A file that cannot be read, is not valid YAML, is empty or lacks a key is skipped
+    with a warning in the debug log; a missing folder gives no profiles. Before, any of
+    them stopped the main window from being built (LUCK-093).
+
+    Args:
+        profilesDir (str): Folder of the profiles (Styles/profiles).
+
+    Returns:
+        dict: The valid profiles, by name (the file name without extension).
+    """
+    profiles = {}
+    try:
+        fileNames = sorted(os.listdir(profilesDir))
+    except OSError as exc:
+        logging.warning(f'Unable to read the style profiles folder {profilesDir}: {exc}')
+        return profiles
+    for fileName in fileNames:
+        if not fileName.endswith('.yaml'):
+            continue
+        name = os.path.splitext(fileName)[0]
+        try:
+            profile = YamlHandler(os.path.join(profilesDir, fileName)).index
+        except (OSError, UnicodeError) as exc:
+            logging.warning(f"Style profile '{name}' skipped: {exc}")
+            continue
+        if isValidProfile(profile):
+            profiles[name] = profile
+        else:
+            logging.warning(f"Style profile '{name}' skipped: the file is empty, not valid or incomplete")
+    return profiles
+
+def chooseProfile(profiles: dict, sessionProfile):
+    """
+    Chooses the profile to use: the one of the session when it is valid, otherwise the
+    default profile, otherwise the first valid one by name.
+
+    Args:
+        profiles (dict): The valid profiles (loadProfiles).
+        sessionProfile (str): The profile saved in the session (internal_profile).
+
+    Returns:
+        str | None: The name of the profile, or None when there is no valid profile.
+    """
+    if isinstance(sessionProfile, str) and sessionProfile in profiles:
+        return sessionProfile
+    if defaultProfileName in profiles:
+        return defaultProfileName
+    return next(iter(sorted(profiles)), None)
+
 #Creating a function that is responsible for filling the styledSheets
 def styler(self, profileName, *args):
     #Bringing all the information on the selected topic

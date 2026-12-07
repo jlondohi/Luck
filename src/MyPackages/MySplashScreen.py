@@ -2,11 +2,12 @@ import os, sys
 from pathlib import Path
 #Importing PyQt6 packages
 from PyQt6.QtWidgets import (QMainWindow, QApplication
-    , QLabel, QVBoxLayout, QWidget)
+    , QLabel, QVBoxLayout, QWidget, QMessageBox)
 from PyQt6.QtGui import QPixmap, QIcon
 from PyQt6.QtCore import Qt, QTimer
 #Importing own PyQt6 packages
 from MyPackages.MainWindow import MainWindow
+from MyPackages.utils.window_methods import NoValidProfileError
 
 class MySplashScreen(QMainWindow):
     """
@@ -95,6 +96,14 @@ class MySplashScreen(QMainWindow):
         """
         self.loadingTimer.stop()
         #Loading main window
-        window = MainWindow(self.baseDir, self.UserDataDir)
+        try:
+            window = MainWindow(self.baseDir, self.UserDataDir)
+        except NoValidProfileError as exc:
+            #Without a style profile LUCK cannot be used: the user is told and LUCK
+            ##closes, instead of staying in front of the splash screen (LUCK-093)
+            self.close()
+            QMessageBox.critical(None, exc.title, exc.text)
+            self.app.exit(1)
+            return
         window.show()
         self.close()

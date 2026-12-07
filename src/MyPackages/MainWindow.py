@@ -306,18 +306,25 @@ class MainWindow(QMainWindow):
                 #Reading file content
                 self.dict_languages[key] = YamlHandler(str(self.baseDir / 'i18n' / filename)).index
         
-        #Loading profiles
-        for filename in os.listdir(str(self.baseDir / 'Styles' / 'profiles')):
-            if filename.endswith('.yaml'):
-                #Getting file name without extension
-                key = os.path.splitext(filename)[0]
-                #Reading file content
-                self.dict_profiles[key] = YamlHandler(str(self.baseDir / 'Styles' / 'profiles' / filename)).index
-        
+        #Loading profiles: a profile that cannot be used is skipped with a warning, and
+        ##each window has its own dictionary instead of the class one (LUCK-093)
+        self.dict_profiles = window_methods.loadProfiles(str(self.stylesPath / 'profiles'))
+
         #Preparing language
         self.lgg = self.cfg_session.index.get('language', 'en-US')
         i18n = YamlHandler(str(self.baseDir / 'i18n' / f'{self.lgg}.yaml'))
         self.i18nNes = i18n.getNested
+
+        #Checking the profile of the session before anything is styled with it (LUCK-093)
+        sessionProfile = self.cfg_session.index.get('internal_profile')
+        profileName = window_methods.chooseProfile(self.dict_profiles, sessionProfile)
+        if profileName is None:
+            logging.critical(f"No style profile can be used in {self.stylesPath / 'profiles'}")
+            raise window_methods.NoValidProfileError(self.i18nNes('msgs', 'msg3'), self.i18nNes('msgs', 'no-profiles'))
+        if profileName != sessionProfile:
+            logging.warning(f"Style profile '{sessionProfile}' of the session cannot be used; using '{profileName}'")
+            self.cfg_session.index['internal_profile'] = profileName
+            self.cfg_session.save()
         #Preparing shurtcuts
         self.shc = self.cfg_shortcut.getNested
         self.prepareFramework()

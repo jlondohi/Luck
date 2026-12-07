@@ -331,3 +331,4 @@ msgs:
   msg2: Error desconocido
   msg3: ¡Ups! Algo salió mal
   msg4: "Ocurrió un error inesperado. LUCK sigue funcionando y el detalle quedó en el log de depuración. Si algo no responde, guarda tu trabajo y reinicia LUCK."
+  no-profiles: "LUCK no puede iniciar: no fue posible leer ningún perfil de estilo. La instalación puede estar dañada; por favor, reinstala LUCK. El detalle quedó en el log de depuración."

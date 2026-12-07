@@ -2495,3 +2495,25 @@
 - **Pending issues:** none.
 - **Final status:** LUCK-006 VERIFIED.
 - **Commit:** `docs(roadmap): mark the batch tasks LUCK-058, LUCK-027, LUCK-010, LUCK-074 and LUCK-006 as verified` (authorized by the developer).
+
+## 2026-12-07 — LUCK-093 — Damaged or missing style profiles no longer prevent LUCK from starting
+
+- **Task:** LUCK-093 (PENDING → IMPLEMENTED).
+- **Branch:** `fix/LUCK-093-damaged-profiles`, created from `dev_1.2.0` (`16ab3ee`).
+- **Developer authorization:** 2026-12-07, option a) when the task was registered, and "start LUCK-093 in a branch of its own" after the previous batch was merged.
+- **Work description:** the style profiles are loaded one by one (`loadProfiles`): a file that cannot be read, is not valid YAML, is empty or lacks one of the keys the code reads is skipped with a warning, and a missing folder gives no profiles. The session profile is checked before anything is styled: when it cannot be used, `Clasico` (or the first valid profile) is used and the session is corrected. When no profile can be used, the main window is not built: the splash screen shows a message in the session language and LUCK ends with exit code 1, instead of leaving the user in front of the splash screen.
+- **Behavior changes:** with damaged or missing profiles LUCK starts with a valid profile, and the damaged ones are not offered in the menu; without any valid profile LUCK shows the message and closes. With the distributed profiles nothing changes. Each window has its own profile dictionary instead of the class-level one.
+- **Files modified:**
+  - `src/MyPackages/utils/window_methods.py` (`requiredProfileKeys`, `requiredOtherColors`, `defaultProfileName`, `NoValidProfileError`, `isValidProfile`, `loadProfiles`, `chooseProfile`).
+  - `src/MyPackages/MainWindow.py` (profile loading and the check of the session profile).
+  - `src/MyPackages/MySplashScreen.py` (`showMainWindow`).
+  - `src/i18n/en-US.yaml`, `src/i18n/es-CO.yaml` (`msgs.no-profiles`).
+  - `tests/unit/test_styleProfiles.py` (new, 16 tests), `tests/gui/test_damagedProfiles.py` (new, 10 tests).
+  - `docs/DEVELOPMENT_ROADMAP.md` and this log.
+- **Tests run:**
+  - The two new files: 26 passed. Without the change they cannot be collected (the new functions do not exist); the failures of each case were reproduced with the real `MainWindow` when the task was registered.
+  - Full suite: Windows 581 passed, 2 skipped; Linux (WSL2) 581 passed, 2 skipped.
+- **Not run yet:** the manual check on Windows and Linux with a damaged profile in a copy of the application.
+- **Pending issues:** none new.
+- **Final status:** LUCK-093 IMPLEMENTED (manual check pending).
+- **Commit:** `fix(styles): start with a valid profile when style profiles are damaged or missing` (authorized by the developer).
