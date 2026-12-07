@@ -6,7 +6,6 @@ that situation with three tabs and check that each tab keeps its own
 parameter fields and values.
 """
 from types import MethodType
-from unittest.mock import MagicMock
 
 import pytest
 from PyQt6.QtCore import QCoreApplication, QEvent
@@ -53,7 +52,8 @@ def session(qtbot):
         cfg_session=FakeConfig({'prede_font': {'editor-font': 'Arial', 'editor-size': 10}}),
         current_pManager=lastTab['params_manager'],
         current_paramsEtl=lastTab['dict_paramsEtl'],
-        asyncEditor=MagicMock(working=True),  # skips the parenthesis worker
+        #A text is being processed, so the parenthesis texts wait and nothing is sent
+        parenthesisInFlight=(None, ''),
     )
     for name in boundFunctions:
         setattr(fake, name, MethodType(getattr(ptem, name), fake))

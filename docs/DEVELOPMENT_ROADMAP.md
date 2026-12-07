@@ -132,7 +132,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-067 | Saving results to Excel closes LUCK on Windows (native crash loading pyarrow) | Windows | Confirmed (test) | 🟠 P1 | — | 🟨 IMPLEMENTED |
 | LUCK-068 | A name completed with the filter extension overwrites an existing file without warning | Linux | Confirmed (test) | 🟠 P1 | LUCK-065 | 🟩 VERIFIED |
 | LUCK-069 | Parenthesis colors remain on a line after its parentheses are deleted | Interface | Confirmed (test) | 🟡 P2 | LUCK-012 | 🟩 VERIFIED |
-| LUCK-070 | Text typed while the parentheses are being computed is not processed | Interface | Confirmed (test) | 🟡 P2 | LUCK-012 | ⬜ PENDING |
+| LUCK-070 | Text typed while the parentheses are being computed is not processed | Interface | Confirmed (test) | 🟡 P2 | LUCK-012 | 🟩 VERIFIED |
 | LUCK-071 | Table assistants are not available in the tree context menu | Interface | Improvement | 🔵 P3 | LUCK-031 | ⬜ PENDING |
 | LUCK-072 | Restarting LUCK after a language change skips the closing tasks | Interface | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-073 | The update check fails when HTTPS is inspected by an antivirus or a proxy | Security | Confirmed (test) | 🟡 P2 | — | ⬜ PENDING |
@@ -159,9 +159,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 7 | 7/7 |
 | 🟠 P1 | 0 | 1 | 18 | 18/19 |
-| 🟡 P2 | 14 | 1 | 13 | 13/28 |
+| 🟡 P2 | 13 | 1 | 14 | 14/28 |
 | 🔵 P3 | 34 | 0 | 2 | 2/36 |
-| **Total** | **48** | **2** | **40** | **40/90** |
+| **Total** | **47** | **2** | **41** | **41/90** |
 
 ---
 
@@ -591,12 +591,21 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Manual check on Windows and Linux. ✅ (2026-12-07, by the developer: deleting the parentheses of a line, deleting every parenthesis, a long script edited at the top, and replacing the whole text leave no old colors)
 
 #### LUCK-070 — Text typed while the parentheses are being computed is not processed
-- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-07, Windows and Linux)
 - **Problem:** `findSpecialEntries` does not send the text while `asyncEditor.working` is true, and nothing sends it again when the processing ends. The changes typed during the computation are not processed, so the parenthesis colors do not match the text until the next key press. The `working` flag is also read from the interface thread and written from the editor thread without synchronization.
 - **Evidence:** `src/MyPackages/utils/plain_text_edit_methods.py` → `findSpecialEntries`; `src/MyPackages/AsyncEditor.py` → `processTextEditor`. Observed by the developer in daily use (reported on 2026-12-05); no automated test yet.
 - **Recommended solution:** remember on the interface thread that a newer text is waiting, and send the latest text of that editor when the results arrive (`paintParentheses`); keep the state on the interface thread. Results computed for an older text should not be applied over a newer one.
 - **Dependencies:** LUCK-012 (VERIFIED; same code).
-- **Completion criteria:** test that a text sent while processing is processed once the current processing ends, and that the final colors match the final text; manual check with fast typing on Windows and Linux.
+- **Implementation (2026-12-07, branch `fix/LUCK-070-queue-parenthesis-text`):** authorized by the developer.
+  - `MainWindow` keeps the text being processed (`parenthesisInFlight`, editor and text) and the latest waiting text of each editor (`pendingParentheses`), on the interface thread; the interface no longer reads `asyncEditor.working`.
+  - `findSpecialEntries` sends the text if nothing is being processed (`sendParenthesisText`); otherwise it keeps it as the waiting text of its editor, replacing an older one. An empty text is processed too, so the colors of the deleted text are cleared.
+  - `paintParentheses` applies the results (the previous body, now `applyParentheses`) only if the editor still has the text that was sent and still exists; then it sends the oldest waiting text (`sendPendingParenthesisText`), skipping the editors of closed tabs (`sip.isdeleted`).
+  - `AsyncEditor.processTextEditor` computes the results in the new `findParentheses`; if it fails, the error is logged and `finished` is emitted with `None`, so the waiting texts are not blocked.
+  - Also fixed by the same change: when several tabs sent their text at once (a restored session), only the first one was processed.
+  - Test fakes: `makeFakeMain` has the two new attributes; the fixture of `tests/gui/test_paramsManagerTabs.py` marked the worker as busy with `asyncEditor.working` and now does it with `parenthesisInFlight`, with the same effect (no text is sent).
+- **Completion criteria:**
+  - Tests: a text sent while processing is sent when the results arrive and its colors are applied; results of an older text are not applied; only the latest text of an editor is sent; the texts of several editors are all processed; closed editors are skipped and their results ignored; missing results still send the next text; an empty text is processed and clears the colors; a failed processing still emits `finished`. ✅ (2026-12-07, `tests/gui/test_parenthesisQueue.py`: 10 failed with the previous code, 10 passed after; Windows and Linux)
+  - Manual check with fast typing on Windows and Linux. ✅ (2026-12-07, by the developer: fast typing on a 2,000-line script, restored session with several tabs, closing a tab right after typing, emptying the editor. On Linux (WSL2) the restored tabs got their colors a few seconds after the window opened, on Windows almost at once; the computation of a 2,000-line text takes about 23 ms, so the delay comes from the slower start of LUCK under WSL2 (software rendering), not from the queue)
 
 #### LUCK-071 — Table assistants are not available in the tree context menu
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING

@@ -1,4 +1,4 @@
-import re
+import re, logging
 from itertools import accumulate
 from dataclasses import dataclass
 
@@ -43,6 +43,7 @@ class AsyncEditor(QObject):
     Methods:
         __init__(self, parent): Initializes the AsyncEditor.
         processTextEditor(self, textEditor, text: str, *args): Processes the text for parenthesis matching.
+        findParentheses(self, text: str, *args) -> dict: Matches the parentheses of a text.
     """
 
     finished = pyqtSignal(object, object)
@@ -74,9 +75,31 @@ class AsyncEditor(QObject):
 
         Emits:
             finished (object, object): The text editor and the results when processing is complete.
+                The results are None if they could not be computed: finished is always
+                emitted, because the interface waits for it to send the next text (LUCK-070).
         """
         self.working = True
-        
+        try:
+            results = self.findParentheses(text)
+        except Exception as exc:
+            logging.error(f'The parentheses could not be computed: {exc}', exc_info=True)
+            results = None
+        #The results are applied to the document on the interface thread (paintParentheses)
+        self.working = False
+        self.finished.emit(textEditor, results)
+
+    #Function that matches the parentheses of a text
+    def findParentheses(self, text: str, *args) -> dict:
+        """
+        Matches the parentheses of a text.
+
+        Args:
+            text (str): The text to process.
+            *args: Additional arguments (unused).
+
+        Returns:
+            dict: {line number: [ParenthesisInfo, ...]} for the lines with parentheses.
+        """
         lines = text.splitlines(keepends=True)
         line_offsets = [0] + list(accumulate(len(l) for l in lines[:-1]))
         results = {}
@@ -115,8 +138,5 @@ class AsyncEditor(QObject):
         #Open parenthesis without closing
         for open_line, open_col, depth in stack:
             results.setdefault(open_line, []).append(
-                ParenthesisInfo(char='(', col=open_col, unmatched_open=True, color=999))  
-        
-        #The results are applied to the document on the interface thread (paintParentheses)
-        self.working = False
-        self.finished.emit(textEditor, results)
+                ParenthesisInfo(char='(', col=open_col, unmatched_open=True, color=999))
+        return results

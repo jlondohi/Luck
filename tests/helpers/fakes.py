@@ -118,6 +118,8 @@ def makeFakeMain(**attributes) -> SimpleNamespace:
         log_file=None,
         cfg_app=FakeConfig(),
         cfg_session=FakeConfig(),
+        parenthesisInFlight=None,
+        pendingParentheses={},
     )
     defaults.update(attributes)
     return SimpleNamespace(**defaults)

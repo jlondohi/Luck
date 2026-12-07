@@ -494,7 +494,11 @@ class MainWindow(QMainWindow):
         self.editorThread = QThread()
         self.asyncEditor = AsyncEditor(self)
         self.asyncEditor.moveToThread(self.editorThread)
-        
+        #Text being processed (editor, text) and latest waiting text of each editor,
+        ##kept on the interface thread (LUCK-070)
+        self.parenthesisInFlight = None
+        self.pendingParentheses = {}
+
         #Connections
         self.sendTextEditor.connect(self.asyncEditor.processTextEditor)
         self.asyncEditor.finished.connect(self.paintParentheses)

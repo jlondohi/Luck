@@ -1764,3 +1764,45 @@
 - **Pending issues:** LUCK-070.
 - **Final status:** LUCK-069 VERIFIED.
 - **Commit:** none (no commit was requested).
+
+## 2026-12-07 — LUCK-070 — The text typed while the parentheses are computed waits instead of being dropped
+
+- **Task:** LUCK-070 (PENDING → IMPLEMENTED).
+- **Branch:** `fix/LUCK-070-queue-parenthesis-text`, created from `dev_1.2.0` (`b4600fb`).
+- **Developer authorization:** 2026-12-07, with the proposed solution.
+- **Work description:** `findSpecialEntries` dropped the text while `asyncEditor.working` was true and nothing sent it again, so the parenthesis colors did not match the text until the next key press, and only the first of several tabs sending their text at once was processed. The state now lives on the interface thread: the text being processed and the latest waiting text of each editor. The results are applied only if the editor still has the text that was sent, and then the next waiting text is sent; the editors of closed tabs are skipped. `AsyncEditor` always emits `finished`, with `None` if the computation fails. Empty texts are processed too.
+- **Behavior changes:** the colors follow the final text after fast typing; restored tabs get their colors without typing; an empty editor clears its colors.
+- **Files modified:**
+  - `src/MyPackages/utils/plain_text_edit_methods.py` (`findSpecialEntries`, `paintParentheses`; new `sendParenthesisText`, `sendPendingParenthesisText` and `applyParentheses`, the previous body of `paintParentheses`).
+  - `src/MyPackages/AsyncEditor.py` (`processTextEditor`; new `findParentheses`).
+  - `src/MyPackages/MainWindow.py` (`parenthesisInFlight` and `pendingParentheses`).
+  - `tests/gui/test_parenthesisQueue.py` (new, 10 tests); `tests/helpers/fakes.py` (`makeFakeMain`: the two new attributes); `tests/gui/test_paramsManagerTabs.py` (the fixture marks the worker as busy with `parenthesisInFlight` instead of `asyncEditor.working`, same effect; unused `MagicMock` import removed).
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, implementation, criteria, totals) and this log.
+- **Tests run:**
+  1. Windows: `pytest tests/gui/test_parenthesisQueue.py` against the previous code (source changes stashed) and after the change.
+  2. Windows: full `pytest` with `QT_QPA_PLATFORM=offscreen`.
+  3. Linux (WSL2): the `~/Luck` clone updated to `b4600fb`, the changed and new files copied in, full `pytest`; the clone was restored afterwards.
+- **Results:**
+  1. Before: 10 failed. After: 10 passed.
+  2. 475 passed, 3 xfailed, 0 failed.
+  3. 473 passed, 2 skipped (`windows_only`), 3 xfailed, 0 failed.
+- **Not run yet:** the manual check on Windows and Linux.
+- **Pending issues:** none new.
+- **Final status:** LUCK-070 IMPLEMENTED (automated tests on Windows and Linux; manual check pending).
+- **Commit:** none (no commit was requested).
+
+## 2026-12-07 — LUCK-070 — Manual check on Windows and Linux
+
+- **Task:** LUCK-070 (IMPLEMENTED → VERIFIED).
+- **Branch:** `fix/LUCK-070-queue-parenthesis-text`.
+- **Work description:** LUCK was started on Windows from the branch, and on Linux (WSL2) from the `~/Luck` clone at `b4600fb` with the changed and new files copied in; on both systems it was started a second time to check the session restore. The developer checked the parenthesis colors by hand with a 2,000-line script generated outside the repository. The clone was restored afterwards.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals) and this log.
+- **Tests run:**
+  1. Manual check on Windows and Linux by the developer: fast typing and deleting of parentheses, a restored session with several tabs, closing a tab right after typing in it, and emptying an editor.
+  2. Windows: time of `AsyncEditor.findParentheses` on the 2,000-line script, with a one-off command outside the repository.
+- **Results:**
+  1. The developer reported that everything works correctly on both systems. Observation: on Linux (WSL2) the restored tabs had no colors right after the window opened and got them a few seconds later; on Windows they appeared almost at once. LUCK closed with exit code 0 on Windows; no console output other than the usual messages and no errors in the debug log on either system.
+  2. About 23 ms. The delay seen on WSL2 is therefore attributed to the slower start of LUCK there (software rendering through WSLg): the texts are only sent once the window has started. It was not measured in detail; to be checked on a native Linux desktop if it is noticed there.
+- **Pending issues:** none new.
+- **Final status:** LUCK-070 VERIFIED.
+- **Commit:** none (no commit was requested).

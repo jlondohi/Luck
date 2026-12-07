@@ -6,6 +6,7 @@ from functools import partial
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QSplitter
     , QLabel, QLineEdit, QHBoxLayout, QScrollArea, QInputDialog, QTabBar)
 from PyQt6.QtCore import Qt
+from PyQt6 import sip
 from PyQt6.QtGui import (QFont, QTextDocument, QTextCursor, QFontMetrics)
 #Importing custom classes and methods
 from MyPackages import (MySearchWidget, MyPlainTextEdit
@@ -323,10 +324,30 @@ def findSpecialEntries(self, textEditor, plainText, *args):
     self.paramSearcher(plainText, findTabDataByEditor(self.tabInfo, textEditor))
     #Searchin parenthesis
     #--------------------
-    #Avoiding recursion
-    if self.asyncEditor.working or not plainText:
+    #AsyncEditor processes one text at a time. Meanwhile, the latest text of each
+    ##editor waits here, on the interface thread, and is sent when the results
+    ##arrive (paintParentheses): before, it was dropped (LUCK-070). An empty text
+    ##is processed too, so the colors of the deleted text are cleared
+    if self.parenthesisInFlight is not None:
+        self.pendingParentheses[textEditor] = plainText
         return
+    sendParenthesisText(self, textEditor, plainText)
+
+#Function to send a text to AsyncEditor, remembering what is being processed
+def sendParenthesisText(self, textEditor, plainText, *args):
+    self.parenthesisInFlight = (textEditor, plainText)
     self.sendTextEditor.emit(textEditor, plainText)
+
+#Function to send the next text waiting for AsyncEditor, if any
+def sendPendingParenthesisText(self, *args):
+    while self.pendingParentheses:
+        #The oldest waiting editor goes first
+        textEditor = next(iter(self.pendingParentheses))
+        plainText = self.pendingParentheses.pop(textEditor)
+        #The editor of a closed tab no longer exists
+        if not sip.isdeleted(textEditor):
+            sendParenthesisText(self, textEditor, plainText)
+            return
 
 #Function to paint the new parentheses structure
 def paintParentheses(self, textEditor, results=None, *args):
@@ -334,12 +355,28 @@ def paintParentheses(self, textEditor, results=None, *args):
 
     Runs on the interface thread, which owns the document (LUCK-012).
 
+    The results are not applied if the editor's text changed since it was sent:
+    the columns may now hold other characters. Then the next waiting text is sent
+    (LUCK-070).
+
     Args:
         textEditor (MyPlainTextEdit): Editor whose text was processed.
         results (dict, optional): {line number: [ParenthesisInfo, ...]}.
     """
-    if not isinstance(textEditor, MyPlainTextEdit):
-        return
+    inFlight, self.parenthesisInFlight = self.parenthesisInFlight, None
+    try:
+        if sip.isdeleted(textEditor) or not isinstance(textEditor, MyPlainTextEdit):
+            return
+        #Results computed for an older text are not applied over a newer one
+        if inFlight is not None and (inFlight[0] is not textEditor
+                                     or inFlight[1] != textEditor.toPlainText()):
+            return
+        applyParentheses(self, textEditor, results)
+    finally:
+        sendPendingParenthesisText(self)
+
+#Function to store the parenthesis results in the blocks and repaint the visible ones
+def applyParentheses(self, textEditor, results=None, *args):
 
     #Storing the parenthesis data in the blocks of the document. The lines whose
     ##parentheses were all deleted are not in the results: their old data is cleared,
