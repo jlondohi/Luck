@@ -2652,3 +2652,20 @@
 - **Pending issues:** none new. LUCK-096 (`JsonHandler`) depends on this task.
 - **Final status:** LUCK-095 IMPLEMENTED (developer review pending).
 - **Commit:** `fix(settings): save the settings files atomically` (authorized by the developer).
+
+## 2026-12-07 — LUCK-095 — Manual check on Windows and Linux
+
+- **Task:** LUCK-095 (IMPLEMENTED → VERIFIED).
+- **Branch:** `fix/LUCK-095-atomic-settings-save` (`a748fe8`).
+- **Developer authorization:** 2026-12-07, "the case 2 worked, mark it as verified", after confirming case 1.
+- **Work description:** LUCK was started from the branch with a temporary user folder holding a copy of the distributed settings (`LOCALAPPDATA` in the session scratchpad on Windows; `XDG_DATA_HOME` in `~/luck-test` on Linux, with the WSL clone checked out at the branch). The real user settings were not touched.
+  - Case 1, Windows: the developer changed the language (LUCK restarted itself, as designed), the style profile and the editor font, and wrote text in a tab, then closed LUCK. `config_session.yaml` had the three changes and `session.json` the text; after LUCK was opened again, every change was kept.
+  - Case 2, Linux (WSL2, X11), with `config_session.yaml` set to `0640` first: the same changes were saved and kept after LUCK was opened again; `config_session.yaml` was still `0640` after the saves. The new session files are `0600`, as since LUCK-035 (a new file gets the permissions of the temporary file).
+  - In both cases no `.tmp` file was left in `Settings` or `Sessions`, every settings file was valid YAML, and the debug logs had no error.
+- **Observation (not registered, not confirmed):** on Linux, the restart after the language change did not start a new LUCK: the first process ended well and no second process wrote to the log. The likely cause is the test setup (LUCK was started through a `wsl.exe` command that ends when the first process ends, which can end its children too); `restartApp` was not changed by this task. To be checked from a regular Linux terminal before it is registered.
+- **Behavior changes:** none (verification only).
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, completion criteria, totals) and this log.
+- **Tests run:** the 2 manual cases above, confirmed by the developer; the saved files, the permissions and the debug logs were checked after each close.
+- **Pending issues:** the restart observation above.
+- **Final status:** LUCK-095 VERIFIED.
+- **Commit:** `docs(roadmap): mark LUCK-095 as verified` (authorized by the developer).
