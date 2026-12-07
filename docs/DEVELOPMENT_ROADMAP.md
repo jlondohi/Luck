@@ -80,7 +80,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-015 | `AsyncExecute` hides the `QThread.finished` signal | PyQt6 | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-016 | `MyLineNumberArea.sizeHint` uses a nonexistent attribute | PyQt6 | Confirmed (code reading), latent | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-017 | `MyTitleBar.nativeEvent` never runs (str vs bytes) | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
-| LUCK-018 | `MyResultTable.cellMenu` replaces the method of the same name | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-018 | `MyResultTable.cellMenu` replaces the method of the same name | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-019 | `UploadDBWidget` broken (feature disabled) | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-020 | Parameters restored in the wrong tab | Interface | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-021 | `MyTooltip` does not escape HTML | Interface | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
@@ -162,8 +162,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 7 | 0 | 7/7 |
 | 🟠 P1 | 0 | 1 | 18 | 0 | 18/19 |
 | 🟡 P2 | 9 | 1 | 18 | 0 | 18/28 |
-| 🔵 P3 | 27 | 3 | 6 | 2 | 6/36 |
-| **Total** | **36** | **5** | **49** | **2** | **49/90** |
+| 🔵 P3 | 26 | 4 | 6 | 2 | 6/36 |
+| **Total** | **35** | **6** | **49** | **2** | **49/90** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -462,12 +462,13 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** decision recorded; if completed, manual test on Windows of dragging, double-click and system menu.
 
 #### LUCK-018 — `MyResultTable.cellMenu` replaces the method of the same name
-- **Type:** Confirmed (code reading), fragile · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading), fragile · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-07, manual check pending)
 - **Problem:** `__init__` connects `customContextMenuRequested` to the `cellMenu` method and then assigns `self.cellMenu = QMenu(self)`, which replaces the method on the instance. It works because the connection already held the bound method, but it is fragile.
 - **Evidence:** `src/MyPackages/MyResultTable.py` → `__init__` and the `cellMenu` method. Source: A2 §2 point 13.
 - **Recommended solution:** give the menu and the method different names.
 - **Dependencies:** related to LUCK-026.
-- **Completion criteria:** the cell context menu opens and its actions work (manual test or with `pytest-qt`).
+- **Implementation (2026-12-07, branch `fix/LUCK-018-cell-menu-name`, merged into `integration/batch-076-039-009-018-016`):** authorized by the developer as part of a batch of five tasks. The menu is now the `cellContextMenu` attribute; the `cellMenu` method keeps its name and signature, is still connected to `customContextMenuRequested`, and shows `cellContextMenu`. The menu actions did not change. No other module used the attribute.
+- **Completion criteria:** the cell context menu opens and its actions work (manual test or with `pytest-qt`). ✅ automated (2026-12-07: new `tests/gui/test_ResultTableCellMenu.py`, 4 tests with a real `MyResultTable` and the English texts: `cellMenu` stays a method, the menu has its four actions, a right-click shows it at the click position, and the copy table action copies the table; the 4 fail without the change. Full suite: Windows and Linux 519 passed, 2 skipped). Manual check on Windows pending (batch review).
 
 #### LUCK-019 — `UploadDBWidget` broken (feature disabled)
 - **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING

@@ -479,7 +479,7 @@ class MyResultTable(QTableView):
         headerMenu (QMenu): Context menu for column headers.
         copyColumnAction, sortAscAction, sortDescAction, restoreAction (QAction): Header menu actions.
         numFilterMenu, textFilterMenu (QMenu): Submenus for filters.
-        cellMenu (QMenu): Context menu for cells.
+        cellContextMenu (QMenu): Context menu for cells, shown by the cellMenu method.
         copyAction (QAction): Action for copying with Ctrl+C.
 
     Methods:
@@ -678,26 +678,27 @@ class MyResultTable(QTableView):
         _copy_vale_filter = self.i18nNes('tab-result', 'cell-menu', 'copy-vale-filter')
         _copy_table = self.i18nNes('tab-result', 'cell-menu', 'copy-table')
         
-        #Creating the context menu
-        self.cellMenu = QMenu(self)
+        #Creating the context menu. Named apart from the cellMenu method: assigning the
+        ##menu to self.cellMenu replaced that method on the instance (LUCK-018)
+        self.cellContextMenu = QMenu(self)
         #Action to copy cell value
         copyValueAction = QAction(_copy_value, self)
         copyValueAction.triggered.connect(self.copySelectedValue)
-        self.cellMenu.addAction(copyValueAction)
+        self.cellContextMenu.addAction(copyValueAction)
         #Action to copy cell value
         copyValueActionH = QAction(_copy_value_header, self)
         copyValueActionH.triggered.connect(self.copySelectedValueH)
-        self.cellMenu.addAction(copyValueActionH)
+        self.cellContextMenu.addAction(copyValueActionH)
         #Action to copy as filter
         copyAsFilter = QAction(_copy_vale_filter, self)
         copyAsFilter.triggered.connect(self.copyAsFilter)
-        self.cellMenu.addAction(copyAsFilter)
-        self.cellMenu.addSeparator()
+        self.cellContextMenu.addAction(copyAsFilter)
+        self.cellContextMenu.addSeparator()
         #Action to copy the entire table
         copyTableAction = QAction(_copy_table, self)
         copyTableAction.triggered.connect(self.copyWholeTable)
-        self.cellMenu.addAction(copyTableAction)
-        self.cellMenu.addSeparator()
+        self.cellContextMenu.addAction(copyTableAction)
+        self.cellContextMenu.addSeparator()
 
     #Function to summarize the current selection from its ranges
     def selectionSummary(self, *args) -> SelectionSummary:
@@ -1200,7 +1201,7 @@ class MyResultTable(QTableView):
     #Showing contextual menu
     def cellMenu(self, pos, *args):
         #Show menu at right click position
-        self.cellMenu.exec(self.mapToGlobal(pos))
+        self.cellContextMenu.exec(self.mapToGlobal(pos))
 
     #Column menu
     #------------------

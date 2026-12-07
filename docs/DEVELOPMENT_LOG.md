@@ -2182,3 +2182,22 @@
 - **Pending issues:** none new.
 - **Final status:** LUCK-009 IMPLEMENTED (review pending).
 - **Commit:** `fix(i18n): fix the misspelled MSIX dialog title key and drop an unused key` (authorized by the developer).
+
+## 2026-12-07 — LUCK-018 — The cell context menu no longer replaces its method
+
+- **Task:** LUCK-018 (PENDING → IMPLEMENTED).
+- **Branch:** `fix/LUCK-018-cell-menu-name`, created from `integration/batch-076-039-009-018-016` (after LUCK-009).
+- **Developer authorization:** 2026-12-07, fourth task of the batch of five (one commit per task, manual check after the five).
+- **Work description:** `MyResultTable.__init__` connected `customContextMenuRequested` to the `cellMenu` method and then assigned the menu to `self.cellMenu`, replacing the method on the instance; it only worked because the connection already held the bound method. The menu is now `self.cellContextMenu`, and the `cellMenu` method shows it.
+- **Behavior changes:** none visible: the same menu with the same actions opens at the same position.
+- **Files modified:**
+  - `src/MyPackages/MyResultTable.py` (menu attribute renamed, class docstring).
+  - `tests/gui/test_ResultTableCellMenu.py` (new, 4 tests).
+  - `docs/DEVELOPMENT_ROADMAP.md` and this log.
+- **Tests run:**
+  - `tests/gui/test_ResultTableCellMenu.py`: 4 passed; without the change, the 4 fail.
+  - Full suite: Windows 519 passed, 2 skipped; Linux (WSL2) 519 passed, 2 skipped.
+- **Not run yet:** the manual check of the cell menu in LUCK, planned after the five tasks of the batch.
+- **Pending issues:** none new.
+- **Final status:** LUCK-018 IMPLEMENTED (manual check pending).
+- **Commit:** `fix(results): give the cell context menu a name of its own` (authorized by the developer).
