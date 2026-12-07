@@ -2399,3 +2399,21 @@
 - **Pending issues:** none new.
 - **Final status:** LUCK-074 IMPLEMENTED (manual check pending).
 - **Commit:** `fix(updater): show the release address when no browser can open it` (authorized by the developer).
+
+## 2026-12-07 — LUCK-006 — No debug `print` calls left in the application package
+
+- **Task:** LUCK-006 (PENDING → IMPLEMENTED).
+- **Branch:** `docs/LUCK-006-debug-prints`, created from `integration/batch-058-027-010-074-006` (after LUCK-074).
+- **Developer authorization:** 2026-12-07, fifth task of the batch of five (one commit per task, manual check after the five).
+- **Work description:** `src/MyPackages` has no `print` calls. `git log -G` shows that the `print(1)` … `print(10)` of `MyPlainTextEdit.mousePressEvent` were never committed (the audit saw them in the working copy before the first commit), and the `print` of the `MainWindow` session restore was removed before LUCK-020. No application code changed. A new test reads the package with `ast` and fails if a `print` call is added.
+- **Behavior changes:** none.
+- **Files modified:**
+  - `tests/unit/test_noDebugPrints.py` (new, 2 tests).
+  - `docs/DEVELOPMENT_ROADMAP.md` and this log.
+- **Tests run:**
+  - `tests/unit/test_noDebugPrints.py`: 2 passed.
+  - Full suite: Windows 555 passed, 2 skipped; Linux (WSL2) 555 passed, 2 skipped.
+- **Not run yet:** the manual check of the multi-cursor (Ctrl+click), planned after the five tasks of the batch.
+- **Pending issues:** none new.
+- **Final status:** LUCK-006 IMPLEMENTED (manual check pending).
+- **Commit:** `test(quality): keep the application package without print calls` (authorized by the developer).

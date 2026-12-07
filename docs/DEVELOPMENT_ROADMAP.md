@@ -68,7 +68,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-003 | Incomplete features and placeholders | Architecture | Incomplete feature | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-004 | `--silent` mode not implemented | Architecture | Incomplete feature | 🟡 P2 | LUCK-028 | ⬜ PENDING |
 | LUCK-005 | Silenced exceptions without logging | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
-| LUCK-006 | Debug `print` calls in production code | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-006 | Debug `print` calls in production code | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-007 | Outdated and non-isolated tests | Quality | Confirmed (code reading) | 🟡 P2 | LUCK-000 | 🟩 VERIFIED |
 | LUCK-008 | Sphinx configuration probably broken | Quality | To verify | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-009 | Language keys used in code that do not exist | Quality | Confirmed (code reading + script) | 🔵 P3 | — | 🟩 VERIFIED |
@@ -163,8 +163,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 0 | 1 | 18 | 0 | 18/19 |
 | 🟡 P2 | 9 | 1 | 18 | 0 | 18/28 |
-| 🔵 P3 | 21 | 4 | 11 | 2 | 11/36 |
-| **Total** | **30** | **6** | **55** | **2** | **55/91** |
+| 🔵 P3 | 20 | 5 | 11 | 2 | 11/36 |
+| **Total** | **29** | **7** | **55** | **2** | **55/91** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -259,12 +259,15 @@ Discarded tasks are not counted in "Verified / total".
   - Tests of the main error cases (for example, a non-numeric value in `changeFetch`).
 
 #### LUCK-006 — Debug `print` calls in production code
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-07, manual check pending)
 - **Problem:** debug `print` calls remain.
 - **Evidence:** `src/MyPackages/MainWindow.py` approx. line 595 (`print(tab_data['params_manager'])` in session restore; **no longer present** as of 2026-12-03, removed before LUCK-020); `src/MyPackages/MyPlainTextEdit.py` → `mousePressEvent` (`print(1)` … `print(10)`). Source: A2 §2 points 1 and 10.
 - **Recommended solution:** remove them or replace them with `logging.debug`.
 - **Dependencies:** related to LUCK-020 (same `MainWindow` block).
-- **Completion criteria:** `grep` finds no debug `print(` in `src/MyPackages`, and multi-cursor (Ctrl+click) is confirmed to still work.
+- **Implementation (2026-12-07, branch `docs/LUCK-006-debug-prints`, merged into `integration/batch-058-027-010-074-006`):** authorized by the developer as part of a batch of five tasks. No code change was needed: the `print` calls are no longer in the code. The Git history shows that `print(1)` … `print(10)` of `MyPlainTextEdit.mousePressEvent` were never committed (they are not in `2c0e189`, version 1.1.0, nor in `136373d`, the first commit of the audit), so the audit saw them in the working copy of that time; `print(tab_data['params_manager'])` of `MainWindow` was already gone on 2026-12-03. The two `print` calls of `src/Luck.py` are the console output of the `--silent` mode and belong to LUCK-004. A new test keeps the package without `print` calls.
+- **Completion criteria:**
+  - `grep` finds no debug `print(` in `src/MyPackages`. ✅ (2026-12-07: new `tests/unit/test_noDebugPrints.py` reads the source of `src/MyPackages` with `ast` and finds no `print` call; a second test checks that the search finds one and ignores strings and comments. Full suite: Windows and Linux 555 passed, 2 skipped)
+  - Multi-cursor (Ctrl+click) is confirmed to still work (manual check). Pending (batch review).
 
 #### LUCK-007 — Outdated and non-isolated tests
 - **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-07, batch review by the developer)
