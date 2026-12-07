@@ -150,6 +150,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-085 | `AsyncEditor` and `AsyncMetadata` hide the `QThread.finished` signal | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-086 | Stopping a block of queries whose current query is not cancelled ends the execution with an error and leaves LUCK unable to run queries | SQL | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-087 | The cell tooltip uses a proportional font, so aligned text (the `^` of SQL errors) is not aligned | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-088 | Size limit and number of copies of the debug log configurable by the user and by an administrator | Files and paths | Improvement | 🔵 P3 | LUCK-038 ✅ | ⬜ PENDING |
 
 **Totals**
 
@@ -158,8 +159,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 7 | 7/7 |
 | 🟠 P1 | 0 | 1 | 18 | 18/19 |
 | 🟡 P2 | 17 | 1 | 9 | 9/27 |
-| 🔵 P3 | 34 | 0 | 1 | 1/35 |
-| **Total** | **51** | **2** | **35** | **35/88** |
+| 🔵 P3 | 35 | 0 | 1 | 1/36 |
+| **Total** | **52** | **2** | **35** | **35/89** |
 
 ---
 
@@ -909,6 +910,20 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Recommended solution:** use a monospaced font in the tooltip text, consistent with the profile and cross-platform (for example `QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)` or the editor font of the profile). It changes the look of every tooltip, so the choice is the developer's. Related to LUCK-047 (Windows-only default fonts).
 - **Dependencies:** related to LUCK-021 and LUCK-047.
 - **Completion criteria:** decision on the font recorded; a test that the tooltip text uses a fixed-pitch font; manual check on Windows and Linux that the `^` of a SQL error is under the right word.
+
+#### LUCK-088 — Size limit and number of copies of the debug log configurable by the user and by an administrator
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Problem:** since LUCK-038 the debug log is rotated with fixed values in the code: `logMaxBytes` (5 MB per file) and `logBackupCount` (3 older files), about 20 MB in total. A user cannot change them, and an administrator cannot set them for a team or an office (for example, a smaller limit on shared or small disks, or more copies where the logs are collected for support).
+- **Evidence:** `src/Luck.py` → `logMaxBytes`, `logBackupCount`, `createLogHandler`, `setupLogging`. Requested by the developer on 2026-12-06, after LUCK-038.
+- **Recommended solution (to be decided with the developer before implementing):**
+  - Two settings, for example `log-max-mb` and `log-backup-count`, with the current values as defaults and valid ranges (for example 1–100 MB and 0–20 copies). Invalid or missing values fall back to the defaults with a warning in the log; LUCK must never fail to start because of them.
+  - User level: in the user settings (`config_app.yaml` of the user folder, merged on version changes as in LUCK-037).
+  - Administrator level: a machine-wide source that the user cannot write and that is read before the user one, taking precedence and optionally locking the value. Options to evaluate: a read-only file in a system folder (`%ProgramData%\Luck` on Windows, `/etc/luck` on Linux) or, on Windows, a policy key (`HKLM\Software\Policies\LUCK`), which can be deployed with Group Policy or Intune. It must work with the MSIX package (the installation folder is read-only and cannot be changed by the administrator after the installation).
+  - Order of the start: `setupLogging` runs before `prepareEnvironment`, which copies the settings on the first start. The settings must be read without requiring that copy (defaults when the user file does not exist yet), and the values in effect should be written to the log at start.
+  - Optional: show the values in the settings window, read-only when the administrator locked them.
+  - The same administrator mechanism is needed by the option that LUCK-075 describes for the automatic update check; it should be designed once and reused.
+- **Dependencies:** depends on LUCK-038 (done). Related to LUCK-037 (settings merge on version changes) and LUCK-075 (setting that an administrator can lock).
+- **Completion criteria:** decision on the administrator mechanism recorded; tests for defaults, user values, administrator values taking precedence, locked values, and invalid values falling back to the defaults; manual check on Windows (local run and MSIX) and Linux that the configured limits are applied and logged at start.
 
 #### LUCK-079 — `saveSessionHistory(object)` fails with a DataFrame
 - **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING

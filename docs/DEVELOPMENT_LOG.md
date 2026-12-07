@@ -1612,3 +1612,12 @@
   5. The developer confirmed that it works. The lines of the session (19:34:55 to "Luck ended well" at 19:35:52) were appended to `~/.local/share/Luck/Logs/Luck-Debug.log` with the same format; the console only has the usual WSL graphics (EGL/MESA) and tray (D-Bus) messages, no logging error.
 - **Final status:** LUCK-038 VERIFIED (automated tests and manual checks on Windows and Linux).
 - **Commit:** none (no commit was requested).
+
+## 2026-12-06 — LUCK-088 — Registration: configurable debug log limits
+
+- **Task:** LUCK-088 (new, PENDING).
+- **Branch:** `docs/LUCK-088-register-log-settings`, created from `dev_1.2.0` (`8dd8599`).
+- **Work description:** at the developer's request, a new task was registered so that the size limit (5 MB per file) and the number of copies (3) of the debug log, fixed in the code since LUCK-038, can be set by the user and by an administrator for a team or an office. The entry records the open design questions (administrator mechanism compatible with MSIX and Linux, precedence and locking, reading the settings before `prepareEnvironment`, validation) and its relation to LUCK-075.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (new task, totals) and this log.
+- **Tests run:** none (documentation only).
+- **Commit:** none (no commit was requested).
