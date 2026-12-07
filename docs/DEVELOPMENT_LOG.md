@@ -2306,3 +2306,19 @@
 - **Pending issues:** none new.
 - **Final status:** LUCK-092 IMPLEMENTED (manual check pending).
 - **Commit:** `fix(tabs): bind a new tab as the current tab once it is registered` (authorized by the developer).
+
+## 2026-12-07 — LUCK-092 — Manual check on Windows
+
+- **Task:** LUCK-092 (IMPLEMENTED → VERIFIED).
+- **Branch:** `fix/LUCK-092-new-tab-binding` (review at `46c61a5`).
+- **Work description:** LUCK was started on Windows from the task branch. The developer ran a query in a new tab, opened a file with a `.sqlp` companion file, closed LUCK with several tabs and started it again to check the session restore.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals) and this log.
+- **Tests run:** manual check on Windows by the developer. Full suite at the review commit: Windows 524 passed, 2 skipped; Linux (WSL2) 524 passed, 2 skipped.
+- **Results:**
+  - The query of the new tab ran with its own text and showed its results and status in that tab. Reported by the developer.
+  - The parameters of the companion file were shown in the panel. Reported by the developer.
+  - The session was restored correctly. Reported by the developer; LUCK closed with exit code 0 ("Luck ended well") and started again without errors in the console or the debug log.
+- **Not run:** a manual check on Linux; the change does not depend on the operating system and the automated tests pass on Linux.
+- **Pending issues:** none.
+- **Final status:** LUCK-092 VERIFIED.
+- **Commit:** `docs(roadmap): mark LUCK-092 as verified` (authorized by the developer).
