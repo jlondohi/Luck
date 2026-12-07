@@ -2,6 +2,7 @@ from operator import index
 import polars as pl
 from decimal import Decimal, InvalidOperation, ROUND_CEILING, ROUND_FLOOR, localcontext
 from functools import partial
+from typing import NamedTuple
 from PyQt6.QtWidgets import (QApplication, QTableView
     , QMenu, QHeaderView, QInputDialog, QAbstractItemView
     , QStyledItemDelegate, QMessageBox)
@@ -45,6 +46,76 @@ def frameToClipboardText(frame: pl.DataFrame, withHeader: bool = False, *args) -
     if withHeader:
         lines.insert(0, '\t'.join(frame.columns))
     return '\n'.join(lines)
+
+#========================================
+### Selection read by ranges
+#========================================
+class SelectionSummary(NamedTuple):
+    """Rows, columns and cells of a selection, computed from its ranges (LUCK-089).
+
+    Attributes:
+        rowSpans: merged (first, last) intervals of the rows with selected cells.
+        columnSpans: merged (first, last) intervals of the columns with selected cells.
+        cellCount: number of selected cells, each one counted once.
+        fullRowCount: rows with every column selected (like Qt's selectedRows()).
+        fullColumnCount: columns with every row selected (like Qt's selectedColumns()).
+    """
+    rowSpans: list
+    columnSpans: list
+    cellCount: int
+    fullRowCount: int
+    fullColumnCount: int
+
+    def rows(self) -> list:
+        return [row for first, last in self.rowSpans for row in range(first, last + 1)]
+
+    def columns(self) -> list:
+        return [column for first, last in self.columnSpans for column in range(first, last + 1)]
+
+def mergeSpans(spans) -> list:
+    """Join overlapping or adjacent (first, last) intervals, sorted."""
+    merged = []
+    for first, last in sorted(spans):
+        if merged and first <= merged[-1][1] + 1:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], last))
+        else:
+            merged.append((first, last))
+    return merged
+
+def sweepSpans(blocks):
+    """Split an axis into bands crossed by the same blocks.
+
+    `blocks` are (first, last, crossFirst, crossLast) tuples, the first two along the
+    axis. Yields (first, last, crossSpans) for every band with selected cells, with
+    the merged intervals of the other axis that the band crosses.
+    """
+    bounds = sorted({block[0] for block in blocks} | {block[1] + 1 for block in blocks})
+    for first, nextFirst in zip(bounds, bounds[1:]):
+        crossSpans = [(crossFirst, crossLast) for blockFirst, blockLast, crossFirst, crossLast
+                      in blocks if blockFirst <= first <= blockLast]
+        if crossSpans:
+            yield first, nextFirst - 1, mergeSpans(crossSpans)
+
+def summarizeSelection(blocks, rowCount: int, columnCount: int, *args) -> SelectionSummary:
+    """Summary of the selected (top, bottom, left, right) blocks of a table with
+    `rowCount` rows and `columnCount` columns. Asking Qt for the selected indexes,
+    rows or columns creates one object per cell, which blocked the interface with
+    large selections (LUCK-089); the blocks are only a few."""
+    rowSpans, cellCount, fullRowCount = [], 0, 0
+    for first, last, columnSpans in sweepSpans(blocks):
+        height = last - first + 1
+        rowSpans.append((first, last))
+        cellCount += height * sum(spanLast - spanFirst + 1 for spanFirst, spanLast in columnSpans)
+        if columnSpans == [(0, columnCount - 1)]:
+            fullRowCount += height
+    columnSpans, fullColumnCount = [], 0
+    for first, last, bandRowSpans in sweepSpans([(left, right, top, bottom)
+                                                  for top, bottom, left, right in blocks]):
+        columnSpans.append((first, last))
+        if bandRowSpans == [(0, rowCount - 1)]:
+            fullColumnCount += last - first + 1
+    return SelectionSummary(mergeSpans(rowSpans), mergeSpans(columnSpans), cellCount,
+                            fullRowCount, fullColumnCount)
 
 def numericFilterMask(series: pl.Series, filter_type: str, number: Decimal, *args) -> pl.Series:
     """Boolean mask of `series` compared with `number`, without losing precision.
@@ -407,6 +478,7 @@ class MyResultTable(QTableView):
 
     Methods:
         __init__(self, parent): Initializes the results table and its menus.
+        selectionSummary(self, *args) -> SelectionSummary: Rows, columns and cells of the selection, read by ranges.
         onSelectionChanged(self, selected, deselected, *args): Updates status bar on selection change.
         showCellInfo(self, row, column, *args): Shows a tooltip with cell information.
         applyColumnSizes(self, *args): Applies saved column sizes.
@@ -616,10 +688,16 @@ class MyResultTable(QTableView):
         self.cellMenu.addAction(copyTableAction)
         self.cellMenu.addSeparator()
 
+    #Function to summarize the current selection from its ranges
+    def selectionSummary(self, *args) -> SelectionSummary:
+        blocks = [(block.top(), block.bottom(), block.left(), block.right())
+                  for block in self.selectionModel().selection()]
+        return summarizeSelection(blocks, self.model.rowCount(), self.model.columnCount())
+
     #Function to show in status bar information of the selection
     def onSelectionChanged(self, selected, deselected, *args):
-        #Current total of selected
-        count = len(self.selectionModel().selectedIndexes())
+        #Current total of selected, read by ranges (LUCK-089)
+        count = self.selectionSummary().cellCount
         if count<=1:
             _rows, _cols = self.i18nNes('status-bar', 'rows-cols')
             rows, cols = self.model.ResultDF.shape
@@ -804,13 +882,14 @@ class MyResultTable(QTableView):
     #Function to copy selected cells
     #This function is input for others later
     def copySelected(self, *args):
-        selection = self.selectionModel().selectedIndexes()
-        if not selection:
+        #The selection is read by ranges, not by cells (LUCK-089)
+        summary = self.selectionSummary()
+        if not summary.cellCount:
             return None
 
-        # Obtener filas y columnas seleccionadas
-        rows = sorted(set(index.row() for index in selection))
-        cols = sorted(set(index.column() for index in selection))
+        #Rows and columns with selected cells
+        rows = summary.rows()
+        cols = summary.columns()
         #Obtain real column names
         col_names = [self.model.ResultDF.columns[col] for col in cols]
         #Extract data directly from DataFrame
@@ -845,7 +924,6 @@ class MyResultTable(QTableView):
             
     #Function to identify what to copy
     def controlC(self, *args):
-        selection = self.selectionModel()
         #Getting the total number of rows and columns
         num_rows = self.model.rowCount()
         num_columns = self.model.columnCount()
@@ -855,22 +933,16 @@ class MyResultTable(QTableView):
             self.copySelectedValue()
             return
 
-        #Checking if any column is completely selected
-        columns_selected = set()
-        for index in selection.selectedColumns():
-            columns_selected.add(index.column())
-        
-        #Checking if any row is completely selected
-        rows_selected = set()
-        for index in selection.selectedRows():
-            rows_selected.add(index.row())
-        
+        #Counting the completely selected columns and rows, read by ranges:
+        ##asking Qt for them created one object per cell (LUCK-089)
+        summary = self.selectionSummary()
+
         #Checking if the entire table is selected
-        if len(columns_selected) == num_columns and len(rows_selected) == num_rows:
+        if summary.fullColumnCount == num_columns and summary.fullRowCount == num_rows:
             self.copyWholeTable()
-            return 
+            return
         #Checking if any row or column is completely selected
-        elif columns_selected or rows_selected:
+        elif summary.fullColumnCount or summary.fullRowCount:
             self.copySelectedValueH()
             return
         else:

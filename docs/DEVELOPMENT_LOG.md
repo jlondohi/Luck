@@ -1688,3 +1688,41 @@
 - **Pending issues:** LUCK-089.
 - **Final status:** LUCK-050 VERIFIED.
 - **Commit:** none (no commit was requested).
+
+## 2026-12-07 — LUCK-089 — The results grid reads the selection by ranges
+
+- **Task:** LUCK-089 (PENDING → IMPLEMENTED).
+- **Branch:** `perf/LUCK-089-selection-ranges`, created from `dev_1.2.0` (`1ebbbe5`).
+- **Developer authorization:** 2026-12-07, with the proposed solution, including the cell count of the status bar (option a).
+- **Work description:** `controlC`, `copySelected` and `onSelectionChanged` asked Qt for the selected rows, columns and indexes, which creates one object per selected cell. They now use `MyResultTable.selectionSummary`, which reads the few (top, bottom, left, right) blocks of `selectionModel().selection()` and computes from them the rows and columns with selected cells, the cell count and the complete rows and columns (new module code: `SelectionSummary`, `mergeSpans`, `sweepSpans`, `summarizeSelection`).
+- **Behavior changes:** none: the kind of copy, the copied cells and the status bar text are the same.
+- **Files modified:**
+  - `src/MyPackages/MyResultTable.py` (the new module code; `selectionSummary`; `onSelectionChanged`, `copySelected`, `controlC`; class docstring).
+  - `tests/gui/test_ResultTableSelection.py` (new, 62 test cases; the references are the Qt per-cell queries).
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, scope decision, implementation, criteria, totals) and this log.
+- **Tests run:**
+  1. Windows: `pytest tests/gui/test_ResultTableSelection.py` against the previous code and after the change.
+  2. Windows: time of `controlC` (copy functions mocked), `copySelected` and `onSelectionChanged` with 10,000 rows × 20 columns, selected with Ctrl+A and as a 10,000 × 10 block, median of 5 runs, with a script outside the repository, before and after.
+  3. Windows: full `pytest` with `QT_QPA_PLATFORM=offscreen`.
+  4. Linux (WSL2): the `~/Luck` clone updated to `1ebbbe5`, the changed and new files copied in, full `pytest`; the clone was restored afterwards.
+- **Results:**
+  1. Before: 46 passed, 16 failed (the summary does not exist; the selection is read cell by cell). After: 62 passed.
+  2. Ctrl+A: before 0.672 s, 0.588 s and 0.437 s; after 0.000 s, 0.001 s and 0.000 s. Block: before 0.370 s, 0.291 s and 0.213 s; after 0.000 s, 0.001 s and 0.000 s.
+  3. 460 passed, 3 xfailed, 0 failed.
+  4. 458 passed, 2 skipped (`windows_only`), 3 xfailed, 0 failed.
+- **Not run yet:** the manual check on Windows.
+- **Pending issues:** none new.
+- **Final status:** LUCK-089 IMPLEMENTED (automated tests on Windows and Linux, times recorded; manual check pending).
+- **Commit:** none (no commit was requested).
+
+## 2026-12-07 — LUCK-089 — Manual check on Windows
+
+- **Task:** LUCK-089 (IMPLEMENTED → VERIFIED).
+- **Branch:** `perf/LUCK-089-selection-ranges`.
+- **Work description:** LUCK was started on Windows from the branch and the developer checked the selection and the copy by hand.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals) and this log.
+- **Tests run:** manual check on Windows by the developer with a large result: Ctrl+A and the status bar cell count, Ctrl+C of the whole table, a whole column, a whole row, a partial block, separate cells selected with Ctrl+click, and a cell removed from the whole selection with Ctrl+click, pasted into another application.
+- **Results:** the developer reported that everything works correctly. LUCK closed with exit code 0, with no console output and no errors in the debug log.
+- **Pending issues:** none new.
+- **Final status:** LUCK-089 VERIFIED.
+- **Commit:** none (no commit was requested).

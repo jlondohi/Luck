@@ -151,7 +151,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-086 | Stopping a block of queries whose current query is not cancelled ends the execution with an error and leaves LUCK unable to run queries | SQL | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-087 | The cell tooltip uses a proportional font, so aligned text (the `^` of SQL errors) is not aligned | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-088 | Size limit and number of copies of the debug log configurable by the user and by an administrator | Files and paths | Improvement | 🔵 P3 | LUCK-038 ✅ | ⬜ PENDING |
-| LUCK-089 | Copying a large selection is slowed down by the Qt selection queries | Performance | Confirmed (test) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-089 | Copying a large selection is slowed down by the Qt selection queries | Performance | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 
 **Totals**
 
@@ -159,9 +159,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 7 | 7/7 |
 | 🟠 P1 | 0 | 1 | 18 | 18/19 |
-| 🟡 P2 | 16 | 1 | 11 | 11/28 |
+| 🟡 P2 | 15 | 1 | 12 | 12/28 |
 | 🔵 P3 | 34 | 0 | 2 | 2/36 |
-| **Total** | **50** | **2** | **38** | **38/90** |
+| **Total** | **49** | **2** | **39** | **39/90** |
 
 ---
 
@@ -927,12 +927,17 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** decision on the administrator mechanism recorded; tests for defaults, user values, administrator values taking precedence, locked values, and invalid values falling back to the defaults; manual check on Windows (local run and MSIX) and Linux that the configured limits are applied and logged at start.
 
 #### LUCK-089 — Copying a large selection is slowed down by the Qt selection queries
-- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-07)
 - **Problem:** before copying, `MyResultTable` asks Qt which rows and columns are selected: `selectedColumns()` and `selectedRows()` to choose the kind of copy, and `copySelected` uses `selectedIndexes()`, which creates one object per selected cell, to find the rows and columns. With 10,000 rows × 20 columns selected with Ctrl+A these queries took 0.62 s (`selectedColumns` + `selectedRows`) and 0.41 s (`selectedIndexes` with the sets of rows and columns) on Windows, more than building the text after LUCK-050 (about 0.05 s). The interface is blocked meanwhile.
 - **Evidence:** `src/MyPackages/MyResultTable.py` → the method that chooses the kind of copy (`selection.selectedColumns()`, `selection.selectedRows()`) and `copySelected` (`selectedIndexes()`). Measured on 2026-12-06 during LUCK-050 with a script outside the repository (`QTableView` with a minimal model of 10,000 × 20 cells, `selectAll()`).
 - **Recommended solution:** read the selection by ranges (`selectionModel().selection()`, a list of `QItemSelectionRange` with top, bottom, left and right) instead of by cells: it gives the rows and columns of rectangular selections without creating one object per cell, and it also tells whether the selection is rectangular (related to LUCK-026). Keep the current choice of the kind of copy.
 - **Dependencies:** related to LUCK-050 and LUCK-026.
-- **Completion criteria:** tests that the kind of copy and the copied cells do not change for whole tables, whole rows and columns, and partial selections; the time of a Ctrl+A copy with 10,000 rows measured and recorded before and after; manual check on Windows.
+- **Scope decision (2026-12-07):** the developer included the cell count of the status bar (`onSelectionChanged`, `len(selectedIndexes())`), which ran on every selection change with the same cost.
+- **Implementation (2026-12-07, branch `perf/LUCK-089-selection-ranges`):** authorized by the developer. New module code in `src/MyPackages/MyResultTable.py`: `SelectionSummary` (a `NamedTuple` with the merged row and column intervals, the cell count and the number of complete rows and columns), `mergeSpans`, `sweepSpans` and `summarizeSelection`. They work on the (top, bottom, left, right) blocks of the selection: the axis is split into bands crossed by the same blocks, so overlapping blocks, blocks selected with Ctrl+click and rows or columns made complete by several blocks are counted like Qt does. The new method `MyResultTable.selectionSummary` reads the blocks from `selectionModel().selection()`; `controlC`, `copySelected` and `onSelectionChanged` use it instead of `selectedColumns()`/`selectedRows()` and `selectedIndexes()`. The choice of the kind of copy and the cells copied (the cross of the selected rows and columns, also for non-rectangular selections, see LUCK-026) do not change.
+- **Completion criteria:**
+  - Tests: for 15 selections (nothing, one cell, a block, select all, whole row and column, separate columns and cells, overlapping blocks, rows and columns joined from two blocks, the whole table from columns or rows, all but one cell, rows and a column) the kind of copy, the selected data and the status bar text are the same as with the Qt per-cell queries, and the summary matches `selectedIndexes()`, `selectedRows()` and `selectedColumns()`; a 1×1 table is copied as a value; the selection is not read cell by cell. ✅ (2026-12-07, `tests/gui/test_ResultTableSelection.py`: 46 passed and 16 failed (the summary does not exist, cell-by-cell reads) with the previous code; 62 passed after; Windows and Linux)
+  - Time with 10,000 rows × 20 columns selected with Ctrl+A (Windows, median of 5 runs, copy text excluded): before `controlC` 0.672 s, `copySelected` 0.588 s, `onSelectionChanged` 0.437 s; after 0.000 s, 0.001 s and 0.000 s. With a 10,000 × 10 block: before 0.370 s, 0.291 s and 0.213 s; after 0.000 s, 0.001 s and 0.000 s. ✅ (2026-12-07)
+  - Manual check on Windows. ✅ (2026-12-07, by the developer: Ctrl+A, whole table, whole column and row, partial block, separate cells with Ctrl+click and the status bar count correct)
 
 #### LUCK-079 — `saveSessionHistory(object)` fails with a DataFrame
 - **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-06, together with LUCK-035, Windows and Linux)
