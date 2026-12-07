@@ -83,7 +83,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-018 | `MyResultTable.cellMenu` replaces the method of the same name | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-019 | `UploadDBWidget` broken (feature disabled) | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-020 | Parameters restored in the wrong tab | Interface | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
-| LUCK-021 | `MyTooltip` does not escape HTML | Interface | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-021 | `MyTooltip` does not escape HTML | Interface | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-022 | Hidden numeric filters (between, top 10, average) | Interface | Confirmed (code reading) | 🟡 P2 | LUCK-032 | ⬜ PENDING |
 | LUCK-023 | Minor syntax highlighting defects | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-024 | Minor `MyParamsManager` defects | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
@@ -149,6 +149,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-084 | The uncaught exception message raises `SystemError` when the error comes from a signal emitted during the close | PyQt6 | To verify | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-085 | `AsyncEditor` and `AsyncMetadata` hide the `QThread.finished` signal | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-086 | Stopping a block of queries whose current query is not cancelled ends the execution with an error and leaves LUCK unable to run queries | SQL | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
+| LUCK-087 | The cell tooltip uses a proportional font, so aligned text (the `^` of SQL errors) is not aligned | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
 
 **Totals**
 
@@ -156,9 +157,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 7 | 7/7 |
 | 🟠 P1 | 0 | 1 | 18 | 18/19 |
-| 🟡 P2 | 19 | 1 | 7 | 7/27 |
-| 🔵 P3 | 33 | 0 | 1 | 1/34 |
-| **Total** | **52** | **2** | **33** | **33/87** |
+| 🟡 P2 | 18 | 1 | 8 | 8/27 |
+| 🔵 P3 | 34 | 0 | 1 | 1/35 |
+| **Total** | **52** | **2** | **34** | **34/88** |
 
 ---
 
@@ -493,12 +494,16 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** test that a change in a background editor marks only its own tab; the unsaved icon still works in the active tab (manual check).
 
 #### LUCK-021 — `MyTooltip` does not escape HTML
-- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-06, Windows)
 - **Problem:** `setText` passes the text to `setHtml` without escaping it: values with `<`, `>` or `&` (XML, ODBC errors, comparisons) are shown incorrectly or disappear. The generated HTML is malformed (`<div pre-wrap;'>`). In addition, `clickPosition` is not initialized before `mouseMoveEvent_fm`.
 - **Evidence:** `src/MyPackages/MyTooltip.py` → `setText`, `mousePressEvent`, `mouseMoveEvent_fm`. Source: A2 §2 point 3.
 - **Recommended solution:** escape with `html.escape` before replacing line breaks, fix the style (`white-space: pre-wrap`) and initialize `clickPosition`. `toClipBoard` must keep copying the original text, not the HTML.
 - **Dependencies:** none.
-- **Completion criteria:** a value such as `<a & b>` is displayed literally and copied intact (test recorded).
+- **Confirmation (2026-12-06):** besides the escaping, `toClipBoard` copied the text with `<br>` instead of the line breaks, because `setText` stored the converted text.
+- **Implementation (2026-12-06, branch `fix/LUCK-021-tooltip-escape-html`):** authorized by the developer. `MyTooltip.setText` keeps the original text in `self.text` (copied as it is) and shows `html.escape(text)` with the line breaks as `<br>`, inside `<div style='white-space: pre-wrap;'>`. `__init__` sets `clickPosition = None`. Visible change: consecutive spaces and tabs of the value are kept instead of being collapsed. `html` is part of the standard library.
+- **Completion criteria:**
+  - Tests: `<a & b>` is shown literally and copied intact; a value with several lines is shown and copied with real line breaks; consecutive spaces are kept; moving the mouse before a click does not fail. ✅ (2026-12-06, `tests/gui/test_MyTooltip.py`: 4 of them failed before the change; Windows and Linux)
+  - Manual check on Windows: the tooltip of a cell with `<`, `>`, `&` and line breaks shows the value literally and Copy pastes the original text. ✅ (2026-12-06, LUCK run from the branch, `dsn_impala`: `select '<a & b>' as x, concat('linea 1', chr(10), 'linea 2 <tag>') as y`; the developer confirmed that `<a & b>` is shown complete, the second value is shown in two lines with `<tag>`, and Copy pastes two real lines. The tooltip of an Impala syntax error showed `<tag>` and Copy pasted the message with its spaces: in a monospaced editor the `^` is under the right word. Inside the tooltip the `^` is not aligned, because the tooltip uses the proportional system font; registered as LUCK-087. No errors in the debug log.) Not run on Linux: the change is plain Qt and Python, and the automated tests pass on Linux.
 
 #### LUCK-022 — Hidden numeric filters (between, top 10, average)
 - **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
@@ -896,6 +901,14 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:**
   - Test: a block of two queries stopped while the first one ends normally: the second query is not run, its row shows the failed status and the stop message, `executionFinished` is emitted with the failed status, the cursor is closed and the stop flag is cleared. ✅ (2026-12-06, `tests/sql/test_AsyncExecute.py`: failed before the change with the `SchemaError`, passes after it; Windows and Linux)
   - Manual check on Windows with `select sleep(30000); select 1` on `dsn_impala`. ✅ (2026-12-06: the developer pressed Stop execution during the `sleep` and confirmed that everything works correctly: no unexpected error message, `select 1` was not run and its row showed the failed status with the stop message, the traffic light and the tray icon turned red, and LUCK accepted a new query; the debug log has the stop request at 19:08:46 and "Luck ended well" at 19:09:48, with no errors; exit code 0.) Not run on Linux: the change is plain Python logic, and the automated tests pass on Linux.
+
+#### LUCK-087 — The cell tooltip uses a proportional font, so aligned text (the `^` of SQL errors) is not aligned
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Problem:** `MyTooltip` does not set a font (neither `Tooltip.ui` nor the style sheets), so it uses the proportional system font (Segoe UI on Windows). Since LUCK-021 the spaces of the value are kept, but in a proportional font a space is narrower than a letter: text aligned with spaces, such as the `^` that Impala puts under the wrong word of a syntax error, or fixed-width data, is shown out of place. The copied text is correct.
+- **Evidence:** `src/MyPackages/MyTooltip.py`, `src/Guis/Tooltip.ui`. Seen on 2026-12-06 during the manual check of LUCK-021: in the tooltip of an Impala `ParseException`, the `^` was under `'linea 1'` instead of under `char`; pasted in a monospaced editor it was under `char`.
+- **Recommended solution:** use a monospaced font in the tooltip text, consistent with the profile and cross-platform (for example `QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)` or the editor font of the profile). It changes the look of every tooltip, so the choice is the developer's. Related to LUCK-047 (Windows-only default fonts).
+- **Dependencies:** related to LUCK-021 and LUCK-047.
+- **Completion criteria:** decision on the font recorded; a test that the tooltip text uses a fixed-pitch font; manual check on Windows and Linux that the `^` of a SQL error is under the right word.
 
 #### LUCK-079 — `saveSessionHistory(object)` fails with a DataFrame
 - **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING

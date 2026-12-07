@@ -1,4 +1,5 @@
 #Importing PyQt6 packages
+import html
 import math
 from functools import partial
 from PyQt6 import uic
@@ -70,6 +71,8 @@ class MyTooltip(QMainWindow):
         self.bt_fijar.clicked.connect(self.toFix)
         self.bt_fijar.setToolTip(self.i18nNes('tooltips', 'ttp2'))
         self.fm_tooltip.mouseMoveEvent = self.mouseMoveEvent_fm
+        #No click yet: moving the mouse does not move the window (LUCK-021)
+        self.clickPosition = None
         #Creating a timer to alert you about the error message
         self.showTimer = QTimer()
         self.showTimer.setInterval(5000)
@@ -129,8 +132,11 @@ class MyTooltip(QMainWindow):
             text (str): The text to display.
             *args: Additional arguments (unused).
         """
-        self.text = text.replace('\n', '<br>')
-        self.textContent.setHtml(f"<div pre-wrap;'>{self.text}</div>")
+        #The original text is kept to be copied as it is. It is escaped to be shown
+        ##literally: values with <, > or & were read as HTML (LUCK-021)
+        self.text = text
+        shownText = html.escape(text).replace('\n', '<br>')
+        self.textContent.setHtml(f"<div style='white-space: pre-wrap;'>{shownText}</div>")
         #Calculating text size and adjusting the window
         fm = QFontMetrics(self.textContent.font())
         text_width = fm.horizontalAdvance(text)

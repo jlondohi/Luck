@@ -1560,3 +1560,29 @@
 - **Not run:** the manual check on Linux (plain Python logic; the automated tests pass on Linux).
 - **Final status:** LUCK-086 VERIFIED (automated tests on Windows and Linux, manual check on Windows).
 - **Commit:** none (no commit was requested).
+
+## 2026-12-06 — LUCK-021 — The cell tooltip shows and copies the value literally
+
+- **Task:** LUCK-021 (PENDING → VERIFIED). New task: LUCK-087 (P3).
+- **Branch:** `fix/LUCK-021-tooltip-escape-html`, created from `dev_1.2.0` (`36b0cfe`).
+- **Developer authorization:** 2026-12-06, with the proposed solution.
+- **Work description:** `MyTooltip.setText` passed the value to `setHtml` without escaping it, so `<`, `>` and `&` were read as HTML, and stored the text with `<br>`, so Copy pasted `<br>` instead of the line breaks. The value is now escaped for display and kept unchanged for the copy; the malformed style is replaced by `white-space: pre-wrap`; `clickPosition` is initialized so a mouse move before a click does not raise `AttributeError`.
+- **Behavior changes:** values with `<`, `>` or `&` are shown complete; Copy pastes the original text with its line breaks; consecutive spaces and tabs are kept.
+- **Files modified:**
+  - `src/MyPackages/MyTooltip.py` (`html` import, `__init__`, `setText`).
+  - `tests/gui/test_MyTooltip.py` (the `xfail` test of LUCK-021 is now a normal test; 4 new tests: copy of `<a & b>`, display and copy of several lines, consecutive spaces, mouse move before a click).
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, confirmation, implementation, criteria, totals) and this log.
+- **Tests run:**
+  1. Windows: `pytest tests/gui/test_MyTooltip.py` against the previous code (source change stashed) and after the change.
+  2. Windows: full `pytest` with `QT_QPA_PLATFORM=offscreen`.
+  3. Linux (WSL2): the `~/Luck` clone updated to `36b0cfe`, the changed files copied in, full `pytest`; the clone was restored afterwards.
+  4. Manual check on Windows: LUCK run from the branch, `dsn_impala`. A first query with `char(10)` failed in Impala (`char` is a reserved word), and its error was used as a check; then `select '<a & b>' as x, concat('linea 1', chr(10), 'linea 2 <tag>') as y`.
+- **Results:**
+  1. Before: 4 failed (special characters, several lines, consecutive spaces, mouse move), 4 passed (the copy of `<a & b>` already worked because it has no line break). After: 8 passed.
+  2. 360 passed, 3 xfailed, 0 failed.
+  3. 358 passed, 2 skipped (`windows_only`), 3 xfailed, 0 failed.
+  4. The developer confirmed: `<a & b>` shown complete; the second value shown in two lines with `<tag>`; Copy pastes two real lines; the error tooltip shows `<tag>`, and the copied error pasted in a monospaced editor has the `^` under `char`. Inside the tooltip the `^` was under `'linea 1'`, because the tooltip uses the proportional system font: registered as LUCK-087 with the developer's agreement. No errors in the debug log of the session.
+- **Not run:** the manual check on Linux (plain Qt and Python; the automated tests pass on Linux).
+- **Pending issues:** LUCK-087 (monospaced font in the tooltip).
+- **Final status:** LUCK-021 VERIFIED (automated tests on Windows and Linux, manual check on Windows).
+- **Commit:** none (no commit was requested).
