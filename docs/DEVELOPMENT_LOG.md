@@ -2585,3 +2585,29 @@
 - **Pending issues:** LUCK-097 itself.
 - **Final status:** LUCK-097 PENDING.
 - **Commit:** `docs(roadmap): register LUCK-097, a session tree file with an unexpected shape prevents LUCK from starting` (authorized by the developer).
+
+## 2026-12-07 — LUCK-094 — Damaged settings files are restored at the start
+
+- **Task:** LUCK-094 (PENDING → IMPLEMENTED).
+- **Branch:** `fix/LUCK-094-damaged-settings`, created from `dev_1.2.0` (`aeb2a03`).
+- **Developer authorization:** 2026-12-07, "start LUCK-094 in a branch of its own".
+- **Work description:** at the start, `prepareEnvironment` checks each user YAML settings file that the distribution also has. A file that cannot be read or decoded, is not valid YAML, is empty or is not a dictionary is copied to `Settings/damaged/<name>.<YYYYMMDD-HHMMSS>.yaml` and replaced by the distributed file, with a warning in the debug log. A readable file that lacks top-level keys of the distributed one gets them through the existing merge, keeping the user's values, except the template and assistant files, whose keys are the user's items. Once the main window is open, a warning tells the user which files were restored and where the copies are. The copies go to a subfolder, not next to the file as the roadmap proposed, because the missing files are detected by counting the files of the folder.
+- **Behavior changes:**
+  - A damaged settings file no longer stops the start or silently disables a feature: it is restored to its default values, the user loses the changes it held, and a copy is kept.
+  - At the same version, a file that lacks top-level keys is now completed (before, only on a version change).
+  - Three tests of LUCK-037 were adapted: `testAnUnreadableUserFileIsKeptAndTheOthersAreMerged` asserted the old behavior that this task changes (the unreadable file was kept) and is now `testAnUnreadableUserFileIsRestoredAndTheOthersAreMerged`; `testSameVersionChangesNothing` and `testSameVersionCopiesOnlyTheMissingFiles` used a user session of the same version without a key of that version, which is now completed, so they get a complete session (`completeUserSession`) and still check what they checked.
+- **Files modified:**
+  - `src/Luck.py` (`collectionSettingsFiles`, `damagedSettingsFolder`, `readSettingsFile`, `restoreSettingsFile`, `repairSettingsFiles`; `prepareEnvironment` and `main`).
+  - `src/MyPackages/MySplashScreen.py` (`restoredSettings` argument, report after `showMainWindow`).
+  - `src/MyPackages/utils/window_methods.py` (`reportRestoredSettings`).
+  - `src/i18n/en-US.yaml`, `src/i18n/es-CO.yaml` (`msgs.settings-restored`).
+  - `tests/unit/test_prepareEnvironment.py` (26 new tests, 3 adapted), `tests/gui/test_restoredSettings.py` (new, 19 tests).
+  - `docs/DEVELOPMENT_ROADMAP.md` and this log.
+- **Tests run:**
+  - The two test files: 56 passed. Against the code without the change (source stashed), every new test fails.
+  - The 24 starts of the real LUCK, offscreen, with each of the 8 settings files invalid, empty or missing, in a temporary `LOCALAPPDATA` with a fake DSN: the main window opened in all of them (before the change, 13 of them did not start).
+  - Full suite: Windows 626 passed, 2 skipped; Linux (WSL2) 626 passed, 2 skipped.
+- **Not run yet:** the manual check on Windows and Linux with a damaged file in an isolated user folder (the message is seen only there).
+- **Pending issues:** none new. LUCK-095 (non-atomic saves) remains the likely cause.
+- **Final status:** LUCK-094 IMPLEMENTED (manual check pending).
+- **Commit:** `fix(settings): restore damaged settings files at the start and tell the user` (authorized by the developer).

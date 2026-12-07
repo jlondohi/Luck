@@ -14,6 +14,7 @@ import os
 import shutil
 import sys
 import threading
+from datetime import datetime
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 import yaml
@@ -242,19 +243,123 @@ def backupSettings(version: str) -> Path | None:
         return None
     return backupDir
 
+#Settings files whose keys are items created by the user (assistant actions, templates):
+##any dictionary is valid, so a missing key is not a sign of damage (LUCK-094)
+collectionSettingsFiles = ('config_assistant.yaml', 'config_templates.yaml')
+
+#Subfolder of the user's Settings folder that keeps the damaged settings files. A
+##subfolder, because the missing files are detected by counting the files (LUCK-094)
+damagedSettingsFolder = 'damaged'
+
+def readSettingsFile(path: Path) -> dict | None:
+    """
+    Read a YAML settings file of the user (LUCK-094).
+
+    Args:
+        path (Path): The settings file.
+
+    Returns:
+        dict | None: Its content, or None if it cannot be read, is empty or is not a
+        dictionary. The reason is logged.
+    """
+    try:
+        with open(path, 'r', encoding='utf-8') as file:
+            data = yaml.safe_load(file)
+    except (OSError, UnicodeError, yaml.YAMLError) as e:
+        logging.error(f"The settings file {path.name} cannot be read: {e}")
+        return None
+    if not isinstance(data, dict):
+        logging.error(f"The settings file {path.name} is damaged: it holds {type(data).__name__}, not a dictionary")
+        return None
+    return data
+
+def restoreSettingsFile(srcFile: Path, destFile: Path) -> Path | None:
+    """
+    Keep a copy of the damaged user's file `destFile` in the damaged folder and replace
+    it with the distributed file `srcFile` (LUCK-094).
+
+    Args:
+        srcFile (Path): Settings file of the distribution.
+        destFile (Path): Damaged settings file of the user.
+
+    Returns:
+        Path | None: The copy of the damaged file, or None if the file was not restored.
+    """
+    stamp = datetime.now().strftime('%Y%m%d-%H%M%S')
+    damagedCopy = destFile.parent / damagedSettingsFolder / f'{destFile.stem}.{stamp}{destFile.suffix}'
+    try:
+        damagedCopy.parent.mkdir(exist_ok=True)
+        shutil.copy2(destFile, damagedCopy)
+    except OSError as e:
+        logging.error(f"The damaged settings file {destFile.name} was not restored, its copy failed: {e}")
+        return None
+    try:
+        shutil.copy2(srcFile, destFile)
+    except OSError as e:
+        logging.error(f"The damaged settings file {destFile.name} could not be restored: {e}")
+        return None
+    logging.warning(f"The damaged settings file {destFile.name} was restored. Copy of the damaged file: {damagedCopy}")
+    return damagedCopy
+
+def repairSettingsFiles(srcSettingsDir: Path, completeKeys: bool = True) -> list[tuple[str, Path]]:
+    """
+    Check the user's YAML settings files that the distribution also has (LUCK-094).
+
+    A file that cannot be read, is empty or is not a dictionary is copied to the damaged
+    folder and replaced by the distributed file. When `completeKeys` is True, the
+    top-level keys that a readable file lacks (a truncated file) are added from the
+    distributed file, keeping the user's values; the files of `collectionSettingsFiles`
+    are not completed. Missing files are left to `prepareEnvironment`.
+
+    Args:
+        srcSettingsDir (Path): Settings folder of the distribution.
+        completeKeys (bool): Whether to add the missing top-level keys.
+
+    Returns:
+        list[tuple[str, Path]]: Name and copy of each restored file.
+    """
+    restored = []
+    for item in sorted(srcSettingsDir.iterdir()):
+        destFile = settingsDir / item.name
+        if not item.is_file() or item.suffix.lower() != '.yaml' or not destFile.is_file():
+            continue
+        userData = readSettingsFile(destFile)
+        if userData is None:
+            damagedCopy = restoreSettingsFile(item, destFile)
+            if damagedCopy is not None:
+                restored.append((item.name, damagedCopy))
+            continue
+        if not completeKeys or item.name in collectionSettingsFiles:
+            continue
+        try:
+            with open(item, 'r', encoding='utf-8') as file:
+                distData = yaml.safe_load(file)
+        except (OSError, UnicodeError, yaml.YAMLError) as e:
+            logging.error(f"The distributed settings file {item.name} cannot be read: {e}")
+            continue
+        missingKeys = [key for key in distData if key not in userData] if isinstance(distData, dict) else []
+        if missingKeys and mergeSettingsFile(item, destFile):
+            logging.warning(f"The settings file {item.name} lacked the keys {missingKeys}; they were added with their default values")
+    return restored
+
 def prepareEnvironment():
     """
     Prepare the user environment. Copy the initial settings from the 
     base directory to AppData if files are missing. When the version changed,
     merge the user's settings with the distributed ones, keeping the user's
-    values, after backing them up (LUCK-037).
+    values, after backing them up (LUCK-037). A damaged user file is replaced by the
+    distributed one after a copy of it is kept (LUCK-094).
+
+    Returns:
+        list[tuple[str, Path]]: Name and copy of each damaged file that was restored,
+        to tell the user once the main window is open.
     """
-    
+
     srcSettingsDir = baseDir / 'Settings'
     #1. If the configuration source folder does not exist, there is nothing to copy
     if not srcSettingsDir.exists():
         logging.warning(f"The configuration source folder was not found in: {srcSettingsDir}")
-        return
+        return []
 
     #2. Version Control (Comparison between Source and Destination)
     srcVersionPath = srcSettingsDir / 'version.yaml'
@@ -274,6 +379,11 @@ def prepareEnvironment():
                 versionChanged = False
         except Exception as e:
             logging.error(f"Error comparing configuration versions: {e}")
+
+    #2.1 Damaged files are restored (LUCK-094). After the comparison, so that a damaged
+    ##version.yaml still counts as a version change. On a version change the keys are
+    ##added later by the merge, after the backup of the user's settings.
+    restored = repairSettingsFiles(srcSettingsDir, completeKeys=not versionChanged)
 
     #3. Integrity Control (Check if all files are complete)
     srcFiles = [f for f in srcSettingsDir.iterdir() if f.is_file()]
@@ -310,6 +420,7 @@ def prepareEnvironment():
             logging.error(f"Critical failure when copying configurations to user environment: {e}")
     else:
         logging.info("The user environment is complete and up-to-date. No copy was required.")
+    return restored
 
 #==============================================================================
 #2. UNCAUGHT EXCEPTIONS (LUCK-078)
@@ -393,7 +504,7 @@ def main():
     #2. Initialize environment and Logs before the interface
     setupLogging()
     sys.excepthook = handleUncaughtException
-    prepareEnvironment()
+    restoredSettings = prepareEnvironment()
     setApplicationId()
     
     #Standard Boot Log (INFO Level)
@@ -410,7 +521,7 @@ def main():
     app = QApplication(sys.argv)
     
     #4. Starting SplashScreen
-    splash = MySplashScreen(baseDir, UserDataDir)
+    splash = MySplashScreen(baseDir, UserDataDir, restoredSettings)
     splash.show()
     #Linking system/app shutdown
     sys.exit(app.exec())

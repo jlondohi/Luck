@@ -1064,6 +1064,25 @@ def openReleasePage(self, url, *args):
     msg.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
     msg.exec()
 
+def reportRestoredSettings(self, restored, *args):
+    """
+    Tells the user which damaged settings files were restored at the start, and where
+    the copies of the damaged files are, selectable to copy them (LUCK-094).
+
+    Args:
+        restored (list[tuple[str, Path]]): Name and copy of each restored file.
+    """
+    copies = '\n'.join(f'{name}: {damagedCopy}' for name, damagedCopy in restored)
+    msg = QMessageBox(self)
+    msg.setStyleSheet(self.dict_styledSheets['QMessageBox'])
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(QMessageBox.Icon.Warning)
+    msg.setWindowTitle(self.i18nNes('msgs', 'msg3'))
+    msg.setText(self.i18nNes('msgs', 'settings-restored'))
+    msg.setInformativeText(copies)
+    msg.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+    msg.exec()
+
 def startUpdate(self, silent=False, *args):
     error = False
     #Microsoft Store update

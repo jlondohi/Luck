@@ -7,7 +7,7 @@ from PyQt6.QtGui import QPixmap, QIcon
 from PyQt6.QtCore import Qt, QTimer
 #Importing own PyQt6 packages
 from MyPackages.MainWindow import MainWindow
-from MyPackages.utils.window_methods import NoValidProfileError
+from MyPackages.utils.window_methods import NoValidProfileError, reportRestoredSettings
 
 class MySplashScreen(QMainWindow):
     """
@@ -20,20 +20,28 @@ class MySplashScreen(QMainWindow):
         settings (object): Placeholder for settings (unused).
         icon (QIcon): Window icon.
         loadingTimer (QTimer): Timer for transitioning to the main window.
+        restoredSettings (list): Name and copy of each damaged settings file restored at the start (LUCK-094).
 
     Methods:
         __init__(self): Initializes the splash screen and UI.
         initUI(self, *args): Sets up the splash screen UI and starts the loading timer.
         showMainWindow(self, *args): Stops the timer and shows the main application window.
     """
-    def __init__(self, baseDir, UserDataDir):
+    def __init__(self, baseDir, UserDataDir, restoredSettings=None):
         """
         Initializes the splash screen and sets up the UI.
+
+        Args:
+            baseDir (Path): Application folder.
+            UserDataDir (Path): User data folder.
+            restoredSettings (list, optional): Name and copy of each damaged settings file
+                restored at the start, to tell the user once the main window is open (LUCK-094).
         """
         super().__init__()
         #Setting the base directory
         self.baseDir = baseDir
         self.UserDataDir = UserDataDir
+        self.restoredSettings = restoredSettings or []
         
         self.app = QApplication.instance()
         #Defining default size
@@ -107,3 +115,6 @@ class MySplashScreen(QMainWindow):
             return
         window.show()
         self.close()
+        #The user is told which damaged settings files were restored (LUCK-094)
+        if self.restoredSettings:
+            reportRestoredSettings(window, self.restoredSettings)

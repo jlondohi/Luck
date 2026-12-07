@@ -1,10 +1,12 @@
-"""User settings on a version change (LUCK-037).
+"""User settings on a version change (LUCK-037) and damaged user settings (LUCK-094).
 
 ``prepareEnvironment`` used to overwrite every user settings file with the
 distributed one when the version changed. Now the user's files are merged
 (their values kept, new keys added), the application files are replaced and a
-backup is made first. Every test uses temporary folders: the real user settings
-are never touched.
+backup is made first. A user file that cannot be read, is empty or is not a
+dictionary is copied to ``Settings/damaged`` and replaced by the distributed one,
+and the top-level keys that a readable file lacks are added. Every test uses
+temporary folders: the real user settings are never touched.
 """
 import logging
 import shutil
@@ -126,23 +128,34 @@ def testAFileWithoutNewKeysKeepsItsComments(Luck, folders):
     assert (userSettings / 'config_shortcut.yaml').read_text(encoding='utf-8') == commented
 
 
-def testAnUnreadableUserFileIsKeptAndTheOthersAreMerged(Luck, folders, caplog):
+def testAnUnreadableUserFileIsRestoredAndTheOthersAreMerged(Luck, folders, caplog):
+    """Before LUCK-094 the unreadable file was kept, and LUCK could not start with it."""
     srcSettings, userSettings = folders
     installUserVersion(userSettings)
     broken = 'file: [unclosed\n'
     (userSettings / 'config_shortcut.yaml').write_text(broken, encoding='utf-8')
 
     with caplog.at_level(logging.ERROR):
-        Luck.prepareEnvironment()
+        restored = Luck.prepareEnvironment()
 
-    assert (userSettings / 'config_shortcut.yaml').read_text(encoding='utf-8') == broken
-    assert 'Unable to merge config_shortcut.yaml' in caplog.text
+    assert readYaml(userSettings / 'config_shortcut.yaml') == readYaml(srcSettings / 'config_shortcut.yaml')
+    assert [name for name, damagedCopy in restored] == ['config_shortcut.yaml']
+    assert restored[0][1].read_text(encoding='utf-8') == broken
+    assert 'Unable to merge' not in caplog.text
     assert readYaml(userSettings / 'config_session.yaml')['newSessionKey'] == 'default'
+
+
+def completeUserSession(userSettings):
+    """The user session of the same version has every top-level key of that version."""
+    session = readYaml(userSettings / 'config_session.yaml')
+    session['newSessionKey'] = 'mine'
+    writeYaml(userSettings / 'config_session.yaml', session)
 
 
 def testSameVersionChangesNothing(Luck, folders):
     srcSettings, userSettings = folders
     installUserVersion(userSettings, version='1.2.0')
+    completeUserSession(userSettings)
     before = {f.name: f.read_bytes() for f in userSettings.iterdir()}
 
     Luck.prepareEnvironment()
@@ -154,6 +167,7 @@ def testSameVersionChangesNothing(Luck, folders):
 def testSameVersionCopiesOnlyTheMissingFiles(Luck, folders):
     srcSettings, userSettings = folders
     installUserVersion(userSettings, version='1.2.0')
+    completeUserSession(userSettings)
     (userSettings / 'config_autocomplete_list.yaml').unlink()
     session = (userSettings / 'config_session.yaml').read_bytes()
 
@@ -191,3 +205,141 @@ def testRealSettingsOfAnOlderVersionAreKept(Luck, srcPath, tmp_path, monkeypatch
 
     assert {name: (userSettings / name).read_bytes() for name in before} == before
     assert (userSettings / 'version.yaml').read_bytes() == (srcPath / 'Settings' / 'version.yaml').read_bytes()
+
+
+#Damaged user settings (LUCK-094)
+#--------------------------------
+damagedContents = {
+    'invalidYaml': b'language: [unclosed\n  : :',
+    'empty': b'',
+    'notADictionary': b'- just\n- a list\n',
+    'notUtf8': b'language: \xff\xfe\x00broken\n',
+}
+
+
+@pytest.mark.parametrize('how', damagedContents)
+def testADamagedFileIsCopiedAndRestored(Luck, folders, caplog, how):
+    srcSettings, userSettings = folders
+    installUserVersion(userSettings, version='1.2.0')
+    completeUserSession(userSettings)
+    (userSettings / 'config_session.yaml').write_bytes(damagedContents[how])
+    shortcuts = (userSettings / 'config_shortcut.yaml').read_bytes()
+
+    with caplog.at_level(logging.WARNING):
+        restored = Luck.prepareEnvironment()
+
+    assert readYaml(userSettings / 'config_session.yaml') == readYaml(srcSettings / 'config_session.yaml')
+    [(name, damagedCopy)] = restored
+    assert name == 'config_session.yaml'
+    assert damagedCopy.parent == userSettings / 'damaged'
+    assert damagedCopy.name.startswith('config_session.') and damagedCopy.suffix == '.yaml'
+    assert damagedCopy.read_bytes() == damagedContents[how]
+    assert 'config_session.yaml was restored' in caplog.text
+    #The other files are not changed
+    assert (userSettings / 'config_shortcut.yaml').read_bytes() == shortcuts
+
+
+def testWithoutDamagedFilesNothingIsReported(Luck, folders, monkeypatch):
+    srcSettings, userSettings = folders
+    installUserVersion(userSettings, version='1.2.0')
+    completeUserSession(userSettings)
+
+    assert Luck.prepareEnvironment() == []
+    assert not (userSettings / 'damaged').exists()
+    #Without a distributed Settings folder there is nothing to check
+    monkeypatch.setattr(Luck, 'baseDir', Luck.baseDir / 'missing')
+    assert Luck.prepareEnvironment() == []
+
+
+def testADamagedVersionFileStillCountsAsAVersionChange(Luck, folders):
+    srcSettings, userSettings = folders
+    installUserVersion(userSettings)
+    (userSettings / 'version.yaml').write_text('', encoding='utf-8')
+
+    restored = Luck.prepareEnvironment()
+
+    assert [name for name, damagedCopy in restored] == ['version.yaml']
+    assert readYaml(userSettings / 'version.yaml')['version'] == '1.2.0'
+    #The merge of the version change still ran, after the backup
+    assert readYaml(userSettings / 'config_session.yaml')['newSessionKey'] == 'default'
+    assert (userSettings / 'backup-unknown').is_dir()
+
+
+def testTheDamagedFolderDoesNotHideAMissingFile(Luck, folders):
+    """The missing files are detected by counting files: the copies are in a subfolder."""
+    srcSettings, userSettings = folders
+    installUserVersion(userSettings, version='1.2.0')
+    completeUserSession(userSettings)
+    (userSettings / 'config_shortcut.yaml').write_text('', encoding='utf-8')
+    (userSettings / 'config_autocomplete_list.yaml').unlink()
+
+    Luck.prepareEnvironment()
+
+    assert readYaml(userSettings / 'config_autocomplete_list.yaml') == {'levelOne': ['SELECT count(*) FROM ']}
+    assert readYaml(userSettings / 'config_shortcut.yaml') == readYaml(srcSettings / 'config_shortcut.yaml')
+
+
+def testATruncatedFileGetsTheMissingKeysAndKeepsTheUserValues(Luck, folders, caplog):
+    srcSettings, userSettings = folders
+    installUserVersion(userSettings, version='1.2.0')
+    (userSettings / 'config_session.yaml').write_text('language: es-CO\nprede_dsn: dsn_mine\n', encoding='utf-8')
+
+    with caplog.at_level(logging.WARNING):
+        restored = Luck.prepareEnvironment()
+
+    session = readYaml(userSettings / 'config_session.yaml')
+    assert session['language'] == 'es-CO' and session['prede_dsn'] == 'dsn_mine'
+    assert session['fetch-limit'] == 10000 and session['newSessionKey'] == 'default'
+    assert restored == []
+    assert 'config_session.yaml lacked the keys' in caplog.text
+
+
+def testACollectionFileIsNotCompleted(Luck, folders):
+    """The keys of the templates and the assistant are items of the user: a removed one stays removed."""
+    srcSettings, userSettings = folders
+    installUserVersion(userSettings, version='1.2.0')
+    completeUserSession(userSettings)
+    writeYaml(srcSettings / 'config_templates.yaml', {'Select from': 'SELECT *', 'Row number': 'ROW_NUMBER()'})
+    writeYaml(userSettings / 'config_templates.yaml', {'My template': 'SELECT 1'})
+
+    Luck.prepareEnvironment()
+
+    assert readYaml(userSettings / 'config_templates.yaml') == {'My template': 'SELECT 1'}
+
+
+def testADamagedFileIsKeptWhenItsCopyFails(Luck, folders, monkeypatch, caplog):
+    srcSettings, userSettings = folders
+    installUserVersion(userSettings, version='1.2.0')
+    completeUserSession(userSettings)
+    (userSettings / 'config_shortcut.yaml').write_text('', encoding='utf-8')
+    copy2 = shutil.copy2
+
+    def failingCopy(source, destination, *args, **kwargs):
+        if 'damaged' in str(destination):
+            raise PermissionError('denied in the test')
+        return copy2(source, destination, *args, **kwargs)
+
+    monkeypatch.setattr(Luck.shutil, 'copy2', failingCopy)
+    with caplog.at_level(logging.ERROR):
+        restored = Luck.prepareEnvironment()
+
+    assert restored == []
+    assert (userSettings / 'config_shortcut.yaml').read_text(encoding='utf-8') == ''
+    assert 'was not restored, its copy failed' in caplog.text
+
+
+@pytest.mark.parametrize('fileName', ['config_app.yaml', 'config_session.yaml', 'config_autocomplete_list.yaml',
+                                      'config_assistant.yaml', 'config_syntax_list.yaml', 'config_templates.yaml',
+                                      'config_shortcut.yaml', 'version.yaml'])
+@pytest.mark.parametrize('how', ['invalidYaml', 'empty'])
+def testEveryRealSettingsFileIsRestored(Luck, srcPath, tmp_path, monkeypatch, fileName, how):
+    userSettings = tmp_path / 'Settings'
+    shutil.copytree(srcPath / 'Settings', userSettings)
+    (userSettings / fileName).write_bytes(damagedContents[how])
+    monkeypatch.setattr(Luck, 'baseDir', srcPath)
+    monkeypatch.setattr(Luck, 'settingsDir', userSettings)
+
+    restored = Luck.prepareEnvironment()
+
+    assert [name for name, damagedCopy in restored] == [fileName]
+    assert (userSettings / fileName).read_bytes() == (srcPath / 'Settings' / fileName).read_bytes()

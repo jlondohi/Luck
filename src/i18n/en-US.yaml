@@ -332,3 +332,4 @@ msgs:
   msg3: Oops! Something went wrong
   msg4: "An unexpected error occurred. LUCK is still running and the details were written to the debug log. If something does not respond, save your work and restart LUCK."
   no-profiles: "LUCK cannot start: no style profile could be read. The installation may be damaged; please reinstall LUCK. The details were written to the debug log."
+  settings-restored: "Some settings files could not be read and were restored to their default values, so their changes were lost. A copy of each damaged file was kept:"

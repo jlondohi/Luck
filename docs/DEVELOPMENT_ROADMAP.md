@@ -156,7 +156,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-091 | The privacy policy only mentions the Windows Registry for the DSNs | Security | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-092 | A query run in a new tab executes the text of the previous tab | Interface | Confirmed (test) | 🔴 P0 | — | 🟩 VERIFIED |
 | LUCK-093 | Damaged or missing style profiles prevent LUCK from starting | Files and paths | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
-| LUCK-094 | A damaged settings file prevents LUCK from starting or silently disables features | Files and paths | Confirmed (test) | 🟠 P1 | — | ⬜ PENDING |
+| LUCK-094 | A damaged settings file prevents LUCK from starting or silently disables features | Files and paths | Confirmed (test) | 🟠 P1 | — | 🟨 IMPLEMENTED |
 | LUCK-095 | Settings files are not saved atomically | Files and paths | Confirmed (code review) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-096 | `JsonHandler` saves non-atomically and is not used by the application | Quality | Confirmed (code review) | 🔵 P3 | LUCK-095 | ⬜ PENDING |
 | LUCK-097 | A session tree file with an unexpected shape prevents LUCK from starting | Files and paths | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
@@ -166,10 +166,10 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | Priority | ⬜ Pending | 🟨 Implemented | 🟩 Verified | ⬛ Discarded | Verified / total |
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
-| 🟠 P1 | 1 | 1 | 18 | 0 | 18/20 |
+| 🟠 P1 | 0 | 2 | 18 | 0 | 18/20 |
 | 🟡 P2 | 10 | 1 | 19 | 0 | 19/30 |
 | 🔵 P3 | 22 | 0 | 16 | 2 | 16/38 |
-| **Total** | **33** | **2** | **61** | **2** | **61/96** |
+| **Total** | **32** | **3** | **61** | **2** | **61/96** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1194,7 +1194,7 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check on Windows and Linux with a damaged profile in a copy of the application. ✅ (2026-12-07, copies of the branch in the session scratchpad and in `~/luck-test/app093`, with a temporary user folder (`LOCALAPPDATA` or `XDG_DATA_HOME`), so the real settings were not touched. Windows and Linux (WSL2, X11), empty `Gris oscuro` (the session profile of the distributed settings): LUCK started with `Clasico`, the debug log has the two warnings, the session was corrected, `Gris oscuro` was not in the profile menu and changing the profile worked; exit code 0. Windows, no profile at all: the message was shown, LUCK closed with exit code 1, the debug log has the critical line and no connection was attempted. Confirmed by the developer)
 
 #### LUCK-094 — A damaged settings file prevents LUCK from starting or silently disables features
-- **Type:** Confirmed (test) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🟠 P1 · **Status:** 🟨 IMPLEMENTED
 - **Problem:** `prepareEnvironment` only restores a settings file of the user folder (`Settings/config_*.yaml`, `version.yaml`) when it is missing. A file that exists but is damaged is kept as it is: `mergeSettingsFile` keeps the user's file when it cannot be read (LUCK-037), and `YamlHandler.load` leaves `index` empty (`{}`, invalid YAML) or `None` (empty file). The main window then reads keys of those files without a check. For `config_app.yaml`, `config_session.yaml` and `config_autocomplete_list.yaml`, any damage stops the start: the main window is not created and the user is left in front of the splash screen with the message of LUCK-078; the only way out is to delete the file by hand. For `config_assistant.yaml`, `config_syntax_list.yaml` and `config_templates.yaml`, invalid YAML starts LUCK without that feature (assistant, syntax highlighting, templates) and without telling the user, and an empty file stops the start. For `config_shortcut.yaml`, LUCK starts without the shortcuts. A realistic cause is LUCK-095: a save that is interrupted (forced close, power loss, full disk) leaves the file empty or truncated, and `config_session.yaml` is saved often (DSN, profile, language, settings changes).
 - **Evidence:** `src/Luck.py` → `prepareEnvironment` (approx. line 245: a file is copied only when `not destFile.exists()` or on a version change) and `mergeSettingsFile` (approx. line 194: "the user's file is kept"); `src/MyPackages/YamlHandler.py` → `load` (approx. line 35). Reproduced on 2026-12-07 with the real LUCK, offscreen, 24 starts in a temporary `LOCALAPPDATA` with a copy of `src/Settings` and a fake DSN, each of the 8 files damaged as invalid YAML, empty or missing:
 
@@ -1216,7 +1216,15 @@ Discarded tasks are not counted in "Verified / total".
   3. Missing keys are still filled by the existing merge, keeping the user's values.
   4. After the main window opens, the user is told which files were restored and where the damaged copies are.
 - **Dependencies:** related to LUCK-037 (settings merge), LUCK-078 (uncaught exceptions), LUCK-093 (style profiles) and LUCK-095 (cause).
-- **Completion criteria:** tests for each damage (invalid YAML, empty file, not a dictionary) of each settings file: the file is backed up and restored, the user's values of a readable file are kept, and LUCK starts; the 24 starts above repeated with the change; manual check on Windows and Linux with a damaged file in an isolated user folder.
+- **Implementation (2026-12-07, branch `fix/LUCK-094-damaged-settings`):** authorized by the developer ("start LUCK-094 in a branch of its own").
+  - `Luck.py`: `readSettingsFile` returns the content of a user YAML file, or None (with the reason logged) when it cannot be read or decoded, is not valid YAML, is empty or is not a dictionary. `restoreSettingsFile` copies the damaged file to `Settings/damaged/<name>.<YYYYMMDD-HHMMSS>.yaml` and then copies the distributed file over it; if the copy of the damaged file fails, the file is kept and not restored. `repairSettingsFiles` checks every YAML file that the distribution also has: a damaged one is restored, and a readable one that lacks top-level keys of the distributed file (a truncated file) gets them through `mergeSettingsFile`, keeping the user's values. The files whose keys are items of the user (`collectionSettingsFiles`: `config_assistant.yaml`, `config_templates.yaml`) are not completed, so a removed template or assistant action stays removed.
+  - `prepareEnvironment` calls `repairSettingsFiles` after the version comparison, so a damaged `version.yaml` still counts as a version change; on a version change the keys are not completed there, because the merge of LUCK-037 adds them after the backup. It now returns the list of restored files.
+  - `main` passes that list to `MySplashScreen`, which, after showing the main window, calls the new `window_methods.reportRestoredSettings`: a warning with the new i18n key `msgs.settings-restored` and, selectable, the name and the copy of each restored file.
+  - Change from the recommended solution: the damaged copies go to the `damaged` subfolder instead of `<file>.damaged-<date>` next to the file, because `prepareEnvironment` detects missing files by counting the files of the folder, and a copy next to them would hide a missing file (a test covers it). Subfolders are not counted, like `backup-<version>`.
+- **Completion criteria:**
+  - Tests for each damage of each settings file: the file is backed up and restored, the user's values of a readable file are kept, and LUCK starts. ✅ (2026-12-07: `tests/unit/test_prepareEnvironment.py`, 26 new tests: invalid YAML, empty, not a dictionary and not UTF-8 are copied and restored; nothing is reported without damage; a damaged `version.yaml` still counts as a version change; the `damaged` folder does not hide a missing file; a truncated file gets the missing keys and keeps the user's values; a collection file is not completed; a file whose copy fails is kept; and each of the 8 real distributed files, invalid or empty, is restored. New `tests/gui/test_restoredSettings.py`, 19 tests: the real `MainWindow` is built after each of the 8 files, invalid or empty, is restored; the splash screen reports only when files were restored; the message lists each file and its copy. All of them fail without the change. Full suite: Windows and Linux 626 passed, 2 skipped.)
+  - The 24 starts above repeated with the change. ✅ (2026-12-07, Windows, offscreen: the main window opened in the 24 cases.)
+  - Manual check on Windows and Linux with a damaged file in an isolated user folder. ⬜ pending (developer review).
 
 #### LUCK-095 — Settings files are not saved atomically
 - **Type:** Confirmed (code review) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
