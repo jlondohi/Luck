@@ -16,8 +16,7 @@ class AsyncConnectionManager(QThread):
     Signals:
         conManFinished (object): Emitted when the connection attempt finishes. Emits the connection object or None on failure.
         conManWorking (): Emitted when the connection attempt starts.
-        conManError (str): Emitted before conManFinished when the connection fails, with the
-            entry for the recorded log. The interface thread writes it (LUCK-076).
+        conManError (str): Emitted before conManFinished when the connection fails, with the entry for the recorded log. The interface thread writes it (LUCK-076).
 
     Attributes:
         parent (QObject): The parent object, expected to have a `cfg_session` attribute.

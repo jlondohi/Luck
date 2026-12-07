@@ -2762,3 +2762,22 @@
 - **Pending issues:** none new.
 - **Final status:** LUCK-001 VERIFIED.
 - **Commit:** `docs(roadmap): mark LUCK-001 as verified` (authorized by the developer).
+
+## 2026-12-07 — LUCK-090 — The Sphinx build gives no docutils warnings
+
+- **Task:** LUCK-090 (PENDING → VERIFIED).
+- **Branch:** `docs/LUCK-090-docstrings`, created from `dev_1.2.0` (`1b5c54d`).
+- **Developer authorization:** 2026-12-07: "I authorize LUCK-097, LUCK-001, LUCK-090 ... We will implement them one by one", and "yes, start LUCK-090 in a branch of its own".
+- **Work description:** the build on Windows gave 52 docutils messages. Two `autodoc-process-docstring` handlers were added to `docs/source/conf.py`: one removes, before napoleon and `sphinx_autodoc_typehints`, the docstrings of the PyQt6 objects (the inherited docstring of the signals, and `pyqtSlot`/`pyqtSignal` listed by the modules that import them); the other escapes, after napoleon, the `*args`, `**kwargs` and other `*name` parameters written as text in the `Methods:` sections. The wrapped line of one `Signals:` entry was joined in the class docstrings of `AsyncConnectionManager` and `AsyncExecute`. The last warning, without a location, was traced with a debug configuration in the scratchpad that printed the stack of the docutils message: `sphinx_autodoc_typehints` parsed the docstring of `pyqtSlot` before the handler removed it, so that handler runs first.
+- **Behavior changes:** none in the application. In the documentation, the PyQt6 objects are listed without the PyQt6 description, and the parameters with asterisks are shown correctly.
+- **Files modified:**
+  - `docs/source/conf.py` (`starArguments`, `escapeStarArguments`, `removePyQtDocstring`, `escapeDocstringStars`, `setup`).
+  - `src/MyPackages/AsyncConnectionManager.py`, `src/MyPackages/AsyncExecute.py` (one docstring line each).
+  - `docs/DEVELOPMENT_ROADMAP.md` and this log.
+- **Tests run:**
+  - Sphinx build on Windows (Sphinx 9.1.0, `-E`, HTML in the session scratchpad): exit code 0, 0 warnings and 0 errors (52 before). The HTML shows no visible escape and keeps the signals.
+  - Full suite: Windows 669 passed, 3 skipped; Linux (WSL2) 670 passed, 2 skipped.
+- **Not run:** the build on Linux (Sphinx is not installed there; its installation is pending authorization).
+- **Pending issues:** none new. Seen and not changed: napoleon splits at the first colon a method of a `Methods:` section written with a type annotation; it gives no warning.
+- **Final status:** LUCK-090 VERIFIED (the completion criterion is the build output, which was run; there is no manual criterion).
+- **Commit:** `docs(sphinx): build the documentation without docutils warnings` (authorized by the developer).

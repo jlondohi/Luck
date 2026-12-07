@@ -7,6 +7,7 @@
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
 
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -77,3 +78,42 @@ autodoc_default_options = {
     'undoc-members': True,
     'show-inheritance': True,
 }
+
+# -- Docstring cleanup (LUCK-090) ----------------------------------------------
+
+#'*args' and '**kwargs' written as text (the 'Methods:' sections of the classes) start
+##an emphasis in reStructuredText that never ends: their asterisks are escaped. The ones
+##napoleon already escaped (the 'Args:' sections) are left as they are. Any other
+##'*name' after ', ' is a parameter of a signature too (for example '*keys'); other
+##asterisks are left, so an intended emphasis is kept
+starArguments = re.compile(r'(?<![\\*\w])(\*{1,2})(args|kwargs)\b|(?<=, )(\*{1,2})([A-Za-z_]\w*)')
+
+def escapeStarArguments(match):
+    """Return the matched '*name' or '**name' with every asterisk escaped."""
+    stars = match.group(1) or match.group(3)
+    return '\\*' * len(stars) + (match.group(2) or match.group(4))
+
+def removePyQtDocstring(app, what, name, obj, options, lines):
+    """
+    autodoc-process-docstring handler (LUCK-090). The objects of PyQt6 have the
+    docstrings of PyQt6, which are not valid reStructuredText: the signals of the classes
+    inherit the docstring of pyqtSignal, and the modules that import pyqtSlot or
+    pyqtSignal list them as their own members. Those docstrings are removed, so the
+    object is listed without a description.
+    """
+    if (getattr(obj, '__module__', None) or '').startswith('PyQt6'):
+        lines.clear()
+
+def escapeDocstringStars(app, what, name, obj, options, lines):
+    """
+    autodoc-process-docstring handler (LUCK-090): escapes the '*args', '**kwargs' and
+    other '*name' parameters written as text.
+    """
+    lines[:] = [starArguments.sub(escapeStarArguments, line) for line in lines]
+
+def setup(app):
+    #Before napoleon and sphinx_autodoc_typehints (priority 500): the type hints extension
+    ##parses the docstring, so a PyQt6 docstring must be gone by then
+    app.connect('autodoc-process-docstring', removePyQtDocstring, priority=400)
+    #After napoleon, which converts the 'Methods:' sections first
+    app.connect('autodoc-process-docstring', escapeDocstringStars, priority=600)

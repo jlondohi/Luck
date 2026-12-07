@@ -152,7 +152,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-087 | The cell tooltip uses a proportional font, so aligned text (the `^` of SQL errors) is not aligned | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-088 | Size limit and number of copies of the debug log configurable by the user and by an administrator | Files and paths | Improvement | 🔵 P3 | LUCK-038 ✅ | ⬜ PENDING |
 | LUCK-089 | Copying a large selection is slowed down by the Qt selection queries | Performance | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
-| LUCK-090 | Docstrings that break the reStructuredText of the Sphinx build | Quality | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-090 | Docstrings that break the reStructuredText of the Sphinx build | Quality | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-091 | The privacy policy only mentions the Windows Registry for the DSNs | Security | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-092 | A query run in a new tab executes the text of the previous tab | Interface | Confirmed (test) | 🔴 P0 | — | 🟩 VERIFIED |
 | LUCK-093 | Damaged or missing style profiles prevent LUCK from starting | Files and paths | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
@@ -168,8 +168,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 0 | 1 | 19 | 0 | 19/20 |
 | 🟡 P2 | 9 | 1 | 20 | 0 | 20/30 |
-| 🔵 P3 | 19 | 0 | 19 | 2 | 19/38 |
-| **Total** | **28** | **2** | **66** | **2** | **66/96** |
+| 🔵 P3 | 18 | 0 | 20 | 2 | 20/38 |
+| **Total** | **27** | **2** | **67** | **2** | **67/96** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -320,12 +320,17 @@ Discarded tasks are not counted in "Verified / total".
   - Review of the generated pages by the developer. ✅ (2026-12-07, pages built again from the integration branch: code 0, no import errors, the same docstring warnings of LUCK-090; the developer confirmed the review)
 
 #### LUCK-090 — Docstrings that break the reStructuredText of the Sphinx build
-- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED
 - **Problem:** once the modules can be imported (LUCK-008), the Sphinx build on Windows still gives 47 warnings `Inline emphasis start-string without end-string`, 1 `Block quote ends without a blank line` and 1 `Unexpected indentation` error. They come from the text of the docstrings: for example `*args` written without escaping in the `Args:` sections, and the docstring that PyQt gives to the class signals (`finished`, `sizeChanged`, `returnKeyF`...). The affected parts of the generated pages may be shown wrongly.
 - **Evidence:** `sphinx-build -b html docs/source <folder>` on 2026-12-07 (LUCK-008); for example `src.MyPackages.AsyncExecute.AsyncExecute` (indentation) and `src.MyPackages.MySyntaxHighlighter` (emphasis).
 - **Recommended solution:** escape or quote the `*` of the docstrings (``` ``*args`` ```), fix the indentation of the `AsyncExecute` class docstring, and leave the PyQt signals without their inherited docstring in the documentation (for example with an `autodoc-process-docstring` handler in `conf.py`). Only the docstrings change, not the code.
 - **Dependencies:** related to LUCK-008.
-- **Completion criteria:** the Sphinx build gives no docutils warnings or errors (output recorded).
+- **Implementation (2026-12-07, branch `docs/LUCK-090-docstrings`):** authorized by the developer, one task at a time with LUCK-097 and LUCK-001. Before the change the build on Windows gave 52 messages: 48 `Inline emphasis start-string without end-string`, 2 `Unexpected indentation` errors and 1 `Block quote ends without a blank line` (the extra ones came from docstrings added after the evidence, such as `conManError` of LUCK-076), plus one emphasis warning without a location.
+  - `docs/source/conf.py`: two `autodoc-process-docstring` handlers. `removePyQtDocstring` (priority 400, before napoleon and `sphinx_autodoc_typehints`) removes the docstring of every object whose `__module__` is PyQt6: the signals of the classes, which inherit the docstring of `pyqtSignal`, and `pyqtSlot`/`pyqtSignal` where a module that imports them lists them as members. The warning without a location came from `pyqtSlot`: `sphinx_autodoc_typehints` parses the docstring before the later handlers run, which is why this handler runs first. `escapeDocstringStars` (priority 600, after napoleon converts the `Methods:` sections) escapes `*args`, `**kwargs` and any other `*name` that follows `, ` (for example `*keys` of `YamlHandler.getNested`); the ones napoleon already escaped and the other asterisks are left, so an intended emphasis is kept.
+  - `AsyncConnectionManager` and `AsyncExecute`: the wrapped line of one entry of the `Signals:` section of the class docstring was joined to the line before it, as the other entries are written, because `Signals:` is plain text for napoleon and the indented continuation was read as a block quote.
+  - Change from the recommended solution: the `*args` of the docstrings were not edited one by one in the source; the handler escapes them in the build, so the docstrings stay readable and new ones are covered too. Only two docstrings changed in the source; no code changed.
+  - Seen and not changed: in the `Methods:` sections, a method written with a type annotation (for example `dsn_exists(self, dsn: str) -> bool`) is split at the first colon by napoleon. It gives no warning; it is shown as before.
+- **Completion criteria:** the Sphinx build gives no docutils warnings or errors (output recorded). ✅ (2026-12-07, Windows, Sphinx 9.1.0: `python -m sphinx -q -E -b html docs/source <scratchpad folder>` ends with exit code 0 and no output, 0 warnings and 0 errors, against 52 before. In the HTML no escape is visible: for example `getNested (self, *keys)`, `cellMenu (self, pos, *args)`, `run (self, *args)`, and the signals are still listed. Full suite: Windows 669 passed, 3 skipped; Linux 670 passed, 2 skipped. The build was not run on Linux, where Sphinx is not installed; its installation is pending authorization.)
 
 
 #### LUCK-009 — Language keys used in code that do not exist

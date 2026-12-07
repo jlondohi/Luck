@@ -16,8 +16,7 @@ class AsyncExecute(QThread):
 
     Signals:
         status (pl.DataFrame, object, str): Emitted to update the status of the execution.
-        executionFinished (str): Emitted when execution is finished, passing the final status.
-            It does not hide the inherited QThread.finished signal (LUCK-015).
+        executionFinished (str): Emitted when execution is finished, passing the final status. It does not hide the inherited QThread.finished signal (LUCK-015).
         toFile (pl.DataFrame, bool): Emitted when data should be saved to a file.
         recInLog (object): Emitted to record a log entry.
         inProcess (str, dict): Emitted when a query is in process, with its parameters.
