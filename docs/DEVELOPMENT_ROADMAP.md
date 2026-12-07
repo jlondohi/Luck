@@ -158,7 +158,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-093 | Damaged or missing style profiles prevent LUCK from starting | Files and paths | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-094 | A damaged settings file prevents LUCK from starting or silently disables features | Files and paths | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-095 | Settings files are not saved atomically | Files and paths | Confirmed (code review) | 🟡 P2 | — | 🟩 VERIFIED |
-| LUCK-096 | `JsonHandler` saves non-atomically and is not used by the application | Quality | Confirmed (code review) | 🔵 P3 | LUCK-095 | ⬜ PENDING |
+| LUCK-096 | `JsonHandler` saves non-atomically and is not used by the application | Quality | Confirmed (code review) | 🔵 P3 | LUCK-095 | 🟩 VERIFIED |
 | LUCK-097 | A session tree file with an unexpected shape prevents LUCK from starting | Files and paths | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
 
 **Totals**
@@ -168,8 +168,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 0 | 1 | 19 | 0 | 19/20 |
 | 🟡 P2 | 9 | 1 | 20 | 0 | 20/30 |
-| 🔵 P3 | 22 | 0 | 16 | 2 | 16/38 |
-| **Total** | **31** | **2** | **63** | **2** | **63/96** |
+| 🔵 P3 | 21 | 0 | 17 | 2 | 17/38 |
+| **Total** | **30** | **2** | **64** | **2** | **64/96** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1243,12 +1243,13 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check of the normal saves on Windows and Linux. ✅ (2026-12-07, LUCK started from the branch with a temporary user folder, so the real settings were not touched; confirmed by the developer. Windows: the language, the style profile, the editor font and the text of a tab were changed, LUCK was closed and opened again, and every change was kept. Linux (WSL2, X11), with `config_session.yaml` set to `0640` first: the same changes were kept and the file was still `0640` after the saves. In both, no `.tmp` file was left in `Settings` or `Sessions`, every settings file was valid YAML, and the debug logs had no error.)
 
 #### LUCK-096 — `JsonHandler` saves non-atomically and is not used by the application
-- **Type:** Confirmed (code review) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code review) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED
 - **Problem:** `JsonHandler.save` has the same problem as LUCK-095: it opens the file with `'w'` and then writes, so an interrupted save leaves it empty or truncated. `load` and `save` also open the file without `encoding='utf-8'`, so the text encoding depends on the system (on Windows, the ANSI code page). No module of the application uses `JsonHandler`: only `tests/unit/test_JsonHandler.py` imports it. The session files, the only JSON files that LUCK writes, are handled by `SessionHandler`, which already writes atomically (LUCK-035) and catches the read errors.
 - **Evidence:** `src/MyPackages/JsonHandler.py` → `load` (approx. line 42) and `save` (approx. line 57); a search of `src` on 2026-12-07 found no use of `JsonHandler` outside its own file. In the same check, 15 starts of the real LUCK with a damaged `session.json`, `session_tree.json` or `session_history.arrow` (invalid or empty) all started and logged the error.
 - **Recommended solution:** decide between two options, with the developer's authorization: (a) remove `JsonHandler` and its test, since it is not used; or (b) keep it and apply the atomic write of LUCK-095 and `encoding='utf-8'`. Option (a) is preferred if no future use is planned.
 - **Dependencies:** LUCK-095 (for option b, the same atomic write).
-- **Completion criteria:** option (a): no reference to `JsonHandler` is left and the suite passes on Windows and Linux; option (b): the tests of LUCK-095 repeated for `JsonHandler`, plus a file with non-ASCII text saved and read on Windows and Linux.
+- **Implementation (2026-12-07, branch `refactor/LUCK-096-remove-jsonhandler`):** option (a), chosen by the developer ("remove JsonHandler and its test, because nothing in the application uses it"). Removed `src/MyPackages/JsonHandler.py`, `tests/unit/test_JsonHandler.py` (3 tests) and the `automodule` entry of `docs/source/src.MyPackages.rst`, which would fail once the module is gone. `MyPackages/__init__.py` never imported it. The earlier log entries and the audits keep their mentions, as history.
+- **Completion criteria:** option (a): no reference to `JsonHandler` is left and the suite passes on Windows and Linux; option (b): the tests of LUCK-095 repeated for `JsonHandler`, plus a file with non-ASCII text saved and read on Windows and Linux. ✅ (2026-12-07: `git grep JsonHandler` finds no reference in `src`, `tests` or `docs/source`; full suite: Windows 637 passed, 3 skipped; Linux 638 passed, 2 skipped, 3 tests fewer than before, the ones of `JsonHandler`; 8 starts of the real LUCK, offscreen, in a temporary `LOCALAPPDATA`, all opened the main window. There is no manual criterion: the module was not used by the application.)
 
 #### LUCK-097 — A session tree file with an unexpected shape prevents LUCK from starting
 - **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING

@@ -2669,3 +2669,25 @@
 - **Pending issues:** the restart observation above.
 - **Final status:** LUCK-095 VERIFIED.
 - **Commit:** `docs(roadmap): mark LUCK-095 as verified` (authorized by the developer).
+
+## 2026-12-07 — LUCK-096 — `JsonHandler` removed
+
+- **Task:** LUCK-096 (PENDING → VERIFIED).
+- **Branch:** `refactor/LUCK-096-remove-jsonhandler`, created from `dev_1.2.0` (`ae9a018`).
+- **Developer authorization:** 2026-12-07, option (a): "remove JsonHandler and its test, because nothing in the application uses it".
+- **Work description:** `JsonHandler` was only imported by its own unit test; the session files, the only JSON files that LUCK writes, are handled by `SessionHandler`, which writes atomically (LUCK-035, LUCK-095). The module, its test and its entry in the Sphinx sources were removed. The earlier log entries and the audits keep their mentions, as history.
+- **Behavior changes:** none for the application (the module was not used).
+- **Files modified:**
+  - `src/MyPackages/JsonHandler.py` (removed).
+  - `tests/unit/test_JsonHandler.py` (removed, 3 tests).
+  - `docs/source/src.MyPackages.rst` (the `automodule` entry of the module removed).
+  - `docs/DEVELOPMENT_ROADMAP.md` and this log.
+- **Tests run:**
+  - `git grep JsonHandler`: no reference left in `src`, `tests` or `docs/source`.
+  - Full suite: Windows 637 passed, 3 skipped; Linux (WSL2) 638 passed, 2 skipped (3 tests fewer than before, the ones of `JsonHandler`).
+  - 8 starts of the real LUCK, offscreen, each with one settings file missing, in a temporary `LOCALAPPDATA` with a fake DSN: the main window opened in all of them.
+  - Sphinx build on Windows (Sphinx 9.1.0, HTML, output in the session scratchpad): exit code 0 and no message about `JsonHandler`. The docstring errors and warnings it shows are the ones of LUCK-090; one of them is in the docstring of `AsyncConnectionManager.conManError`, added by LUCK-076, and belongs to the same task.
+- **Not run:** the Sphinx build on Linux (Sphinx is not installed there; its installation is pending authorization).
+- **Pending issues:** none new.
+- **Final status:** LUCK-096 VERIFIED (the completion criteria of option (a) are automated and were run; there is no manual criterion).
+- **Commit:** `refactor: remove the unused JsonHandler` (authorized by the developer).

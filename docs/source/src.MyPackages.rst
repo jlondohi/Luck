@@ -60,14 +60,6 @@ src.MyPackages.CssHandler module
    :show-inheritance:
    :undoc-members:
 
-src.MyPackages.JsonHandler module
----------------------------------
-
-.. automodule:: src.MyPackages.JsonHandler
-   :members:
-   :show-inheritance:
-   :undoc-members:
-
 src.MyPackages.MainWindow module
 --------------------------------
 
