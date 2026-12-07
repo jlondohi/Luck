@@ -68,11 +68,11 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-003 | Incomplete features and placeholders | Architecture | Incomplete feature | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-004 | `--silent` mode not implemented | Architecture | Incomplete feature | 🟡 P2 | LUCK-028 | ⬜ PENDING |
 | LUCK-005 | Silenced exceptions without logging | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
-| LUCK-006 | Debug `print` calls in production code | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟨 IMPLEMENTED |
+| LUCK-006 | Debug `print` calls in production code | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-007 | Outdated and non-isolated tests | Quality | Confirmed (code reading) | 🟡 P2 | LUCK-000 | 🟩 VERIFIED |
 | LUCK-008 | Sphinx configuration probably broken | Quality | To verify | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-009 | Language keys used in code that do not exist | Quality | Confirmed (code reading + script) | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-010 | Hard-coded `'Clasico'` profile in `lightenFrame` | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟨 IMPLEMENTED |
+| LUCK-010 | Hard-coded `'Clasico'` profile in `lightenFrame` | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-011 | Ctrl+PgUp shortcut = next tab (reversed convention) | Quality | Decision | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-012 | `AsyncEditor` modifies the `QTextDocument` from another thread | PyQt6 | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-013 | `AsynTree` error path broken | PyQt6 | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
@@ -89,7 +89,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-024 | Minor `MyParamsManager` defects | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-025 | Minor `MyTreeView` defects | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-026 | Copy as filter and non-rectangular selection | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
-| LUCK-027 | `replaceAll` does not group undo | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟨 IMPLEMENTED |
+| LUCK-027 | `replaceAll` does not group undo | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-028 | `cleanQ` and `split(';')` alter SQL | SQL | Confirmed (code reading) | 🔴 P0 | — | 🟩 VERIFIED |
 | LUCK-029 | pyodbc connection shared across threads | SQL | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-030 | Reconnection and DSN change do not close the previous connection | SQL | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
@@ -120,7 +120,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-055 | `PolarsModel` row/column counts ignore the parent index | PyQt6 | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-056 | Malformed debug log call in `CssHandler` | Quality | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-057 | A `--` comment in a selection deletes the rest of the selection | SQL | Confirmed (test) | 🔴 P0 | — | 🟩 VERIFIED |
-| LUCK-058 | Previous/next query navigation ignores quotes | SQL | Confirmed (code reading) | 🔵 P3 | LUCK-028 | 🟨 IMPLEMENTED |
+| LUCK-058 | Previous/next query navigation ignores quotes | SQL | Confirmed (code reading) | 🔵 P3 | LUCK-028 | 🟩 VERIFIED |
 | LUCK-059 | "Run below" drops the last character of the text | SQL | Confirmed (test) | 🔴 P0 | — | 🟩 VERIFIED |
 | LUCK-060 | Running with nothing to execute closes the application | SQL | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-061 | Editing any editor marks the active tab as unsaved | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
@@ -136,7 +136,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-071 | Table assistants are not available in the tree context menu | Interface | Improvement | 🔵 P3 | LUCK-031 | ⬜ PENDING |
 | LUCK-072 | Restarting LUCK after a language change skips the closing tasks | Interface | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-073 | The update check fails when HTTPS is inspected by an antivirus or a proxy | Security | Confirmed (test) | 🟡 P2 | — | ⬜ PENDING |
-| LUCK-074 | No message when the release page cannot be opened | Interface | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
+| LUCK-074 | No message when the release page cannot be opened | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-075 | Optional automatic update check, disabled by default | Interface | Improvement | 🔵 P3 | LUCK-073 | ⬜ PENDING |
 | LUCK-076 | Connection errors never reach the recorded log | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-077 | LUCK closes when a query runs after a language change (history columns) | Interface | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
@@ -164,8 +164,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 0 | 1 | 18 | 0 | 18/19 |
 | 🟡 P2 | 10 | 1 | 18 | 0 | 18/29 |
-| 🔵 P3 | 20 | 5 | 11 | 2 | 11/36 |
-| **Total** | **30** | **7** | **55** | **2** | **55/92** |
+| 🔵 P3 | 20 | 0 | 16 | 2 | 16/36 |
+| **Total** | **30** | **2** | **60** | **2** | **60/92** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -260,7 +260,7 @@ Discarded tasks are not counted in "Verified / total".
   - Tests of the main error cases (for example, a non-numeric value in `changeFetch`).
 
 #### LUCK-006 — Debug `print` calls in production code
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-07, manual check pending)
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-07, Windows)
 - **Problem:** debug `print` calls remain.
 - **Evidence:** `src/MyPackages/MainWindow.py` approx. line 595 (`print(tab_data['params_manager'])` in session restore; **no longer present** as of 2026-12-03, removed before LUCK-020); `src/MyPackages/MyPlainTextEdit.py` → `mousePressEvent` (`print(1)` … `print(10)`). Source: A2 §2 points 1 and 10.
 - **Recommended solution:** remove them or replace them with `logging.debug`.
@@ -268,7 +268,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Implementation (2026-12-07, branch `docs/LUCK-006-debug-prints`, merged into `integration/batch-058-027-010-074-006`):** authorized by the developer as part of a batch of five tasks. No code change was needed: the `print` calls are no longer in the code. The Git history shows that `print(1)` … `print(10)` of `MyPlainTextEdit.mousePressEvent` were never committed (they are not in `2c0e189`, version 1.1.0, nor in `136373d`, the first commit of the audit), so the audit saw them in the working copy of that time; `print(tab_data['params_manager'])` of `MainWindow` was already gone on 2026-12-03. The two `print` calls of `src/Luck.py` are the console output of the `--silent` mode and belong to LUCK-004. A new test keeps the package without `print` calls.
 - **Completion criteria:**
   - `grep` finds no debug `print(` in `src/MyPackages`. ✅ (2026-12-07: new `tests/unit/test_noDebugPrints.py` reads the source of `src/MyPackages` with `ast` and finds no `print` call; a second test checks that the search finds one and ignores strings and comments. Full suite: Windows and Linux 555 passed, 2 skipped)
-  - Multi-cursor (Ctrl+click) is confirmed to still work (manual check). Pending (batch review).
+  - Multi-cursor (Ctrl+click) is confirmed to still work (manual check). ✅ (2026-12-07, Windows: confirmed by the developer in the batch review)
 
 #### LUCK-007 — Outdated and non-isolated tests
 - **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-07, batch review by the developer)
@@ -334,7 +334,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** the comparison script reports no missing keys; `en-US` and `es-CO` still have the same keys. ✅ (2026-12-07: new `tests/unit/test_i18nKeys.py`, which reads every `i18nNes` call with literal keys from the source with `ast` and checks it in both languages, and compares the keys of both files; without the change it reports exactly `update-app.title4` and `sql.query-file`. Calls with a variable key are not checked. Full suite: Windows and Linux 515 passed, 2 skipped)
 
 #### LUCK-010 — Hard-coded `'Clasico'` profile in `lightenFrame`
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-07, manual check pending)
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-07, Windows)
 - **Problem:** `lightenFrame` applies the `'Clasico'` profile written in the code. If that profile is renamed or deleted, the application fails with `KeyError`.
 - **Evidence:** `src/MyPackages/utils/window_methods.py` → `lightenFrame`; `src/Styles/profiles/Clasico.yaml`. Source: A2 §2 point 15.
 - **Recommended solution:** take the name from a configuration key with a default value and check that it exists, with a safe fallback.
@@ -342,7 +342,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Implementation (2026-12-07, branch `fix/LUCK-010-lighten-frame-profile`, merged into `integration/batch-058-027-010-074-006`):** authorized by the developer as part of a batch of five tasks.
   - The name is the module constant `lightProfileName = 'Clasico'` in `window_methods.py`. When it is not among the loaded profiles, `lightenFrame` logs a warning and uses the profile of the session (`internal_profile`), which is always loaded, instead of raising `KeyError`.
   - Not done: a new configuration key for the name. The profiles are application resources (`src/Styles/profiles`, read-only in the packaged versions), so the user cannot add or rename one, and a new key would add a setting without a use; it can be added later if the profiles become editable.
-- **Completion criteria:** with the profile missing, `lightenFrame` does not raise an exception (test recorded); with the profile present, the behavior does not change. ✅ automated (2026-12-07: new `tests/unit/test_lightenFrame.py`, 3 tests: the profile is distributed in `src/Styles/profiles`, it is applied when present, and without it the session profile is applied with a warning; without the change, the last one fails because `'Clasico'` is passed on, which `styler` turns into the `KeyError`. Full suite: Windows and Linux 548 passed, 2 skipped). Manual check of the light button pending (batch review).
+- **Completion criteria:** with the profile missing, `lightenFrame` does not raise an exception (test recorded); with the profile present, the behavior does not change. ✅ automated (2026-12-07: new `tests/unit/test_lightenFrame.py`, 3 tests: the profile is distributed in `src/Styles/profiles`, it is applied when present, and without it the session profile is applied with a warning; without the change, the last one fails because `'Clasico'` is passed on, which `styler` turns into the `KeyError`. Full suite: Windows and Linux 548 passed, 2 skipped). Manual check of the light and dark buttons ✅ (2026-12-07, Windows: they work as before; confirmed by the developer in the batch review). The other damaged or missing profiles are tracked in LUCK-093.
 
 #### LUCK-011 — Ctrl+PgUp shortcut = next tab (reversed convention)
 - **Type:** Decision (not a bug) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
@@ -622,7 +622,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** tests with a value containing a quote and with an L-shaped selection.
 
 #### LUCK-027 — `replaceAll` does not group undo
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-07, review pending)
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-07, batch review by the developer)
 - **Problem:** each replacement is an independent undo step; Ctrl+Z reverts them one by one.
 - **Evidence:** `src/MyPackages/utils/plain_text_edit_methods.py` → `replaceAll`. Source: A2 §2 point 16.
 - **Recommended solution:** wrap the replacements in `beginEditBlock()` / `endEditBlock()`.
@@ -861,7 +861,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** both tests pass ✅ (2026-12-03); manual check of a multi-line selection with comments ✅ (2026-12-03, developer, shared with LUCK-028).
 
 #### LUCK-058 — Previous/next query navigation ignores quotes
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-07, manual check pending)
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-07, Windows)
 - **Problem:** "Previous query" / "Next query" and "Select up to previous/next query" move to the next `;` with `QPlainTextEdit.find`, including a `;` inside quotes or comments. After LUCK-028, execution already ignores those, so navigation and execution boundaries can differ.
 - **Evidence:** `src/MyPackages/utils/plain_text_edit_methods.py` → `specialFind`, `selectUpToPreviousQuery`, `selectUpToNextQuery`; `src/MyPackages/utils/create_menus.py` (`actionPrevQuery`, `actionNextQuery`). Found during LUCK-028.
 - **Recommended solution:** move the cursor to the next/previous position returned by `sqlSeparatorPositions` (LUCK-028 helper) instead of a plain text search.
@@ -872,7 +872,7 @@ Discarded tasks are not counted in "Verified / total".
   - Known limit, shared with `identifyQuery`: the positions are Python string indexes, which differ from the positions of Qt after a character outside the Basic Multilingual Plane (for example an emoji) in the text.
 - **Completion criteria:**
   - Tests with a `;` inside quotes and inside a comment. ✅ (2026-12-07: new `tests/gui/test_queryNavigation.py`, 17 tests with a real `QPlainTextEdit`: quotes, double quotes, `--` and `/* */` comments, both directions, the wrap, the block markers, and the two "select up to" functions; for texts without quotes or comments, the cursor is compared with the old search from every position and in two consecutive searches. 7 fail without the change. Full suite: Windows and Linux 541 passed, 2 skipped)
-  - The navigation shortcuts keep working (manual check). Pending (batch review).
+  - The navigation shortcuts keep working (manual check). ✅ (2026-12-07, Windows: with `select 'a;b' as x; select 2;` the navigation and the "select up to" actions skip the `;` inside the quotes; confirmed by the developer in the batch review)
 
 #### LUCK-059 — "Run below" drops the last character of the text
 - **Type:** Confirmed (test) · **Priority:** 🔴 P0 · **Status:** 🟩 VERIFIED (2026-12-03, Windows)
@@ -1082,7 +1082,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** test that the update request uses a `truststore` context and that a failed check is logged with its reason; manual check on Windows with HTTPS inspection active (AVG) and on Linux: "Check for updates" reaches GitHub.
 
 #### LUCK-074 — No message when the release page cannot be opened
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-07, manual check pending)
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-07, Windows and Linux)
 - **Problem:** after LUCK-034, accepting an update opens the release page with `QDesktopServices.openUrl`. When no browser is available (for example in WSL2 without `xdg-open`), Qt only prints "Unable to detect a web browser to launch …" to the console: the user sees nothing and does not get the address of the release.
 - **Evidence:** `src/MyPackages/utils/window_methods.py` → `startUpdate`. Observed on 2026-12-06 during the Linux check of LUCK-034 (WSL2 Ubuntu 24.04).
 - **Recommended solution:** check the value returned by `QDesktopServices.openUrl` and, when it is `False`, show a message with the URL of the release (selectable, so that it can be copied), also in the MSIX branch.
@@ -1093,7 +1093,7 @@ Discarded tasks are not counted in "Verified / total".
   - New i18n key `update-app.browser-error` in `en-US.yaml` and `es-CO.yaml` (285 keys in both).
 - **Completion criteria:**
   - Test that a failed `openUrl` shows a message with the release URL. ✅ (2026-12-07: new `tests/unit/test_openReleasePage.py`, 5 tests: the page opens without a message, a failed opener shows the warning with the selectable address, the MSIX branch does the same, and the text exists in both languages; the 5 fail without the change. The `startUpdate` tests of LUCK-034 still pass. Full suite: Windows and Linux 553 passed, 2 skipped)
-  - Manual check on Linux without a browser and on Windows. Pending (batch review).
+  - Manual check on Linux without a browser and on Windows. ✅ (2026-12-07, with a script that calls `openReleasePage` with a real `QApplication`, because the local version is not older than the published one: on Linux (WSL2, X11, without `xdg-open`) Qt reported "Unable to detect a web browser", the warning was logged and the message showed the selectable address; on Windows the release page opened in the browser without a message. Confirmed by the developer)
 
 #### LUCK-075 — Optional automatic update check, disabled by default
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING

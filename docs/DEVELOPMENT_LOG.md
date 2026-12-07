@@ -2430,3 +2430,68 @@
 - **Pending issues:** LUCK-093 itself.
 - **Final status:** LUCK-093 PENDING.
 - **Commit:** `docs(roadmap): register LUCK-093, damaged style profiles prevent LUCK from starting` (authorized by the developer).
+
+## 2026-12-07 — LUCK-058 — Manual check on Windows
+
+- **Task:** LUCK-058 (IMPLEMENTED → VERIFIED).
+- **Branch:** `integration/batch-058-027-010-074-006` (review at `a4b4c3d`).
+- **Work description:** LUCK was started on Windows from the integration branch; it closed with exit code 0 ("Luck ended well") and without errors in the console or the debug log. The developer used the query navigation with a `;` inside quotes.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals) and this log.
+- **Tests run:** manual check by the developer. Full suite at the last code commit of the batch: Windows 555 passed, 2 skipped; Linux (WSL2) 555 passed, 2 skipped.
+- **Results:** with `select 'a;b' as x; select 2;`, "Next query", "Previous query" and "Select up to previous/next query" skip the `;` inside the quotes; with plain texts the navigation works as before. Reported by the developer.
+- **Not run:** a manual check on Linux; the change does not depend on the operating system and the automated tests pass on Linux.
+- **Pending issues:** none.
+- **Final status:** LUCK-058 VERIFIED.
+- **Commit:** `docs(roadmap): mark the batch tasks LUCK-058, LUCK-027, LUCK-010, LUCK-074 and LUCK-006 as verified` (authorized by the developer).
+
+## 2026-12-07 — LUCK-027 — Batch review
+
+- **Task:** LUCK-027 (IMPLEMENTED → VERIFIED).
+- **Branch:** `integration/batch-058-027-010-074-006` (review at `a4b4c3d`).
+- **Work description:** LUCK was started on Windows from the integration branch; it closed with exit code 0 ("Luck ended well") and without errors in the console or the debug log. The developer used "Replace all" with several matches and undid it.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals) and this log.
+- **Tests run:** manual check by the developer. Full suite at the last code commit of the batch: Windows 555 passed, 2 skipped; Linux (WSL2) 555 passed, 2 skipped.
+- **Results:** one Ctrl+Z restored the original text. Reported by the developer. The completion criterion is the automated test.
+- **Not run:** a manual check on Linux; the change does not depend on the operating system and the automated tests pass on Linux.
+- **Pending issues:** none.
+- **Final status:** LUCK-027 VERIFIED.
+- **Commit:** `docs(roadmap): mark the batch tasks LUCK-058, LUCK-027, LUCK-010, LUCK-074 and LUCK-006 as verified` (authorized by the developer).
+
+## 2026-12-07 — LUCK-010 — Manual check on Windows
+
+- **Task:** LUCK-010 (IMPLEMENTED → VERIFIED).
+- **Branch:** `integration/batch-058-027-010-074-006` (review at `a4b4c3d`).
+- **Work description:** LUCK was started on Windows from the integration branch; it closed with exit code 0 ("Luck ended well") and without errors in the console or the debug log. The developer used the light and dark buttons of the results.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals) and this log.
+- **Tests run:** manual check by the developer. Full suite at the last code commit of the batch: Windows 555 passed, 2 skipped; Linux (WSL2) 555 passed, 2 skipped.
+- **Results:** both buttons work as before. Reported by the developer. The other damaged or missing profiles are tracked in LUCK-093.
+- **Not run:** a manual check on Linux; the change does not depend on the operating system and the automated tests pass on Linux.
+- **Pending issues:** none.
+- **Final status:** LUCK-010 VERIFIED.
+- **Commit:** `docs(roadmap): mark the batch tasks LUCK-058, LUCK-027, LUCK-010, LUCK-074 and LUCK-006 as verified` (authorized by the developer).
+
+## 2026-12-07 — LUCK-074 — Manual check on Windows and Linux
+
+- **Task:** LUCK-074 (IMPLEMENTED → VERIFIED).
+- **Branch:** `integration/batch-058-027-010-074-006` (review at `a4b4c3d`).
+- **Work description:** the local version (1.1.0) is not older than the published one, so the update dialog does not offer the release page. A script in the session scratchpad (not in the repository) called `openReleasePage` with a real `QApplication` and the release address, on Linux (WSL2, X11, a review branch of the test clone, removed afterwards) and on Windows.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals) and this log.
+- **Tests run:** manual check by the developer. Full suite at the last code commit of the batch: Windows 555 passed, 2 skipped; Linux (WSL2) 555 passed, 2 skipped.
+- **Results:** on Linux, without `xdg-open`, Qt reported "Unable to detect a web browser", the warning "Unable to open the release page" was logged, and the message showed the address, which the developer could select; on Windows the page opened in the browser without a message. Reported by the developer.
+- **Not run:** the update dialog itself with an older local version.
+- **Pending issues:** none.
+- **Final status:** LUCK-074 VERIFIED.
+- **Commit:** `docs(roadmap): mark the batch tasks LUCK-058, LUCK-027, LUCK-010, LUCK-074 and LUCK-006 as verified` (authorized by the developer).
+
+## 2026-12-07 — LUCK-006 — Manual check on Windows
+
+- **Task:** LUCK-006 (IMPLEMENTED → VERIFIED).
+- **Branch:** `integration/batch-058-027-010-074-006` (review at `a4b4c3d`).
+- **Work description:** LUCK was started on Windows from the integration branch; it closed with exit code 0 ("Luck ended well") and without errors in the console or the debug log. The developer used the multi-cursor (Ctrl+click).
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals) and this log.
+- **Tests run:** manual check by the developer. Full suite at the last code commit of the batch: Windows 555 passed, 2 skipped; Linux (WSL2) 555 passed, 2 skipped.
+- **Results:** the multi-cursor works. Reported by the developer.
+- **Not run:** a manual check on Linux; the change does not depend on the operating system and the automated tests pass on Linux.
+- **Pending issues:** none.
+- **Final status:** LUCK-006 VERIFIED.
+- **Commit:** `docs(roadmap): mark the batch tasks LUCK-058, LUCK-027, LUCK-010, LUCK-074 and LUCK-006 as verified` (authorized by the developer).
