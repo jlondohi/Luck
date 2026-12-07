@@ -2123,3 +2123,23 @@
 - **Pending issues:** none.
 - **Final status:** LUCK-061 VERIFIED.
 - **Commit:** `docs(roadmap): mark the batch tasks LUCK-007, LUCK-055, LUCK-056 and LUCK-061 as verified` (authorized by the developer).
+
+## 2026-12-07 — LUCK-076 — Connection errors are written to the recorded log
+
+- **Task:** LUCK-076 (PENDING → IMPLEMENTED).
+- **Branch:** `fix/LUCK-076-connection-error-log`, created from `integration/batch-076-039-009-018-016` (`ba9f999`).
+- **Developer authorization:** 2026-12-07, first task of a batch of five (one commit per task, manual check after the five).
+- **Work description:** `AsyncConnectionManager` copied `parent.log_file` when LUCK started (always `None`), so a connection error never reached a log recorded later. The thread now emits the new `conManError(str)` signal with the log entry before `conManFinished(None)`; `MainWindow` connects it to `reportLog`, which writes on the interface thread only while the log is being recorded. The thread keeps no reference to the log file.
+- **Behavior changes:** while a log is being recorded, a failed connection adds a `[DSN]: Error in connection: ...` entry. Nothing changes when no log is being recorded, nor for an unknown DSN.
+- **Files modified:**
+  - `src/MyPackages/AsyncConnectionManager.py` (`conManError`, `run`, docstrings; `log_file` copy removed).
+  - `src/MyPackages/MainWindow.py` (connection of `conManError` to `reportLog`).
+  - `tests/sql/test_AsyncConnectionManager.py` (the test of the direct write replaced by 4 tests).
+  - `docs/DEVELOPMENT_ROADMAP.md` and this log.
+- **Tests run:**
+  - `tests/sql/test_AsyncConnectionManager.py`: 6 passed; without the change, the 4 new tests fail.
+  - Full suite: Windows 509 passed, 2 skipped; Linux (WSL2) 509 passed, 2 skipped.
+- **Not run yet:** the manual check with a DSN that is not available, planned after the five tasks of the batch.
+- **Pending issues:** none new.
+- **Final status:** LUCK-076 IMPLEMENTED (manual check pending).
+- **Commit:** `fix(connection): write connection errors to the recorded log from the interface thread` (authorized by the developer).

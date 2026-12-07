@@ -480,6 +480,7 @@ class MainWindow(QMainWindow):
         self.asyncConnMan = AsyncConnectionManager(self)
         self.asyncConnMan.conManWorking.connect(self.connectingDSN)
         self.asyncConnMan.conManFinished.connect(self.connectedDSN)
+        self.asyncConnMan.conManError.connect(self.reportLog)
         self.firstConexionSignal.connect(self.downloadTree)
         
         #Connecting with tree updater

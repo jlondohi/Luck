@@ -16,6 +16,8 @@ class AsyncConnectionManager(QThread):
     Signals:
         conManFinished (object): Emitted when the connection attempt finishes. Emits the connection object or None on failure.
         conManWorking (): Emitted when the connection attempt starts.
+        conManError (str): Emitted before conManFinished when the connection fails, with the
+            entry for the recorded log. The interface thread writes it (LUCK-076).
 
     Attributes:
         parent (QObject): The parent object, expected to have a `cfg_session` attribute.
@@ -34,6 +36,7 @@ class AsyncConnectionManager(QThread):
 
     conManFinished = pyqtSignal(object)
     conManWorking = pyqtSignal()
+    conManError = pyqtSignal(str)
 
     def __init__(self, parent):
         """
@@ -44,7 +47,6 @@ class AsyncConnectionManager(QThread):
         """
         super().__init__()
         self.parent = parent
-        self.log_file = parent.log_file
 
     def run(self, *args):
         """
@@ -52,6 +54,7 @@ class AsyncConnectionManager(QThread):
 
         Emits:
             conManWorking: When the connection attempt starts.
+            conManError: With the log entry, when the connection fails.
             conManFinished: With the connection object on success, or None on failure.
 
         Args:
@@ -74,8 +77,11 @@ class AsyncConnectionManager(QThread):
         except Exception as e:
             #Failure when connecting
             logging.error(f'Error in connection: {e}')
-            if self.log_file:
-                self.log_file.write(f'[DSN]: Error in connection: {e}\n')
+            #The recorded log is written only on the interface thread (reportLog), and only
+            ##while it is being recorded: the file copied when LUCK started was always None,
+            ##and writing it here would race with the interface thread (LUCK-076).
+            ##Same shape as the other entries: a leading line break and no trailing one
+            self.conManError.emit(f'\n[DSN]: Error in connection: {e}')
             self.conManFinished.emit(None)
         else:
             #Success: return connection

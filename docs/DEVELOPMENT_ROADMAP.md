@@ -138,7 +138,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-073 | The update check fails when HTTPS is inspected by an antivirus or a proxy | Security | Confirmed (test) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-074 | No message when the release page cannot be opened | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-075 | Optional automatic update check, disabled by default | Interface | Improvement | 🔵 P3 | LUCK-073 | ⬜ PENDING |
-| LUCK-076 | Connection errors never reach the recorded log | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-076 | Connection errors never reach the recorded log | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-077 | LUCK closes when a query runs after a language change (history columns) | Interface | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-078 | An uncaught exception in a slot closes LUCK silently | PyQt6 | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-079 | `saveSessionHistory(object)` fails with a DataFrame | Quality | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
@@ -162,8 +162,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 7 | 0 | 7/7 |
 | 🟠 P1 | 0 | 1 | 18 | 0 | 18/19 |
 | 🟡 P2 | 9 | 1 | 18 | 0 | 18/28 |
-| 🔵 P3 | 30 | 0 | 6 | 2 | 6/36 |
-| **Total** | **39** | **2** | **49** | **2** | **49/90** |
+| 🔵 P3 | 29 | 1 | 6 | 2 | 6/36 |
+| **Total** | **38** | **3** | **49** | **2** | **49/90** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -350,12 +350,18 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** the xfail marker is removed and the test passes. ✅ (2026-12-07: the test checks the exact message `Non defined variables: --undefined-color` and fails without the change; the unused `pytest` import of the test file was removed. Full suite: Windows and Linux 501 passed, 2 skipped, no xfail left)
 
 #### LUCK-076 — Connection errors never reach the recorded log
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-07, manual check pending)
 - **Problem:** `AsyncConnectionManager.__init__` copies `parent.log_file` once, when LUCK starts and no log is being recorded (`None`). When a connection fails later, `run` checks that copy, so the error is never written to the recorded log; it only goes to the debug log. If the copy were a file, it would be written from the connection thread, while the interface thread writes the same file, and it could point to a file already closed by `recLog`.
 - **Evidence:** `src/MyPackages/AsyncConnectionManager.py` → `__init__` (`self.log_file = parent.log_file`), `run` (`self.log_file.write(...)`); `src/MyPackages/utils/execute_methods.py` → `recLog`, `reportLog`. Found on 2026-12-06 while preparing LUCK-049.
 - **Recommended solution:** do not write the log from the connection thread: report the error to the interface thread (for example with the existing `conManFinished` signal or a new signal carrying the message) and write it there with the other entries, only while the log is being recorded.
 - **Dependencies:** related to LUCK-049 (log written only on the interface thread) and LUCK-030.
-- **Completion criteria:** test that a failed connection while recording adds a `[DSN]` error line to the recorded log, written on the interface thread, and that nothing is written when the log is not being recorded; manual check with a DSN that is not available, on Windows and Linux.
+- **Implementation (2026-12-07, branch `fix/LUCK-076-connection-error-log`, merged into `integration/batch-076-039-009-018-016`):** authorized by the developer as part of a batch of five tasks.
+  - `AsyncConnectionManager` has a new `conManError(str)` signal, emitted before `conManFinished(None)` when `pyodbc.connect` fails, with the entry `\n[DSN]: Error in connection: <error>` (the same shape as the other entries: a leading line break and no trailing one). The thread no longer keeps a copy of `log_file` and never writes it.
+  - `MainWindow` connects `conManError` to the existing `reportLog`, which runs on the interface thread and writes only while the log is being recorded (LUCK-049).
+  - Unchanged: the error still goes to the debug log, and an unknown DSN still ends without a log entry, as before.
+- **Completion criteria:**
+  - Test that a failed connection while recording adds a `[DSN]` error line to the recorded log, written on the interface thread, and that nothing is written when the log is not being recorded. ✅ (2026-12-07: `tests/sql/test_AsyncConnectionManager.py`, the old test of the direct write replaced by 4 tests, one of them with the real thread and the two recording states; the 4 fail without the change. Full suite: Windows and Linux 509 passed, 2 skipped)
+  - Manual check with a DSN that is not available, on Windows and Linux. Pending (batch review).
 
 ### 3.3 Python and PyQt6
 
