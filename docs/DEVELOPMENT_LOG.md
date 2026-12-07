@@ -2711,3 +2711,18 @@
 - **Pending issues:** none new.
 - **Final status:** LUCK-097 IMPLEMENTED (manual check pending).
 - **Commit:** `fix(session): treat a session tree of an unexpected shape as missing` (authorized by the developer).
+
+## 2026-12-07 — LUCK-097 — Manual check on Windows and Linux
+
+- **Task:** LUCK-097 (IMPLEMENTED → VERIFIED).
+- **Branch:** `fix/LUCK-097-session-tree-shape` (`51a280e`).
+- **Developer authorization:** 2026-12-07, "the case 2 worked, mark it as verified", after confirming case 1.
+- **Work description:** LUCK was started from the branch with a temporary user folder holding a copy of the distributed settings and a damaged `session_tree.json` (`LOCALAPPDATA` in the session scratchpad on Windows; `XDG_DATA_HOME` in `~/luck-test` on Linux, with the WSL clone checked out at the branch). The session DSN was the distributed `dsn_impala` (test VM).
+  - Case 1, Windows, `{"date": "not-a-date", "tree": {}}`: the load error was logged and LUCK started with an empty tree; on the connection the tree was downloaded again (database `default` with `luck_dogs`, `luck_owners` and `luck_visits`), shown in the ecosystem tab, and saved with a valid shape and the date of the day.
+  - Case 2, Linux (WSL2, X11), `[]`: the error `the tree is list` was logged; same result as case 1.
+- **Behavior changes:** none (verification only).
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, completion criteria, totals) and this log.
+- **Tests run:** the 2 manual cases above, confirmed by the developer; each run ended with exit code 0, its debug log had only the expected load error, and the rewritten tree file was checked.
+- **Pending issues:** none new.
+- **Final status:** LUCK-097 VERIFIED.
+- **Commit:** `docs(roadmap): mark LUCK-097 as verified` (authorized by the developer).
