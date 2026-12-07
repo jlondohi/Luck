@@ -1979,3 +1979,22 @@
 - **Pending issues:** none new.
 - **Final status:** LUCK-007 IMPLEMENTED (review pending).
 - **Commit:** `test(main): build the real MainWindow in an isolated test` (authorized by the developer).
+
+## 2026-12-07 — LUCK-055 — The results model reports no children for its cells
+
+- **Task:** LUCK-055 (PENDING → IMPLEMENTED).
+- **Branch:** `fix/LUCK-055-model-parent-index`, created from `integration/batch-007-055-056-048-061` (`63af26a`).
+- **Developer authorization:** 2026-12-07, second task of the batch of five (one commit per task, manual check after the five).
+- **Work description:** `PolarsModel.rowCount` and `columnCount` return 0 for a valid parent index, as Qt requires of table models, and the DataFrame size for the root. The docstring of the class says so.
+- **Behavior changes:** none visible: `QTableView` only asks for the root counts. Views, proxy models and Qt's model tester now get a consistent table model.
+- **Files modified:**
+  - `src/MyPackages/MyResultTable.py` (`PolarsModel.rowCount`, `columnCount`, class docstring).
+  - `tests/gui/test_PolarsModel.py` (2 xfail markers removed, 2 new tests).
+  - `docs/DEVELOPMENT_ROADMAP.md` and this log.
+- **Tests run:**
+  - `tests/gui/test_PolarsModel.py`: 7 passed; without the change, the 2 former xfail tests fail.
+  - Full suite: Windows 500 passed, 2 skipped, 1 xfailed; Linux (WSL2) 500 passed, 2 skipped, 1 xfailed.
+- **Not run yet:** the manual check that the results table still displays, sorts and filters data, planned after the five tasks of the batch.
+- **Pending issues:** none new.
+- **Final status:** LUCK-055 IMPLEMENTED (manual check pending).
+- **Commit:** `fix(results): report no children for the cells of the results model` (authorized by the developer).

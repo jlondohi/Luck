@@ -1,7 +1,7 @@
 """PyQt6 model tests for MyResultTable.PolarsModel (results grid data model)."""
 import polars as pl
 import pytest
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QModelIndex, Qt
 
 from MyPackages.MyResultTable import PolarsModel
 from helpers.fakes import FakeConfig, fakeI18n, makeFakeQtParent
@@ -17,17 +17,26 @@ def sampleData() -> pl.DataFrame:
     return pl.DataFrame({'id': [1, 2, 3], 'text': ['short', 'a much longer value', None]})
 
 
-@pytest.mark.xfail(reason='LUCK-055: rowCount/columnCount ignore the parent index.')
 def testModelPassesQtConsistencyChecks(qtmodeltester, sampleData):
+    """LUCK-055: rowCount/columnCount ignored the parent index."""
     qtmodeltester.check(makeModel(sampleData), force_py=True)
 
 
-@pytest.mark.xfail(reason='LUCK-055: rowCount/columnCount ignore the parent index.')
 def testCellsHaveNoChildren(sampleData):
     model = makeModel(sampleData)
     cell = model.index(0, 0)
 
     assert (model.rowCount(cell), model.columnCount(cell)) == (0, 0)
+
+
+def testTheTopLevelCountsDoNotChange(sampleData):
+    model = makeModel(sampleData)
+
+    assert (model.rowCount(QModelIndex()), model.columnCount(QModelIndex())) == (3, 2)
+
+
+def testEmptyResultPassesQtConsistencyChecks(qtmodeltester):
+    qtmodeltester.check(makeModel(pl.DataFrame({'id': []}, schema={'id': pl.Int64})), force_py=True)
 
 
 def testDimensionsAndHeaders(sampleData):

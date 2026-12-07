@@ -383,8 +383,8 @@ class PolarsModel(QAbstractTableModel):
 
     Methods:
         __init__(self, df=pl.DataFrame(), parent=None): Initializes the model.
-        rowCount(self, parent=QModelIndex(), *args): Returns the number of rows.
-        columnCount(self, parent=QModelIndex(), *args): Returns the number of columns.
+        rowCount(self, parent=QModelIndex(), *args): Returns the number of rows (0 for a valid parent).
+        columnCount(self, parent=QModelIndex(), *args): Returns the number of columns (0 for a valid parent).
         data(self, index, role=Qt.ItemDataRole.DisplayRole, *args): Returns the data for a cell.
         headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole, *args): Returns the header data.
         setDataFrame(self, df, *args): Sets the DataFrame for the model.
@@ -402,10 +402,16 @@ class PolarsModel(QAbstractTableModel):
         
     #Method to count rows
     def rowCount(self, parent=QModelIndex(), *args):
+        #Table model: the cells have no children, as Qt requires (LUCK-055)
+        if parent.isValid():
+            return 0
         return self.ResultDF.height
 
     #Method to count the columns
     def columnCount(self, parent=QModelIndex(), *args):
+        #Table model: the cells have no children, as Qt requires (LUCK-055)
+        if parent.isValid():
+            return 0
         return self.ResultDF.width
 
     #Method to define the value of each cell
