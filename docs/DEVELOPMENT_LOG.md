@@ -2162,3 +2162,23 @@
 - **Pending issues:** none new.
 - **Final status:** LUCK-039 IMPLEMENTED (manual check pending).
 - **Commit:** `fix(window): open the hidden message from a temporary folder of its own` (authorized by the developer).
+
+## 2026-12-07 — LUCK-009 — Language keys used in the code exist in both languages
+
+- **Task:** LUCK-009 (PENDING → IMPLEMENTED).
+- **Branch:** `fix/LUCK-009-missing-i18n-keys`, created from `integration/batch-076-039-009-018-016` (after LUCK-039).
+- **Developer authorization:** 2026-12-07, third task of the batch of five (one commit per task, manual check after the five).
+- **Work description:** the key `update-app.title4` existed in both language files misspelled as `tile4`, so the MSIX update dialog had no title; it was renamed. The key `sql.query-file` was only read into `AsyncExecute._queryFile`, which nothing uses; the assignment was removed. A new test checks every literal key used with `i18nNes` against both languages and compares the keys of the two files.
+- **Behavior changes:** the MSIX update dialog shows its title ("Microsoft Store Update" / "Actualizacion Microsoft Store"). Nothing else changes.
+- **Files modified:**
+  - `src/i18n/en-US.yaml`, `src/i18n/es-CO.yaml` (`tile4` renamed to `title4`).
+  - `src/MyPackages/AsyncExecute.py` (unused `_queryFile` removed).
+  - `tests/unit/test_i18nKeys.py` (new, 4 tests).
+  - `docs/DEVELOPMENT_ROADMAP.md` and this log.
+- **Tests run:**
+  - `tests/unit/test_i18nKeys.py`: 4 passed; without the change, the 2 key tests fail and list exactly `update-app.title4` and `sql.query-file`.
+  - Full suite: Windows 515 passed, 2 skipped; Linux (WSL2) 515 passed, 2 skipped.
+- **Not run:** the MSIX dialog itself, which only appears in the packaged MSIX version (see LUCK-041).
+- **Pending issues:** none new.
+- **Final status:** LUCK-009 IMPLEMENTED (review pending).
+- **Commit:** `fix(i18n): fix the misspelled MSIX dialog title key and drop an unused key` (authorized by the developer).

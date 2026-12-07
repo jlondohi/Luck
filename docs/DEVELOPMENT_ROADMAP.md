@@ -71,7 +71,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-006 | Debug `print` calls in production code | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-007 | Outdated and non-isolated tests | Quality | Confirmed (code reading) | 🟡 P2 | LUCK-000 | 🟩 VERIFIED |
 | LUCK-008 | Sphinx configuration probably broken | Quality | To verify | 🟡 P2 | — | 🟩 VERIFIED |
-| LUCK-009 | Language keys used in code that do not exist | Quality | Confirmed (code reading + script) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-009 | Language keys used in code that do not exist | Quality | Confirmed (code reading + script) | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-010 | Hard-coded `'Clasico'` profile in `lightenFrame` | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-011 | Ctrl+PgUp shortcut = next tab (reversed convention) | Quality | Decision | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-012 | `AsyncEditor` modifies the `QTextDocument` from another thread | PyQt6 | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
@@ -162,8 +162,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 7 | 0 | 7/7 |
 | 🟠 P1 | 0 | 1 | 18 | 0 | 18/19 |
 | 🟡 P2 | 9 | 1 | 18 | 0 | 18/28 |
-| 🔵 P3 | 28 | 2 | 6 | 2 | 6/36 |
-| **Total** | **37** | **4** | **49** | **2** | **49/90** |
+| 🔵 P3 | 27 | 3 | 6 | 2 | 6/36 |
+| **Total** | **36** | **5** | **49** | **2** | **49/90** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -315,14 +315,18 @@ Discarded tasks are not counted in "Verified / total".
 
 
 #### LUCK-009 — Language keys used in code that do not exist
-- **Type:** Confirmed (code reading + comparison script) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading + comparison script) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-07, review pending)
 - **Problem:** `i18nNes` returns `''` for nonexistent keys.
   - `update-app.title4` (used in `window_methods.startUpdate`): the MSIX dialog has no title.
   - `sql.query-file` (used in `AsyncExecute.__init__`): no place where the value is used was found.
 - **Evidence:** `src/i18n/en-US.yaml`, `src/i18n/es-CO.yaml`. Source: A2 §2 point 14. Also checked: both languages have the same 282 keys and the 5 profiles have the same structure.
 - **Recommended solution:** add the keys in both languages (or remove the use of `sql.query-file` if it is confirmed unused).
 - **Dependencies:** related to LUCK-041.
-- **Completion criteria:** the comparison script reports no missing keys; `en-US` and `es-CO` still have the same keys.
+- **Implementation (2026-12-07, branch `fix/LUCK-009-missing-i18n-keys`, merged into `integration/batch-076-039-009-018-016`):** authorized by the developer as part of a batch of five tasks.
+  - `update-app.title4`: both language files had the key misspelled as `tile4`; it was renamed to `title4`, so the MSIX update dialog shows its title again. The texts did not change.
+  - `sql.query-file`: confirmed unused (`AsyncExecute._queryFile` was assigned and never read); the assignment and its mention in the class docstring were removed instead of adding a key.
+  - Both files keep the same 284 keys.
+- **Completion criteria:** the comparison script reports no missing keys; `en-US` and `es-CO` still have the same keys. ✅ (2026-12-07: new `tests/unit/test_i18nKeys.py`, which reads every `i18nNes` call with literal keys from the source with `ast` and checks it in both languages, and compares the keys of both files; without the change it reports exactly `update-app.title4` and `sql.query-file`. Calls with a variable key are not checked. Full suite: Windows and Linux 515 passed, 2 skipped)
 
 #### LUCK-010 — Hard-coded `'Clasico'` profile in `lightenFrame`
 - **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING

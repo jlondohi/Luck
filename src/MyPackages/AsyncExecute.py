@@ -32,7 +32,7 @@ class AsyncExecute(QThread):
         tab_name (str): Name of the tab associated with this execution.
         fetch (int): Number of rows to fetch from the database.
         i18nNes (callable): Internationalization function.
-        Various _status, _query, _shape, _time, _resources, _error, _running, _executed, _failed, _msg0-5, _msgI, _msgBE, _msgF, _msgT, _type, _queryFile: Localized strings for UI and logging.
+        Various _status, _query, _shape, _time, _resources, _error, _running, _executed, _failed, _msg0-5, _msgI, _msgBE, _msgF, _msgT, _type: Localized strings for UI and logging.
 
     Methods:
         __init__(self, tab_name, parent): Initializes the AsyncExecute object.
@@ -103,7 +103,6 @@ class AsyncExecute(QThread):
         self._msgT  = self.i18nNes('execution', 'msgs', 'msgT')
         #Others
         self._type      = self.i18nNes('tab-eco', 'history', 'type')
-        self._queryFile = self.i18nNes('sql', 'query-file')
 
         #Structure of the DataFrame that will be used to emit the status
         new_row = pl.DataFrame({
