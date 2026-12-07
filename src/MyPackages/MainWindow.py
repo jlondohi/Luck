@@ -5,7 +5,6 @@ from datetime import datetime
 from pathlib import Path
 #Importing log packages
 import logging
-from logging.handlers import RotatingFileHandler
 #Importing PyQt6 packages
 from PyQt6 import uic
 from PyQt6.QtWidgets import (QMainWindow, QApplication

@@ -1586,3 +1586,29 @@
 - **Pending issues:** LUCK-087 (monospaced font in the tooltip).
 - **Final status:** LUCK-021 VERIFIED (automated tests on Windows and Linux, manual check on Windows).
 - **Commit:** none (no commit was requested).
+
+## 2026-12-06 — LUCK-038 — The debug log is rotated
+
+- **Task:** LUCK-038 (PENDING → VERIFIED).
+- **Branch:** `fix/LUCK-038-log-rotation`, created from `dev_1.2.0` (`2436785`).
+- **Developer authorization:** 2026-12-06, with the proposed solution.
+- **Work description:** `setupLogging` used `logging.basicConfig(filemode='a')` without a size limit. It now uses a `RotatingFileHandler` created by the new `createLogHandler`: 5 MB per file and 3 older files (`Luck-Debug.log.1` to `.3`). The folder, file name, level and line format do not change. The unused `RotatingFileHandler` import of `MainWindow.py` was removed.
+- **Files modified:**
+  - `src/Luck.py` (`RotatingFileHandler` import, `logMaxBytes`, `logBackupCount`, `createLogHandler`, `setupLogging`).
+  - `src/MyPackages/MainWindow.py` (unused import removed).
+  - `tests/unit/test_logRotation.py` (new, 5 tests: the limits; the handler settings; rotation with small limits keeps 2 backups and no file passes the limit; appending to an existing log with the same format; `setupLogging` in a child process installs the rotating handler and writes to `Luck-Debug.log` in the isolated logs folder).
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, implementation, known limitation, criteria, totals) and this log.
+- **Tests run:**
+  1. Windows: `pytest tests/unit/test_logRotation.py` against the previous code and after the change.
+  2. Windows: full `pytest` with `QT_QPA_PLATFORM=offscreen`.
+  3. Linux (WSL2): the `~/Luck` clone at `2436785`, the changed and new files copied in, full `pytest`; the clone was restored afterwards.
+  4. Manual check on Windows: LUCK run from the branch; a query, a stopped query, close.
+  5. Manual check on Linux (WSL2): the changed source files copied into the clone, LUCK launched with `setsid`; a query, a stopped query, close; the clone was restored afterwards.
+- **Results:**
+  1. Before: 5 failed (`createLogHandler`, `logMaxBytes` and the rotating handler did not exist). After: 5 passed.
+  2. 365 passed, 3 xfailed, 0 failed.
+  3. 363 passed, 2 skipped (`windows_only`), 3 xfailed, 0 failed.
+  4. The developer confirmed that it works. The lines of the session (19:32:42 to "Luck ended well" at 19:33:50) were appended to `Luck-Debug.log` with the same format; empty console output (no logging error); exit code 0. The LUCK instance of the LUCK-021 check was still open and also wrote to the same file without errors ("Luck ended well" at 19:34:27).
+  5. The developer confirmed that it works. The lines of the session (19:34:55 to "Luck ended well" at 19:35:52) were appended to `~/.local/share/Luck/Logs/Luck-Debug.log` with the same format; the console only has the usual WSL graphics (EGL/MESA) and tray (D-Bus) messages, no logging error.
+- **Final status:** LUCK-038 VERIFIED (automated tests and manual checks on Windows and Linux).
+- **Commit:** none (no commit was requested).

@@ -100,7 +100,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-035 | Sessions serialized with `pickle` | Security | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-036 | `SessionHandler` depends on `LOCALAPPDATA` | Files and paths | Confirmed (code reading) | 🔴 P0 | — | 🟩 VERIFIED |
 | LUCK-037 | All user Settings are overwritten when the version changes | Files and paths | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
-| LUCK-038 | `Luck-Debug.log` grows without limit | Files and paths | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-038 | `Luck-Debug.log` grows without limit | Files and paths | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-039 | `disguiseFrame` writes to a temporary folder that does not exist | Files and paths | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-040 | Updater depends on `cmd` and on `python` being on the PATH | Windows | Confirmed (code reading) | 🟡 P2 | LUCK-034 | ⬜ PENDING |
 | LUCK-041 | MSIX detection through `APPX_PACKAGE_FAMILY_NAME` | Windows | To verify | 🟡 P2 | — | ⬜ PENDING |
@@ -157,9 +157,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 7 | 7/7 |
 | 🟠 P1 | 0 | 1 | 18 | 18/19 |
-| 🟡 P2 | 18 | 1 | 8 | 8/27 |
+| 🟡 P2 | 17 | 1 | 9 | 9/27 |
 | 🔵 P3 | 34 | 0 | 1 | 1/35 |
-| **Total** | **52** | **2** | **34** | **34/88** |
+| **Total** | **51** | **2** | **35** | **35/88** |
 
 ---
 
@@ -985,12 +985,18 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Manual check on Windows and Linux with an older version in the user's `version.yaml`. ✅ (2026-12-06, Windows and Linux, confirmed by the developer).
 
 #### LUCK-038 — `Luck-Debug.log` grows without limit
-- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-06, Windows and Linux)
 - **Problem:** `setupLogging` uses `logging.basicConfig(filemode='a')` without rotation; `RotatingFileHandler` is imported in `MainWindow.py` but not used.
 - **Evidence:** `src/Luck.py` → `setupLogging`; `src/MyPackages/MainWindow.py` (import of `RotatingFileHandler`). Source: A1 §6 point 12 and §8 point 10.
 - **Recommended solution:** configure a `RotatingFileHandler` (maximum size and number of backups) in `setupLogging`, keeping the location and format.
 - **Dependencies:** none.
-- **Completion criteria:** test that writes beyond the limit and checks the rotation in a temporary folder.
+- **Implementation (2026-12-06, branch `fix/LUCK-038-log-rotation`):** authorized by the developer.
+  - `src/Luck.py`: new constants `logMaxBytes` (5 MB) and `logBackupCount` (3) and new function `createLogHandler(logPath)`, which returns a `RotatingFileHandler` (append mode, UTF-8). `setupLogging` passes it to `logging.basicConfig(handlers=[...])` with the same level, format, folder and file name. The logs use at most about 20 MB (`Luck-Debug.log` and `.1` to `.3`). Standard library only.
+  - `src/MyPackages/MainWindow.py`: the unused `RotatingFileHandler` import was removed.
+  - Known limitation (Windows): with two LUCK instances open, the one that reaches the limit cannot rename the file the other one holds open; `logging` reports the error on the console (not visible in the packaged application), keeps writing to the same file and LUCK keeps running. The rotation happens when only one instance is open. On Linux the rename works with the file open.
+- **Completion criteria:**
+  - Tests: writing beyond the limit rotates the file and keeps only `logBackupCount` backups; the handler appends to an existing log with the same line format; `setupLogging` installs the rotating handler on the isolated logs folder (child process). ✅ (2026-12-06, `tests/unit/test_logRotation.py`: all failed before the change; Windows and Linux)
+  - Manual check on Windows and Linux: LUCK starts and closes, and the debug log is still written in the same file with the same format. ✅ (2026-12-06: the developer ran a query, stopped a query and closed LUCK on both systems and confirmed that it works correctly. Windows: lines from 19:32:42 to "Luck ended well" at 19:33:50 appended to `%LOCALAPPDATA%\Luck\Logs\Luck-Debug.log`, empty console output, exit code 0; an older LUCK instance open at the same time wrote to the same file without errors. Linux (WSL2): lines from 19:34:55 to "Luck ended well" at 19:35:52 appended to `~/.local/share/Luck/Logs/Luck-Debug.log`; the console only shows the usual graphics and tray messages of WSL, no logging error.)
 
 #### LUCK-039 — `disguiseFrame` writes to a temporary folder that does not exist
 - **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING

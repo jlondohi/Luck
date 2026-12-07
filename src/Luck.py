@@ -14,6 +14,7 @@ import os
 import shutil
 import sys
 import threading
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
 import yaml
 #pyarrow and pandas (used by polars' to_pandas when saving results to Excel) must load
@@ -62,16 +63,31 @@ settingsDir.mkdir(parents=True, exist_ok=True)
 sessionsDir.mkdir(parents=True, exist_ok=True)
 logsDir.mkdir(parents=True, exist_ok=True)
 
+#Size limit of the debug log: when it is reached, the file is renamed to .1 (the
+##older ones to .2, .3, ...) and a new one is started, so the logs use at most
+##about logMaxBytes * (logBackupCount + 1) bytes (LUCK-038)
+logMaxBytes    = 5 * 1024 * 1024
+logBackupCount = 3
+
+def createLogHandler(logPath):
+    """Create the handler of the debug log: it appends to the file and rotates it when it
+    reaches logMaxBytes, keeping logBackupCount older files."""
+    return RotatingFileHandler(
+        str(logPath),
+        mode='a',
+        maxBytes=logMaxBytes,
+        backupCount=logBackupCount,
+        encoding='utf-8'
+    )
+
 def setupLogging():
     """Configure the registration system (Log) under the international standard."""
-    
+
     #We configure the industrial standard format
     logging.basicConfig(
-        filename=str(logsDir / 'Luck-Debug.log'),
-        filemode='a',
+        handlers=[createLogHandler(logsDir / 'Luck-Debug.log')],
         level=logging.INFO, #Change to logging.DEBUG if you need to see the internals
-        format='%(asctime)s - [%(levelname)s] - %(message)s',
-        encoding='utf-8'
+        format='%(asctime)s - [%(levelname)s] - %(message)s'
     )
     #We silence the noise of third-party libraries (like PyQt)
     logging.getLogger('PyQt6').setLevel(logging.WARNING)
