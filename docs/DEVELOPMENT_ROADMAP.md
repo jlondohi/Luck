@@ -123,7 +123,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-058 | Previous/next query navigation ignores quotes | SQL | Confirmed (code reading) | 🔵 P3 | LUCK-028 | ⬜ PENDING |
 | LUCK-059 | "Run below" drops the last character of the text | SQL | Confirmed (test) | 🔴 P0 | — | 🟩 VERIFIED |
 | LUCK-060 | Running with nothing to execute closes the application | SQL | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
-| LUCK-061 | Editing any editor marks the active tab as unsaved | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-061 | Editing any editor marks the active tab as unsaved | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-062 | `getFullUsername` raises `OSError` on Linux without a terminal | Linux | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-063 | Log closing line is appended to the last entry | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-064 | Opening the downloads folder closes LUCK when the opener fails | Linux | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
@@ -162,8 +162,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 7 | 0 | 7/7 |
 | 🟠 P1 | 0 | 1 | 18 | 0 | 18/19 |
 | 🟡 P2 | 9 | 2 | 17 | 0 | 17/28 |
-| 🔵 P3 | 31 | 3 | 3 | 1 | 3/37 |
-| **Total** | **40** | **6** | **45** | **1** | **45/91** |
+| 🔵 P3 | 30 | 4 | 3 | 1 | 3/37 |
+| **Total** | **39** | **7** | **45** | **1** | **45/91** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -518,12 +518,17 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check: with a session of 3 tabs with different parameters, each tab shows its own parameters at startup; editing parameters still works. ✅ (2026-12-03, developer)
 
 #### LUCK-061 — Editing any editor marks the active tab as unsaved
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-07, manual check pending)
 - **Problem:** `MyPlainTextEdit.onTextChanged` marks `saved = False` on `tabWidget.currentWidget()`, not on the tab that owns the editor. A text change in a background editor (for example `setPlainText` during the session restore) marks the active tab as unsaved; the restore loop later overwrites `saved` with the session value, so the visible effect is limited.
 - **Evidence:** `src/MyPackages/MyPlainTextEdit.py` → `onTextChanged`. Found during LUCK-020.
 - **Recommended solution:** mark the tab that owns the editor (for example with `findTabDataByEditor` from LUCK-020).
 - **Dependencies:** related to LUCK-020.
-- **Completion criteria:** test that a change in a background editor marks only its own tab; the unsaved icon still works in the active tab (manual check).
+- **Implementation (2026-12-07, branch `fix/LUCK-061-unsaved-owner-tab`, merged into `integration/batch-007-055-056-048-061`):** authorized by the developer as part of a batch of five tasks.
+  - `MyPlainTextEdit.onTextChanged` finds the tab of the editor with `findTabDataByEditor` (LUCK-020) instead of using the active tab. The function is imported inside the method, because `plain_text_edit_methods` imports `MyPlainTextEdit` (a module-level import would be circular).
+  - Checked orders: during the session restore, `text_editor` is loaded before `saved` (key order of `tabInfoTemplate`), so the session value still wins; when a file is opened, the text is set before the tab is registered in `tabInfo`, so nothing is marked, as before.
+- **Completion criteria:**
+  - Test that a change in a background editor marks only its own tab. ✅ (2026-12-07: new `tests/gui/test_unsavedTabMark.py`, 5 tests; 3 fail without the change. Full suite: Windows 514 passed, 2 skipped; Linux 513 passed, 3 skipped)
+  - The unsaved icon still works in the active tab (manual check). Pending (batch review).
 
 #### LUCK-021 — `MyTooltip` does not escape HTML
 - **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-06, Windows)

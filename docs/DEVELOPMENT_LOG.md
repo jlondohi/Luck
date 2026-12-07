@@ -2038,3 +2038,22 @@
 - **Pending issues:** none new.
 - **Final status:** LUCK-048 IMPLEMENTED (review pending).
 - **Commit:** `fix(window): convert dragged file URLs to local paths` (authorized by the developer).
+
+## 2026-12-07 — LUCK-061 — A text change marks the tab that owns the editor
+
+- **Task:** LUCK-061 (PENDING → IMPLEMENTED).
+- **Branch:** `fix/LUCK-061-unsaved-owner-tab`, created from `integration/batch-007-055-056-048-061` (`18b1c8b`).
+- **Developer authorization:** 2026-12-07, fifth task of the batch of five (one commit per task, manual check after the five).
+- **Work description:** `MyPlainTextEdit.onTextChanged` marked as unsaved the active tab, whatever editor changed. It now marks the tab that owns the editor, found with `findTabDataByEditor` (imported inside the method to avoid a circular import). The session restore and the opening of a file were checked: the result does not change for them.
+- **Behavior changes:** a text change in an editor that is not the visible one marks its own tab; the visible tab is not marked. Typing in the visible editor works as before.
+- **Files modified:**
+  - `src/MyPackages/MyPlainTextEdit.py` (`onTextChanged`).
+  - `tests/gui/test_unsavedTabMark.py` (new, 5 tests).
+  - `docs/DEVELOPMENT_ROADMAP.md` and this log.
+- **Tests run:**
+  - `tests/gui/test_unsavedTabMark.py`: 5 passed; without the change, 3 fail.
+  - Full suite: Windows 514 passed, 2 skipped; Linux (WSL2) 513 passed, 3 skipped.
+- **Not run yet:** the manual check of the unsaved icon in the active tab, planned after the five tasks of the batch.
+- **Pending issues:** none new.
+- **Final status:** LUCK-061 IMPLEMENTED (manual check pending).
+- **Commit:** `fix(editor): mark as unsaved the tab that owns the changed editor` (authorized by the developer).

@@ -206,9 +206,11 @@ class MyPlainTextEdit(QPlainTextEdit):
             return
         self.typingTimer.start()
 
-        #Marking the tab as changed
-        tab_name = self.parent.tabWidget.currentWidget().objectName
-        tab_data = self.parent.tabInfo.get(tab_name)
+        #Marking the tab that owns this editor as changed, not the active tab: a
+        ##background editor (session restore) marked the visible tab (LUCK-061).
+        ##Imported here: plain_text_edit_methods imports this module
+        from MyPackages.utils.plain_text_edit_methods import findTabDataByEditor
+        tab_data = findTabDataByEditor(self.parent.tabInfo, self)
         if tab_data:
             past = tab_data['saved']
             present = False
