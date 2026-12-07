@@ -167,10 +167,7 @@ def newScriptTab(self, origin = '', *args):
     handle_v.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
     #Changing mouse pointer to default state
     self.app.restoreOverrideCursor()
-
-    #Loading info from the active tab, now that it is registered in tabInfo: the
-    ##tabChanged emitted by setCurrentIndex ran before, found no data and left the
-    ##references of the previous tab, so a query ran the text of that tab (LUCK-092)
+    #Loading info from the active tab (LUCK-092)
     self.tabChanged()
     #Running parameter search immediately starts
     self.findSpecialEntries(textEditor, textEditor.toPlainText()) #Only run after updating tabInfo
@@ -627,11 +624,19 @@ def replaceAll(self, textEditor, *args):
         textF = searchWidget.qle_textSearch.text()
         textR = searchWidget.qle_textReplace.text()
         actualCursor = textEditor.textCursor()
-        textEditor.moveCursor(QTextCursor.MoveOperation.Start)
-        status = textEditor.find(textF, QTextDocument.FindFlag(0))
-        while status:
-            cursor = textEditor.textCursor().insertText(textR)
+        #All the replacements are one undo step: before, Ctrl+Z reverted them one
+        ##by one (LUCK-027). The edit block belongs to the document, so it also
+        ##groups the insertions made with the cursors that find selects
+        editBlock = textEditor.textCursor()
+        editBlock.beginEditBlock()
+        try:
+            textEditor.moveCursor(QTextCursor.MoveOperation.Start)
             status = textEditor.find(textF, QTextDocument.FindFlag(0))
+            while status:
+                textEditor.textCursor().insertText(textR)
+                status = textEditor.find(textF, QTextDocument.FindFlag(0))
+        finally:
+            editBlock.endEditBlock()
         textEditor.setTextCursor(actualCursor)
 
 #Features to search

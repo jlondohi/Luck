@@ -89,7 +89,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-024 | Minor `MyParamsManager` defects | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-025 | Minor `MyTreeView` defects | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-026 | Copy as filter and non-rectangular selection | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
-| LUCK-027 | `replaceAll` does not group undo | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-027 | `replaceAll` does not group undo | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-028 | `cleanQ` and `split(';')` alter SQL | SQL | Confirmed (code reading) | 🔴 P0 | — | 🟩 VERIFIED |
 | LUCK-029 | pyodbc connection shared across threads | SQL | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-030 | Reconnection and DSN change do not close the previous connection | SQL | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
@@ -163,8 +163,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 0 | 1 | 18 | 0 | 18/19 |
 | 🟡 P2 | 9 | 1 | 18 | 0 | 18/28 |
-| 🔵 P3 | 24 | 1 | 11 | 2 | 11/36 |
-| **Total** | **33** | **3** | **55** | **2** | **55/91** |
+| 🔵 P3 | 23 | 2 | 11 | 2 | 11/36 |
+| **Total** | **32** | **4** | **55** | **2** | **55/91** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -615,12 +615,13 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** tests with a value containing a quote and with an L-shaped selection.
 
 #### LUCK-027 — `replaceAll` does not group undo
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-07, review pending)
 - **Problem:** each replacement is an independent undo step; Ctrl+Z reverts them one by one.
 - **Evidence:** `src/MyPackages/utils/plain_text_edit_methods.py` → `replaceAll`. Source: A2 §2 point 16.
 - **Recommended solution:** wrap the replacements in `beginEditBlock()` / `endEditBlock()`.
 - **Dependencies:** none.
-- **Completion criteria:** after "Replace all", a single Ctrl+Z restores the original text (test recorded).
+- **Implementation (2026-12-07, branch `fix/LUCK-027-replace-all-undo`, merged into `integration/batch-058-027-010-074-006`):** authorized by the developer as part of a batch of five tasks. `replaceAll` opens an edit block (`beginEditBlock`) on a cursor of the editor before the search loop and closes it in a `finally` (`endEditBlock`). The edit block belongs to the document, so it groups the insertions made with the cursors that `find` selects. The search and the replacement themselves did not change.
+- **Completion criteria:** after "Replace all", a single Ctrl+Z restores the original text (test recorded). ✅ (2026-12-07: new `tests/gui/test_replaceAll.py`, 4 tests with a real `QPlainTextEdit`: every occurrence is replaced, one undo restores the original text and leaves nothing more to undo, one redo reapplies every replacement, and a text without matches is unchanged; the undo test fails without the change. Full suite: Windows and Linux 545 passed, 2 skipped)
 
 #### LUCK-063 — Log closing line is appended to the last entry
 - **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-05, Windows; automated tests also on Linux)

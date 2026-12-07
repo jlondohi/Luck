@@ -2341,3 +2341,22 @@
 - **Pending issues:** none new.
 - **Final status:** LUCK-058 IMPLEMENTED (manual check pending).
 - **Commit:** `fix(editor): navigate between queries with the separators of the execution` (authorized by the developer).
+
+## 2026-12-07 — LUCK-027 — "Replace all" is a single undo step
+
+- **Task:** LUCK-027 (PENDING → IMPLEMENTED).
+- **Branch:** `fix/LUCK-027-replace-all-undo`, created from `integration/batch-058-027-010-074-006` (after LUCK-058).
+- **Developer authorization:** 2026-12-07, second task of the batch of five (one commit per task, manual check after the five).
+- **Work description:** each replacement of `replaceAll` was its own undo step. The loop now runs inside an edit block of the document (`beginEditBlock` / `endEditBlock` in a `finally`), so the whole "Replace all" is undone and redone at once.
+- **Behavior changes:** after "Replace all", one Ctrl+Z restores the text as it was before.
+- **Files modified:**
+  - `src/MyPackages/utils/plain_text_edit_methods.py` (`replaceAll`).
+  - `tests/gui/test_replaceAll.py` (new, 4 tests).
+  - `docs/DEVELOPMENT_ROADMAP.md` and this log.
+- **Tests run:**
+  - `tests/gui/test_replaceAll.py`: 4 passed; without the change, the undo test fails.
+  - Full suite: Windows 545 passed, 2 skipped; Linux (WSL2) 545 passed, 2 skipped.
+- **Not run yet:** an optional manual check ("Replace all" and Ctrl+Z in LUCK), proposed for the batch review; the completion criterion is the automated test.
+- **Pending issues:** none new.
+- **Final status:** LUCK-027 IMPLEMENTED (review pending).
+- **Commit:** `fix(editor): undo a whole replace all in one step` (authorized by the developer).
