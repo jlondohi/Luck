@@ -2517,3 +2517,19 @@
 - **Pending issues:** none new.
 - **Final status:** LUCK-093 IMPLEMENTED (manual check pending).
 - **Commit:** `fix(styles): start with a valid profile when style profiles are damaged or missing` (authorized by the developer).
+
+## 2026-12-07 — LUCK-093 — Manual check on Windows and Linux
+
+- **Task:** LUCK-093 (IMPLEMENTED → VERIFIED).
+- **Branch:** `fix/LUCK-093-damaged-profiles` (review at `6ff5763`).
+- **Work description:** LUCK was started from copies of the branch with damaged profiles and a temporary user folder, so the developer's settings and profiles were not changed: on Windows, a copy of `src` in the session scratchpad with `LOCALAPPDATA` redirected; on Linux (WSL2, X11), a copy made with `git archive` in `~/luck-test/app093` with `XDG_DATA_HOME` redirected.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals) and this log.
+- **Tests run:** three manual cases checked by the developer. Full suite at the review commit: Windows 581 passed, 2 skipped; Linux (WSL2) 581 passed, 2 skipped.
+- **Results:**
+  - Case 1, Windows, empty `Gris oscuro` (session profile): LUCK started with `Clasico`; the debug log has "Style profile 'Gris oscuro' skipped" and "… of the session cannot be used; using 'Clasico'"; the session file was corrected; the profile menu did not offer `Gris oscuro` and changing the profile worked. Exit code 0, "Luck ended well".
+  - Case 2, Windows, no profile: the message "LUCK cannot start…" was shown, the splash screen and LUCK closed when it was accepted, exit code 1; the debug log has the critical line "No style profile can be used…" and no connection was attempted.
+  - Case 3, Linux, empty `Gris oscuro`: same result as case 1. Exit code 0, "Luck ended well".
+- **Not run:** case 2 on Linux; the code path does not depend on the operating system and the automated tests of that case pass on Linux.
+- **Pending issues:** none.
+- **Final status:** LUCK-093 VERIFIED.
+- **Commit:** `docs(roadmap): mark LUCK-093 as verified` (authorized by the developer).
