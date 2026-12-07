@@ -84,7 +84,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-019 | `UploadDBWidget` broken (feature disabled) | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-020 | Parameters restored in the wrong tab | Interface | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-021 | `MyTooltip` does not escape HTML | Interface | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
-| LUCK-022 | Hidden numeric filters (between, top 10, average) | Interface | Confirmed (code reading) | 🟡 P2 | LUCK-032 | ⬜ PENDING |
+| LUCK-022 | Hidden numeric filters (between, top 10, average) | Interface | Confirmed (code reading) | 🟡 P2 | LUCK-032 | 🟨 IMPLEMENTED |
 | LUCK-023 | Minor syntax highlighting defects | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-024 | Minor `MyParamsManager` defects | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-025 | Minor `MyTreeView` defects | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
@@ -159,9 +159,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 7 | 7/7 |
 | 🟠 P1 | 0 | 1 | 18 | 18/19 |
-| 🟡 P2 | 13 | 1 | 14 | 14/28 |
+| 🟡 P2 | 12 | 2 | 14 | 14/28 |
 | 🔵 P3 | 34 | 0 | 2 | 2/36 |
-| **Total** | **47** | **2** | **41** | **41/90** |
+| **Total** | **46** | **3** | **41** | **41/90** |
 
 ---
 
@@ -508,13 +508,19 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Manual check on Windows: the tooltip of a cell with `<`, `>`, `&` and line breaks shows the value literally and Copy pastes the original text. ✅ (2026-12-06, LUCK run from the branch, `dsn_impala`: `select '<a & b>' as x, concat('linea 1', chr(10), 'linea 2 <tag>') as y`; the developer confirmed that `<a & b>` is shown complete, the second value is shown in two lines with `<tag>`, and Copy pastes two real lines. The tooltip of an Impala syntax error showed `<tag>` and Copy pasted the message with its spaces: in a monospaced editor the `^` is under the right word. Inside the tooltip the `^` is not aligned, because the tooltip uses the proportional system font; registered as LUCK-087. No errors in the debug log.) Not run on Linux: the change is plain Qt and Python, and the automated tests pass on Linux.
 
 #### LUCK-022 — Hidden numeric filters (between, top 10, average)
-- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-07, manual check pending)
 - **Problem:** the `between`, `top_10`, `above_avg` and `below_avg` actions have no text in `filtersTexts`, so `headerMenuH` treats them as separators and they never appear. If they were shown, they would fail, because `filterNumColumn` runs `float(value)` before checking the filter type (`float(None)` or `float(tuple)`).
 - **Evidence:** `src/MyPackages/MyResultTable.py` → `__init__` (`filtersTexts`, `numFilterActions`), `headerMenuH`, `showNumFilterInput`, `filterNumColumn`; `src/i18n/*.yaml` (`tab-result.filter-value-num`, `tab-result.between`). Source: A2 §2 point 6.
 - **Recommended solution:** after LUCK-032, add the texts in both languages and reorder the value conversion according to the filter type.
 - **Progress note (2026-12-03, LUCK-032):** `filterNumColumn` now converts the value only for the single-value filters, so `between`, `top_10` and the averages no longer fail on `float(value)`; they use a `Float64` cast. The texts and the menu entries are still missing, and these filters have no tests yet.
 - **Dependencies:** depends on LUCK-032. Related to LUCK-009.
-- **Completion criteria:** the four filters appear and work with test data (including nulls); "Restore" returns to the original table.
+- **Implementation (2026-12-07, branch `feat/LUCK-022-numeric-filters`, merged into `integration/batch-022-008-054-087-085`):** authorized by the developer as part of a batch of five tasks.
+  - `filtersTexts` has the texts of `between`, `top_10`, `above_avg` and `below_avg`; they already existed in both language files (`tab-result.filter-value-num`), so the four actions now appear in the numeric filter menu.
+  - Two defects found while showing them were fixed: `between` asked for the limits with `QInputDialog.getDouble`, which allowed one decimal and values up to about 2*10**9, and compared them as `Float64`; it now asks for text, validates both limits like the other numeric filters (`parseFilterNumber`, `showInvalidNumber`) and compares them without losing precision (`numericFilterMask`, both limits included). `top_10` sorted in descending order with the nulls first, so they were part of the result; the nulls are now left out.
+  - The averages are still computed and compared as `Float64` (the nulls are left out by polars).
+- **Completion criteria:**
+  - Tests: the four filters have a menu text in both languages (a real `MyResultTable` built with the language files); `between` includes both limits, keeps the precision of integers above 2**53, leaves the nulls out on decimals, warns about invalid limits without filtering, and asks for text limits; `top_10` leaves the nulls out and shows every value when there are fewer than ten; above and below average leave the nulls out; "Restore" loads the original table. ✅ (2026-12-07, `tests/gui/test_ResultTableNumFilters.py`: 9 of the new tests failed and 6 passed with the previous code; 19 passed after; Windows and Linux)
+  - Manual check on Windows: the four filters appear and work with test data (including nulls); "Restore" returns to the original table. Pending.
 
 #### LUCK-023 — Minor syntax highlighting defects
 - **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING

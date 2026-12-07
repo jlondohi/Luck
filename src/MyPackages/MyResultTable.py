@@ -550,6 +550,11 @@ class MyResultTable(QTableView):
             'greater_equal': self.i18nNes('tab-result', 'filter-value-num', 'greater-equal'),
             'lesser': self.i18nNes('tab-result', 'filter-value-num', 'lesser'),
             'lesser_equal': self.i18nNes('tab-result', 'filter-value-num', 'lesser-equal'),
+            #Without these texts the actions were taken as separators and hidden (LUCK-022)
+            'between': self.i18nNes('tab-result', 'filter-value-num', 'between'),
+            'top_10': self.i18nNes('tab-result', 'filter-value-num', 'top-10'),
+            'above_avg': self.i18nNes('tab-result', 'filter-value-num', 'above-avg'),
+            'below_avg': self.i18nNes('tab-result', 'filter-value-num', 'below-avg'),
             #Text filters
             'txt_equal': self.i18nNes('tab-result', 'filter-value-text', 'txt-equal'),
             'txt_not_equal': self.i18nNes('tab-result', 'filter-value-text', 'txt-not-equal'),
@@ -1022,12 +1027,14 @@ class MyResultTable(QTableView):
         if filter_type in ['top_10', 'above_avg', 'below_avg']:
             self.filterNumColumn(column_name, filter_type, None)
             return
-        #Filters that require a range of values
+        #Filters that require a range of values. They are typed as text and checked
+        ##like the other numeric filters: getDouble allowed one decimal and values
+        ##up to about 2*10**9 only (LUCK-022)
         if filter_type == 'between':
-            min_value, ok_min = QInputDialog.getDouble(self, _title_between, f'{_min}:')
+            min_value, ok_min = QInputDialog.getText(self, _title_between, f'{_min}:')
             if not ok_min:
                 return
-            max_value, ok_max = QInputDialog.getDouble(self, _title_between, f'{_max}:')
+            max_value, ok_max = QInputDialog.getText(self, _title_between, f'{_max}:')
             if not ok_max:
                 return
             self.filterNumColumn(column_name, filter_type, (min_value, max_value))
@@ -1060,6 +1067,16 @@ class MyResultTable(QTableView):
             except ValueError:
                 self.showInvalidNumber(value)
                 return
+        elif filter_type == 'between':
+            if not isinstance(value, tuple):
+                return
+            limits = []
+            for limit in value:
+                try:
+                    limits.append(parseFilterNumber(limit))
+                except ValueError:
+                    self.showInvalidNumber(limit)
+                    return
 
         #Creating a backup of the original DataFrame
         if self.df_bkp is None:
@@ -1071,11 +1088,12 @@ class MyResultTable(QTableView):
         if filter_type in singleValueNumFilters:
             #Compared in the column's own type, without losing precision
             mask = numericFilterMask(df[column_name], filter_type, number)
-        elif filter_type == 'between' and isinstance(value, tuple):
-            #Note: 'between', averages and 'top_10' are not shown in the menu (LUCK-022)
-            series = df[column_name].cast(pl.Float64)
-            min_value, max_value = value
-            mask = (series >= min_value) & (series <= max_value)
+        elif filter_type == 'between':
+            #Both limits included, compared without losing precision (LUCK-022)
+            min_value, max_value = limits
+            mask = (numericFilterMask(df[column_name], 'greater_equal', min_value)
+                    & numericFilterMask(df[column_name], 'lesser_equal', max_value))
+        #The averages are computed and compared as Float64 numbers
         elif filter_type == 'above_avg':
             series = df[column_name].cast(pl.Float64)
             mean_value = series.mean()
@@ -1085,7 +1103,9 @@ class MyResultTable(QTableView):
             mean_value = series.mean()
             mask = series < mean_value
         elif filter_type == 'top_10':
-            filtered_df = df.sort(column_name, descending=True).head(10)
+            #The nulls are left out: sorted in descending order they came first (LUCK-022)
+            filtered_df = (df.filter(pl.col(column_name).is_not_null())
+                           .sort(column_name, descending=True).head(10))
             self.loadData(filtered_df)
             return
         else:

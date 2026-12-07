@@ -1806,3 +1806,27 @@
 - **Pending issues:** none new.
 - **Final status:** LUCK-070 VERIFIED.
 - **Commit:** none (no commit was requested).
+
+## 2026-12-07 — LUCK-022 — The between, top 10 and average numeric filters are shown
+
+- **Task:** LUCK-022 (PENDING → IMPLEMENTED).
+- **Branch:** `feat/LUCK-022-numeric-filters`, created from `integration/batch-022-008-054-087-085` (created from `dev_1.2.0`, `1b702d7`).
+- **Developer authorization:** 2026-12-07, as the first of a batch of five tasks (LUCK-022, LUCK-008, LUCK-054, LUCK-087, LUCK-085). The developer authorized one commit per task and asked to merge them into an integration branch; the manual check of the five tasks is done after all of them are implemented, and only then is the integration branch merged into `dev_1.2.0`.
+- **Work description:** the four filters had no text in `filtersTexts`, so the menu took them as separators. The texts were added (the language keys already existed). `between` now asks for text limits, validates them and compares them exactly; `top_10` leaves the nulls out.
+- **Behavior changes:** the numeric filter menu shows "Between", "Top ten", "Above average" and "Below average".
+- **Files modified:**
+  - `src/MyPackages/MyResultTable.py` (`filtersTexts`, `showNumFilterInput`, `filterNumColumn`).
+  - `tests/gui/test_ResultTableNumFilters.py` (15 new test cases).
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, implementation, criteria, totals) and this log.
+- **Tests run:**
+  1. Windows: `pytest tests/gui/test_ResultTableNumFilters.py` against the previous code (source change stashed) and after the change.
+  2. Windows: full `pytest` with `QT_QPA_PLATFORM=offscreen`.
+  3. Linux (WSL2): the `~/Luck` clone at `1b702d7`, every file changed against `dev_1.2.0` copied in, full `pytest`; the clone was restored afterwards.
+- **Results:**
+  1. Before: 9 of the 15 new test cases failed (menu texts in both languages, precision of large integers, invalid limits, nulls in top 10, text limits). After: 19 passed.
+  2. 488 passed, 3 xfailed, 0 failed.
+  3. 486 passed, 2 skipped (`windows_only`), 3 xfailed, 0 failed.
+- **Not run yet:** the manual check on Windows, planned after the five tasks of the batch.
+- **Pending issues:** none new.
+- **Final status:** LUCK-022 IMPLEMENTED (automated tests on Windows and Linux; manual check pending).
+- **Commit:** `feat(results): show the between, top 10 and average numeric filters` (authorized by the developer).
