@@ -2379,3 +2379,23 @@
 - **Pending issues:** none new.
 - **Final status:** LUCK-010 IMPLEMENTED (manual check pending).
 - **Commit:** `fix(styles): fall back to the session profile when the light profile is missing` (authorized by the developer).
+
+## 2026-12-07 — LUCK-074 — A warning shows the release address when no browser can open it
+
+- **Task:** LUCK-074 (PENDING → IMPLEMENTED).
+- **Branch:** `fix/LUCK-074-release-page-message`, created from `integration/batch-058-027-010-074-006` (after LUCK-010).
+- **Developer authorization:** 2026-12-07, fourth task of the batch of five (one commit per task, manual check after the five).
+- **Work description:** when the release page of an update could not be opened (for example on Linux without `xdg-open`), Qt only wrote to the console. The new `openReleasePage` checks the value returned by `QDesktopServices.openUrl` and, on failure, shows a warning with the address, selectable to copy it. It is used for the GitHub release page and for the MSIX store page.
+- **Behavior changes:** without a browser, the user sees the warning and the address. With a browser, nothing changes.
+- **Files modified:**
+  - `src/MyPackages/utils/window_methods.py` (`openReleasePage`, `startUpdate`).
+  - `src/i18n/en-US.yaml`, `src/i18n/es-CO.yaml` (`update-app.browser-error`).
+  - `tests/unit/test_openReleasePage.py` (new, 5 tests).
+  - `docs/DEVELOPMENT_ROADMAP.md` and this log.
+- **Tests run:**
+  - `tests/unit/test_openReleasePage.py`: 5 passed; without the change, the 5 fail. `tests/unit/test_Updater.py` and `tests/unit/test_i18nKeys.py` still pass.
+  - Full suite: Windows 553 passed, 2 skipped; Linux (WSL2) 553 passed, 2 skipped.
+- **Not run yet:** the manual check on Linux without a browser and on Windows, planned after the five tasks of the batch. The local version (1.1.0) is not older than the published one, so the update dialog does not offer the page; the check is planned with a small script that calls `openReleasePage` with a real `QApplication`.
+- **Pending issues:** none new.
+- **Final status:** LUCK-074 IMPLEMENTED (manual check pending).
+- **Commit:** `fix(updater): show the release address when no browser can open it` (authorized by the developer).

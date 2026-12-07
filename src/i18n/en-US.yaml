@@ -312,6 +312,7 @@ update-app:
   connection-error: Error connecting to Luck repository
   title4: Microsoft Store Update
   msix-info: "Automatic updates are not available for the MSIX version. \nPlease visit the Luck page to download the latest version."
+  browser-error: 'Unable to open the browser. You can copy the address of the page:'
 upload-to-db:
   header: Upload file to DB
   option1: Replace if exists in DB

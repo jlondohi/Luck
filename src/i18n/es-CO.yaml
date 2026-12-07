@@ -312,6 +312,7 @@ update-app:
   connection-error: Error al conectar con el repositorio de Luck
   title4: Actualizacion Microsoft Store
   msix-info: "Actualizaciones automáticas no están disponibles\npara la versión MSIX.\nPor favor, visite la página de Luck\npara descargar la última versión."
+  browser-error: 'No fue posible abrir el navegador. Puedes copiar la dirección de la página:'
 upload-to-db:
   header: Subir archivo a DB
   option1: Sustituir si existe en DB

@@ -136,7 +136,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-071 | Table assistants are not available in the tree context menu | Interface | Improvement | 🔵 P3 | LUCK-031 | ⬜ PENDING |
 | LUCK-072 | Restarting LUCK after a language change skips the closing tasks | Interface | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-073 | The update check fails when HTTPS is inspected by an antivirus or a proxy | Security | Confirmed (test) | 🟡 P2 | — | ⬜ PENDING |
-| LUCK-074 | No message when the release page cannot be opened | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-074 | No message when the release page cannot be opened | Interface | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-075 | Optional automatic update check, disabled by default | Interface | Improvement | 🔵 P3 | LUCK-073 | ⬜ PENDING |
 | LUCK-076 | Connection errors never reach the recorded log | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-077 | LUCK closes when a query runs after a language change (history columns) | Interface | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
@@ -163,8 +163,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 0 | 1 | 18 | 0 | 18/19 |
 | 🟡 P2 | 9 | 1 | 18 | 0 | 18/28 |
-| 🔵 P3 | 22 | 3 | 11 | 2 | 11/36 |
-| **Total** | **31** | **5** | **55** | **2** | **55/91** |
+| 🔵 P3 | 21 | 4 | 11 | 2 | 11/36 |
+| **Total** | **30** | **6** | **55** | **2** | **55/91** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1078,12 +1078,18 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** test that the update request uses a `truststore` context and that a failed check is logged with its reason; manual check on Windows with HTTPS inspection active (AVG) and on Linux: "Check for updates" reaches GitHub.
 
 #### LUCK-074 — No message when the release page cannot be opened
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-07, manual check pending)
 - **Problem:** after LUCK-034, accepting an update opens the release page with `QDesktopServices.openUrl`. When no browser is available (for example in WSL2 without `xdg-open`), Qt only prints "Unable to detect a web browser to launch …" to the console: the user sees nothing and does not get the address of the release.
 - **Evidence:** `src/MyPackages/utils/window_methods.py` → `startUpdate`. Observed on 2026-12-06 during the Linux check of LUCK-034 (WSL2 Ubuntu 24.04).
 - **Recommended solution:** check the value returned by `QDesktopServices.openUrl` and, when it is `False`, show a message with the URL of the release (selectable, so that it can be copied), also in the MSIX branch.
 - **Dependencies:** related to LUCK-034 and LUCK-064.
-- **Completion criteria:** test that a failed `openUrl` shows a message with the release URL; manual check on Linux without a browser and on Windows.
+- **Implementation (2026-12-07, branch `fix/LUCK-074-release-page-message`, merged into `integration/batch-058-027-010-074-006`):** authorized by the developer as part of a batch of five tasks.
+  - New function `openReleasePage(self, url)` in `window_methods.py`: it opens the address with `QDesktopServices.openUrl` and, when that returns `False`, logs a warning and shows a warning message (application style, title `msgs.msg3`) with the new text `update-app.browser-error` and the address as informative text, selectable with the mouse so that it can be copied. Same pattern as LUCK-064.
+  - `startUpdate` uses it for the GitHub release page and for the MSIX store page.
+  - New i18n key `update-app.browser-error` in `en-US.yaml` and `es-CO.yaml` (285 keys in both).
+- **Completion criteria:**
+  - Test that a failed `openUrl` shows a message with the release URL. ✅ (2026-12-07: new `tests/unit/test_openReleasePage.py`, 5 tests: the page opens without a message, a failed opener shows the warning with the selectable address, the MSIX branch does the same, and the text exists in both languages; the 5 fail without the change. The `startUpdate` tests of LUCK-034 still pass. Full suite: Windows and Linux 553 passed, 2 skipped)
+  - Manual check on Linux without a browser and on Windows. Pending (batch review).
 
 #### LUCK-075 — Optional automatic update check, disabled by default
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING

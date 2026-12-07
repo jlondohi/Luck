@@ -940,6 +940,28 @@ def compareVersion(WebVersion, currentVersion, *args):
     return True if versionW > versionC else False
 
 #Software update
+def openReleasePage(self, url, *args):
+    """
+    Opens the page of a release in the browser. When no browser can be opened (for
+    example on Linux without xdg-open), Qt only writes to the console, so a warning
+    shows the address, selectable to copy it (LUCK-074).
+
+    Args:
+        url (str): Address of the release page.
+    """
+    if QDesktopServices.openUrl(QUrl(url)):
+        return
+    logging.warning(f'Unable to open the release page: {url}')
+    msg = QMessageBox(self)
+    msg.setStyleSheet(self.dict_styledSheets['QMessageBox'])
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(QMessageBox.Icon.Warning)
+    msg.setWindowTitle(self.i18nNes('msgs', 'msg3'))
+    msg.setText(self.i18nNes('update-app', 'browser-error'))
+    msg.setInformativeText(url)
+    msg.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+    msg.exec()
+
 def startUpdate(self, silent=False, *args):
     error = False
     #Microsoft Store update
@@ -958,7 +980,7 @@ def startUpdate(self, silent=False, *args):
         answer = msg.exec()
         if answer == QMessageBox.StandardButton.Ok:
             url = self.version.index.get('msix_url')
-            QDesktopServices.openUrl(QUrl(url))
+            openReleasePage(self, url)
         return
     
     #GitHub update
@@ -1008,7 +1030,7 @@ def startUpdate(self, silent=False, *args):
         #Opening the release page or discarding: the update is downloaded by the user
         ##from the browser, LUCK does not download or extract files (LUCK-034)
         if answer == QMessageBox.StandardButton.Yes:
-            QDesktopServices.openUrl(QUrl(updater.releasePageUrl()))
+            openReleasePage(self, updater.releasePageUrl())
         elif answer == QMessageBox.StandardButton.No:
             return
     else:
