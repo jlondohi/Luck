@@ -161,6 +161,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-096 | `JsonHandler` saves non-atomically and is not used by the application | Quality | Confirmed (code review) | 🔵 P3 | LUCK-095 | 🟩 VERIFIED |
 | LUCK-097 | A session tree file with an unexpected shape prevents LUCK from starting | Files and paths | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-098 | Distributed resources are not organized by type and their paths are built in many places | Architecture | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
+| LUCK-099 | Legacy `.sqlfluff` settings file that nothing uses | Quality | Confirmed (code review) | 🔵 P3 | LUCK-098 | ⬜ PENDING |
 
 **Totals**
 
@@ -169,8 +170,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 0 | 1 | 19 | 0 | 19/20 |
 | 🟡 P2 | 9 | 1 | 20 | 0 | 20/30 |
-| 🔵 P3 | 18 | 0 | 21 | 2 | 21/39 |
-| **Total** | **27** | **2** | **68** | **2** | **68/97** |
+| 🔵 P3 | 19 | 0 | 21 | 2 | 21/40 |
+| **Total** | **28** | **2** | **68** | **2** | **68/98** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -445,6 +446,22 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:**
   - Test that a failed connection while recording adds a `[DSN]` error line to the recorded log, written on the interface thread, and that nothing is written when the log is not being recorded. ✅ (2026-12-07: `tests/sql/test_AsyncConnectionManager.py`, the old test of the direct write replaced by 4 tests, one of them with the real thread and the two recording states; the 4 fail without the change. Full suite: Windows and Linux 509 passed, 2 skipped)
   - Manual check with a DSN that is not available, on Windows and Linux. ✅ (2026-12-07, `dsn_impala` with the test VM not answering: on Windows and on Linux (WSL2, X11) the recorded log has the `[DSN]: Error in connection: ('HY000', ...)` entry before the closing block. In a first try on Windows the recording was ended before the driver gave up, and nothing was written, as expected when no log is being recorded)
+
+#### LUCK-099 — Legacy `.sqlfluff` settings file that nothing uses
+- **Type:** Confirmed (code review) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-07):** at the developer's request. During the manual review of LUCK-098 the developer deleted the file by hand ("No hace nada y es un archivo heredado"); it was restored so that LUCK-098 stays a pure reorganization, and its removal was registered here.
+- **Problem:** the distributed settings folder holds a `.sqlfluff` file (configuration of the SQL linter sqlfluff: dialect `hive`, line length, two disabled rules) that nothing reads:
+  - `sqlfluff` is commented out in `requirements.txt` and is not installed.
+  - No code opens the file. The "analyze query" action of the AI menu (`actionFluffAnalize`) is created but not connected to any function; that action is already part of LUCK-003.
+  - Its comments are in Spanish, against the language policy of the repository.
+  - `prepareEnvironment` still copies it to the user folder of every user, where nothing reads it either.
+- **Evidence:** `src/resources/settings/.sqlfluff` (before LUCK-098, `src/Settings/.sqlfluff`); `requirements.txt` (approx. line 47, `# sqlfluff>=3.2.0`); `src/MyPackages/utils/create_menus.py` (approx. lines 77 and 188); `src/Luck.py` (comment of `replacedSettingsFiles`, approx. line 164). Code review, 2026-12-07.
+- **Recommended solution:** remove the file from the distributed settings and update the comment of `Luck.py` that cites it. The tests of `prepareEnvironment` build their own `.sqlfluff` as an example of a settings file that is not YAML; they can keep it or use another name. Decision for the developer: whether the copy already in the user folders is removed at the start, or left there (harmless, never read).
+- **Dependencies:** depends on LUCK-098 (the file is in the moved settings folder). Related to LUCK-003 (the unconnected "analyze query" action) and LUCK-053 (declared dependencies with no apparent use).
+- **Completion criteria:**
+  - The file is no longer distributed, and no code or comment refers to it.
+  - Test that a new user folder is created complete without it.
+  - Full suite on Windows and Linux.
 
 ### 3.3 Python and PyQt6
 

@@ -2824,6 +2824,19 @@
 - **Final status:** LUCK-098 IMPLEMENTED (not VERIFIED until the manual review).
 - **Commit:** `refactor(resources): move the distributed files to one resources folder` (authorized by the developer on 2026-12-07, in a separate commit from the LUCK-099 registration).
 
+## 2026-12-07 — LUCK-099 — Registered: legacy `.sqlfluff` settings file that nothing uses
+
+- **Task:** LUCK-099 (new, P3, PENDING).
+- **Branch:** `refactor/LUCK-098-resources-layout`, committed apart from LUCK-098.
+- **Developer authorization:** 2026-12-07: "Sí, restáuralo, registra LUCK-099 y abre el caso 3".
+- **Work description:** before case 3 of the LUCK-098 review, `git status` showed that `src/resources/settings/.sqlfluff` had been deleted from the working tree; the recycle bin showed it was deleted from that folder at 15:08, during case 1. The developer confirmed that the deletion was intentional ("Lo borré yo. No hace nada y es un archivo heredado"). A code review confirmed that nothing uses it: `sqlfluff` is commented out in `requirements.txt` and not installed, no code opens the file, and the menu action `actionFluffAnalize` is not connected (already part of LUCK-003). The file was restored from the git index so that LUCK-098 stays a pure reorganization, and its removal was registered as a new task.
+- **Behavior changes:** none (registration only).
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (new task, totals) and this log.
+- **Tests run:** none (registration only).
+- **Pending issues:** LUCK-099 itself, after LUCK-098.
+- **Final status:** LUCK-099 PENDING.
+- **Commit:** `docs(roadmap): register LUCK-099, a legacy .sqlfluff settings file that nothing uses` (authorized by the developer on 2026-12-07).
+
 ## 2026-12-07 — LUCK-098 — Verified: distributed resources in one `resources` folder
 
 - **Task:** LUCK-098 (P3).
