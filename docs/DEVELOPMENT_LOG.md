@@ -2572,3 +2572,16 @@
 - **Pending issues:** LUCK-096 itself; the `session_tree.json` shape problem, pending confirmation.
 - **Final status:** LUCK-096 PENDING.
 - **Commit:** `docs(roadmap): register LUCK-094, LUCK-095 and LUCK-096, damaged and non-atomic settings files` (authorized by the developer).
+
+## 2026-12-07 — LUCK-097 — Registered: a session tree file with an unexpected shape prevents LUCK from starting
+
+- **Task:** LUCK-097 (new, P3, PENDING).
+- **Branch:** `docs/LUCK-094-096-register`, after the registration of LUCK-094 to LUCK-096 (`3fea822`).
+- **Developer authorization:** 2026-12-07: the problem found while checking `JsonHandler` (see the LUCK-096 entry) was confirmed by the developer and registered as P3.
+- **Work description:** in the 15 starts of the real LUCK with a damaged session file, a `session_tree.json` that is valid JSON but has the wrong shape (`[]`, `null`, `{}`, or a `tree` that is a list) stopped the start with an `AttributeError` in `MyTreeView.loadData` or `ecosystemTab`. An invalid or empty file is already handled. A `date` that is not valid started LUCK, but the fake DSN never connected, so the likely failure in `downloadTree` was not reproduced.
+- **Behavior changes:** none (registration only).
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (new task, totals) and this log.
+- **Tests run:** the starts described above (scratch script, not added to the repository; no real user data was read or written).
+- **Pending issues:** LUCK-097 itself.
+- **Final status:** LUCK-097 PENDING.
+- **Commit:** `docs(roadmap): register LUCK-097, a session tree file with an unexpected shape prevents LUCK from starting` (authorized by the developer).

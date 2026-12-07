@@ -159,6 +159,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-094 | A damaged settings file prevents LUCK from starting or silently disables features | Files and paths | Confirmed (test) | 🟠 P1 | — | ⬜ PENDING |
 | LUCK-095 | Settings files are not saved atomically | Files and paths | Confirmed (code review) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-096 | `JsonHandler` saves non-atomically and is not used by the application | Quality | Confirmed (code review) | 🔵 P3 | LUCK-095 | ⬜ PENDING |
+| LUCK-097 | A session tree file with an unexpected shape prevents LUCK from starting | Files and paths | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
 
 **Totals**
 
@@ -167,8 +168,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 1 | 1 | 18 | 0 | 18/20 |
 | 🟡 P2 | 10 | 1 | 19 | 0 | 19/30 |
-| 🔵 P3 | 21 | 0 | 16 | 2 | 16/37 |
-| **Total** | **32** | **2** | **61** | **2** | **61/95** |
+| 🔵 P3 | 22 | 0 | 16 | 2 | 16/38 |
+| **Total** | **33** | **2** | **61** | **2** | **61/96** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1232,6 +1233,14 @@ Discarded tasks are not counted in "Verified / total".
 - **Recommended solution:** decide between two options, with the developer's authorization: (a) remove `JsonHandler` and its test, since it is not used; or (b) keep it and apply the atomic write of LUCK-095 and `encoding='utf-8'`. Option (a) is preferred if no future use is planned.
 - **Dependencies:** LUCK-095 (for option b, the same atomic write).
 - **Completion criteria:** option (a): no reference to `JsonHandler` is left and the suite passes on Windows and Linux; option (b): the tests of LUCK-095 repeated for `JsonHandler`, plus a file with non-ASCII text saved and read on Windows and Linux.
+
+#### LUCK-097 — A session tree file with an unexpected shape prevents LUCK from starting
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Problem:** `SessionHandler.loadSessionTree` only checks that `Sessions/session_tree.json` is valid JSON. When it is valid JSON but not an object with a `tree` object (for example `[]`, `null`, `{}`, or a `tree` that is a list), `ecosystemTab` passes it to `MyTreeView.loadData`, which calls `.get('tree')` and `.items()` on it; the main window is not created and the user is left in front of the splash screen with the message of LUCK-078. An invalid or empty file is already handled (the error is logged and the tree is treated as missing). The file is written atomically (LUCK-035), so an interrupted save cannot leave it in that shape; it can happen when the file is edited by hand or through a programming error. Likely related, not reproduced: with a `date` that is missing or not `YYYY-MM-DD`, `downloadTree` would fail in `datetime.strptime` on the first connection.
+- **Evidence:** `src/MyPackages/SessionHandler.py` → `loadSessionTree`; `src/MyPackages/utils/ecosystem_methods.py` → `ecosystemTab` (approx. line 89) and `downloadTree` (approx. line 29: `self.actualSession.tree.get('date')` and `datetime.strptime`); `src/MyPackages/MyTreeView.py` → `loadData` (approx. line 185). Reproduced on 2026-12-07 with the real LUCK, offscreen, in a temporary `LOCALAPPDATA` with a fake DSN: `[]` and `null` → `AttributeError: ... has no attribute 'get'`; `{}` and `{"tree": [1, 2]}` → `AttributeError: ... has no attribute 'items'`. A `date` of `"not-a-date"` started LUCK, but the fake DSN never connected, so `downloadTree` was not reached.
+- **Recommended solution:** in `loadSessionTree`, accept the tree only when it is an object whose `tree` is an object and whose `date` is a valid `YYYY-MM-DD` text; otherwise log the error and treat it as missing (`sessionTreeExists = False`, `None`), as is already done for an unreadable file. The tree is downloaded again on the next connection.
+- **Dependencies:** related to LUCK-035 (session files), LUCK-078 (uncaught exceptions) and LUCK-094 (damaged settings files).
+- **Completion criteria:** tests of `loadSessionTree` with each shape above and with a missing or invalid `date`: the tree is treated as missing and the error is logged; a valid tree loads as before; LUCK starts with each of those files (repeat of the starts above); the suite passes on Windows and Linux.
 
 ### 3.8 Windows compatibility
 
