@@ -154,16 +154,17 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-089 | Copying a large selection is slowed down by the Qt selection queries | Performance | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-090 | Docstrings that break the reStructuredText of the Sphinx build | Quality | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-091 | The privacy policy only mentions the Windows Registry for the DSNs | Security | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-092 | A query run in a new tab executes the text of the previous tab | Interface | Confirmed (test) | 🔴 P0 | — | 🟨 IMPLEMENTED |
 
 **Totals**
 
 | Priority | ⬜ Pending | 🟨 Implemented | 🟩 Verified | ⬛ Discarded | Verified / total |
 |---|---|---|---|---|---|
-| 🔴 P0 | 0 | 0 | 7 | 0 | 7/7 |
+| 🔴 P0 | 0 | 1 | 7 | 0 | 7/8 |
 | 🟠 P1 | 0 | 1 | 18 | 0 | 18/19 |
 | 🟡 P2 | 9 | 1 | 18 | 0 | 18/28 |
 | 🔵 P3 | 25 | 0 | 11 | 2 | 11/36 |
-| **Total** | **34** | **2** | **54** | **2** | **54/90** |
+| **Total** | **34** | **3** | **54** | **2** | **54/91** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -710,6 +711,19 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:**
   - Tests that a history saved in one language is extended after changing to the other language without error, and that an unreadable history does not stop the execution. ✅ (2026-12-06, `tests/unit/test_queryHistory.py`, Windows and Linux)
   - Manual check: run queries, change the language, run queries again. ✅ (2026-12-06, Windows: the developer confirmed that LUCK does not close and the whole history is shown in the new language). Not run on Linux, by the developer's decision: the change does not touch code that behaves differently on Linux, and the automated tests pass there.
+
+#### LUCK-092 — A query run in a new tab executes the text of the previous tab
+- **Type:** Confirmed (test) · **Priority:** 🔴 P0 · **Status:** 🟨 IMPLEMENTED (2026-12-07, manual check pending)
+- **Problem:** `newScriptTab` activates the new tab with `setCurrentIndex` before registering it in `tabInfo`. The `tabChanged` slot runs at that moment, `bindCurrentTab` finds no data for the tab and returns, so `current_etlEditor`, `current_result`, `current_pManager` and `current_tabName` keep pointing to the previous tab. Running a query in the new tab therefore executes the text of the previous tab's editor (`identifyQuery`, `runLongTask` and the other entry points read `current_etlEditor`) and shows its results and status in that tab; the new tab shows nothing. Any SQL of the previous tab, including statements that change data, can run without the user seeing it. Switching to another tab and back rebinds the references. Same cause: the parameters of a `.sqlp` companion file are read but not shown when a file is opened.
+- **Evidence:** `src/MyPackages/utils/plain_text_edit_methods.py` → `newScriptTab` (end of the function); `src/MyPackages/MainWindow.py` → `bindCurrentTab`, `tabChanged`; `src/MyPackages/utils/execute_methods.py` → `identifyQuery`, `runShortTask`, `runQueries`. Reported by the developer on 2026-12-07 and reproduced with the real `MainWindow`: after `newScriptTab()`, `current_etlEditor` is still the editor of the previous tab; after opening a file with a companion `.sqlp`, the parameters panel is empty. Version 1.1.0 called `self.tabChanged()`, `findSpecialEntries` and `updatePManager()` at the end of `newScriptTab`; commit `136373d` (2026-12-03, only in `dev_1.2.0`) left the three calls commented out with the note `#PENDING: Drop if no errors`. The published 1.1.0 is not affected.
+- **Recommended solution:** call the three functions again at the end of `newScriptTab`, once the tab is registered.
+- **Dependencies:** none. Related to LUCK-002 and LUCK-020 (tab references).
+- **Implementation (2026-12-07, branch `fix/LUCK-092-new-tab-binding`):** authorized by the developer, who chose the priority P0.
+  - `newScriptTab` calls again, after registering the tab in `tabInfo`: `self.tabChanged()` (binds the references and updates the status bar), `self.findSpecialEntries(textEditor, textEditor.toPlainText())` (the parameters of the text, for the editor of the new tab instead of `current_etlEditor`) and `self.updatePManager()` (shows the parameters of the companion file). The `#PENDING` note and the commented code were removed.
+  - Session restore: `tabChanged` runs once per restored tab, as in 1.1.0; the restore loop still sets the session values and calls `bindCurrentTab` at the end.
+- **Completion criteria:**
+  - Tests that a new tab is bound as the current tab, that a query run in it uses its own text (and nothing when it is empty), and that an opened file shows the parameters of its companion file. ✅ (2026-12-07: new `tests/gui/test_newScriptTab.py`, 4 tests with the real `MainWindow`; the 4 fail without the change. Full suite: Windows and Linux 524 passed, 2 skipped)
+  - Manual check on Windows: run a query in a new tab (results and status in that tab), open a file with parameters, and restore a session with several tabs. Pending.
 
 ### 3.5 Databases and SQL execution
 

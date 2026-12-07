@@ -2286,3 +2286,23 @@
 - **Pending issues:** none.
 - **Final status:** LUCK-016 VERIFIED.
 - **Commit:** `docs(roadmap): mark the batch tasks LUCK-076, LUCK-039, LUCK-009, LUCK-018 and LUCK-016 as verified` (authorized by the developer).
+
+## 2026-12-07 — LUCK-092 — A new tab is bound as the current tab once it is registered
+
+- **Task:** LUCK-092 (new, P0 → IMPLEMENTED).
+- **Branch:** `fix/LUCK-092-new-tab-binding`, created from `dev_1.2.0` (`dd52232`).
+- **Developer authorization:** 2026-12-07, registration as P0 and the proposed solution.
+- **Work description:** the developer reported that a query run in a new tab showed no results or status until another tab was selected and the new one selected again. The cause: `newScriptTab` activates the tab before registering it in `tabInfo`, so `bindCurrentTab` keeps the references of the previous tab, and the query runs the text of the previous tab's editor and shows its results there. Commit `136373d` had commented out the calls to `tabChanged`, `findSpecialEntries` and `updatePManager` at the end of `newScriptTab`, which version 1.1.0 made. They are called again after the tab is registered; `findSpecialEntries` receives the editor of the new tab.
+- **Behavior changes:** a query run in a new tab executes the text of that tab and shows its results and status there; an opened file shows the parameters of its `.sqlp` companion file. Both as in version 1.1.0.
+- **Files modified:**
+  - `src/MyPackages/utils/plain_text_edit_methods.py` (`newScriptTab`).
+  - `tests/gui/test_newScriptTab.py` (new, 4 tests with the real `MainWindow`).
+  - `docs/DEVELOPMENT_ROADMAP.md` (new task, totals) and this log.
+- **Tests run:**
+  - Reproduction before the change with the real `MainWindow`: after `newScriptTab()` the previous editor was still bound; the parameters of a companion file were not shown.
+  - `tests/gui/test_newScriptTab.py`: 4 passed; without the change, the 4 fail.
+  - Full suite: Windows 524 passed, 2 skipped; Linux (WSL2) 524 passed, 2 skipped.
+- **Not run yet:** the manual check on Windows (new tab, file with parameters, session restore).
+- **Pending issues:** none new.
+- **Final status:** LUCK-092 IMPLEMENTED (manual check pending).
+- **Commit:** `fix(tabs): bind a new tab as the current tab once it is registered` (authorized by the developer).

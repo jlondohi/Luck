@@ -167,12 +167,14 @@ def newScriptTab(self, origin = '', *args):
     #Changing mouse pointer to default state
     self.app.restoreOverrideCursor()
 
-    #PENDING: Drop if no errors
-    #Loading info from the active tab
-    # self.tabChanged()
-    # #Running parameter search immediately starts
-    # self.findSpecialEntries(self.current_etlEditor, self.current_etlEditor.toPlainText()) #Only run after updating tabInfo
-    # self.updatePManager()
+    #Loading info from the active tab, now that it is registered in tabInfo: the
+    ##tabChanged emitted by setCurrentIndex ran before, found no data and left the
+    ##references of the previous tab, so a query ran the text of that tab (LUCK-092)
+    self.tabChanged()
+    #Running parameter search immediately starts
+    self.findSpecialEntries(textEditor, textEditor.toPlainText()) #Only run after updating tabInfo
+    #Showing the parameters of the companion file, if any
+    self.updatePManager()
 
 
 #Function to add the parameters to the corresponding parameter segment
