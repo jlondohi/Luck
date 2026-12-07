@@ -457,7 +457,7 @@ Discarded tasks are not counted in "Verified / total".
   - Its comments are in Spanish, against the language policy of the repository.
   - `prepareEnvironment` still copies it to the user folder of every user, where nothing reads it either.
 - **Evidence:** `src/resources/settings/.sqlfluff` (before LUCK-098, `src/Settings/.sqlfluff`); `requirements.txt` (approx. line 47, `# sqlfluff>=3.2.0`); `src/MyPackages/utils/create_menus.py` (approx. lines 77 and 188); `src/Luck.py` (comment of `replacedSettingsFiles`, approx. line 164). Code review, 2026-12-07.
-- **Recommended solution:** remove the file from the distributed settings and update the comment of `Luck.py` that cites it. The tests of `prepareEnvironment` build their own `.sqlfluff` as an example of a settings file that is not YAML; they can keep it or use another name. Decision for the developer: whether the copy already in the user folders is removed at the start, or left there (harmless, never read).
+- **Recommended solution:** remove the file from the distributed settings and update the comment of `Luck.py` that cites it. The tests of `prepareEnvironment` build their own `.sqlfluff` as an example of a settings file that is not YAML; they can keep it or use another name. Decision (2026-12-07, by the developer): the copies already in the user folders are left there; they are neither removed nor modified.
 - **Dependencies:** depends on LUCK-098 (the file is in the moved settings folder). Related to LUCK-003 (the unconnected "analyze query" action) and LUCK-053 (declared dependencies with no apparent use).
 - **Completion criteria:**
   - The file is no longer distributed, and no code or comment refers to it.
