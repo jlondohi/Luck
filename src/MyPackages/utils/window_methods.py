@@ -1021,12 +1021,14 @@ def disguiseFrame(self, *args):
     cipher   = AES.new(b'wa8P4bbhboiKKCRe', AES.MODE_CBC, iv=iv)
     msg_org  = unpad(cipher.decrypt(msg_cif), AES.block_size).decode()
     rnn      = ''.join(random.choice( string.ascii_lowercase ) for _ in range(3))
-    path     = os.path.join(tempfile.gettempdir(), 'Luck', f'{rnn}.sql')
-    arcv     = open( path, 'w' , encoding='utf-8')
-    arcv.write( msg_org )
-    arcv.close()
-    self.newScriptTab(path)
-    os.remove(path)
+    #A new temporary folder of its own: the old %TEMP%/Luck folder was never created, so
+    ##writing the file failed on a fresh system. The folder and the file are removed when
+    ##the tab is loaded, also if loading fails (LUCK-039)
+    with tempfile.TemporaryDirectory(prefix='Luck-') as tempDir:
+        path = os.path.join(tempDir, f'{rnn}.sql')
+        with open(path, 'w', encoding='utf-8') as arcv:
+            arcv.write(msg_org)
+        self.newScriptTab(path)
 
 def disguiseFrameOff(self, *args):
     self.clickLabelCount = 0

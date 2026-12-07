@@ -101,7 +101,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-036 | `SessionHandler` depends on `LOCALAPPDATA` | Files and paths | Confirmed (code reading) | 🔴 P0 | — | 🟩 VERIFIED |
 | LUCK-037 | All user Settings are overwritten when the version changes | Files and paths | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-038 | `Luck-Debug.log` grows without limit | Files and paths | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
-| LUCK-039 | `disguiseFrame` writes to a temporary folder that does not exist | Files and paths | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-039 | `disguiseFrame` writes to a temporary folder that does not exist | Files and paths | Confirmed (code reading) | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-040 | Updater depends on `cmd` and on `python` being on the PATH | Windows | Confirmed (code reading) | 🟡 P2 | LUCK-034 | ⬜ PENDING |
 | LUCK-041 | MSIX detection through `APPX_PACKAGE_FAMILY_NAME` | Windows | To verify | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-042 | Unconditional `import winreg` prevents startup on Linux | Linux | Confirmed (code reading) | 🔴 P0 | — | 🟩 VERIFIED |
@@ -162,8 +162,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 7 | 0 | 7/7 |
 | 🟠 P1 | 0 | 1 | 18 | 0 | 18/19 |
 | 🟡 P2 | 9 | 1 | 18 | 0 | 18/28 |
-| 🔵 P3 | 29 | 1 | 6 | 2 | 6/36 |
-| **Total** | **38** | **3** | **49** | **2** | **49/90** |
+| 🔵 P3 | 28 | 2 | 6 | 2 | 6/36 |
+| **Total** | **37** | **4** | **49** | **2** | **49/90** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1118,12 +1118,15 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check on Windows and Linux: LUCK starts and closes, and the debug log is still written in the same file with the same format. ✅ (2026-12-06: the developer ran a query, stopped a query and closed LUCK on both systems and confirmed that it works correctly. Windows: lines from 19:32:42 to "Luck ended well" at 19:33:50 appended to `%LOCALAPPDATA%\Luck\Logs\Luck-Debug.log`, empty console output, exit code 0; an older LUCK instance open at the same time wrote to the same file without errors. Linux (WSL2): lines from 19:34:55 to "Luck ended well" at 19:35:52 appended to `~/.local/share/Luck/Logs/Luck-Debug.log`; the console only shows the usual graphics and tray messages of WSL, no logging error.)
 
 #### LUCK-039 — `disguiseFrame` writes to a temporary folder that does not exist
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-07, manual check pending)
 - **Problem:** the hidden message (3 right-clicks with Alt on the title icon) writes to `tempfile.gettempdir()/Luck/<rnd>.sql`. Nobody creates that folder, so on a fresh system `open()` fails with `FileNotFoundError`. Note: it decrypts with an AES key written in the code; **it is not a secret**, it only hides the message (observation, not a vulnerability).
 - **Evidence:** `src/MyPackages/utils/window_methods.py` → `disguiseFrame`, `labelTitleClicked`. Source: A1 §6 point 17.
 - **Recommended solution:** load the text directly into a new tab without a temporary file, or create the folder with `mkdir(parents=True, exist_ok=True)` and use `tempfile` safely.
 - **Dependencies:** none.
-- **Completion criteria:** the message opens on a system without the `%TEMP%/Luck` folder (test recorded on Windows; on Linux after LUCK-044).
+- **Implementation (2026-12-07, branch `fix/LUCK-039-disguise-temp-folder`, merged into `integration/batch-076-039-009-018-016`):** authorized by the developer as part of a batch of five tasks.
+  - `disguiseFrame` writes the message into a new temporary folder of its own (`tempfile.TemporaryDirectory(prefix='Luck-')`), which always exists, and opens it with `newScriptTab` as before. The folder and the file are removed when the tab is loaded, also if loading fails (before, a failure left the file).
+  - Not chosen: loading the text into a tab without a file, because `newScriptTab` takes a file path and changing it would touch the file opening flow.
+- **Completion criteria:** the message opens on a system without the `%TEMP%/Luck` folder (test recorded on Windows; on Linux after LUCK-044). ✅ automated (2026-12-07: new `tests/unit/test_disguiseFrame.py`, 2 tests with an empty temporary folder; both fail without the change. Full suite: Windows and Linux 511 passed, 2 skipped). Manual check on Windows pending (batch review).
 
 ### 3.8 Windows compatibility
 

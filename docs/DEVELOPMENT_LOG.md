@@ -2143,3 +2143,22 @@
 - **Pending issues:** none new.
 - **Final status:** LUCK-076 IMPLEMENTED (manual check pending).
 - **Commit:** `fix(connection): write connection errors to the recorded log from the interface thread` (authorized by the developer).
+
+## 2026-12-07 — LUCK-039 — The hidden message opens without the `%TEMP%/Luck` folder
+
+- **Task:** LUCK-039 (PENDING → IMPLEMENTED).
+- **Branch:** `fix/LUCK-039-disguise-temp-folder`, created from `integration/batch-076-039-009-018-016` (after LUCK-076).
+- **Developer authorization:** 2026-12-07, second task of the batch of five (one commit per task, manual check after the five).
+- **Work description:** `disguiseFrame` wrote the hidden message to `%TEMP%/Luck/<rnd>.sql`, a folder nobody creates, so `open()` failed on a fresh system. It now writes it into a new folder of its own made with `tempfile.TemporaryDirectory(prefix='Luck-')` and opens it with `newScriptTab` as before; the folder is removed when the tab is loaded, also if loading fails.
+- **Behavior changes:** the message opens on a system without the `%TEMP%/Luck` folder. The tab looks the same (same random `<rnd>.sql` name).
+- **Files modified:**
+  - `src/MyPackages/utils/window_methods.py` (`disguiseFrame`).
+  - `tests/unit/test_disguiseFrame.py` (new, 2 tests).
+  - `docs/DEVELOPMENT_ROADMAP.md` and this log.
+- **Tests run:**
+  - `tests/unit/test_disguiseFrame.py`: 2 passed; without the change, both fail.
+  - Full suite: Windows 511 passed, 2 skipped; Linux (WSL2) 511 passed, 2 skipped.
+- **Not run yet:** the manual check on Windows (Alt + 3 right-clicks on the title icon), planned after the five tasks of the batch.
+- **Pending issues:** none new.
+- **Final status:** LUCK-039 IMPLEMENTED (manual check pending).
+- **Commit:** `fix(window): open the hidden message from a temporary folder of its own` (authorized by the developer).
