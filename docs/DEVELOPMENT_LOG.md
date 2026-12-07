@@ -2747,3 +2747,18 @@
 - **Pending issues:** none new.
 - **Final status:** LUCK-001 IMPLEMENTED (manual check pending).
 - **Commit:** `fix(window): keep the mutable state of MainWindow per window and per tab` (authorized by the developer).
+
+## 2026-12-07 — LUCK-001 — Manual check on Windows and Linux
+
+- **Task:** LUCK-001 (IMPLEMENTED → VERIFIED).
+- **Branch:** `fix/LUCK-001-instance-state` (`eb47b6a`).
+- **Developer authorization:** 2026-12-07, "the case 2 worked, mark it as verified", after confirming case 1.
+- **Work description:** LUCK was started from the branch with a temporary user folder holding a copy of the distributed settings (`LOCALAPPDATA` in the session scratchpad on Windows; `XDG_DATA_HOME` in `~/luck-test` on Linux, with the WSL clone checked out at the branch), connected to the test DSN `dsn_impala`.
+  - Case 1, Windows: the developer created three tabs (a query on `default.luck_dogs`, run; a query on `default.luck_owners` with `{p1} = 1`, run; a query on `default.luck_visits`, not run), switched between them and closed LUCK. `session.json` held the three tabs, each with its own text, its own parameters (`{}`, `{'{p1}': '1'}`, `{}`) and its own result file (two Arrow files, none for the third tab). After LUCK was opened again, each tab showed its own text, parameters and result.
+  - Case 2, Linux (WSL2, X11): the same steps and the same result.
+- **Behavior changes:** none (verification only).
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, completion criteria, totals) and this log.
+- **Tests run:** the 2 manual cases above, confirmed by the developer; after each close the saved session and the debug log were checked (exit code 0, no errors).
+- **Pending issues:** none new.
+- **Final status:** LUCK-001 VERIFIED.
+- **Commit:** `docs(roadmap): mark LUCK-001 as verified` (authorized by the developer).
