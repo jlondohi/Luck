@@ -488,12 +488,20 @@ def darkenFrame(self, event, *args):
     for result in self.centralWidget().findChildren(MyResultTable):
         result.delegate.rType = result.rType
     
+#Profile applied to the results while they are lit (bt_light)
+lightProfileName = 'Clasico'
+
 #Function to momentarily illuminate the frames
 def lightenFrame(self, event, *args):
     self.fm_title.bt_light.hide()
     self.fm_title.bt_dark.show()
-    #Applying classic profile
-    profileName = 'Clasico'
+    #Applying classic profile. Without it (renamed or deleted), the profile of the
+    ##session is used instead of failing with KeyError (LUCK-010)
+    profileName = lightProfileName
+    if profileName not in self.dict_profiles:
+        fallback = self.cfg_session.index.get('internal_profile')
+        logging.warning("Profile '%s' not found for lighting the results; using '%s'", profileName, fallback)
+        profileName = fallback
     self.applyProfileFormat(profileName, 'result')
     #Applying other changes to each result widget
     for result in self.centralWidget().findChildren(MyResultTable):

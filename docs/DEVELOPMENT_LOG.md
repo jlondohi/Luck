@@ -2360,3 +2360,22 @@
 - **Pending issues:** none new.
 - **Final status:** LUCK-027 IMPLEMENTED (review pending).
 - **Commit:** `fix(editor): undo a whole replace all in one step` (authorized by the developer).
+
+## 2026-12-07 — LUCK-010 — The light button no longer depends on the `Clasico` profile existing
+
+- **Task:** LUCK-010 (PENDING → IMPLEMENTED).
+- **Branch:** `fix/LUCK-010-lighten-frame-profile`, created from `integration/batch-058-027-010-074-006` (after LUCK-027).
+- **Developer authorization:** 2026-12-07, third task of the batch of five (one commit per task, manual check after the five).
+- **Work description:** `lightenFrame` applied the profile `'Clasico'` written in the code; if it were missing, `styler` would raise `KeyError`. The name is now a module constant, and when the profile is not loaded the session profile is used and a warning is logged. No configuration key was added, because the profiles are read-only application resources.
+- **Behavior changes:** none while `Clasico.yaml` is distributed, which a new test checks.
+- **Files modified:**
+  - `src/MyPackages/utils/window_methods.py` (`lightProfileName`, `lightenFrame`).
+  - `tests/unit/test_lightenFrame.py` (new, 3 tests).
+  - `docs/DEVELOPMENT_ROADMAP.md` and this log.
+- **Tests run:**
+  - `tests/unit/test_lightenFrame.py`: 3 passed; without the change, 2 fail.
+  - Full suite: Windows 548 passed, 2 skipped; Linux (WSL2) 548 passed, 2 skipped.
+- **Not run yet:** the manual check of the light and dark buttons, planned after the five tasks of the batch.
+- **Pending issues:** none new.
+- **Final status:** LUCK-010 IMPLEMENTED (manual check pending).
+- **Commit:** `fix(styles): fall back to the session profile when the light profile is missing` (authorized by the developer).

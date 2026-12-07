@@ -72,7 +72,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-007 | Outdated and non-isolated tests | Quality | Confirmed (code reading) | 🟡 P2 | LUCK-000 | 🟩 VERIFIED |
 | LUCK-008 | Sphinx configuration probably broken | Quality | To verify | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-009 | Language keys used in code that do not exist | Quality | Confirmed (code reading + script) | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-010 | Hard-coded `'Clasico'` profile in `lightenFrame` | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-010 | Hard-coded `'Clasico'` profile in `lightenFrame` | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-011 | Ctrl+PgUp shortcut = next tab (reversed convention) | Quality | Decision | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-012 | `AsyncEditor` modifies the `QTextDocument` from another thread | PyQt6 | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-013 | `AsynTree` error path broken | PyQt6 | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
@@ -163,8 +163,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 0 | 1 | 18 | 0 | 18/19 |
 | 🟡 P2 | 9 | 1 | 18 | 0 | 18/28 |
-| 🔵 P3 | 23 | 2 | 11 | 2 | 11/36 |
-| **Total** | **32** | **4** | **55** | **2** | **55/91** |
+| 🔵 P3 | 22 | 3 | 11 | 2 | 11/36 |
+| **Total** | **31** | **5** | **55** | **2** | **55/91** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -330,12 +330,15 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** the comparison script reports no missing keys; `en-US` and `es-CO` still have the same keys. ✅ (2026-12-07: new `tests/unit/test_i18nKeys.py`, which reads every `i18nNes` call with literal keys from the source with `ast` and checks it in both languages, and compares the keys of both files; without the change it reports exactly `update-app.title4` and `sql.query-file`. Calls with a variable key are not checked. Full suite: Windows and Linux 515 passed, 2 skipped)
 
 #### LUCK-010 — Hard-coded `'Clasico'` profile in `lightenFrame`
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-07, manual check pending)
 - **Problem:** `lightenFrame` applies the `'Clasico'` profile written in the code. If that profile is renamed or deleted, the application fails with `KeyError`.
 - **Evidence:** `src/MyPackages/utils/window_methods.py` → `lightenFrame`; `src/Styles/profiles/Clasico.yaml`. Source: A2 §2 point 15.
 - **Recommended solution:** take the name from a configuration key with a default value and check that it exists, with a safe fallback.
 - **Dependencies:** none.
-- **Completion criteria:** with the profile missing, `lightenFrame` does not raise an exception (test recorded); with the profile present, the behavior does not change.
+- **Implementation (2026-12-07, branch `fix/LUCK-010-lighten-frame-profile`, merged into `integration/batch-058-027-010-074-006`):** authorized by the developer as part of a batch of five tasks.
+  - The name is the module constant `lightProfileName = 'Clasico'` in `window_methods.py`. When it is not among the loaded profiles, `lightenFrame` logs a warning and uses the profile of the session (`internal_profile`), which is always loaded, instead of raising `KeyError`.
+  - Not done: a new configuration key for the name. The profiles are application resources (`src/Styles/profiles`, read-only in the packaged versions), so the user cannot add or rename one, and a new key would add a setting without a use; it can be added later if the profiles become editable.
+- **Completion criteria:** with the profile missing, `lightenFrame` does not raise an exception (test recorded); with the profile present, the behavior does not change. ✅ automated (2026-12-07: new `tests/unit/test_lightenFrame.py`, 3 tests: the profile is distributed in `src/Styles/profiles`, it is applied when present, and without it the session profile is applied with a warning; without the change, the last one fails because `'Clasico'` is passed on, which `styler` turns into the `KeyError`. Full suite: Windows and Linux 548 passed, 2 skipped). Manual check of the light button pending (batch review).
 
 #### LUCK-011 — Ctrl+PgUp shortcut = next tab (reversed convention)
 - **Type:** Decision (not a bug) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
