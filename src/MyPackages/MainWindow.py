@@ -473,7 +473,7 @@ class MainWindow(QMainWindow):
         self.asyncExecute.status.connect(self.reportData)
         self.asyncExecute.inProcess.connect(self.processHistory)
         self.asyncExecute.recInLog.connect(self.reportLog)
-        self.asyncExecute.finished.connect(self.endAsyncExecute)
+        self.asyncExecute.executionFinished.connect(self.endAsyncExecute)
         self.queryCancelFailed.connect(self.showQueryCancelFailed)
         self.asyncExecute.toFile.connect(self.toFile)
     

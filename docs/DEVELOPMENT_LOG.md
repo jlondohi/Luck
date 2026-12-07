@@ -1510,3 +1510,29 @@
   3. 349 passed, 2 skipped (`windows_only`), 4 xfailed, 0 failed.
 - **Final status:** LUCK-033 VERIFIED (automated tests, Windows and Linux).
 - **Commit:** none (no commit was requested).
+
+## 2026-12-06 — LUCK-015 — The execution signal no longer hides `QThread.finished`
+
+- **Task:** LUCK-015 (PENDING → VERIFIED). New tasks: LUCK-085 (P3) and LUCK-086 (P1).
+- **Branch:** `fix/LUCK-015-execution-finished-signal`, created from `dev_1.2.0` (`4917ce5`).
+- **Developer authorization:** 2026-12-06, with the proposed solution and the registration of LUCK-085.
+- **Work description:** the custom signal of `AsyncExecute` is renamed from `finished` to `executionFinished`, so the inherited `QThread.finished` is available again; the `self.deleteLater` line without parentheses (it did nothing) is removed from `closeCursor`. No behavior change is intended.
+- **Files modified:**
+  - `src/MyPackages/AsyncExecute.py` (signal declaration, docstrings, emissions in `run`, connection to `closeCursor`, `closeCursor`).
+  - `src/MyPackages/MainWindow.py` (connection to `endAsyncExecute`).
+  - `tests/sql/test_AsyncExecute.py` (the existing tests use the new name; 3 new tests: a stopped execution emits `executionFinished` with the failed status and closes the cursor; the same executor runs two executions; `QThread.finished` is emitted without arguments after `executionFinished` when the thread really runs).
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, implementation, criteria, LUCK-085, LUCK-086, totals) and this log.
+- **Tests run:**
+  1. Windows: `pytest tests/sql/test_AsyncExecute.py` with `QT_QPA_PLATFORM=offscreen`.
+  2. Windows: full `pytest` with `QT_QPA_PLATFORM=offscreen`.
+  3. Linux (WSL2): the `~/Luck` clone at `4917ce5`, the changed files copied in, full `pytest`; the clone was restored afterwards.
+  4. Manual check on Windows: LUCK run from the branch; one query, `select 1; select 2`, a query with a syntax error, and `select sleep(30000)` on `dsn_impala` stopped with Stop execution.
+- **Results:**
+  1. First version of the stop test (the stopped query ends normally): failed with `polars.exceptions.SchemaError: type Boolean is incompatible with expected type String` in `run`. It is a problem of the existing code, registered as LUCK-086 and not fixed here; the test was changed to the usual path (the engine cancels the query and `execute` fails). Then 11 passed.
+  2. 354 passed, 4 xfailed, 0 failed.
+  3. 352 passed, 2 skipped (`windows_only`), 4 xfailed, 0 failed.
+  4. The developer confirmed that everything works correctly (results, status bar, working animation, tray icon, new queries accepted). Debug log: stop request at 19:01:06, "Luck ended well" at 19:01:39, no errors; exit code 0.
+- **Not run:** the manual check on Linux (the change only renames a signal; the automated tests pass on Linux).
+- **Pending issues:** LUCK-085 (`AsyncEditor` and `AsyncMetadata` hide `QThread.finished`); LUCK-086 (stopping a block whose current query is not cancelled breaks the execution).
+- **Final status:** LUCK-015 VERIFIED (automated tests on Windows and Linux, manual check on Windows).
+- **Commit:** none (no commit was requested).

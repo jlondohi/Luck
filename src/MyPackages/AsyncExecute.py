@@ -16,7 +16,8 @@ class AsyncExecute(QThread):
 
     Signals:
         status (pl.DataFrame, object, str): Emitted to update the status of the execution.
-        finished (str): Emitted when execution is finished, passing the final status.
+        executionFinished (str): Emitted when execution is finished, passing the final status.
+            It does not hide the inherited QThread.finished signal (LUCK-015).
         toFile (pl.DataFrame, bool): Emitted when data should be saved to a file.
         recInLog (object): Emitted to record a log entry.
         inProcess (str, dict): Emitted when a query is in process, with its parameters.
@@ -46,11 +47,11 @@ class AsyncExecute(QThread):
     """
 
     #Creating AsyncExecute signals
-    status      = pyqtSignal(pl.DataFrame, object, str)
-    finished    = pyqtSignal(str)
-    toFile      = pyqtSignal(pl.DataFrame, bool)
-    recInLog    = pyqtSignal(object)
-    inProcess   = pyqtSignal(str, dict)
+    status    = pyqtSignal(pl.DataFrame, object, str)
+    executionFinished = pyqtSignal(str)
+    toFile    = pyqtSignal(pl.DataFrame, bool)
+    recInLog  = pyqtSignal(object)
+    inProcess = pyqtSignal(str, dict)
 
     def __init__(self, tab_name, parent):
         """
@@ -73,7 +74,7 @@ class AsyncExecute(QThread):
 
         self.tab_name = tab_name
         self.fetch    = parent.fetch
-        self.finished.connect(self.closeCursor)
+        self.executionFinished.connect(self.closeCursor)
 
         #Language
         self.i18nNes    = parent.i18nNes
@@ -124,7 +125,7 @@ class AsyncExecute(QThread):
 
         Emits:
             status (pl.DataFrame, object, str): To update the status.
-            finished (str): When execution is complete.
+            executionFinished (str): When execution is complete.
             toFile (pl.DataFrame, bool): When data should be saved to a file.
             inProcess (str, dict): When a query is in process.
         """
@@ -138,7 +139,7 @@ class AsyncExecute(QThread):
         #Nothing to execute: finishing normally instead of failing below
         if not self.total_task:
             self.working = False
-            self.finished.emit(self._executed)
+            self.executionFinished.emit(self._executed)
             return
 
         #Restoring fetch mark
@@ -246,7 +247,7 @@ class AsyncExecute(QThread):
             self.status.emit(data, self.tab_name, 'result')
         
         #Finishing the work
-        self.finished.emit(status)
+        self.executionFinished.emit(status)
 
     #Function to prepare the entrance tasks and update the necessary slots for 
     # the proper functioning of the AsyncExecute
@@ -409,7 +410,6 @@ class AsyncExecute(QThread):
             self.cursor.close()
         except pyodbc.Error as e:
             logging.debug(f"The cursor was not closed, its connection is already closed: {e}")
-        self.deleteLater
     
     #Function to prepare and send information to the registry
     def toLog(self, tuple, *args):

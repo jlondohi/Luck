@@ -34,7 +34,7 @@ def runExecutor(qtbot):
         executor = AsyncExecute(tabName, parent)
         emitted = {'status': [], 'finished': [], 'log': []}
         executor.status.connect(lambda data, tab, kind: emitted['status'].append((kind, data)))
-        executor.finished.connect(emitted['finished'].append)
+        executor.executionFinished.connect(emitted['finished'].append)
         executor.recInLog.connect(emitted['log'].append)
         executor.prepareTask(tasks)
         executor.run()
@@ -130,3 +130,77 @@ def testClosingTheCursorOfAClosedConnectionIsTolerated(caplog):
         AsyncExecute.closeCursor(executor)
 
     assert 'its connection is already closed' in caplog.text
+
+
+class StoppingCursor(FakeCursor):
+    """Cursor whose first query is stopped while it runs, as the stop execution button
+    does from the GUI thread (LUCK-083): the engine cancels it and ``execute`` fails."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.executor = None
+
+    def execute(self, query, *params):
+        if self.executor is not None and not self.executed:
+            self.executor.killProcess()
+            self.executed.append(query)
+            raise pyodbc.OperationalError('HY008', '[HY008] Operation canceled')
+        return super().execute(query, *params)
+
+
+def testStoppedExecutionFinishesAndClosesTheCursor(qtbot):
+    """LUCK-015: a stopped execution still emits executionFinished and closes the cursor."""
+    cursor = StoppingCursor(columns=['n'], rows=[(1,)])
+    parent = makeFakeMain(conn=FakeConnection(cursor), fetch=100, tabInfo={tabName: {'fetched': None}})
+    executor = AsyncExecute(tabName, parent)
+    cursor.executor = executor
+    finished = []
+    executor.executionFinished.connect(finished.append)
+    executor.prepareTask(makeTasks('SELECT 1', 'SELECT 2'))
+
+    executor.run()
+
+    assert cursor.cancelled is True
+    assert cursor.executed == ['SELECT 1']  # the second query never runs
+    assert finished == [fakeI18n('execution', 'status', 'failed')]
+    assert cursor.closed is True
+    assert executor.working is False
+
+
+def testTheSameExecutorRunsSeveralExecutions(qtbot):
+    """LUCK-015: the executor is reused for every execution, so finishing one must not
+    destroy it or leave its cursor open."""
+    cursor = FakeCursor(columns=['n'], rows=[(1,)])
+    parent = makeFakeMain(conn=FakeConnection(cursor), fetch=100, tabInfo={tabName: {'fetched': None}})
+    executor = AsyncExecute(tabName, parent)
+    finished = []
+    executor.executionFinished.connect(finished.append)
+
+    for query in ('SELECT 1', 'SELECT 2'):
+        cursor.closed = False
+        executor.prepareTask(makeTasks(query))
+        executor.run()
+        assert cursor.closed is True
+
+    assert finished == [fakeI18n('execution', 'status', 'executed')] * 2
+    assert cursor.executed == ['SELECT 1', 'SELECT 2']
+
+
+def testQThreadFinishedSignalIsNotHidden(qtbot):
+    """LUCK-015: the custom signal no longer hides QThread.finished, which Qt emits
+    without arguments when the thread ends, after executionFinished."""
+    cursor = FakeCursor(columns=['n'], rows=[(1,)])
+    parent = makeFakeMain(conn=FakeConnection(cursor), fetch=100, tabInfo={tabName: {'fetched': None}})
+    executor = AsyncExecute(tabName, parent)
+    order = []
+    executor.executionFinished.connect(lambda status: order.append(('executionFinished', status)))
+    executor.finished.connect(lambda: order.append(('finished',)))
+    executor.prepareTask(makeTasks('SELECT 1'))
+
+    with qtbot.waitSignal(executor.finished, timeout=5000):
+        executor.start()
+    executor.wait(5000)
+    qtbot.waitUntil(lambda: cursor.closed, timeout=5000)
+
+    assert order == [('executionFinished', fakeI18n('execution', 'status', 'executed')), ('finished',)]
+    assert executor.isFinished()

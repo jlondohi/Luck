@@ -77,7 +77,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-012 | `AsyncEditor` modifies the `QTextDocument` from another thread | PyQt6 | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-013 | `AsynTree` error path broken | PyQt6 | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-014 | Incorrect thread shutdown in `closeEvent` | PyQt6 | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
-| LUCK-015 | `AsyncExecute` hides the `QThread.finished` signal | PyQt6 | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-015 | `AsyncExecute` hides the `QThread.finished` signal | PyQt6 | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-016 | `MyLineNumberArea.sizeHint` uses a nonexistent attribute | PyQt6 | Confirmed (code reading), latent | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-017 | `MyTitleBar.nativeEvent` never runs (str vs bytes) | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-018 | `MyResultTable.cellMenu` replaces the method of the same name | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
@@ -147,16 +147,18 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-082 | Abandon a running query and keep working with a new connection | SQL | Improvement | 🔵 P3 | LUCK-014 | ⬜ PENDING |
 | LUCK-083 | Stop execution freezes the interface and a new query undoes the stop | SQL | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-084 | The uncaught exception message raises `SystemError` when the error comes from a signal emitted during the close | PyQt6 | To verify | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-085 | `AsyncEditor` and `AsyncMetadata` hide the `QThread.finished` signal | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-086 | Stopping a block of queries whose current query is not cancelled ends the execution with an error and leaves LUCK unable to run queries | SQL | Confirmed (test) | 🟠 P1 | — | ⬜ PENDING |
 
 **Totals**
 
 | Priority | ⬜ Pending | 🟨 Implemented | 🟩 Verified | Verified / total |
 |---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 7 | 7/7 |
-| 🟠 P1 | 0 | 1 | 17 | 17/18 |
-| 🟡 P2 | 20 | 1 | 6 | 6/27 |
-| 🔵 P3 | 32 | 0 | 1 | 1/33 |
-| **Total** | **52** | **2** | **31** | **31/85** |
+| 🟠 P1 | 1 | 1 | 17 | 17/19 |
+| 🟡 P2 | 19 | 1 | 7 | 7/27 |
+| 🔵 P3 | 33 | 0 | 1 | 1/34 |
+| **Total** | **53** | **2** | **32** | **32/87** |
 
 ---
 
@@ -389,13 +391,19 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Closing the application with a long query running does not produce the Qt warning or an abnormal exit, with each of the three choices (manual test recorded). Windows ✅ (2026-12-06): keep working, close without waiting, and cancel the query and close (`select sleep(30000)` on `dsn_impala`: the window closed after 10 s; the log has the time limit warning and "LUCK ends without waiting for the query that did not stop"; exit code 0, no process left). Linux (WSL2, launched with `setsid`) ✅ (2026-12-06): keep working (confirmed by the developer); close without waiting (12:37:58, chosen by mistake in the first attempt, closed at once); cancel the query and close (12:40:19, time limit warning at 12:40:29, closed after 10 s); no Qt warnings, no process left. On Linux the buttons are shown in the order "Cancel the query and close", "Close without waiting", "Keep working" (Qt places them by platform).
 
 #### LUCK-015 — `AsyncExecute` hides the `QThread.finished` signal
-- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-06, Windows)
 - **Problem:** `AsyncExecute` declares `finished = pyqtSignal(str)`, which hides the inherited `QThread.finished` signal. It is confusing and may interfere with Qt mechanisms that rely on the original signal.
 - **Evidence:** `src/MyPackages/AsyncExecute.py` (signal declarations, `closeCursor`); connections in `MainWindow.__init__` (`self.asyncExecute.finished.connect(self.endAsyncExecute)`). Source: A1 §6 point 10.
 - **Recommended solution:** rename the custom signal (for example, `executionFinished`) and update its connections, keeping the behavior.
 - **Note (2026-12-06, found during LUCK-014):** `closeCursor` ends with `self.deleteLater` without parentheses, so it does nothing. Adding the parentheses would be wrong: the same `AsyncExecute` object is reused for every execution, so it would be destroyed after the first query. The line should be removed when this task is done.
 - **Dependencies:** related to LUCK-014.
-- **Completion criteria:** running one and several queries, cancellation and errors still update the interface and close the cursor (test recorded).
+- **Implementation (2026-12-06, branch `fix/LUCK-015-execution-finished-signal`):** authorized by the developer together with the registration of LUCK-085.
+  - `AsyncExecute.py`: the custom signal is now `executionFinished = pyqtSignal(str)` (declaration, docstrings, both emissions in `run` and the internal connection to `closeCursor`); `QThread.finished` is available again. The `self.deleteLater` line without parentheses was removed from `closeCursor`.
+  - `MainWindow.py`: `self.asyncExecute.executionFinished.connect(self.endAsyncExecute)`.
+  - The same problem in `AsyncEditor` and `AsyncMetadata` is registered as LUCK-085. A stop problem found while writing the tests is registered as LUCK-086.
+- **Completion criteria:**
+  - Tests: one query, several queries, an error and a stopped execution emit `executionFinished` with the status and close the cursor; the same executor runs several executions; `QThread.finished` is emitted without arguments when the thread ends, after `executionFinished`. ✅ (2026-12-06, `tests/sql/test_AsyncExecute.py`, Windows and Linux)
+  - Manual check on Windows: one query, several queries, a query with an error and stop execution still update the interface (status bar, working animation, tray icon). ✅ (2026-12-06: the developer ran one query, several queries, a query with a syntax error and `select sleep(30000)` on `dsn_impala` with Stop execution, and confirmed that everything works correctly; the debug log has the stop request at 19:01:06 and "Luck ended well" at 19:01:39, with no errors; exit code 0.) Not run on Linux: the change only renames a signal, and the automated tests pass on Linux.
 
 #### LUCK-016 — `MyLineNumberArea.sizeHint` uses a nonexistent attribute
 - **Type:** Confirmed (code reading), latent · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
@@ -869,6 +877,22 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Recommended solution:** first find out in which contexts PyQt calls the hook with the exception still set. A probable solution is to show the message after the hook returns (for example with `QTimer.singleShot(0, ...)`) instead of inside it; this changes LUCK-078 (for example, an error during the close might end without a message), so it needs the developer's decision.
 - **Dependencies:** related to LUCK-078 and LUCK-081.
 - **Completion criteria:** a test that reproduces the `SystemError` with an error raised from a signal emitted by Qt during the close, and the same test passing after the change; the tests of LUCK-078 and LUCK-081 still pass.
+
+#### LUCK-085 — `AsyncEditor` and `AsyncMetadata` hide the `QThread.finished` signal
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Problem:** as in LUCK-015, `AsyncEditor` declares `finished = pyqtSignal(object, object)` and `AsyncMetadata` declares `finished = pyqtSignal(int, str, object, object, str)`. Both hide the inherited `QThread.finished` signal, which is confusing and blocks Qt mechanisms that rely on it. `UploadDBWidget` does the same (`finished = pyqtSignal()`), but that feature is disabled (LUCK-019).
+- **Evidence:** `src/MyPackages/AsyncEditor.py`, `src/MyPackages/AsyncMetadata.py`, `src/MyPackages/UploadDBWidget.py` (signal declarations); connections in `MainWindow.__init__` (`asyncEditor.finished` → `paintParentheses`, `asyncMetadata.finished` → `endMetadataRequest`) and in `tests/gui/test_asyncEditorThread.py` and `tests/gui/test_asyncMetadata.py`. Found on 2026-12-06 while preparing LUCK-015.
+- **Recommended solution:** rename the custom signals (for example, `parenthesesComputed` and `metadataReady`) and update their connections and tests, keeping the behavior. Leave `UploadDBWidget` to LUCK-019.
+- **Dependencies:** related to LUCK-015 and LUCK-019.
+- **Completion criteria:** the tests of both threads pass with the new names and check that `QThread.finished` is emitted when the thread ends; manual check that the parentheses colors and the metadata (tooltips, autocompletion) still work.
+
+#### LUCK-086 — Stopping a block of queries whose current query is not cancelled ends the execution with an error and leaves LUCK unable to run queries
+- **Type:** Confirmed (test) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
+- **Problem:** when the stop is requested during a block of several queries and the current query ends normally (the engine does not cancel it, as Impala, or it ends before the cancel), `AsyncExecute.run` reaches the stop branch of the next task, which uses `status = self._stop` (the boolean `True`) as the status text. Writing it into the task list raises `polars.exceptions.SchemaError: type Boolean is incompatible with expected type String`. The exception escapes from the thread (message of LUCK-078), `executionFinished` is never emitted, so `endAsyncExecute` never runs: the cursor stays open, `cursorIsWorking` and `stoppingQuery` stay set, and every new query is refused with the message of LUCK-083 until LUCK is restarted.
+- **Evidence:** `src/MyPackages/AsyncExecute.py` → `run` (stop branch: `status = self._stop`, `error = self._msg5`). Reproduced on 2026-12-06 while writing the tests of LUCK-015: a fake cursor that calls `killProcess` during the first of two queries and then returns normally raises the `SchemaError` in `run`. The branch is older than LUCK-083; LUCK-083 only adds the refusal of new queries while the stop is pending.
+- **Recommended solution:** in the stop branch, use a status text (for example the failed status or a new "stopped" text) instead of the boolean, so that the execution ends and emits `executionFinished`. Check that the stop flag is cleared in every path.
+- **Dependencies:** related to LUCK-015 and LUCK-083.
+- **Completion criteria:** a test that stops a block of two queries while the first one ends normally: the second query is not run, its row shows the stop message, `executionFinished` is emitted and the cursor is closed (failing before the change); manual check on Windows with `select sleep(30000); select 1` on `dsn_impala`.
 
 #### LUCK-079 — `saveSessionHistory(object)` fails with a DataFrame
 - **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
