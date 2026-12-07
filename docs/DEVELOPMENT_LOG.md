@@ -2201,3 +2201,22 @@
 - **Pending issues:** none new.
 - **Final status:** LUCK-018 IMPLEMENTED (manual check pending).
 - **Commit:** `fix(results): give the cell context menu a name of its own` (authorized by the developer).
+
+## 2026-12-07 — LUCK-016 — `MyLineNumberArea.sizeHint` uses the editor it keeps
+
+- **Task:** LUCK-016 (PENDING → IMPLEMENTED).
+- **Branch:** `fix/LUCK-016-line-number-size-hint`, created from `integration/batch-076-039-009-018-016` (after LUCK-018).
+- **Developer authorization:** 2026-12-07, fifth task of the batch of five (one commit per task, manual check after the five).
+- **Work description:** `sizeHint` read `self.editor`, which does not exist (the editor is kept as `codeEditor`), so it would raise `AttributeError` if Qt called it. It now uses `self.codeEditor`.
+- **Behavior changes:** none visible; the geometry of the line number area is set by `MyPlainTextEdit`.
+- **Files modified:**
+  - `src/MyPackages/MyLineNumberArea.py` (`sizeHint`).
+  - `tests/unit/test_MyLineNumberArea.py` (new, 1 test).
+  - `docs/DEVELOPMENT_ROADMAP.md` and this log.
+- **Tests run:**
+  - `tests/unit/test_MyLineNumberArea.py`: 1 passed; without the change it fails with `AttributeError`.
+  - Full suite: Windows 520 passed, 2 skipped; Linux (WSL2) 520 passed, 2 skipped.
+- **Not run yet:** the manual check that the line numbers look the same, planned after the five tasks of the batch.
+- **Pending issues:** none new.
+- **Final status:** LUCK-016 IMPLEMENTED (manual check pending).
+- **Commit:** `fix(editor): use the kept editor in the size hint of the line number area` (authorized by the developer).

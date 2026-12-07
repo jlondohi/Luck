@@ -78,7 +78,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-013 | `AsynTree` error path broken | PyQt6 | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-014 | Incorrect thread shutdown in `closeEvent` | PyQt6 | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-015 | `AsyncExecute` hides the `QThread.finished` signal | PyQt6 | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
-| LUCK-016 | `MyLineNumberArea.sizeHint` uses a nonexistent attribute | PyQt6 | Confirmed (code reading), latent | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-016 | `MyLineNumberArea.sizeHint` uses a nonexistent attribute | PyQt6 | Confirmed (code reading), latent | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-017 | `MyTitleBar.nativeEvent` never runs (str vs bytes) | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-018 | `MyResultTable.cellMenu` replaces the method of the same name | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-019 | `UploadDBWidget` broken (feature disabled) | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
@@ -162,8 +162,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 7 | 0 | 7/7 |
 | 🟠 P1 | 0 | 1 | 18 | 0 | 18/19 |
 | 🟡 P2 | 9 | 1 | 18 | 0 | 18/28 |
-| 🔵 P3 | 26 | 4 | 6 | 2 | 6/36 |
-| **Total** | **35** | **6** | **49** | **2** | **49/90** |
+| 🔵 P3 | 25 | 5 | 6 | 2 | 6/36 |
+| **Total** | **34** | **7** | **49** | **2** | **49/90** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -446,12 +446,15 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check on Windows: one query, several queries, a query with an error and stop execution still update the interface (status bar, working animation, tray icon). ✅ (2026-12-06: the developer ran one query, several queries, a query with a syntax error and `select sleep(30000)` on `dsn_impala` with Stop execution, and confirmed that everything works correctly; the debug log has the stop request at 19:01:06 and "Luck ended well" at 19:01:39, with no errors; exit code 0.) Not run on Linux: the change only renames a signal, and the automated tests pass on Linux.
 
 #### LUCK-016 — `MyLineNumberArea.sizeHint` uses a nonexistent attribute
-- **Type:** Confirmed (code reading), latent · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading), latent · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-07, manual check pending)
 - **Problem:** `sizeHint` uses `self.editor`, which does not exist (the attribute is `codeEditor`). It is not invoked today because the geometry is set manually, but it would fail with `AttributeError` if Qt called it.
 - **Evidence:** `src/MyPackages/MyLineNumberArea.py` → `sizeHint`. Source: A2 §2 point 8.
 - **Recommended solution:** use `self.codeEditor`.
 - **Dependencies:** none.
-- **Completion criteria:** unit test that calls `sizeHint()` without an exception; line numbers still look the same.
+- **Implementation (2026-12-07, branch `fix/LUCK-016-line-number-size-hint`, merged into `integration/batch-076-039-009-018-016`):** authorized by the developer as part of a batch of five tasks. `sizeHint` uses `self.codeEditor`, the recommended one-line change. The geometry of the line number area is still set by `MyPlainTextEdit`, so nothing visible should change.
+- **Completion criteria:**
+  - Unit test that calls `sizeHint()` without an exception. ✅ (2026-12-07: new `tests/unit/test_MyLineNumberArea.py`; it fails with `AttributeError` without the change. Full suite: Windows and Linux 520 passed, 2 skipped)
+  - Line numbers still look the same (manual check). Pending (batch review).
 
 #### LUCK-017 — `MyTitleBar.nativeEvent` never runs (str vs bytes)
 - **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
