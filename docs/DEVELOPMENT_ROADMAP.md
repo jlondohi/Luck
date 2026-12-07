@@ -69,7 +69,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-004 | `--silent` mode not implemented | Architecture | Incomplete feature | 🟡 P2 | LUCK-028 | ⬜ PENDING |
 | LUCK-005 | Silenced exceptions without logging | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-006 | Debug `print` calls in production code | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
-| LUCK-007 | Outdated and non-isolated tests | Quality | Confirmed (code reading) | 🟡 P2 | LUCK-000 | ⬜ PENDING |
+| LUCK-007 | Outdated and non-isolated tests | Quality | Confirmed (code reading) | 🟡 P2 | LUCK-000 | 🟨 IMPLEMENTED |
 | LUCK-008 | Sphinx configuration probably broken | Quality | To verify | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-009 | Language keys used in code that do not exist | Quality | Confirmed (code reading + script) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-010 | Hard-coded `'Clasico'` profile in `lightenFrame` | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
@@ -161,9 +161,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 7 | 0 | 7/7 |
 | 🟠 P1 | 0 | 1 | 18 | 0 | 18/19 |
-| 🟡 P2 | 10 | 1 | 17 | 0 | 17/28 |
+| 🟡 P2 | 9 | 2 | 17 | 0 | 17/28 |
 | 🔵 P3 | 34 | 0 | 3 | 1 | 3/37 |
-| **Total** | **44** | **2** | **45** | **1** | **45/91** |
+| **Total** | **43** | **3** | **45** | **1** | **45/91** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -266,7 +266,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** `grep` finds no debug `print(` in `src/MyPackages`, and multi-cursor (Ctrl+click) is confirmed to still work.
 
 #### LUCK-007 — Outdated and non-isolated tests
-- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-07, review pending)
 - **Problem:** `tests/test_MainWindow.py` cannot pass with the current code:
   - It calls `MainWindow()` without the arguments it now requires (`baseDir`, `UserDataDir`).
   - It expects an `onScreenChanged` method that does not exist.
@@ -277,9 +277,13 @@ Discarded tasks are not counted in "Verified / total".
 - **Recommended solution:** rewrite the tests with `pytest-qt` (already in `requirements.txt`), isolating user data in a temporary folder and mocking `pyodbc`. Start with unit tests of pure functions (for example, the SQL preprocessing of LUCK-028).
 - **Dependencies:** depends on LUCK-000 (test infrastructure, IMPLEMENTED). Related to LUCK-036 (injecting the data path makes isolation easier). **Note:** worth tackling early, because it enables verification of many other tasks.
 - **Progress note (2026-12-03):** the general infrastructure (isolation, mocks, pytest-qt, coverage) was delivered by LUCK-000, and the obsolete `tests/test_MainWindow.py` was removed in that branch, as the developer decided. By the developer's decision this task stays open for the remaining scope: an isolated test of `MainWindow` itself (construction with a temporary `baseDir`/`UserDataDir`, mocked `pyodbc` and updater, Windows-only until LUCK-042).
+- **Implementation (2026-12-07, branch `test/LUCK-007-mainwindow-isolated`, merged into `integration/batch-007-055-056-048-061`):** authorized by the developer as part of a batch of five tasks.
+  - New `tests/gui/test_MainWindow.py`: the real `MainWindow` is built as the splash screen builds it, with the resources of `src` and a temporary user data folder holding a copy of `src/Settings` (as `prepareEnvironment` leaves it on a first start) and empty `Sessions` and `Logs` folders. The DSN of the session is set to a fake DSN; `pyodbc.dataSources` returns only that DSN and `pyodbc.connect` records the call and fails with a fake `pyodbc.Error`.
+  - Five tests: the window starts with the given folders (language, ecosystem tab and one script tab); the DSN menu lists the mocked DSN; the connection attempt uses the DSN of the session through the mocked driver and leaves LUCK without a connection; closing stops the editor, metadata and connection threads and saves the session in the given folder; nothing is written in the user folders that conftest redirects.
+  - No application code was changed. The test is not Windows-only: LUCK-042 is done.
 - **Completion criteria:**
-  - `pytest` runs without touching the real `LOCALAPPDATA` or `XDG_DATA_HOME` and without connecting to any database.
-  - Run result recorded in the log (Windows; Linux after LUCK-044).
+  - `pytest` runs without touching the real `LOCALAPPDATA` or `XDG_DATA_HOME` and without connecting to any database. ✅ (2026-12-07: full suite run after a time marker; no file of `%LOCALAPPDATA%\Luck` on Windows, nor of `~/.local/share/Luck` or `~/.config` on Linux (WSL2), was created or changed; `pyodbc.connect` and `pyodbc.dataSources` are blocked by conftest and mocked in the new tests)
+  - Run result recorded in the log (Windows; Linux after LUCK-044). ✅ (2026-12-07: Windows 496 passed, 2 skipped, 3 xfailed; Linux 496 passed, 2 skipped, 3 xfailed)
 
 #### LUCK-008 — Sphinx configuration probably broken
 - **Type:** To verify (the build was not run) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-07, review by the developer in the batch of five tasks)

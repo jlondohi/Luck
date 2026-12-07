@@ -1959,3 +1959,23 @@
 - **Final status:** LUCK-087 VERIFIED.
 - **Note:** first recorded together with the other tasks of the batch in one entry; split into one entry per task on 2026-12-07 at the developer's request.
 - **Commit:** `docs(roadmap): mark the batch tasks LUCK-022, LUCK-008, LUCK-054 and LUCK-087 as verified` (`ad0f7bd`, authorized by the developer).
+
+## 2026-12-07 — LUCK-007 — Isolated test of the real MainWindow
+
+- **Task:** LUCK-007 (PENDING → IMPLEMENTED).
+- **Branch:** `test/LUCK-007-mainwindow-isolated`, created from `integration/batch-007-055-056-048-061` (`bf773ce`).
+- **Developer authorization:** 2026-12-07, first task of a batch of five (LUCK-007, LUCK-055, LUCK-056, LUCK-048, LUCK-061; one commit per task, manual check after the five).
+- **Work description:** the remaining scope of the task, an isolated test of `MainWindow` itself. The window is built with the resources of `src` and a temporary user data folder with a copy of the distributed settings; the ODBC driver manager is mocked with one fake DSN and a connection that fails. The tests check the start, the DSN menu, the connection attempt, the close (threads stopped, session saved in the given folder) and that nothing is written in the user folders redirected by conftest.
+- **Behavior changes:** none (tests only).
+- **Files modified:**
+  - `tests/gui/test_MainWindow.py` (new, 5 tests).
+  - `docs/DEVELOPMENT_ROADMAP.md` and this log.
+- **Tests run:**
+  - `tests/gui/test_MainWindow.py`: 5 passed (Windows).
+  - Full suite: Windows 496 passed, 2 skipped, 3 xfailed; Linux (WSL2) 496 passed, 2 skipped, 3 xfailed.
+  - Real user folders: the full suite was run after a time marker on both systems; no file of `%LOCALAPPDATA%\Luck`, `~/.local/share/Luck` or `~/.config` was created or changed.
+- **Results:** the completion criteria are met by the automated runs.
+- **Not run yet:** the developer's review of the batch.
+- **Pending issues:** none new.
+- **Final status:** LUCK-007 IMPLEMENTED (review pending).
+- **Commit:** `test(main): build the real MainWindow in an isolated test` (authorized by the developer).
