@@ -110,7 +110,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-045 | Moving and resizing the frameless window on Wayland | Linux | To verify | 🟡 P2 | LUCK-044 | ⬜ PENDING |
 | LUCK-046 | System tray not available on some desktops | Linux | Improvement | 🟡 P2 | LUCK-044 | ⬜ PENDING |
 | LUCK-047 | Windows-only default fonts | Linux | Improvement | 🔵 P3 | — | ⬜ PENDING |
-| LUCK-048 | Dragging `file:///` text loses the leading `/` on Linux | Linux | Confirmed (code reading) | 🔵 P3 | — | 🟨 IMPLEMENTED |
+| LUCK-048 | Dragging `file:///` text loses the leading `/` on Linux | Linux | Confirmed (code reading) | 🔵 P3 | — | ⬛ DISCARDED |
 | LUCK-049 | `time.sleep(0.5)` on the interface thread (`reportLog`) | Performance | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-050 | Cell-by-cell clipboard copy | Performance | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-051 | `requirements.txt` mixes runtime, build and documentation | Dependencies | Improvement | 🟡 P2 | — | ⬜ PENDING |
@@ -162,8 +162,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 7 | 0 | 7/7 |
 | 🟠 P1 | 0 | 1 | 18 | 0 | 18/19 |
 | 🟡 P2 | 9 | 2 | 17 | 0 | 17/28 |
-| 🔵 P3 | 30 | 4 | 3 | 1 | 3/37 |
-| **Total** | **39** | **7** | **45** | **1** | **45/91** |
+| 🔵 P3 | 30 | 3 | 3 | 2 | 3/36 |
+| **Total** | **39** | **6** | **45** | **2** | **45/90** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1228,7 +1228,8 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** screenshot or visual review on Linux recorded; no visible changes on Windows.
 
 #### LUCK-048 — Dragging `file:///` text loses the leading `/` on Linux
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-07, review pending)
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬛ DISCARDED (2026-12-07, authorized by the developer)
+- **Reason for discarding (2026-12-07):** the code path cannot be reached from the application. In the manual check the developer dragged the text `file:///C:/Users/.../q2.sql` (an existing file) from Notepad onto LUCK: the cursor showed the "not allowed" sign and nothing was opened. `dragEnterEvent` (`src/MyPackages/utils/window_methods.py`), used by the tab widget, the editors and the parameters panel, accepts a drag only when it carries URLs (`mimeData().hasUrls()`); a text drag is refused when it enters, so the text branch of `prepareUrlsDrop` never runs. File explorers on Windows and Linux send URLs, which already work. The developer chose not to support text drags (option "discard the text"); accepting them in `dragEnterEvent` was offered and not chosen. The change of `prepareUrlsDrop` and its test file were reverted, so the code is the same as before the task.
 - **Problem:** when the dragged data has no URLs, `prepareUrlsDrop` splits the text by `'file:///'`; on Linux, `file:///home/u/a.sql` becomes `home/u/a.sql` (relative) and `os.path.exists` fails.
 - **Evidence:** `src/MyPackages/utils/window_methods.py` → `prepareUrlsDrop`. Source: A1 §5.
 - **Recommended solution:** convert each line with `QUrl(line).toLocalFile()`.
@@ -1237,7 +1238,7 @@ Discarded tasks are not counted in "Verified / total".
   - When the dragged data has no URLs, `prepareUrlsDrop` reads its text line by line (any line break, spaces trimmed, empty lines skipped). A line that starts with `file:` is converted with `QUrl(line).toLocalFile()`; any other line is used as a plain path, as before. The path is accepted if it has one of the extensions and exists.
   - Besides the leading `/` of the Linux paths, this decodes the `%20` of the spaces and accepts Windows line breaks, which made the old code reject the file. The URLs of the file explorer keep their priority and do not change.
   - Not kept: several `file:///` URLs glued on one line without a separator, which no known source produces.
-- **Completion criteria:** unit test with `file:///C:/...` and `file:///home/...` texts. ✅ (2026-12-07: new `tests/unit/test_prepareUrlsDrop.py`, 8 tests with a real `QMimeData`; 5 fail without the change. The `file:///C:/...` test is Windows-only, because on Linux Qt gives `/C:/...` for that URL, which is correct there. Full suite: Windows 509 passed, 2 skipped; Linux 508 passed, 3 skipped)
+- **Completion criteria:** unit test with `file:///C:/...` and `file:///home/...` texts. ✅ (2026-12-07: new `tests/unit/test_prepareUrlsDrop.py`, 8 tests with a real `QMimeData`; 5 fail without the change. The `file:///C:/...` test is Windows-only, because on Linux Qt gives `/C:/...` for that URL, which is correct there. Full suite: Windows 509 passed, 2 skipped; Linux 508 passed, 3 skipped). The test file was removed with the revert when the task was discarded.
 
 #### LUCK-062 — `getFullUsername` raises `OSError` on Linux without a terminal
 - **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** 🟩 VERIFIED (2026-12-05, Windows and Linux)

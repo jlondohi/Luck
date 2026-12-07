@@ -2057,3 +2057,19 @@
 - **Pending issues:** none new.
 - **Final status:** LUCK-061 IMPLEMENTED (manual check pending).
 - **Commit:** `fix(editor): mark as unsaved the tab that owns the changed editor` (authorized by the developer).
+
+## 2026-12-07 — LUCK-048 — Discarded: text drags are refused before the drop
+
+- **Task:** LUCK-048 (IMPLEMENTED → DISCARDED).
+- **Branch:** `revert/LUCK-048-text-drop`, created from `integration/batch-007-055-056-048-061` (`b9956c2`).
+- **Developer authorization:** 2026-12-07, option "discard the text" after the failed manual check.
+- **Work description:** in the batch review on Windows, the developer dragged the text `file:///C:/Users/.../q2.sql` (an existing file) from Notepad onto LUCK; the cursor showed the "not allowed" sign and nothing was opened. The code shows why: `dragEnterEvent` accepts a drag only when it carries URLs, so a text drag is refused before `dropEvent` and the text branch of `prepareUrlsDrop` changed by the task is never reached. This was already the case before the task. The developer chose not to support text drags. The code change of `18b1c8b` was reverted (`window_methods.py` restored from `18b1c8b^`) and its test file removed; the roadmap and log history of the task were kept.
+- **Behavior changes:** none compared with `dev_1.2.0`: dragging files from the file explorer opens them as before, and dragging text is still refused.
+- **Files modified:**
+  - `src/MyPackages/utils/window_methods.py` (`prepareUrlsDrop` restored).
+  - `tests/unit/test_prepareUrlsDrop.py` (removed).
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, reason, totals) and this log.
+- **Tests run:** full suite after the revert: Windows 506 passed, 2 skipped; Linux (WSL2) 506 passed, 2 skipped (the 8 tests of the removed file are no longer counted).
+- **Pending issues:** none new.
+- **Final status:** LUCK-048 DISCARDED.
+- **Commit:** `revert(window): discard LUCK-048, text drags are refused before the drop` (authorized by the developer).
