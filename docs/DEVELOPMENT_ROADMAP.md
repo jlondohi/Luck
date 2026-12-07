@@ -69,7 +69,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-004 | `--silent` mode not implemented | Architecture | Incomplete feature | 🟡 P2 | LUCK-028 | ⬜ PENDING |
 | LUCK-005 | Silenced exceptions without logging | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-006 | Debug `print` calls in production code | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
-| LUCK-007 | Outdated and non-isolated tests | Quality | Confirmed (code reading) | 🟡 P2 | LUCK-000 | 🟨 IMPLEMENTED |
+| LUCK-007 | Outdated and non-isolated tests | Quality | Confirmed (code reading) | 🟡 P2 | LUCK-000 | 🟩 VERIFIED |
 | LUCK-008 | Sphinx configuration probably broken | Quality | To verify | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-009 | Language keys used in code that do not exist | Quality | Confirmed (code reading + script) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-010 | Hard-coded `'Clasico'` profile in `lightenFrame` | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
@@ -117,13 +117,13 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-052 | Unpinned dependency versions | Dependencies | Improvement | 🟡 P2 | LUCK-051 | ⬜ PENDING |
 | LUCK-053 | Declared dependencies with no apparent use | Dependencies | To verify | 🔵 P3 | LUCK-051 | ⬜ PENDING |
 | LUCK-054 | Undocumented ODBC requirements (Windows and Linux) | Dependencies | Improvement | 🟡 P2 | — | 🟩 VERIFIED |
-| LUCK-055 | `PolarsModel` row/column counts ignore the parent index | PyQt6 | Confirmed (test) | 🔵 P3 | — | 🟨 IMPLEMENTED |
-| LUCK-056 | Malformed debug log call in `CssHandler` | Quality | Confirmed (test) | 🔵 P3 | — | 🟨 IMPLEMENTED |
+| LUCK-055 | `PolarsModel` row/column counts ignore the parent index | PyQt6 | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
+| LUCK-056 | Malformed debug log call in `CssHandler` | Quality | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-057 | A `--` comment in a selection deletes the rest of the selection | SQL | Confirmed (test) | 🔴 P0 | — | 🟩 VERIFIED |
 | LUCK-058 | Previous/next query navigation ignores quotes | SQL | Confirmed (code reading) | 🔵 P3 | LUCK-028 | ⬜ PENDING |
 | LUCK-059 | "Run below" drops the last character of the text | SQL | Confirmed (test) | 🔴 P0 | — | 🟩 VERIFIED |
 | LUCK-060 | Running with nothing to execute closes the application | SQL | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
-| LUCK-061 | Editing any editor marks the active tab as unsaved | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟨 IMPLEMENTED |
+| LUCK-061 | Editing any editor marks the active tab as unsaved | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-062 | `getFullUsername` raises `OSError` on Linux without a terminal | Linux | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-063 | Log closing line is appended to the last entry | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-064 | Opening the downloads folder closes LUCK when the opener fails | Linux | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
@@ -161,9 +161,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 7 | 0 | 7/7 |
 | 🟠 P1 | 0 | 1 | 18 | 0 | 18/19 |
-| 🟡 P2 | 9 | 2 | 17 | 0 | 17/28 |
-| 🔵 P3 | 30 | 3 | 3 | 2 | 3/36 |
-| **Total** | **39** | **6** | **45** | **2** | **45/90** |
+| 🟡 P2 | 9 | 1 | 18 | 0 | 18/28 |
+| 🔵 P3 | 30 | 0 | 6 | 2 | 6/36 |
+| **Total** | **39** | **2** | **49** | **2** | **49/90** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -266,7 +266,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** `grep` finds no debug `print(` in `src/MyPackages`, and multi-cursor (Ctrl+click) is confirmed to still work.
 
 #### LUCK-007 — Outdated and non-isolated tests
-- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-07, review pending)
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-07, batch review by the developer)
 - **Problem:** `tests/test_MainWindow.py` cannot pass with the current code:
   - It calls `MainWindow()` without the arguments it now requires (`baseDir`, `UserDataDir`).
   - It expects an `onScreenChanged` method that does not exist.
@@ -341,7 +341,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** decision recorded in the log; if changed, manual test of both shortcuts.
 
 #### LUCK-056 — Malformed debug log call in `CssHandler`
-- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-07, review pending)
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-07, batch review by the developer)
 - **Problem:** `CssHandler.applyVariables` calls `logging.debug('Non defined variables:', ', '.join(missing_vars))`. The second argument is treated as a `%` formatting argument, but the message has no placeholder, so when the DEBUG level is active (`--debug` option of `src/Luck.py`) the logging module prints a "Logging error" traceback instead of the list of undefined variables. It does not crash the application.
 - **Evidence:** `src/MyPackages/CssHandler.py` → `applyVariables`. Found during LUCK-000; reproduced by `tests/unit/test_CssHandler.py::testUndefinedVariablesAreLoggedAtDebugLevel` (xfail) and by a manual run with `logging.basicConfig(level=logging.DEBUG)`.
 - **Recommended solution:** `logging.debug('Non defined variables: %s', ', '.join(sorted(missing_vars)))`.
@@ -473,7 +473,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** decision recorded; if repaired, test of a real or mocked upload and of the window without exceptions.
 
 #### LUCK-055 — `PolarsModel` row/column counts ignore the parent index
-- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-07, manual check pending)
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-07, Windows)
 - **Problem:** `PolarsModel.rowCount` and `columnCount` return the DataFrame size for any parent index. Qt requires table models to return 0 when the parent is valid; otherwise every cell reports children. `QTableView` does not ask for children, so no visible failure is known, but views or proxy models that walk the tree (and Qt's model tester) get an inconsistent model.
 - **Evidence:** `src/MyPackages/MyResultTable.py` → `PolarsModel.rowCount`, `PolarsModel.columnCount`. Found during LUCK-000; reproduced by `tests/gui/test_PolarsModel.py::testModelPassesQtConsistencyChecks` and `::testCellsHaveNoChildren` (both xfail).
 - **Recommended solution:** return 0 when `parent.isValid()`, keeping the current signatures.
@@ -481,7 +481,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Implementation (2026-12-07, branch `fix/LUCK-055-model-parent-index`, merged into `integration/batch-007-055-056-048-061`):** authorized by the developer as part of a batch of five tasks. `PolarsModel.rowCount` and `columnCount` return 0 when the parent index is valid and the DataFrame size otherwise; the signatures do not change. No caller passes a parent.
 - **Completion criteria:**
   - Both xfail markers are removed and the tests pass. ✅ (2026-12-07: `testModelPassesQtConsistencyChecks` and `testCellsHaveNoChildren` pass without the marker and fail without the change; two new tests check the top-level counts and the Qt consistency checks with an empty result. Full suite: Windows and Linux 500 passed, 2 skipped, 1 xfailed)
-  - The results table still displays, sorts and filters data (manual check). Pending (batch review).
+  - The results table still displays, sorts and filters data (manual check). ✅ (2026-12-07, Windows: confirmed by the developer in the batch review)
 
 #### LUCK-078 — An uncaught exception in a slot closes LUCK silently
 - **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-06, Windows)
@@ -518,7 +518,7 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check: with a session of 3 tabs with different parameters, each tab shows its own parameters at startup; editing parameters still works. ✅ (2026-12-03, developer)
 
 #### LUCK-061 — Editing any editor marks the active tab as unsaved
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-07, manual check pending)
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-07, Windows)
 - **Problem:** `MyPlainTextEdit.onTextChanged` marks `saved = False` on `tabWidget.currentWidget()`, not on the tab that owns the editor. A text change in a background editor (for example `setPlainText` during the session restore) marks the active tab as unsaved; the restore loop later overwrites `saved` with the session value, so the visible effect is limited.
 - **Evidence:** `src/MyPackages/MyPlainTextEdit.py` → `onTextChanged`. Found during LUCK-020.
 - **Recommended solution:** mark the tab that owns the editor (for example with `findTabDataByEditor` from LUCK-020).
@@ -528,7 +528,7 @@ Discarded tasks are not counted in "Verified / total".
   - Checked orders: during the session restore, `text_editor` is loaded before `saved` (key order of `tabInfoTemplate`), so the session value still wins; when a file is opened, the text is set before the tab is registered in `tabInfo`, so nothing is marked, as before.
 - **Completion criteria:**
   - Test that a change in a background editor marks only its own tab. ✅ (2026-12-07: new `tests/gui/test_unsavedTabMark.py`, 5 tests; 3 fail without the change. Full suite: Windows 514 passed, 2 skipped; Linux 513 passed, 3 skipped)
-  - The unsaved icon still works in the active tab (manual check). Pending (batch review).
+  - The unsaved icon still works in the active tab (manual check). ✅ (2026-12-07, Windows: confirmed by the developer in the batch review)
 
 #### LUCK-021 — `MyTooltip` does not escape HTML
 - **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-06, Windows)

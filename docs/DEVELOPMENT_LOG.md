@@ -2073,3 +2073,53 @@
 - **Pending issues:** none new.
 - **Final status:** LUCK-048 DISCARDED.
 - **Commit:** `revert(window): discard LUCK-048, text drags are refused before the drop` (authorized by the developer).
+
+## 2026-12-07 — LUCK-007 — Batch review
+
+- **Task:** LUCK-007 (IMPLEMENTED → VERIFIED).
+- **Branch:** `integration/batch-007-055-056-048-061` (review at `b9956c2`; LUCK-048 was discarded afterwards in `b5a76eb`).
+- **Work description:** the task only adds tests; its completion criteria are automated and were met when it was implemented (isolated user folders, no database connection, results recorded for Windows and Linux). The developer reviewed the batch and approved it.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, totals) and this log.
+- **Tests run:** full suite after the LUCK-048 revert: Windows 506 passed, 2 skipped; Linux (WSL2) 506 passed, 2 skipped.
+- **Not run:** no manual check; none is defined for this task.
+- **Pending issues:** none.
+- **Final status:** LUCK-007 VERIFIED.
+- **Commit:** `docs(roadmap): mark the batch tasks LUCK-007, LUCK-055, LUCK-056 and LUCK-061 as verified` (authorized by the developer).
+
+## 2026-12-07 — LUCK-055 — Manual check on Windows
+
+- **Task:** LUCK-055 (IMPLEMENTED → VERIFIED).
+- **Branch:** `integration/batch-007-055-056-048-061` (review at `b9956c2`; LUCK-048 was discarded afterwards in `b5a76eb`).
+- **Work description:** LUCK was started on Windows from the integration branch; the developer ran a query and checked the results table by hand.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals) and this log.
+- **Tests run:** manual check on Windows by the developer: the results table displays, sorts and filters data. Full suite after the LUCK-048 revert: Windows 506 passed, 2 skipped; Linux (WSL2) 506 passed, 2 skipped.
+- **Results:** the developer reported that the check passed.
+- **Not run:** the manual check on Linux; the change does not depend on the operating system and the automated tests pass on Linux.
+- **Pending issues:** none.
+- **Final status:** LUCK-055 VERIFIED.
+- **Commit:** `docs(roadmap): mark the batch tasks LUCK-007, LUCK-055, LUCK-056 and LUCK-061 as verified` (authorized by the developer).
+
+## 2026-12-07 — LUCK-056 — Batch review
+
+- **Task:** LUCK-056 (IMPLEMENTED → VERIFIED).
+- **Branch:** `integration/batch-007-055-056-048-061` (review at `b9956c2`; LUCK-048 was discarded afterwards in `b5a76eb`).
+- **Work description:** the completion criterion is automated (the xfail marker removed and the test passing) and was met when the task was implemented. The developer reviewed the batch and approved it.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, totals) and this log.
+- **Tests run:** full suite after the LUCK-048 revert: Windows 506 passed, 2 skipped; Linux (WSL2) 506 passed, 2 skipped.
+- **Not run:** no manual check; none is defined for this task.
+- **Pending issues:** none.
+- **Final status:** LUCK-056 VERIFIED.
+- **Commit:** `docs(roadmap): mark the batch tasks LUCK-007, LUCK-055, LUCK-056 and LUCK-061 as verified` (authorized by the developer).
+
+## 2026-12-07 — LUCK-061 — Manual check on Windows
+
+- **Task:** LUCK-061 (IMPLEMENTED → VERIFIED).
+- **Branch:** `integration/batch-007-055-056-048-061` (review at `b9956c2`; LUCK-048 was discarded afterwards in `b5a76eb`).
+- **Work description:** LUCK was started on Windows from the integration branch; the developer checked the unsaved icon by hand.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals) and this log.
+- **Tests run:** manual check on Windows by the developer: typing in the active tab shows the unsaved icon, and saving removes it. Full suite after the LUCK-048 revert: Windows 506 passed, 2 skipped; Linux (WSL2) 506 passed, 2 skipped.
+- **Results:** the developer reported that the check passed.
+- **Not run:** the manual check on Linux; the change does not depend on the operating system and the automated tests pass on Linux.
+- **Pending issues:** none.
+- **Final status:** LUCK-061 VERIFIED.
+- **Commit:** `docs(roadmap): mark the batch tasks LUCK-007, LUCK-055, LUCK-056 and LUCK-061 as verified` (authorized by the developer).
