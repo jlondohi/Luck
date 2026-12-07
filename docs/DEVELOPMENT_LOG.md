@@ -2417,3 +2417,16 @@
 - **Pending issues:** none new.
 - **Final status:** LUCK-006 IMPLEMENTED (manual check pending).
 - **Commit:** `test(quality): keep the application package without print calls` (authorized by the developer).
+
+## 2026-12-07 — LUCK-093 — Registered: damaged or missing style profiles prevent LUCK from starting
+
+- **Task:** LUCK-093 (new, P2, PENDING).
+- **Branch:** `docs/LUCK-093-register`, created from `integration/batch-058-027-010-074-006` (`10207f3`).
+- **Developer authorization:** 2026-12-07, option a): register the task now and implement it after the review of the current batch, as a separate task.
+- **Work description:** while reviewing LUCK-010, the developer asked what happens if no profile can be read. The real `MainWindow` was built over a temporary copy of `src`, one process per case: a missing or unknown session profile, an invalid, empty or incomplete profile file, no profiles and no `profiles` folder all raise an exception while the main window is built, which leaves the user in front of the splash screen. Only a missing `Clasico` profile is handled (LUCK-010). The class-level `dict_profiles` kept the profiles of an earlier window in the same process, which confirms LUCK-001.
+- **Behavior changes:** none (registration only).
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (new task, totals) and this log.
+- **Tests run:** the reproduction described above (scratch tests, not added to the repository).
+- **Pending issues:** LUCK-093 itself.
+- **Final status:** LUCK-093 PENDING.
+- **Commit:** `docs(roadmap): register LUCK-093, damaged style profiles prevent LUCK from starting` (authorized by the developer).
