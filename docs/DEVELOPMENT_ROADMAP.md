@@ -118,7 +118,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-053 | Declared dependencies with no apparent use | Dependencies | To verify | 🔵 P3 | LUCK-051 | ⬜ PENDING |
 | LUCK-054 | Undocumented ODBC requirements (Windows and Linux) | Dependencies | Improvement | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-055 | `PolarsModel` row/column counts ignore the parent index | PyQt6 | Confirmed (test) | 🔵 P3 | — | 🟨 IMPLEMENTED |
-| LUCK-056 | Malformed debug log call in `CssHandler` | Quality | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-056 | Malformed debug log call in `CssHandler` | Quality | Confirmed (test) | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-057 | A `--` comment in a selection deletes the rest of the selection | SQL | Confirmed (test) | 🔴 P0 | — | 🟩 VERIFIED |
 | LUCK-058 | Previous/next query navigation ignores quotes | SQL | Confirmed (code reading) | 🔵 P3 | LUCK-028 | ⬜ PENDING |
 | LUCK-059 | "Run below" drops the last character of the text | SQL | Confirmed (test) | 🔴 P0 | — | 🟩 VERIFIED |
@@ -162,8 +162,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 7 | 0 | 7/7 |
 | 🟠 P1 | 0 | 1 | 18 | 0 | 18/19 |
 | 🟡 P2 | 9 | 2 | 17 | 0 | 17/28 |
-| 🔵 P3 | 33 | 1 | 3 | 1 | 3/37 |
-| **Total** | **42** | **4** | **45** | **1** | **45/91** |
+| 🔵 P3 | 32 | 2 | 3 | 1 | 3/37 |
+| **Total** | **41** | **5** | **45** | **1** | **45/91** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -341,12 +341,13 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** decision recorded in the log; if changed, manual test of both shortcuts.
 
 #### LUCK-056 — Malformed debug log call in `CssHandler`
-- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-07, review pending)
 - **Problem:** `CssHandler.applyVariables` calls `logging.debug('Non defined variables:', ', '.join(missing_vars))`. The second argument is treated as a `%` formatting argument, but the message has no placeholder, so when the DEBUG level is active (`--debug` option of `src/Luck.py`) the logging module prints a "Logging error" traceback instead of the list of undefined variables. It does not crash the application.
 - **Evidence:** `src/MyPackages/CssHandler.py` → `applyVariables`. Found during LUCK-000; reproduced by `tests/unit/test_CssHandler.py::testUndefinedVariablesAreLoggedAtDebugLevel` (xfail) and by a manual run with `logging.basicConfig(level=logging.DEBUG)`.
 - **Recommended solution:** `logging.debug('Non defined variables: %s', ', '.join(sorted(missing_vars)))`.
 - **Dependencies:** none.
-- **Completion criteria:** the xfail marker is removed and the test passes.
+- **Implementation (2026-12-07, branch `fix/LUCK-056-css-debug-message`, merged into `integration/batch-007-055-056-048-061`):** authorized by the developer as part of a batch of five tasks. The recommended call: `logging.debug('Non defined variables: %s', ', '.join(sorted(missing_vars)))`.
+- **Completion criteria:** the xfail marker is removed and the test passes. ✅ (2026-12-07: the test checks the exact message `Non defined variables: --undefined-color` and fails without the change; the unused `pytest` import of the test file was removed. Full suite: Windows and Linux 501 passed, 2 skipped, no xfail left)
 
 #### LUCK-076 — Connection errors never reach the recorded log
 - **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING

@@ -1998,3 +1998,23 @@
 - **Pending issues:** none new.
 - **Final status:** LUCK-055 IMPLEMENTED (manual check pending).
 - **Commit:** `fix(results): report no children for the cells of the results model` (authorized by the developer).
+
+## 2026-12-07 — LUCK-056 — The debug message about undefined CSS variables is logged
+
+- **Task:** LUCK-056 (PENDING → IMPLEMENTED).
+- **Branch:** `fix/LUCK-056-css-debug-message`, created from `integration/batch-007-055-056-048-061` (`6774fae`).
+- **Developer authorization:** 2026-12-07, third task of the batch of five (one commit per task, manual check after the five).
+- **Work description:** `CssHandler.applyVariables` passes the list of undefined variables as an argument of a message with a `%s` placeholder, sorted so that the message is stable. Before, the message had no placeholder and the logging module printed a "Logging error" traceback at DEBUG level.
+- **Behavior changes:** with `--debug`, the debug log shows `Non defined variables: <list>` instead of a logging error. Nothing changes at the default level.
+- **Files modified:**
+  - `src/MyPackages/CssHandler.py` (`applyVariables`).
+  - `tests/unit/test_CssHandler.py` (xfail marker removed, exact message checked, unused `pytest` import removed).
+  - `docs/DEVELOPMENT_ROADMAP.md` and this log.
+- **Tests run:**
+  - `tests/unit/test_CssHandler.py`: 5 passed; without the change, the test fails.
+  - Full suite: Windows 501 passed, 2 skipped; Linux (WSL2) 501 passed, 2 skipped. No xfail is left in the suite.
+- **Results:** the completion criterion is met by the automated runs.
+- **Not run yet:** the developer's review of the batch.
+- **Pending issues:** none new.
+- **Final status:** LUCK-056 IMPLEMENTED (review pending).
+- **Commit:** `fix(styles): log the undefined CSS variables without a logging error` (authorized by the developer).

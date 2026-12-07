@@ -1,8 +1,6 @@
 """Unit tests for MyPackages.CssHandler (CSS variable substitution)."""
 import logging
 
-import pytest
-
 from MyPackages.CssHandler import CssHandler
 
 sampleCss = """:root {
@@ -41,13 +39,14 @@ def testUndefinedVariablesAreKeptUnchanged(tmp_path):
     assert 'var(--undefined-color)' in handler.rendered
 
 
-@pytest.mark.xfail(reason='LUCK-056: the debug message about undefined variables is malformed.')
 def testUndefinedVariablesAreLoggedAtDebugLevel(tmp_path, caplog):
+    """LUCK-056: the message had no placeholder for the list, a logging error."""
     caplog.set_level(logging.DEBUG)
 
     CssHandler(str(writeCss(tmp_path)), fontSize='12px')
 
-    assert '--undefined-color' in caplog.text
+    messages = [record.getMessage() for record in caplog.records]
+    assert 'Non defined variables: --undefined-color' in messages
 
 
 def testMissingFileLeavesEmptyContent(tmp_path):
