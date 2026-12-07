@@ -1,19 +1,20 @@
 """PyQt6 widget tests for MyPackages.MyTooltip (floating cell/error viewer).
 
-The real ``Tooltip.ui`` file and icons are loaded from src/Guis (read-only).
+The real ``Tooltip.ui`` file and icons are loaded from src/resources (read-only).
 """
 import pytest
 from PyQt6.QtCore import QEvent, QPointF, Qt
 from PyQt6.QtGui import QFontDatabase, QFontInfo, QFontMetrics, QMouseEvent, QTextCursor
 from PyQt6.QtWidgets import QApplication
 
+from MyPackages.AppPaths import AppPaths
 from MyPackages.MyTooltip import MyTooltip
 from helpers.fakes import fakeI18n, makeFakeMain
 
 
 @pytest.fixture
 def tooltip(qtbot, srcPath):
-    owner = makeFakeMain(parent=makeFakeMain(guisPath=srcPath / 'Guis'), tl_3='#ff0000')
+    owner = makeFakeMain(parent=makeFakeMain(paths=AppPaths(srcPath)), tl_3='#ff0000')
     widget = MyTooltip(owner)
     qtbot.addWidget(widget)
     yield widget

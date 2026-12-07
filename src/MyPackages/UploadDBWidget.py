@@ -75,7 +75,7 @@ class UploadDBWidget(QMainWindow):
     def __init__(self, parent=None):
         super().__init__()
         self.parent = parent
-        uic.loadUi(str(self.parent.guisPath / 'UploadLZ.ui'), self)
+        uic.loadUi(str(self.parent.paths.uiDir / 'UploadLZ.ui'), self)
         self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
         self.setWindowOpacity(1)
         self.bt_abrir.clicked.connect(self.openFile)

@@ -27,6 +27,7 @@ from PyQt6.QtWidgets import QApplication, QMessageBox
 
 # Importación de paquetes propios
 from MyPackages import YamlHandler
+from MyPackages.AppPaths import AppPaths
 from MyPackages.MySplashScreen import MySplashScreen
 
 #==============================================================================
@@ -148,7 +149,7 @@ def setApplicationId(app=None):
     #1. Exclusive configuration for WINDOWS (Icon grouping in taskbar)
     if os.name == 'nt':
         try:
-            version_path = baseDir / 'Settings' / 'version.yaml'
+            version_path = AppPaths(baseDir).settingsDir / 'version.yaml'
             if version_path.exists():
                 version = YamlHandler(str(version_path))
                 _version = version.index.get('version', '1.0.0')
@@ -355,7 +356,7 @@ def prepareEnvironment():
         to tell the user once the main window is open.
     """
 
-    srcSettingsDir = baseDir / 'Settings'
+    srcSettingsDir = AppPaths(baseDir).settingsDir
     #1. If the configuration source folder does not exist, there is nothing to copy
     if not srcSettingsDir.exists():
         logging.warning(f"The configuration source folder was not found in: {srcSettingsDir}")

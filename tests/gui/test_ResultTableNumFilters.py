@@ -10,6 +10,7 @@ from unittest.mock import MagicMock
 import polars as pl
 import pytest
 
+from MyPackages.AppPaths import AppPaths
 from MyPackages.MyResultTable import MyResultTable
 from MyPackages.YamlHandler import YamlHandler
 from helpers.fakes import FakeConfig, makeFakeQtParent
@@ -89,7 +90,7 @@ def testTheFourFiltersHaveMenuTexts(qtbot, srcPath, language):
     profile = MagicMock(name='profile')
     profile.__getitem__.side_effect = lambda key: (['#111111', '#222222', '#333333']
                                                    if key == 'result-trafficlight' else '#444444')
-    parent = makeFakeQtParent(i18nNes=YamlHandler(str(srcPath / 'i18n' / f'{language}.yaml')).getNested,
+    parent = makeFakeQtParent(i18nNes=YamlHandler(str(AppPaths(srcPath).i18nDir / f'{language}.yaml')).getNested,
                               cfg_session=FakeConfig({'internal_profile': 'test'}),
                               dict_profiles={'test': profile})
     resultTable = MyResultTable(parent)

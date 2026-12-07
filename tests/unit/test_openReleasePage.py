@@ -8,6 +8,7 @@ import pytest
 from PyQt6.QtCore import QUrl, Qt
 from PyQt6.QtWidgets import QMessageBox
 
+from MyPackages.AppPaths import AppPaths
 from MyPackages.utils import window_methods
 from helpers.fakes import FakeConfig, makeFakeMain
 
@@ -68,6 +69,6 @@ def testTheMsixPageAlsoShowsTheWarning(opener, monkeypatch):
 def testTheWarningHasATextInBothLanguages(srcPath, language):
     from MyPackages.YamlHandler import YamlHandler
 
-    text = YamlHandler(str(srcPath / 'i18n' / f'{language}.yaml')).getNested('update-app', 'browser-error')
+    text = YamlHandler(str(AppPaths(srcPath).i18nDir / f'{language}.yaml')).getNested('update-app', 'browser-error')
 
     assert isinstance(text, str) and text.strip()

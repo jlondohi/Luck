@@ -62,7 +62,7 @@ class MyTooltip(QMainWindow):
         #Language
         self.i18nNes = parent.i18nNes
         
-        uic.loadUi(str(parent.parent.guisPath / 'Tooltip.ui'), self)
+        uic.loadUi(str(parent.parent.paths.uiDir / 'Tooltip.ui'), self)
         self.setWindowFlags(Qt.WindowType.Tool)
         self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
         self.setWindowOpacity(1)
@@ -86,7 +86,7 @@ class MyTooltip(QMainWindow):
         self.blinkerColor = parent.tl_3
         self.originalStyle = self.bt_copiar.styleSheet()
         #Loading second icon
-        self.iconCerrar = QIcon(str(parent.parent.guisPath / 'Resources' /'close.png'))
+        self.iconCerrar = QIcon(str(parent.parent.paths.iconsDir / 'close.png'))
         self.stateClose = False
         #Monospaced font of the system: text aligned with spaces, such as the ^ of SQL
         ##errors, keeps its columns (LUCK-087). Quotes are removed to use it in the HTML

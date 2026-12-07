@@ -89,7 +89,7 @@ class Bar(QLabel):
         super().__init__(parent)
         self.setMaximumSize(20, 30)
         self.setScaledContents(True)
-        self.setPixmap(QPixmap(str(parent.parent.guisPath / 'Resources' / 'divider.png')))
+        self.setPixmap(QPixmap(str(parent.parent.paths.iconsDir / 'divider.png')))
 
 #Directed class to create the title bar
 class MyTitleBar(QFrame):
@@ -314,7 +314,7 @@ class MyTitleBar(QFrame):
             menus (bool): Whether to include menu buttons.
             *args: Additional arguments (unused).
         """
-        _ResourcesPath = self.parent.guisPath / 'Resources'
+        _ResourcesPath = self.parent.paths.iconsDir
         
         #Creating the layout
         self.layout = QHBoxLayout(self)
@@ -329,7 +329,7 @@ class MyTitleBar(QFrame):
         self.lbl_title = QLabel()
         self.lbl_title.setMaximumSize(30, 30)
         self.lbl_title.setScaledContents(True)
-        self.lbl_title.setPixmap(QPixmap(str(_ResourcesPath / 'icon.png')))
+        self.lbl_title.setPixmap(QPixmap(str(self.parent.paths.appIconsDir / 'icon.png')))
         self.lbl_title.setToolTip(self.i18nNes('tooltips', 'tb10'))
 
         #Creating bottons

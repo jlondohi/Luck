@@ -3,7 +3,7 @@
 'Luck' was the name of my beloved pet, a Siberian wolf-dog who is no longer with me.  
 This application is a heartfelt tribute to him, reflecting the joy, loyalty, and energy he brought into my life.
 
-<img src="src/Guis/Resources/start.png" alt="LUCK Logo" width="200">
+<img src="src/resources/images/start.png" alt="LUCK Logo" width="200">
 
 ---
 
@@ -81,7 +81,7 @@ Credits to the original authors:
 - Phoenix Dungeon  
 - desiner11  
 
-Full license details at [Flaticon Terms of Use](https://www.flaticon.com/terms-of-use).
+Full license details at [Flaticon Terms of Use](https://www.flaticon.com/terms-of-use). The license file and the notices of every third-party resource are in `src/resources/licenses/`.
 
 ---
 

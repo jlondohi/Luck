@@ -16,6 +16,8 @@ import importlib
 import pytest
 import yaml
 
+from MyPackages.AppPaths import AppPaths
+
 
 @pytest.fixture
 def Luck():
@@ -36,7 +38,7 @@ def readYaml(path):
 def folders(Luck, tmp_path, monkeypatch):
     """A distributed Settings folder (version 1.2.0) and an empty user Settings folder."""
     baseDir = tmp_path / 'install'
-    srcSettings = baseDir / 'Settings'
+    srcSettings = AppPaths(baseDir).settingsDir
     userSettings = tmp_path / 'user' / 'Settings'
     srcSettings.mkdir(parents=True)
     userSettings.mkdir(parents=True)
@@ -195,7 +197,7 @@ def testAChangedStructureTakesTheDistributedValue(Luck):
 def testRealSettingsOfAnOlderVersionAreKept(Luck, srcPath, tmp_path, monkeypatch):
     """With the real distributed files, an older user copy that already has every key is not rewritten."""
     userSettings = tmp_path / 'Settings'
-    shutil.copytree(srcPath / 'Settings', userSettings)
+    shutil.copytree(AppPaths(srcPath).settingsDir, userSettings)
     writeYaml(userSettings / 'version.yaml', {'version': '0.0.1'})
     monkeypatch.setattr(Luck, 'baseDir', srcPath)
     monkeypatch.setattr(Luck, 'settingsDir', userSettings)
@@ -204,7 +206,7 @@ def testRealSettingsOfAnOlderVersionAreKept(Luck, srcPath, tmp_path, monkeypatch
     Luck.prepareEnvironment()
 
     assert {name: (userSettings / name).read_bytes() for name in before} == before
-    assert (userSettings / 'version.yaml').read_bytes() == (srcPath / 'Settings' / 'version.yaml').read_bytes()
+    assert (userSettings / 'version.yaml').read_bytes() == (AppPaths(srcPath).settingsDir / 'version.yaml').read_bytes()
 
 
 #Damaged user settings (LUCK-094)
@@ -334,7 +336,7 @@ def testADamagedFileIsKeptWhenItsCopyFails(Luck, folders, monkeypatch, caplog):
 @pytest.mark.parametrize('how', ['invalidYaml', 'empty'])
 def testEveryRealSettingsFileIsRestored(Luck, srcPath, tmp_path, monkeypatch, fileName, how):
     userSettings = tmp_path / 'Settings'
-    shutil.copytree(srcPath / 'Settings', userSettings)
+    shutil.copytree(AppPaths(srcPath).settingsDir, userSettings)
     (userSettings / fileName).write_bytes(damagedContents[how])
     monkeypatch.setattr(Luck, 'baseDir', srcPath)
     monkeypatch.setattr(Luck, 'settingsDir', userSettings)
@@ -342,4 +344,4 @@ def testEveryRealSettingsFileIsRestored(Luck, srcPath, tmp_path, monkeypatch, fi
     restored = Luck.prepareEnvironment()
 
     assert [name for name, damagedCopy in restored] == [fileName]
-    assert (userSettings / fileName).read_bytes() == (srcPath / 'Settings' / fileName).read_bytes()
+    assert (userSettings / fileName).read_bytes() == (AppPaths(srcPath).settingsDir / fileName).read_bytes()

@@ -11,6 +11,7 @@ import pytest
 from PyQt6.QtCore import QPoint
 from PyQt6.QtWidgets import QMenu
 
+from MyPackages.AppPaths import AppPaths
 from MyPackages.MyResultTable import MyResultTable
 from MyPackages.YamlHandler import YamlHandler
 from helpers.fakes import FakeConfig, makeFakeQtParent
@@ -21,7 +22,7 @@ def resultTable(qtbot, srcPath):
     profile = MagicMock(name='profile')
     profile.__getitem__.side_effect = lambda key: (['#111111', '#222222', '#333333']
                                                    if key == 'result-trafficlight' else '#444444')
-    i18n = YamlHandler(str(srcPath / 'i18n' / 'en-US.yaml')).getNested
+    i18n = YamlHandler(str(AppPaths(srcPath).i18nDir / 'en-US.yaml')).getNested
     parent = makeFakeQtParent(i18nNes=i18n,
                               cfg_session=FakeConfig({'internal_profile': 'test'}),
                               dict_profiles={'test': profile})

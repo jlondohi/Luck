@@ -6,6 +6,7 @@ no result tables.
 import logging
 from unittest.mock import MagicMock
 
+from MyPackages.AppPaths import AppPaths
 from MyPackages.utils import window_methods
 from helpers.fakes import FakeConfig, makeFakeMain
 
@@ -20,7 +21,7 @@ def makeWindow(profiles):
 
 
 def testTheLightProfileIsDistributed(srcPath):
-    assert (srcPath / 'Styles' / 'profiles' / f'{window_methods.lightProfileName}.yaml').is_file()
+    assert (AppPaths(srcPath).profilesDir / f'{window_methods.lightProfileName}.yaml').is_file()
 
 
 def testTheLightProfileIsAppliedWhenItExists():

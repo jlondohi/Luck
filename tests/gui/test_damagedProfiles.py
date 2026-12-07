@@ -9,6 +9,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from MyPackages.AppPaths import AppPaths
 from MyPackages import MySplashScreen as splashModule
 from MyPackages.MainWindow import MainWindow
 from MyPackages.YamlHandler import YamlHandler
@@ -50,7 +51,7 @@ def damage(profilePath, how):
 def testADamagedSessionProfileIsReplacedByTheDefaultOne(qtbot, appCopy, userDataDir, connectCalls, how):
     original = sessionProfile(userDataDir)
     assert original != defaultProfileName
-    damage(appCopy / 'Styles' / 'profiles' / f'{original}.yaml', how)
+    damage(AppPaths(appCopy).profilesDir / f'{original}.yaml', how)
 
     window = buildWindow(qtbot, appCopy, userDataDir, connectCalls)
 
@@ -84,7 +85,7 @@ def testAValidSessionProfileIsKept(qtbot, appCopy, userDataDir, connectCalls):
 
 @pytest.mark.parametrize('how', ['noProfiles', 'noFolder', 'allDamaged'])
 def testWithoutAnyValidProfileTheWindowIsNotBuilt(appCopy, userDataDir, connectCalls, how):
-    profiles = appCopy / 'Styles' / 'profiles'
+    profiles = AppPaths(appCopy).profilesDir
     if how == 'noProfiles':
         for path in profiles.glob('*.yaml'):
             path.unlink()

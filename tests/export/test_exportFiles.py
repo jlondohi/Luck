@@ -10,6 +10,7 @@ import openpyxl
 import polars as pl
 import pytest
 
+from MyPackages.AppPaths import AppPaths
 from MyPackages.utils import execute_methods, window_methods
 from helpers.fakes import FakeConfig, fakeI18n, makeFakeMain
 
@@ -130,7 +131,7 @@ def testCommaFilterIsTheDefault(exporter, sampleData, uiMocks):
 def testLabelsNameTheSeparatorTheyWrite(srcPath, language, expected):
     """toFile1/2/3 are mapped to ',' / ';' / '|' in toFile: their texts must say so."""
     import yaml
-    labels = yaml.safe_load((srcPath / 'i18n' / f'{language}.yaml').read_text(encoding='utf-8'))['save-files']
+    labels = yaml.safe_load((AppPaths(srcPath).i18nDir / f'{language}.yaml').read_text(encoding='utf-8'))['save-files']
 
     for key, ending in expected.items():
         assert labels[key].endswith(ending), (key, labels[key])

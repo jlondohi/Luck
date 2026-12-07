@@ -12,6 +12,14 @@ src.MyPackages.AboutWidget module
    :show-inheritance:
    :undoc-members:
 
+src.MyPackages.AppPaths module
+------------------------------
+
+.. automodule:: src.MyPackages.AppPaths
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 src.MyPackages.AsynTree module
 ------------------------------
 

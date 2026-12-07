@@ -2807,3 +2807,37 @@
 - **Pending issues:** LUCK-098 itself; the name of the paths module.
 - **Final status:** LUCK-098 PENDING.
 - **Commit:** `docs(roadmap): widen LUCK-047 to bundled fonts and register LUCK-098` (authorized by the developer).
+
+## 2026-12-07 — LUCK-098 — Implemented: distributed resources in one `resources` folder
+
+- **Task:** LUCK-098 (P3).
+- **Branch:** `refactor/LUCK-098-resources-layout`.
+- **Developer authorization:** 2026-12-07: "Sí, empieza LUCK-098 en una rama propia", with the layout agreed earlier (including `styles`, `i18n` and `settings`).
+- **Work description:** every distributed file that is not code was moved with `git mv` to `src/resources/` (`ui`, `icons`, `icons/app`, `images`, `licenses`, `styles`, `i18n`, `settings`). The new class `AppPaths` (`src/MyPackages/AppPaths.py`) builds every folder from the application folder; `MainWindow` exposes it as `paths`, replacing `guisPath`, `i18nPath` and `stylesPath`, and the widgets, the splash screen and `Luck.py` use it. The `.ui` files refer to `../icons/`. A `THIRD_PARTY_NOTICES.md` was added next to the Flaticon license. The tests that read distributed files use `AppPaths` instead of building the paths.
+- **Behavior changes:** none visible to the user. The `resourcesPath` value passed to the CSS points to the new icons folder.
+- **Files modified:** `src/Luck.py`; `src/MyPackages/AppPaths.py` (new), `MainWindow.py`, `MySplashScreen.py`, `AboutWidget.py`, `MySearchWidget.py`, `MyTitleBar.py`, `MyTooltip.py`, `MyTreeView.py`, `UploadDBWidget.py`, `utils/window_methods.py` (docstring); the five `.ui` files; everything under `src/resources/` (moved); `src/resources/licenses/THIRD_PARTY_NOTICES.md` (new); `README.md`; `docs/source/conf.py`; `docs/source/src.MyPackages.rst`; 14 test files (paths through `AppPaths`); `tests/unit/test_AppPaths.py` (new); the roadmap and this log.
+- **Tests run:**
+  - New `tests/unit/test_AppPaths.py`, 12 tests: the paths are built from the application folder, every folder exists and has a lowercase name, the old folders are gone, every icon of the `.ui` files and of the themes exists, every file named by the code exists, no code builds a path to a distributed folder by hand, and the notices name every license file. The test of the files named by the code found that `MyTitleBar` still looked for `icon.png` in `icons/`; fixed.
+  - Full suite: Windows 681 passed, 3 skipped; Linux (WSL, the change applied as a git patch) 682 passed, 2 skipped.
+  - Sphinx build on Windows: no warnings; the new module is documented.
+- **Pending issues:** manual review with the real LUCK on Windows and Linux; the build configuration of the packaged versions, which is not in the repository, must copy `src/resources`; `src/Examples.sql` was not moved (not used by the code, not in the layout).
+- **Final status:** LUCK-098 IMPLEMENTED (not VERIFIED until the manual review).
+- **Commit:** `refactor(resources): move the distributed files to one resources folder` (authorized by the developer on 2026-12-07, in a separate commit from the LUCK-099 registration).
+
+## 2026-12-07 — LUCK-098 — Verified: distributed resources in one `resources` folder
+
+- **Task:** LUCK-098 (P3).
+- **Branch:** `refactor/LUCK-098-resources-layout`.
+- **Developer authorization:** 2026-12-07: "El caso 3 funcionó, márcala como verificada".
+- **Work description:** manual review with the real LUCK and isolated user folders, after the implementation entry above:
+  - Case 1: Windows, empty user folder. The settings (including `.sqlfluff`) were created from `resources/settings`; LUCK was restarted once during the review and started again with the same folder. No errors or warnings in the debug log.
+  - Case 2: Windows, the user folder of case 1. The user data holds no install paths (checked), so it stands for a user of the previous version. The session was restored; no errors or warnings.
+  - Case 3: Linux (WSL2, X11), empty user folder, with the change applied as a git patch on a temporary branch of the WSL clone. No errors or warnings.
+  - The developer confirmed the splash screen, the icons, the search widget, the cell tooltip, the About window and the theme change in the three cases.
+  - During case 1 the developer deleted `src/resources/settings/.sqlfluff` by hand; it was restored from the git index and its removal was registered as LUCK-099.
+- **Behavior changes:** none (verification only).
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, totals, completion criteria) and this log.
+- **Tests run:** the three manual cases above. The automated results are in the implementation entry (Windows 681 passed, 3 skipped; Linux 682 passed, 2 skipped; Sphinx with no warnings).
+- **Pending issues:** the packaged build (MSIX, Linux) must copy `src/resources` as `resources`; to be checked when one is available. `src/Examples.sql` was not moved (developer's decision pending).
+- **Final status:** LUCK-098 VERIFIED.
+- **Commit:** `refactor(resources): move the distributed files to one resources folder` (same commit as the implementation; authorized by the developer on 2026-12-07).

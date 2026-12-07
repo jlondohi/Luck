@@ -4,6 +4,7 @@ import logging
 import pytest
 import yaml
 
+from MyPackages.AppPaths import AppPaths
 from MyPackages.YamlHandler import YamlHandler
 from MyPackages.utils import file_methods
 
@@ -79,7 +80,7 @@ def textModeSave(path, index):
 @pytest.mark.parametrize('fileName', ['config_app.yaml', 'config_session.yaml', 'config_shortcut.yaml',
                                       'config_templates.yaml', 'version.yaml'])
 def testSaveWritesTheSameBytesAsBefore(srcPath, tmp_path, fileName):
-    index = YamlHandler(str(srcPath / 'Settings' / fileName)).index
+    index = YamlHandler(str(AppPaths(srcPath).settingsDir / fileName)).index
     handler = YamlHandler(str(tmp_path / fileName))
     handler.index = index
 

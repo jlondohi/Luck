@@ -13,6 +13,7 @@ from PyQt6.QtGui import (QAction, QIcon, QGuiApplication)
 from PyQt6.QtCore import (Qt , QPoint, QTimer, pyqtSignal
                           , QEvent, QThread)
 #Importing custom classes and methods
+from MyPackages.AppPaths import AppPaths
 from MyPackages import (YamlHandler, SessionHandler, AsyncExecute
     , AsyncConnectionManager, MyTitleBar, CssHandler
     , AsynTree, AsyncEditor, AsyncMetadata) #SQLAnalyzer
@@ -111,9 +112,7 @@ class MainWindow(QMainWindow):
     #--------------------------
     baseDir        = None
     UserDataDir    = None
-    guisPath       = None
-    i18nPath       = None
-    stylesPath     = None
+    paths          = None
 
     #LogFile
     #---------------------------
@@ -289,9 +288,8 @@ class MainWindow(QMainWindow):
         #Defining initial paths
         self.baseDir        = baseDir
         self.UserDataDir    = UserDataDir
-        self.guisPath       = self.baseDir / 'Guis'
-        self.i18nPath       = self.baseDir / 'i18n'
-        self.stylesPath     = self.baseDir / 'Styles'
+        #Every distributed file is found through AppPaths (LUCK-098)
+        self.paths          = AppPaths(self.baseDir)
         
         #Initial message
         logging.info(f"Main workspace window initializing")
@@ -308,30 +306,30 @@ class MainWindow(QMainWindow):
         self.autoCompleteList = YamlHandler(str(self.UserDataDir / 'Settings' / 'config_autocomplete_list.yaml'))
 
         #Adding resource path to cfg_app dictionary
-        self.cfg_app.index['resourcesPath'] = str(self.guisPath / 'Resources').replace('\\', '/')
+        self.cfg_app.index['resourcesPath'] = str(self.paths.iconsDir).replace('\\', '/')
 
         #Loading language
-        for filename in os.listdir(str(self.baseDir / 'i18n')):
+        for filename in os.listdir(str(self.paths.i18nDir)):
             if filename.endswith('.yaml'):
                 #Getting file name without extension
                 key = os.path.splitext(filename)[0]
                 #Reading file content
-                self.dict_languages[key] = YamlHandler(str(self.baseDir / 'i18n' / filename)).index
+                self.dict_languages[key] = YamlHandler(str(self.paths.i18nDir / filename)).index
         
         #Loading profiles: a profile that cannot be used is skipped with a warning, and
         ##each window has its own dictionary instead of the class one (LUCK-093)
-        self.dict_profiles = window_methods.loadProfiles(str(self.stylesPath / 'profiles'))
+        self.dict_profiles = window_methods.loadProfiles(str(self.paths.profilesDir))
 
         #Preparing language
         self.lgg = self.cfg_session.index.get('language', 'en-US')
-        i18n = YamlHandler(str(self.baseDir / 'i18n' / f'{self.lgg}.yaml'))
+        i18n = YamlHandler(str(self.paths.i18nDir / f'{self.lgg}.yaml'))
         self.i18nNes = i18n.getNested
 
         #Checking the profile of the session before anything is styled with it (LUCK-093)
         sessionProfile = self.cfg_session.index.get('internal_profile')
         profileName = window_methods.chooseProfile(self.dict_profiles, sessionProfile)
         if profileName is None:
-            logging.critical(f"No style profile can be used in {self.stylesPath / 'profiles'}")
+            logging.critical(f"No style profile can be used in {self.paths.profilesDir}")
             raise window_methods.NoValidProfileError(self.i18nNes('msgs', 'msg3'), self.i18nNes('msgs', 'no-profiles'))
         if profileName != sessionProfile:
             logging.warning(f"Style profile '{sessionProfile}' of the session cannot be used; using '{profileName}'")
@@ -341,27 +339,27 @@ class MainWindow(QMainWindow):
         self.shc = self.cfg_shortcut.getNested
         self.prepareFramework()
         self.actualSession    = SessionHandler(self)
-        self.icon             = QIcon(str(self.guisPath / 'Resources' / 'icon0.ico'))
-        self.icon1            = QIcon(str(self.guisPath / 'Resources' / 'icon1.ico'))
-        self.icon2            = QIcon(str(self.guisPath / 'Resources' / 'icon2.ico'))
-        self.icon3            = QIcon(str(self.guisPath / 'Resources' / 'icon3.ico'))
-        self.excWorkerIcon1   = QIcon(str(self.guisPath / 'Resources' / 'working-1.png'))
-        self.excWorkerIcon2   = QIcon(str(self.guisPath / 'Resources' / 'working-2.png'))
-        self.recIcon1         = QIcon(str(self.guisPath / 'Resources' / 'log1.png'))
-        self.recIcon2         = QIcon(str(self.guisPath / 'Resources' / 'log2.png'))
-        self.baseSetterIcon   = QIcon(str(self.guisPath / 'Resources' / 'baseSetter.png'))
-        self.baseUnSetterIcon = QIcon(str(self.guisPath / 'Resources' / 'baseUnSetter.png'))
-        self.unsavedTab       = QIcon(str(self.guisPath / 'Resources' / 'close-tab5.png'))
+        self.icon             = QIcon(str(self.paths.appIconsDir / 'icon0.ico'))
+        self.icon1            = QIcon(str(self.paths.appIconsDir / 'icon1.ico'))
+        self.icon2            = QIcon(str(self.paths.appIconsDir / 'icon2.ico'))
+        self.icon3            = QIcon(str(self.paths.appIconsDir / 'icon3.ico'))
+        self.excWorkerIcon1   = QIcon(str(self.paths.iconsDir / 'working-1.png'))
+        self.excWorkerIcon2   = QIcon(str(self.paths.iconsDir / 'working-2.png'))
+        self.recIcon1         = QIcon(str(self.paths.iconsDir / 'log1.png'))
+        self.recIcon2         = QIcon(str(self.paths.iconsDir / 'log2.png'))
+        self.baseSetterIcon   = QIcon(str(self.paths.iconsDir / 'baseSetter.png'))
+        self.baseUnSetterIcon = QIcon(str(self.paths.iconsDir / 'baseUnSetter.png'))
+        self.unsavedTab       = QIcon(str(self.paths.iconsDir / 'close-tab5.png'))
         self.setWindowIcon(self.icon)
 
         #Loading themes
         ##In each theme comes a set of css variables
-        for filename in os.listdir(str(self.stylesPath / 'themes')):
+        for filename in os.listdir(str(self.paths.themesDir)):
             if filename.endswith('.css'):
                 #Getting file name without extension
                 key = os.path.splitext(filename)[0]
                 #Reading file content
-                path = str(self.stylesPath / 'themes' / filename)
+                path = str(self.paths.themesDir / filename)
                 self.dict_themeSheets[key] = CssHandler(path, **self.cfg_app.index)
         
         #Loading the variables of the predetermined theme to apply on widgets
@@ -369,12 +367,12 @@ class MainWindow(QMainWindow):
         cssVariables = self.dict_themeSheets[self.globalTheme].variables
 
         #Loading styleSheets
-        for filename in os.listdir(str(self.stylesPath / 'widgets')):
+        for filename in os.listdir(str(self.paths.widgetsDir)):
             if filename.endswith('.css'):
                 #Getting file name without extension
                 key = os.path.splitext(filename)[0]
                 #Establishing definitive path
-                path = str(self.stylesPath / 'widgets' / filename)
+                path = str(self.paths.widgetsDir / filename)
                 #Loading raw css
                 css = CssHandler(path)
                 #Loading predefined variables
@@ -451,7 +449,7 @@ class MainWindow(QMainWindow):
         #Loading interface
         #=================
         #Loading GUI template
-        uic.loadUi(str(self.guisPath / 'MainWindow.ui'), self)
+        uic.loadUi(str(self.paths.uiDir / 'MainWindow.ui'), self)
         #Loading user default style
         self.internalProfile = self.cfg_session.index.get('internal_profile')
         self.profile         = self.dict_profiles[self.internalProfile]

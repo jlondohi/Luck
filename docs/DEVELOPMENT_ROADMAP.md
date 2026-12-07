@@ -160,7 +160,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-095 | Settings files are not saved atomically | Files and paths | Confirmed (code review) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-096 | `JsonHandler` saves non-atomically and is not used by the application | Quality | Confirmed (code review) | 🔵 P3 | LUCK-095 | 🟩 VERIFIED |
 | LUCK-097 | A session tree file with an unexpected shape prevents LUCK from starting | Files and paths | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-098 | Distributed resources are not organized by type and their paths are built in many places | Architecture | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-098 | Distributed resources are not organized by type and their paths are built in many places | Architecture | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 
 **Totals**
 
@@ -169,8 +169,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 0 | 1 | 19 | 0 | 19/20 |
 | 🟡 P2 | 9 | 1 | 20 | 0 | 20/30 |
-| 🔵 P3 | 19 | 0 | 20 | 2 | 20/39 |
-| **Total** | **28** | **2** | **67** | **2** | **67/97** |
+| 🔵 P3 | 18 | 0 | 21 | 2 | 21/39 |
+| **Total** | **27** | **2** | **68** | **2** | **68/97** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -234,7 +234,7 @@ Discarded tasks are not counted in "Verified / total".
   - Tested on Windows; on Linux after LUCK-044.
 
 #### LUCK-098 — Distributed resources are not organized by type and their paths are built in many places
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-07, Windows and Linux)
 - **Registered (2026-12-07):** at the developer's request, because LUCK-047 adds new kinds of resources (fonts and their licenses).
 - **Problem:**
   - The files distributed with LUCK that are not code are spread out:
@@ -270,15 +270,24 @@ Discarded tasks are not counted in "Verified / total".
 - **Risks:**
   - The packaged builds (PyInstaller data files, MSIX, Linux package) must be updated in the same change.
   - The relative paths of the `.ui` files and the `resourcesPath` value of the CSS must follow the new tree.
-  - The updater (LUCK-034) may leave the old folders in an installation updated in place; to be checked.
+  - The updater (LUCK-034) may leave the old folders in an installation updated in place; to be checked. Checked on 2026-12-07: the updater no longer downloads or extracts files (it only opens the release page), so it cannot leave old folders.
 - **Dependencies:** none. LUCK-047 depends on it (location of the fonts folder). Related to LUCK-034 (updater) and LUCK-067 (packaged build).
+- **Implementation (2026-12-07, branch `refactor/LUCK-098-resources-layout`):** authorized by the developer.
+  - New `src/MyPackages/AppPaths.py`: the class `AppPaths(baseDir)` is the only place that knows the layout. It holds `resourcesDir`, `uiDir`, `iconsDir`, `appIconsDir`, `imagesDir`, `licensesDir`, `stylesDir`, `themesDir`, `profilesDir`, `widgetsDir`, `i18nDir` and `settingsDir`. The name follows the convention of `MyPackages` (one module per class). `fontsDir` is left to LUCK-047, which creates that folder.
+  - The files were moved with `git mv`, so their history is kept: the `.ui` files and `About.html` to `resources/ui/`; the application icons (`icon0`–`icon3.ico`, `icon.png`) to `resources/icons/app/`; `start.png` (splash screen) to `resources/images/`; the other 41 images to `resources/icons/`; the Flaticon PDF to `resources/licenses/`; `Styles`, `i18n` and `Settings` to `resources/styles`, `resources/i18n` and `resources/settings`. No file was renamed or removed; `close-tab0.png`, `close-tab4.png` and `paw.png` are not used by the code and were moved as they are.
+  - `MainWindow` creates `self.paths = AppPaths(baseDir)`, which replaces `guisPath`, `i18nPath` and `stylesPath`; `AboutWidget`, `MySearchWidget`, `MyTitleBar`, `MyTooltip`, `MyTreeView` and `UploadDBWidget` use `parent.paths`. `MySplashScreen` and `Luck.py` (`setApplicationId`, `prepareEnvironment`) build their own `AppPaths(baseDir)`; `prepareEnvironment` still reads `baseDir` when it runs, so the tests that replace it keep working. The `resourcesPath` value of the CSS now points to `resources/icons`.
+  - The `.ui` files refer to `../icons/<file>`: `uic` reads them relative to the folder of the `.ui` file.
+  - New `resources/licenses/THIRD_PARTY_NOTICES.md` (Flaticon source, license, authors and files). `README.md` (logo path and a pointer to the licenses folder), `docs/source/conf.py` (version file through `AppPaths`) and `docs/source/src.MyPackages.rst` (new module) were updated.
+  - The user data folders (`Settings`, `Sessions`, `Logs` under the user folder) did not change.
+  - Not moved: `src/Examples.sql`, which the code does not use and which is not part of the agreed layout; to be decided by the developer.
+  - Not in the repository: the build configuration of the packaged versions (PyInstaller, MSIX). It must copy `src/resources` as `resources` next to the executable instead of `Guis`, `Styles`, `i18n` and `Settings`.
 - **Completion criteria:**
   - Layout agreed with the developer and documented. ✅ (2026-12-07)
-  - No path to a distributed resource is built outside the paths module (code search).
-  - Test: every file named by the code, the `.ui` files and the CSS exists in the new tree.
-  - Real start on Windows and on Linux (WSL), with an empty user folder and with an existing one; the icons, the About window and the styles show as before.
-  - Full suite on Windows and Linux; Sphinx build with no new warnings.
-  - Packaged build checked when one is available (as in LUCK-067).
+  - No path to a distributed resource is built outside the paths module (code search). ✅ (2026-12-07: checked by a test that searches the source files)
+  - Test: every file named by the code, the `.ui` files and the CSS exists in the new tree. ✅ (2026-12-07: new `tests/unit/test_AppPaths.py`, 12 tests. It found that `MyTitleBar` looked for `icon.png` in `icons/` after the icon had moved to `icons/app/`; fixed before the commit.)
+  - Real start on Windows and on Linux (WSL), with an empty user folder and with an existing one; the icons, the About window and the styles show as before. ✅ (2026-12-07, manual review by the developer: case 1, Windows with an empty user folder, including a restart; case 2, Windows with the user folder of case 1, which holds no install paths, so it stands for a user of the previous version; case 3, Linux (WSL2, X11) with an empty user folder. The developer confirmed the splash screen, the icons, the search widget, the cell tooltip, the About window and the theme change; the debug logs had no errors or warnings.)
+  - Full suite on Windows and Linux; Sphinx build with no new warnings. ✅ (2026-12-07: Windows 681 passed, 3 skipped; Linux 682 passed, 2 skipped; Sphinx on Windows with no warnings)
+  - Packaged build checked when one is available (as in LUCK-067). Pending: no packaged build is available, and its build configuration is not in the repository; it must copy `src/resources` as `resources`.
 
 ### 3.2 Code quality and maintainability
 

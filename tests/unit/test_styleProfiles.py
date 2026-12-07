@@ -1,6 +1,6 @@
 """Loading and choosing the style profiles (LUCK-093).
 
-The profiles are written in temporary folders; the distributed ones of src/Styles/profiles
+The profiles are written in temporary folders; the distributed ones of src/resources/styles/profiles
 are only read.
 """
 import logging
@@ -8,12 +8,13 @@ import logging
 import pytest
 import yaml
 
+from MyPackages.AppPaths import AppPaths
 from MyPackages.utils import window_methods
 
 
 def distributedProfiles(srcPath) -> dict:
     profiles = {}
-    for path in sorted((srcPath / 'Styles' / 'profiles').glob('*.yaml')):
+    for path in sorted(AppPaths(srcPath).profilesDir.glob('*.yaml')):
         profiles[path.stem] = yaml.safe_load(path.read_text(encoding='utf-8'))
     return profiles
 

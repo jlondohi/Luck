@@ -12,6 +12,7 @@ import shutil
 import pyodbc
 import pytest
 
+from MyPackages.AppPaths import AppPaths
 from MyPackages.YamlHandler import YamlHandler
 
 fakeDsn = 'LUCK_FAKE_DSN'
@@ -21,7 +22,7 @@ fakeDsn = 'LUCK_FAKE_DSN'
 def userDataDir(tmp_path, srcPath):
     """User data folder of a first start, with the fake DSN as the session DSN."""
     userDir = tmp_path / 'LuckUserData'
-    shutil.copytree(srcPath / 'Settings', userDir / 'Settings')
+    shutil.copytree(AppPaths(srcPath).settingsDir, userDir / 'Settings')
     for name in ('Sessions', 'Logs'):
         (userDir / name).mkdir()
     session = YamlHandler(str(userDir / 'Settings' / 'config_session.yaml'))

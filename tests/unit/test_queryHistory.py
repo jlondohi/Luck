@@ -14,6 +14,7 @@ from unittest.mock import MagicMock
 import polars as pl
 import pytest
 
+from MyPackages.AppPaths import AppPaths
 from MyPackages.SessionHandler import SessionHandler
 from MyPackages.YamlHandler import YamlHandler
 from MyPackages.utils import execute_methods
@@ -28,7 +29,7 @@ spanishHistory = pl.DataFrame({'Tipo': ['Unitario'], 'Hora': ['2026-12-05 11:00:
 
 @pytest.fixture
 def languages(srcPath):
-    return {path.stem: YamlHandler(str(path)).index for path in (srcPath / 'i18n').glob('*.yaml')}
+    return {path.stem: YamlHandler(str(path)).index for path in AppPaths(srcPath).i18nDir.glob('*.yaml')}
 
 
 @pytest.fixture

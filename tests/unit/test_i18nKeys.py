@@ -9,11 +9,13 @@ from pathlib import Path
 import pytest
 import yaml
 
+from MyPackages.AppPaths import AppPaths
+
 languages = ('en-US', 'es-CO')
 
 
 def loadLanguage(srcPath: Path, language: str) -> dict:
-    with open(srcPath / 'i18n' / f'{language}.yaml', encoding='utf-8') as file:
+    with open(AppPaths(srcPath).i18nDir / f'{language}.yaml', encoding='utf-8') as file:
         return yaml.safe_load(file)
 
 

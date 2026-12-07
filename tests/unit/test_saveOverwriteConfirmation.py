@@ -11,6 +11,7 @@ import polars as pl
 import pytest
 from PyQt6.QtWidgets import QMessageBox
 
+from MyPackages.AppPaths import AppPaths
 from MyPackages.utils import execute_methods, window_methods
 from helpers.fakes import FakeConfig, fakeI18n, makeFakeMain
 
@@ -166,5 +167,5 @@ def testLogRecordingConfirmsTheReplacement(ui, tmp_path, monkeypatch, answer, re
 ])
 def testOverwriteMessageNamesTheFile(srcPath, language, expected):
     import yaml
-    texts = yaml.safe_load((srcPath / 'i18n' / f'{language}.yaml').read_text(encoding='utf-8'))
+    texts = yaml.safe_load((AppPaths(srcPath).i18nDir / f'{language}.yaml').read_text(encoding='utf-8'))
     assert texts['save-files']['overwrite'].format('r1.csv') == expected

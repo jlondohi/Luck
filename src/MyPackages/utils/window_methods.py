@@ -199,7 +199,7 @@ def loadProfiles(profilesDir) -> dict:
     them stopped the main window from being built (LUCK-093).
 
     Args:
-        profilesDir (str): Folder of the profiles (Styles/profiles).
+        profilesDir (str): Folder of the profiles (resources/styles/profiles).
 
     Returns:
         dict: The valid profiles, by name (the file name without extension).

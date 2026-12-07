@@ -6,6 +6,7 @@ from PyQt6.QtWidgets import (QMainWindow, QApplication
 from PyQt6.QtGui import QPixmap, QIcon
 from PyQt6.QtCore import Qt, QTimer
 #Importing own PyQt6 packages
+from MyPackages.AppPaths import AppPaths
 from MyPackages.MainWindow import MainWindow
 from MyPackages.utils.window_methods import NoValidProfileError, reportRestoredSettings
 
@@ -40,6 +41,7 @@ class MySplashScreen(QMainWindow):
         super().__init__()
         #Setting the base directory
         self.baseDir = baseDir
+        self.paths = AppPaths(baseDir)
         self.UserDataDir = UserDataDir
         self.restoredSettings = restoredSettings or []
         
@@ -59,7 +61,7 @@ class MySplashScreen(QMainWindow):
             *args: Additional arguments (unused).
         """
         #Window configuration
-        self.icon = QIcon(str(self.baseDir / 'Guis' / 'Resources' / 'icon0.ico'))
+        self.icon = QIcon(str(self.paths.appIconsDir / 'icon0.ico'))
         self.setWindowIcon(self.icon)
         self.setWindowTitle('Splash Screen')
         self.resize(self._width, self._height)
@@ -74,7 +76,7 @@ class MySplashScreen(QMainWindow):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
 
         #Setting the center widget as a QLabel for the image
-        pixmap = QPixmap(str(self.baseDir / 'Guis' / 'Resources' / 'start.png'))
+        pixmap = QPixmap(str(self.paths.imagesDir / 'start.png'))
         scaled_pixmap = pixmap.scaledToWidth(self._width - 1, Qt.TransformationMode.SmoothTransformation)
         label = QLabel(self)
         label.setPixmap(scaled_pixmap)

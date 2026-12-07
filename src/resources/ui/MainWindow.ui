@@ -295,7 +295,7 @@
             </property>
             <property name="icon">
              <iconset>
-              <normaloff>Resources/link.png</normaloff>Resources/link.png</iconset>
+              <normaloff>../icons/link.png</normaloff>../icons/link.png</iconset>
             </property>
             <property name="iconSize">
              <size>
@@ -339,7 +339,7 @@
             </property>
             <property name="icon">
              <iconset>
-              <normaloff>Resources/working-1.png</normaloff>Resources/working-1.png</iconset>
+              <normaloff>../icons/working-1.png</normaloff>../icons/working-1.png</iconset>
             </property>
             <property name="iconSize">
              <size>
@@ -380,7 +380,7 @@
             </property>
             <property name="icon">
              <iconset>
-              <normaloff>Resources/log1.png</normaloff>Resources/log1.png</iconset>
+              <normaloff>../icons/log1.png</normaloff>../icons/log1.png</iconset>
             </property>
             <property name="iconSize">
              <size>

@@ -342,7 +342,7 @@ QScrollArea {
                   </property>
                   <property name="icon">
                    <iconset>
-                    <normaloff>Resources/folder.png</normaloff>Resources/folder.png</iconset>
+                    <normaloff>../icons/folder.png</normaloff>../icons/folder.png</iconset>
                   </property>
                   <property name="iconSize">
                    <size>
@@ -477,7 +477,7 @@ QScrollArea {
                     </property>
                     <property name="icon">
                      <iconset>
-                      <normaloff>Resources/eye.png</normaloff>Resources/eye.png</iconset>
+                      <normaloff>../icons/eye.png</normaloff>../icons/eye.png</iconset>
                     </property>
                     <property name="iconSize">
                      <size>
@@ -520,7 +520,7 @@ QScrollArea {
                     </property>
                     <property name="icon">
                      <iconset>
-                      <normaloff>Resources/no-eye.png</normaloff>Resources/no-eye.png</iconset>
+                      <normaloff>../icons/no-eye.png</normaloff>../icons/no-eye.png</iconset>
                     </property>
                     <property name="iconSize">
                      <size>
@@ -559,7 +559,7 @@ QScrollArea {
                   </property>
                   <property name="icon">
                    <iconset>
-                    <normaloff>Resources/upload.png</normaloff>Resources/upload.png</iconset>
+                    <normaloff>../icons/upload.png</normaloff>../icons/upload.png</iconset>
                   </property>
                   <property name="iconSize">
                    <size>

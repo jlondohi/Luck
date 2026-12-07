@@ -26,8 +26,10 @@ sys.path.insert(0, str(repoDir))
 #The Qt widgets are only imported, never shown: no display is needed
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
-#The version is read from the application's own version file
-with open(srcDir / 'Settings' / 'version.yaml', encoding='utf-8') as versionFile:
+#The version is read from the application's own version file, found through AppPaths (LUCK-098)
+from MyPackages.AppPaths import AppPaths
+
+with open(AppPaths(srcDir).settingsDir / 'version.yaml', encoding='utf-8') as versionFile:
     appVersion = yaml.safe_load(versionFile)['version']
 
 project = 'Luck'
