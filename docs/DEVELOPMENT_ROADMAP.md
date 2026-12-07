@@ -70,7 +70,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-005 | Silenced exceptions without logging | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-006 | Debug `print` calls in production code | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-007 | Outdated and non-isolated tests | Quality | Confirmed (code reading) | 🟡 P2 | LUCK-000 | ⬜ PENDING |
-| LUCK-008 | Sphinx configuration probably broken | Quality | To verify | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-008 | Sphinx configuration probably broken | Quality | To verify | 🟡 P2 | — | 🟨 IMPLEMENTED |
 | LUCK-009 | Language keys used in code that do not exist | Quality | Confirmed (code reading + script) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-010 | Hard-coded `'Clasico'` profile in `lightenFrame` | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-011 | Ctrl+PgUp shortcut = next tab (reversed convention) | Quality | Decision | 🔵 P3 | — | ⬜ PENDING |
@@ -152,6 +152,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-087 | The cell tooltip uses a proportional font, so aligned text (the `^` of SQL errors) is not aligned | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-088 | Size limit and number of copies of the debug log configurable by the user and by an administrator | Files and paths | Improvement | 🔵 P3 | LUCK-038 ✅ | ⬜ PENDING |
 | LUCK-089 | Copying a large selection is slowed down by the Qt selection queries | Performance | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
+| LUCK-090 | Docstrings that break the reStructuredText of the Sphinx build | Quality | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
 
 **Totals**
 
@@ -159,9 +160,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 7 | 7/7 |
 | 🟠 P1 | 0 | 1 | 18 | 18/19 |
-| 🟡 P2 | 12 | 2 | 14 | 14/28 |
-| 🔵 P3 | 34 | 0 | 2 | 2/36 |
-| **Total** | **46** | **3** | **41** | **41/90** |
+| 🟡 P2 | 11 | 3 | 14 | 14/28 |
+| 🔵 P3 | 35 | 0 | 2 | 2/37 |
+| **Total** | **46** | **4** | **41** | **41/91** |
 
 ---
 
@@ -278,7 +279,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Run result recorded in the log (Windows; Linux after LUCK-044).
 
 #### LUCK-008 — Sphinx configuration probably broken
-- **Type:** To verify (the build was not run) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** To verify (the build was not run) · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-07, review pending)
 - **Problem:**
   - `docs/source/conf.py` adds `../../../src` to the path, which points outside the repository (`C:\src`), while the `.rst` files import `src.MyPackages.*`.
   - The stated version is `release = 'v1.0.0'`; the current one is 1.1.0.
@@ -286,7 +287,25 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Evidence:** `docs/source/conf.py`, `docs/source/src.MyPackages.rst`. Source: A2 §2 point 7.
 - **Recommended solution:** run the build first to confirm. Then fix the path (repository root and `src`), read the version from `src/Settings/version.yaml`, and consider `autodoc_mock_imports` for platform-specific modules.
 - **Dependencies:** related to LUCK-042 (build on Linux).
-- **Completion criteria:** `sphinx-build` run without import errors on Windows (and on Linux after LUCK-042), with its output recorded.
+- **Confirmed (2026-12-07):** `python -m sphinx -b html docs/source <folder>` on Windows ended with code 0 but with 83 warning lines: autodoc could not import any of the 27 modules (`ModuleNotFoundError: No module named 'src'`), so the API pages were empty; `html_static_path` pointed to a `_static` folder that does not exist, `modules.rst` was not in any table of contents, `src.rst` documented `src.Update` (removed in LUCK-034) and `src.MyPackages.rst` did not include `AsyncMetadata`. The `import winreg` no longer exists in the code, so no mock is needed.
+- **Implementation (2026-12-07, branch `fix/LUCK-008-sphinx-config`, merged into `integration/batch-022-008-054-087-085`):** authorized by the developer as part of a batch of five tasks.
+  - `docs/source/conf.py`: the repository root and `src` are added to the path from the location of `conf.py` (the build works from any folder); `QT_QPA_PLATFORM=offscreen` by default; `version`/`release` read from `src/Settings/version.yaml`; `html_static_path` empty; `napoleon_custom_sections = [('Methods', 'params_style')]` and `napoleon_use_ivar = True`, because the `Methods:` and `Attributes:` sections of the class docstrings were turned into object descriptions that autodoc already writes (232 `duplicate object description` warnings and 32 ambiguous `None` references once the modules were imported).
+  - `docs/source/index.rst` includes `modules`; `docs/source/src.rst` no longer documents `src.Update`; `docs/source/src.MyPackages.rst` documents `AsyncMetadata`. The `utils` subpackage is still not documented, as before.
+  - The remaining 49 warnings come from the text of the docstrings and were registered as LUCK-090.
+  - Observation: importing `Luck.py` (autodoc does it) creates the user folders (`Settings`, `Sessions`, `Logs`) if they do not exist, as the application does at start; not changed.
+- **Completion criteria:**
+  - `sphinx-build` run without import errors on Windows, with its output recorded. ✅ (2026-12-07: from `C:\`, code 0, 0 import errors, 47 `Inline emphasis` warnings, 1 `Block quote` warning and 1 `Unexpected indentation` error, all from the docstrings (LUCK-090); 23 module source pages generated, none before)
+  - On Linux. Not run: Sphinx is not installed in the Linux environment (`No module named sphinx`); installing it needs the developer's authorization.
+  - Review of the generated pages by the developer. Pending.
+
+#### LUCK-090 — Docstrings that break the reStructuredText of the Sphinx build
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Problem:** once the modules can be imported (LUCK-008), the Sphinx build on Windows still gives 47 warnings `Inline emphasis start-string without end-string`, 1 `Block quote ends without a blank line` and 1 `Unexpected indentation` error. They come from the text of the docstrings: for example `*args` written without escaping in the `Args:` sections, and the docstring that PyQt gives to the class signals (`finished`, `sizeChanged`, `returnKeyF`...). The affected parts of the generated pages may be shown wrongly.
+- **Evidence:** `sphinx-build -b html docs/source <folder>` on 2026-12-07 (LUCK-008); for example `src.MyPackages.AsyncExecute.AsyncExecute` (indentation) and `src.MyPackages.MySyntaxHighlighter` (emphasis).
+- **Recommended solution:** escape or quote the `*` of the docstrings (``` ``*args`` ```), fix the indentation of the `AsyncExecute` class docstring, and leave the PyQt signals without their inherited docstring in the documentation (for example with an `autodoc-process-docstring` handler in `conf.py`). Only the docstrings change, not the code.
+- **Dependencies:** related to LUCK-008.
+- **Completion criteria:** the Sphinx build gives no docutils warnings or errors (output recorded).
+
 
 #### LUCK-009 — Language keys used in code that do not exist
 - **Type:** Confirmed (code reading + comparison script) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING

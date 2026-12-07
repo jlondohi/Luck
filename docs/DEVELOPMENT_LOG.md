@@ -1830,3 +1830,26 @@
 - **Pending issues:** none new.
 - **Final status:** LUCK-022 IMPLEMENTED (automated tests on Windows and Linux; manual check pending).
 - **Commit:** `feat(results): show the between, top 10 and average numeric filters` (authorized by the developer).
+
+## 2026-12-07 — LUCK-008 — The Sphinx build imports the modules again
+
+- **Task:** LUCK-008 (PENDING → IMPLEMENTED). New task: LUCK-090 (P3).
+- **Branch:** `fix/LUCK-008-sphinx-config`, created from `integration/batch-022-008-054-087-085` (`88dcc64`).
+- **Developer authorization:** 2026-12-07, second task of the batch of five (one commit per task, manual check after the five).
+- **Work description:** the build was run first: it ended with code 0, but autodoc could not import any of the 27 modules (`No module named 'src'`), because `conf.py` added `../../../src`, outside the repository. `conf.py` now builds the paths from its own location, reads the version from `version.yaml`, uses the offscreen Qt platform and no `_static` folder, and shows the `Methods:` and `Attributes:` docstring sections as plain fields so every object is described once. The `.rst` files were aligned with the current modules (no `src.Update`, `AsyncMetadata` added, `modules` in the index).
+- **Behavior changes:** none in the application; the generated documentation now contains the API pages.
+- **Files modified:**
+  - `docs/source/conf.py`, `docs/source/index.rst`, `docs/source/src.rst`, `docs/source/src.MyPackages.rst`.
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, confirmation, implementation, criteria, LUCK-090, totals) and this log.
+- **Tests run:**
+  1. Windows: `python -m sphinx -b html -q docs/source <folder outside the repository>` before the change (from `docs`) and after it (from `C:\`, to check that the paths do not depend on the working folder), warnings counted by type.
+  2. Linux (WSL2): the same build in the `~/Luck` clone with the changed files copied in; the clone was restored afterwards.
+  3. Windows: full `pytest` with `QT_QPA_PLATFORM=offscreen` (only documentation files changed).
+- **Results:**
+  1. Before: 27 `failed to import` warnings, `_static` missing, `modules.rst` not in any table of contents; no module page. After: 0 import errors; 47 `Inline emphasis` warnings, 1 `Block quote` warning, 1 `Unexpected indentation` error, all from the docstrings (registered as LUCK-090); 23 module source pages.
+  2. Not run: `No module named sphinx`; Sphinx is not installed in the Linux environment and installing it needs authorization.
+  3. 488 passed, 3 xfailed, 0 failed.
+- **Not run yet:** the build on Linux (see above); the developer's review of the generated pages, planned after the five tasks of the batch.
+- **Pending issues:** LUCK-090 (docstrings that break the reStructuredText).
+- **Final status:** LUCK-008 IMPLEMENTED (build checked on Windows; Linux not run; review pending).
+- **Commit:** `fix(docs): make the Sphinx build import the application modules` (authorized by the developer).

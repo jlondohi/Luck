@@ -36,6 +36,14 @@ src.MyPackages.AsyncEditor module
    :show-inheritance:
    :undoc-members:
 
+src.MyPackages.AsyncMetadata module
+-----------------------------------
+
+.. automodule:: src.MyPackages.AsyncMetadata
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 src.MyPackages.AsyncExecute module
 ----------------------------------
 

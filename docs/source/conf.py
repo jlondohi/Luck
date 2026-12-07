@@ -8,13 +8,32 @@
 
 import os
 import sys
+from pathlib import Path
+
+import yaml
 import sphinx_rtd_theme
-sys.path.insert(0, os.path.abspath('../../../src'))
+
+#Paths from this file, so the build works from any folder and on any system.
+##The .rst files import 'src.MyPackages.*' (repository root) and the modules
+##import each other as 'MyPackages.*' (src folder), so both are needed (LUCK-008)
+docsSourceDir = Path(__file__).resolve().parent
+repoDir = docsSourceDir.parents[1]
+srcDir = repoDir / 'src'
+sys.path.insert(0, str(srcDir))
+sys.path.insert(0, str(repoDir))
+
+#The Qt widgets are only imported, never shown: no display is needed
+os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+
+#The version is read from the application's own version file
+with open(srcDir / 'Settings' / 'version.yaml', encoding='utf-8') as versionFile:
+    appVersion = yaml.safe_load(versionFile)['version']
 
 project = 'Luck'
 copyright = '2025, Julian D. Londono H.'
 author = 'Julian D. Londono H.'
-release = 'v1.0.0'
+version = str(appVersion)
+release = f'v{appVersion}'
 
 # -- General configuration ---------------------------------------------------
 
@@ -26,6 +45,13 @@ extensions = [
     'sphinx_autodoc_typehints',      # Displays parameter types and returns
 ]
 
+#The class docstrings list their methods in a 'Methods:' section, which napoleon
+##turns into method descriptions that autodoc already writes: shown as a plain
+##list instead, so every method is described once (LUCK-008)
+napoleon_custom_sections = [('Methods', 'params_style')]
+#Same for the 'Attributes:' sections, which also described the class attributes twice
+napoleon_use_ivar = True
+
 templates_path = ['_templates']
 exclude_patterns = []
 
@@ -34,7 +60,8 @@ exclude_patterns = []
 # Visual theme (you can change it to 'alabaster' if you want)
 html_theme = 'sphinx_rtd_theme'
 
-html_static_path = ['_static']
+#No static files yet: the '_static' folder does not exist
+html_static_path = []
 
 # -- Autodoc configuration ---------------------------------------------------
 

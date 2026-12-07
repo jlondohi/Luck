@@ -20,14 +20,6 @@ src.Luck module
    :show-inheritance:
    :undoc-members:
 
-src.Update module
------------------
-
-.. automodule:: src.Update
-   :members:
-   :show-inheritance:
-   :undoc-members:
-
 Module contents
 ---------------
 
