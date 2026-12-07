@@ -18,7 +18,6 @@ htmlcov/
 *__pycache__
 
 #Ignoring specific files
-*NS-*
 *.pem
 *.pyc
 *.spec

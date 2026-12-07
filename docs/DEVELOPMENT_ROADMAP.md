@@ -109,7 +109,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-044 | Validate full startup on Linux | Linux | To verify | 🔴 P0 | LUCK-036, LUCK-042, LUCK-043 | 🟩 VERIFIED |
 | LUCK-045 | Moving and resizing the frameless window on Wayland | Linux | To verify | 🟡 P2 | LUCK-044 | ⬜ PENDING |
 | LUCK-046 | System tray not available on some desktops | Linux | Improvement | 🟡 P2 | LUCK-044 | ⬜ PENDING |
-| LUCK-047 | Default fonts depend on the operating system: bundle the fonts with LUCK | Linux | Improvement | 🔵 P3 | LUCK-098 | ⬜ PENDING |
+| LUCK-047 | Default fonts depend on the operating system: bundle the fonts with LUCK | Linux | Improvement | 🔵 P3 | LUCK-098 ✅ | 🟩 VERIFIED |
 | LUCK-048 | Dragging `file:///` text loses the leading `/` on Linux | Linux | Confirmed (code reading) | 🔵 P3 | — | ⬛ DISCARDED |
 | LUCK-049 | `time.sleep(0.5)` on the interface thread (`reportLog`) | Performance | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-050 | Cell-by-cell clipboard copy | Performance | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
@@ -170,8 +170,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 0 | 1 | 19 | 0 | 19/20 |
 | 🟡 P2 | 9 | 1 | 20 | 0 | 20/30 |
-| 🔵 P3 | 19 | 0 | 21 | 2 | 21/40 |
-| **Total** | **28** | **2** | **68** | **2** | **68/98** |
+| 🔵 P3 | 18 | 0 | 22 | 2 | 22/40 |
+| **Total** | **27** | **2** | **69** | **2** | **69/98** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1450,7 +1450,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** test on a Linux desktop without a tray (no errors) and on Windows (tray as before).
 
 #### LUCK-047 — Default fonts depend on the operating system: bundle the fonts with LUCK
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-07, Windows and Linux)
 - **Scope widened (2026-12-07):** by the developer. The goal is no longer only to avoid Windows fonts on Linux: the first start of LUCK must look the same on every operating system. The original title was "Windows-only default fonts".
 - **Problem:**
   - The defaults are Windows fonts: Segoe UI for the interface (`1st-font`, `2nd-font`, the `.ui` files) and the results (`result-font`), and Consolas for the editor and the parameters (`editor-font`). On Linux, Qt substitutes whatever fonts the distribution has, so the first start looks different on each system and on each distribution.
@@ -1471,12 +1471,20 @@ Discarded tasks are not counted in "Verified / total".
   - The font files go to the fonts folder defined by LUCK-098. The packaged builds (MSIX and Linux) must include it.
   - Downloading the font files from their official repositories needs the developer's authorization when the task is implemented. The total size is to be confirmed (estimated at a few MB).
 - **Known limit:** the font, the width of each character and the layout of the text will be the same on every system, but not pixel-identical: Windows draws text with DirectWrite and Linux with FreeType, and the real size depends on the DPI and the scaling of each screen.
-- **Dependencies:** depends on LUCK-098 (location of the fonts folder). Related to LUCK-037 (merge of the settings), LUCK-087 (monospaced tooltip) and LUCK-094 (restored settings files).
+- **Dependencies:** depends on LUCK-098 (location of the fonts folder) ✅. Related to LUCK-037 (merge of the settings), LUCK-087 (monospaced tooltip) and LUCK-094 (restored settings files).
+- **Implementation (2026-12-07, branch `feat/LUCK-047-bundled-fonts`):** authorized by the developer, with the download of the fonts.
+  - Fonts: the latest official releases, Regular and Bold only (LUCK uses no italic), unmodified, in `src/resources/fonts/<family>/` with their `OFL.txt` (4.25 MB in total): Noto Sans 2.015 (hinted, which looks better at 9–10 pt on Windows), Cascadia Mono 2407.24, Inter 4.1, JetBrains Mono NL 2.304, IBM Plex Sans 1.3.6 and IBM Plex Mono 2.5.0. The size of each archive matched the release; the two IBM Plex archives also matched their published SHA-256 (the others publish none). The Cascadia archive has no license file, so its OFL was taken from the repository at the same tag. All six licenses are the SIL OFL 1.1; Cascadia Code and Plex are Reserved Font Names, which only matter for modified fonts. `THIRD_PARTY_NOTICES.md` lists the folders, versions, sources and reserved names.
+  - New `src/MyPackages/utils/font_methods.py`: `loadBundledFonts(fontsDir)` registers every `.ttf` once per folder and returns the families (a file that cannot be loaded, or an empty or missing folder, is logged and LUCK goes on with the system fonts); `fontMenuFamilies(listFonts, bundledFamilies)` returns the bundled families and the installed fonts of `list_fonts` (not bundled, without repeated names, compared without case).
+  - `MainWindow` loads the fonts right after `AppPaths`, before the `.ui` and the styles use them (`self.bundledFonts`). This replaces "before the splash screen": the splash screen shows only an image, and loading in the window also covers the tests that build the real window. `AppPaths` has `fontsDir`.
+  - Font menus (`create_menus`): the bundled fonts first, a separator, then the installed fonts of `list_fonts` with the existing separator every four fonts (new helper `addFontActions`). The bundled fonts are always offered, so existing users, whose `list_fonts` is kept by the merge of LUCK-037, also get them. `list_fonts` was not changed.
+  - Defaults: `1st-font` and `2nd-font` `9pt 'Noto Sans'`; `editor-font` `Cascadia Mono`; `result-font` `Noto Sans`; the four `<family>` of `MainWindow.ui` and `UploadLZ.ui` `Noto Sans`; the fallback of `addParamToManager` `Cascadia Mono` (the parameters use the editor font).
+  - `.gitignore`: the pattern `*NS-*` was removed, authorized by the developer ("pretendía ignorar unos archivos que ya no están en uso"). Git on Windows ignores without case, so it hid `IBMPlexSans-*.ttf`, `NotoSans-*.ttf` and the whole `jetbrains-mono-nl` folder; the Linux suite found it (only five font folders arrived). After the change only those seven files became visible.
+  - Not changed: `MyTooltip` keeps the system monospaced font of LUCK-087.
 - **Completion criteria:**
-  - Tests: the bundled fonts load (offscreen); the defaults name bundled fonts; the menu shows only installed fonts, bundled first; a missing or damaged font file is logged and does not stop the start.
-  - First start with an empty user folder on Windows and on Linux (WSL), with screenshots of the main window: same fonts on both systems, and a monospaced editor on Linux.
-  - A user folder with the old values (Segoe UI, Consolas) keeps them.
-  - Full suite on Windows and Linux.
+  - Tests: the bundled fonts load (offscreen); the defaults name bundled fonts; the menu shows only installed fonts, bundled first; a missing or damaged font file is logged and does not stop the start. ✅ (2026-12-07: new `tests/unit/test_fontMethods.py`, 10 tests, and `tests/gui/test_bundledFonts.py`, 4 tests with the real window. With the offscreen platform on Windows Qt sees no system font at all, so there the menu test expects only the bundled fonts; on Linux it also finds an installed system font after the separator. Two tests of `test_MyTooltip` that were skipped on Windows in the full suite now run and pass, because Qt keeps the fonts registered by earlier tests; run alone they are still skipped.)
+  - First start with an empty user folder on Windows and on Linux (WSL), with screenshots of the main window: same fonts on both systems, and a monospaced editor on Linux. ✅ (2026-12-07, manual review by the developer, who checked the windows directly instead of screenshots: case 1 on Windows and case 3 on Linux (WSL2, X11), each with an empty user folder. The log showed the six bundled fonts loaded and no errors or warnings; the new settings named Noto Sans and Cascadia Mono. On Linux the editor stayed monospaced; the developer chose IBM Plex Mono from the menu and it was saved.)
+  - A user folder with the old values (Segoe UI, Consolas) keeps them. ✅ (2026-12-07, case 2 on Windows: the user folder of case 1 with `9pt 'Segoe UI'`, Consolas and Segoe UI. LUCK started with them; the interface fonts were kept on close, and the editor and result fonts changed only because the developer chose Cascadia Mono and Noto Sans in the menu.)
+  - Full suite on Windows and Linux. ✅ (2026-12-07: Windows 698 passed, 1 skipped; Linux 697 passed, 2 skipped; Sphinx with no warnings)
 
 #### LUCK-048 — Dragging `file:///` text loses the leading `/` on Linux
 - **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬛ DISCARDED (2026-12-07, authorized by the developer)

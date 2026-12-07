@@ -546,7 +546,7 @@ def addParamToManager(self, key, value, params_manager=None, params=None, *args)
     
     #Predetermined Font
     fonts = self.cfg_session.index.get('prede_font')
-    font = fonts.get('editor-font', 'Segoe UI')
+    font = fonts.get('editor-font', 'Cascadia Mono')
     size = fonts.get('editor-size', 10)
     formated_font = QFont(font, size)
     

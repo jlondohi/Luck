@@ -20,6 +20,7 @@ class AppPaths:
         iconsDir (Path): Interface icons.
         appIconsDir (Path): Application icons (``.ico`` and ``icon.png``).
         imagesDir (Path): Other images, such as the splash screen.
+        fontsDir (Path): Bundled fonts, one folder per family with its license (LUCK-047).
         licensesDir (Path): Licenses of third-party resources.
         stylesDir (Path): Style sheets and style profiles.
         themesDir (Path): Theme style sheets, with the CSS variables of each theme.
@@ -44,6 +45,7 @@ class AppPaths:
         self.iconsDir     = self.resourcesDir / 'icons'
         self.appIconsDir  = self.iconsDir / 'app'
         self.imagesDir    = self.resourcesDir / 'images'
+        self.fontsDir     = self.resourcesDir / 'fonts'
         self.licensesDir  = self.resourcesDir / 'licenses'
         self.stylesDir    = self.resourcesDir / 'styles'
         self.themesDir    = self.stylesDir / 'themes'

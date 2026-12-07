@@ -4,9 +4,33 @@ from functools import partial
 from PyQt6.QtWidgets import QMenu
 from PyQt6.QtGui import (QAction, QActionGroup, QKeySequence)
 
+from MyPackages.utils import font_methods
+
 #===========================================================
 #Creating menus and submenus of the main window
 #===========================================================
+def addFontActions(self, font, group_fontEditor, group_fontResult):
+    """
+    Add the font `font` to the font menus of the editor and of the results.
+
+    Args:
+        font (str): Font family.
+        group_fontEditor (QActionGroup): Exclusive group of the editor fonts.
+        group_fontResult (QActionGroup): Exclusive group of the result fonts.
+    """
+    #font for Editor and Parameters
+    action_fontEditor = QAction(font, self)
+    action_fontEditor.setCheckable(True)
+    group_fontEditor.addAction(action_fontEditor)
+    action_fontEditor.triggered.connect(self.applyEditorFont)
+    self.menuFontEditor.addAction(action_fontEditor)
+    #font for Results
+    accion_fontResult = QAction(font, self)
+    accion_fontResult.setCheckable(True)
+    group_fontResult.addAction(accion_fontResult)
+    accion_fontResult.triggered.connect(self.applyFontResult)
+    self.menuFontResult.addAction(accion_fontResult)
+
 def createPMenu(self, *args):
     #1. Creating all actions
     #-----------------------
@@ -220,26 +244,22 @@ def createPMenu(self, *args):
     list_assist = self.list_assist.index
     list_tmplts = self.list_tmplts.index
     
-    #Creating actions for Editor fonts
+    #Creating actions for Editor fonts: the bundled fonts first, then the fonts of the
+    ##list that are installed; a font that is not installed is not offered (LUCK-047)
     group_fontEditor = QActionGroup(self)
     group_fontEditor.setExclusive(True)
     group_fontResult = QActionGroup(self)
     group_fontResult.setExclusive(True)
+    bundledFonts, otherFonts = font_methods.fontMenuFamilies(list_fonts, self.bundledFonts)
+    for font in bundledFonts:
+        addFontActions(self, font, group_fontEditor, group_fontResult)
+    if bundledFonts and otherFonts:
+        self.menuFontEditor.addSeparator()
+        self.menuFontResult.addSeparator()
     count = 10
-    for font in sorted(list_fonts):
+    for font in otherFonts:
         count += 1
-        #font for Editor and Parameters
-        action_fontEditor = QAction(font, self)
-        action_fontEditor.setCheckable(True)
-        group_fontEditor.addAction(action_fontEditor)
-        action_fontEditor.triggered.connect(self.applyEditorFont)
-        self.menuFontEditor.addAction(action_fontEditor)
-        #font for Results
-        accion_fontResult = QAction(font, self)
-        accion_fontResult.setCheckable(True)
-        group_fontResult.addAction(accion_fontResult)
-        accion_fontResult.triggered.connect(self.applyFontResult)
-        self.menuFontResult.addAction(accion_fontResult)
+        addFontActions(self, font, group_fontEditor, group_fontResult)
         if count % 4 == 0:
             self.menuFontEditor.addSeparator()
             self.menuFontResult.addSeparator()

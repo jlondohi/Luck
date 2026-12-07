@@ -28,7 +28,7 @@
    </property>
    <property name="font">
     <font>
-     <family>Segoe UI</family>
+     <family>Noto Sans</family>
     </font>
    </property>
    <layout class="QVBoxLayout" name="verticalLayout">
@@ -177,7 +177,7 @@
             </property>
             <property name="font">
              <font>
-              <family>Segoe UI</family>
+              <family>Noto Sans</family>
               <pointsize>10</pointsize>
              </font>
             </property>

@@ -2867,3 +2867,36 @@
 - **Pending issues:** the packaged build must also include `resources/examples` (it copies the whole `src/resources`).
 - **Final status:** LUCK-098 VERIFIED.
 - **Commit:** `refactor(resources): move Examples.sql to resources/examples` (authorized by the developer on 2026-12-07).
+
+## 2026-12-07 — LUCK-047 — Implemented: bundled fonts and a font menu with installed fonts only
+
+- **Task:** LUCK-047 (P3).
+- **Branch:** `feat/LUCK-047-bundled-fonts`.
+- **Developer authorization:** 2026-12-07: "autorizo la descarga de fuentes para LUCK-047" and "empieza LUCK-047"; removal of `*NS-*` from `.gitignore`: "Autorizo su eliminación del gitignore".
+- **Work description:** the six font families agreed for the task (Noto Sans, Cascadia Mono, Inter, JetBrains Mono NL, IBM Plex Sans, IBM Plex Mono) were downloaded from their official GitHub releases into an isolated scratch folder, checked (size; SHA-256 where published; SIL OFL 1.1 license) and only their Regular and Bold `.ttf` files and licenses were copied to `src/resources/fonts/`. The new `font_methods` registers them when the main window starts and chooses the fonts of the font menus: bundled first, then the installed fonts of `list_fonts`. The defaults now name Noto Sans and Cascadia Mono. The `.gitignore` pattern `*NS-*` hid three of the six families from git on Windows and was removed with the developer's authorization.
+- **Behavior changes:** a new installation starts with Noto Sans (interface and results) and Cascadia Mono (editor and parameters) on every system. The font menus always offer the six bundled fonts, and no longer offer fonts that are not installed. Existing users keep their fonts.
+- **Files modified:** `src/resources/fonts/` (new: 12 `.ttf` and 6 `OFL.txt`); `src/MyPackages/utils/font_methods.py` (new); `src/MyPackages/AppPaths.py`; `src/MyPackages/MainWindow.py`; `src/MyPackages/utils/create_menus.py`; `src/MyPackages/utils/plain_text_edit_methods.py`; `src/resources/settings/config_app.yaml` and `config_session.yaml`; `src/resources/ui/MainWindow.ui` and `UploadLZ.ui`; `src/resources/licenses/THIRD_PARTY_NOTICES.md`; `.gitignore`; `tests/unit/test_fontMethods.py` and `tests/gui/test_bundledFonts.py` (new); the roadmap and this log.
+- **Tests run:**
+  - New tests: `test_fontMethods.py` (10) and `test_bundledFonts.py` (4), all passing on Windows and Linux.
+  - Full suite: Windows 698 passed, 1 skipped; Linux (WSL, the change applied as a git patch) 697 passed, 2 skipped. A first Linux run failed in 8 tests because the `.gitignore` pattern had left seven font files out of the patch; it passed after the pattern was removed.
+  - Sphinx build on Windows: no warnings.
+- **Pending issues:** manual review on Windows and Linux (first start, old user values kept); the packaged builds must include `resources/fonts` (they copy the whole `src/resources`).
+- **Final status:** LUCK-047 IMPLEMENTED (not VERIFIED until the manual review).
+- **Commit:** `feat(fonts): bundle the fonts and offer only installed fonts in the font menus` (authorized by the developer on 2026-12-07).
+
+## 2026-12-07 — LUCK-047 — Verified: bundled fonts and a font menu with installed fonts only
+
+- **Task:** LUCK-047 (P3).
+- **Branch:** `feat/LUCK-047-bundled-fonts`.
+- **Developer authorization:** 2026-12-07: "El caso 3 funcionó, márcala como verificada".
+- **Work description:** manual review with the real LUCK and isolated user folders:
+  - Case 1: Windows, empty user folder. The six bundled fonts were loaded; the new settings named `9pt 'Noto Sans'`, Cascadia Mono and Noto Sans. On close the fonts were the defaults and the sizes were 10 and 9 (adjusted by the developer). No errors or warnings.
+  - Case 2: Windows, the user folder of case 1 with the old values (`9pt 'Segoe UI'`, Consolas 11, Segoe UI 10). LUCK started with them; the interface fonts were kept; the editor and result fonts changed to Cascadia Mono and Noto Sans because the developer chose them in the menu. No errors or warnings.
+  - Case 3: Linux (WSL2, X11), empty user folder, with the change applied as a git patch on a temporary branch of the WSL clone. That system has none of Fira Code, Roboto Mono, Cascadia, Consolas, Segoe UI, French Script MT or Javanese Text. The six bundled fonts were loaded; the developer chose IBM Plex Mono for the editor and it was saved. No errors or warnings.
+  - The developer confirmed that the fonts, the font menus and the editor looked as expected in the three cases.
+- **Behavior changes:** none (verification only).
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, totals, completion criteria) and this log.
+- **Tests run:** the three manual cases above. The automated results are in the implementation entry (Windows 698 passed, 1 skipped; Linux 697 passed, 2 skipped; Sphinx with no warnings).
+- **Pending issues:** the packaged builds must include `resources/fonts` (they copy the whole `src/resources`); to be checked when one is available.
+- **Final status:** LUCK-047 VERIFIED.
+- **Commit:** `feat(fonts): bundle the fonts and offer only installed fonts in the font menus` (same commit as the implementation; authorized by the developer on 2026-12-07).

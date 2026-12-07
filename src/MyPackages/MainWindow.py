@@ -18,7 +18,7 @@ from MyPackages import (YamlHandler, SessionHandler, AsyncExecute
     , AsyncConnectionManager, MyTitleBar, CssHandler
     , AsynTree, AsyncEditor, AsyncMetadata) #SQLAnalyzer
 from MyPackages.utils import (ai_methods, create_menus, set_shortcuts
-    , ecosystem_methods, execute_methods, plain_text_edit_methods
+    , ecosystem_methods, execute_methods, font_methods, plain_text_edit_methods
     , results_table_methods, tabs_methods, window_methods)
 
 #===========================================
@@ -290,6 +290,9 @@ class MainWindow(QMainWindow):
         self.UserDataDir    = UserDataDir
         #Every distributed file is found through AppPaths (LUCK-098)
         self.paths          = AppPaths(self.baseDir)
+        #The bundled fonts are registered before the interface and the styles use them,
+        ##so the first start looks the same on every system (LUCK-047)
+        self.bundledFonts   = font_methods.loadBundledFonts(self.paths.fontsDir)
         
         #Initial message
         logging.info(f"Main workspace window initializing")
