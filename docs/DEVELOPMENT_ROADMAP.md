@@ -131,7 +131,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-066 | "Save as" CSV filters write a different separator than their label | SQL / Results | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-067 | Saving results to Excel closes LUCK on Windows (native crash loading pyarrow) | Windows | Confirmed (test) | 🟠 P1 | — | 🟨 IMPLEMENTED |
 | LUCK-068 | A name completed with the filter extension overwrites an existing file without warning | Linux | Confirmed (test) | 🟠 P1 | LUCK-065 | 🟩 VERIFIED |
-| LUCK-069 | Parenthesis colors remain on a line after its parentheses are deleted | Interface | Confirmed (test) | 🟡 P2 | LUCK-012 | ⬜ PENDING |
+| LUCK-069 | Parenthesis colors remain on a line after its parentheses are deleted | Interface | Confirmed (test) | 🟡 P2 | LUCK-012 | 🟩 VERIFIED |
 | LUCK-070 | Text typed while the parentheses are being computed is not processed | Interface | Confirmed (test) | 🟡 P2 | LUCK-012 | ⬜ PENDING |
 | LUCK-071 | Table assistants are not available in the tree context menu | Interface | Improvement | 🔵 P3 | LUCK-031 | ⬜ PENDING |
 | LUCK-072 | Restarting LUCK after a language change skips the closing tasks | Interface | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
@@ -159,9 +159,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 7 | 7/7 |
 | 🟠 P1 | 0 | 1 | 18 | 18/19 |
-| 🟡 P2 | 15 | 1 | 12 | 12/28 |
+| 🟡 P2 | 14 | 1 | 13 | 13/28 |
 | 🔵 P3 | 34 | 0 | 2 | 2/36 |
-| **Total** | **49** | **2** | **39** | **39/90** |
+| **Total** | **48** | **2** | **40** | **40/90** |
 
 ---
 
@@ -578,12 +578,17 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Manual check of a recorded log on Windows. ✅ (2026-12-05, confirmed by the developer)
 
 #### LUCK-069 — Parenthesis colors remain on a line after its parentheses are deleted
-- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-07, Windows and Linux)
 - **Problem:** the parenthesis results only contain the lines that still have parentheses, and only those blocks get new data. A line whose parentheses were all deleted keeps its previous `ParenthesisBlockData`, so the highlighter keeps coloring the old columns, which may now hold other characters.
 - **Evidence:** `src/MyPackages/utils/plain_text_edit_methods.py` → `paintParentheses` (since LUCK-012; before, `AsyncEditor.processTextEditor`); `src/MyPackages/MySyntaxHighlighter.py` → `highlightBlock`. Observed by the developer in daily use (reported on 2026-12-05); no automated test yet.
 - **Recommended solution:** in `paintParentheses`, clear the parenthesis data of the blocks that are not in the results.
 - **Dependencies:** LUCK-012 (VERIFIED; same code). Related to LUCK-023.
-- **Completion criteria:** test that a line whose parentheses were deleted has no parenthesis data after the next update; manual check on Windows and Linux.
+- **Implementation (2026-12-07, branch `fix/LUCK-069-clear-stale-parentheses`):** authorized by the developer. `paintParentheses` now walks every block of the document: the lines in the results get their data as before, and the lines that had parentheses and are not in the results get an empty list. Empty results (`{}`, every parenthesis deleted) clear every line; before, `if results:` skipped them. `None` still changes nothing. The cleared lines outside the visible area are rehighlighted too, or they would show the old colors when scrolled to; the visible lines are rehighlighted as before. The processing in the editor thread does not change.
+  - The second problem seen in daily use, the text typed while the parentheses are computed, is LUCK-070 and was not changed.
+- **Completion criteria:**
+  - Tests: a line whose parentheses were deleted has no parenthesis data after the next update, also after typing over the lines and processing the new text; empty results clear every line; missing results (`None`) keep the data; a cleared line outside the view is rehighlighted, without rehighlighting the whole document. ✅ (2026-12-07, `tests/gui/test_asyncEditorThread.py`: the 5 new tests, 4 failed and 1 passed (`None`) with the previous code; all pass after; Windows and Linux)
+  - Time of `paintParentheses` with 10,000 lines (Windows, median of 5 runs): 8.6 ms with parentheses on every line (before 9.7 ms) and 7.6 ms with parentheses on 1 line in 10 (before 1.3 ms). ✅ (2026-12-07)
+  - Manual check on Windows and Linux. ✅ (2026-12-07, by the developer: deleting the parentheses of a line, deleting every parenthesis, a long script edited at the top, and replacing the whole text leave no old colors)
 
 #### LUCK-070 — Text typed while the parentheses are being computed is not processed
 - **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING

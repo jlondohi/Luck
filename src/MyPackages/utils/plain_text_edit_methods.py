@@ -341,17 +341,26 @@ def paintParentheses(self, textEditor, results=None, *args):
     if not isinstance(textEditor, MyPlainTextEdit):
         return
 
-    #Storing the parenthesis data in the blocks of the document
-    if results:
-        doc = textEditor.document()
-        for line_index, parens in results.items():
-            block = doc.findBlockByNumber(line_index)
-            if block.isValid():
-                userData = block.userData()
+    #Storing the parenthesis data in the blocks of the document. The lines whose
+    ##parentheses were all deleted are not in the results: their old data is cleared,
+    ##or the highlighter would keep coloring the old columns (LUCK-069)
+    clearedBlocks = []
+    if results is not None:
+        block = textEditor.document().firstBlock()
+        line_index = 0
+        while block.isValid():
+            parens = results.get(line_index)
+            userData = block.userData()
+            if parens is not None:
                 if userData is None:
                     userData = ParenthesisBlockData()
                     block.setUserData(userData)
                 userData.parens = parens
+            elif userData is not None and userData.parens:
+                userData.parens = []
+                clearedBlocks.append(block)
+            block = block.next()
+            line_index += 1
 
     #Update the parenthesis index in highlight
     highlighter = textEditor.highlighter
@@ -370,6 +379,10 @@ def paintParentheses(self, textEditor, results=None, *args):
     for block_number in range(start_block, end_block + 1):
         block = textEditor.document().findBlockByNumber(block_number)
         if block.isValid():
+            highlighter.rehighlightBlock(block)
+    #Cleared blocks outside the view would show the old colors when scrolled to
+    for block in clearedBlocks:
+        if not start_block <= block.blockNumber() <= end_block:
             highlighter.rehighlightBlock(block)
 
     #Update the viewport to reflect the changes

@@ -8,6 +8,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from PyQt6.QtCore import QObject, QThread, pyqtSignal
+from PyQt6.QtGui import QTextCursor
 from PyQt6.QtWidgets import QPlainTextEdit
 
 from MyPackages.AsyncEditor import AsyncEditor, ParenthesisBlockData, ParenthesisInfo
@@ -159,3 +160,72 @@ def testDocumentIsOnlyChangedOnTheInterfaceThread(qtbot, editor):
     assert window.threads == [mainThread]
     assert editor.documentThreads and set(editor.documentThreads) == {mainThread}
     assert summary({0: blockParens(editor, 0)}) == {0: expectedResults[0]}
+
+
+#------------------------------------------------------------------
+# Lines whose parentheses were deleted (LUCK-069)
+#------------------------------------------------------------------
+def rehighlightedLines(editor) -> set:
+    return {call.args[0].blockNumber() for call in editor.highlighter.rehighlightBlock.call_args_list}
+
+
+def testDeletedParenthesesAreCleared(editor):
+    _, results, _ = runProcessor(sampleText)
+    ptem.paintParentheses(makeFakeMain(), editor, results)
+
+    #Line 0 keeps its parentheses; those of lines 1 and 2 were deleted
+    ptem.paintParentheses(makeFakeMain(), editor, {0: results[0]})
+
+    assert summary({0: blockParens(editor, 0)}) == {0: expectedResults[0]}
+    assert blockParens(editor, 1) == []
+    assert blockParens(editor, 2) == []
+
+
+def testEmptyResultsClearEveryLine(editor):
+    _, results, _ = runProcessor(sampleText)
+    ptem.paintParentheses(makeFakeMain(), editor, results)
+
+    ptem.paintParentheses(makeFakeMain(), editor, {})
+
+    assert [blockParens(editor, line) for line in range(3)] == [[], [], []]
+
+
+def testRealProcessingAfterDeletingParentheses(editor):
+    _, results, _ = runProcessor(sampleText)
+    ptem.paintParentheses(makeFakeMain(), editor, results)
+    #Typed over the same lines, so the blocks (and their data) are kept
+    for line, newText in ((1, 'x'), (2, 'y')):
+        cursor = QTextCursor(editor.document().findBlockByNumber(line))
+        cursor.movePosition(QTextCursor.MoveOperation.EndOfBlock, QTextCursor.MoveMode.KeepAnchor)
+        cursor.insertText(newText)
+    assert editor.toPlainText() == 'SELECT (a, (b))\nx\ny'
+
+    _, newResults, _ = runProcessor(editor.toPlainText())
+    ptem.paintParentheses(makeFakeMain(), editor, newResults)
+
+    assert summary({0: blockParens(editor, 0)}) == {0: expectedResults[0]}
+    assert not blockParens(editor, 1)
+    assert not blockParens(editor, 2)
+
+
+def testMissingResultsKeepTheData(editor):
+    _, results, _ = runProcessor(sampleText)
+    ptem.paintParentheses(makeFakeMain(), editor, results)
+
+    ptem.paintParentheses(makeFakeMain(), editor, None)
+
+    assert summary({line: blockParens(editor, line) for line in range(3)}) == expectedResults
+
+
+def testClearedLinesOutsideTheViewAreRehighlighted(editor):
+    editor.resize(300, 100)
+    editor.setPlainText('\n'.join(['SELECT 1'] * 200 + ['(x)']))
+    _, results, _ = runProcessor(editor.toPlainText())
+    ptem.paintParentheses(makeFakeMain(), editor, results)
+    editor.highlighter.rehighlightBlock.reset_mock()
+
+    ptem.paintParentheses(makeFakeMain(), editor, {})
+
+    assert blockParens(editor, 200) == []
+    assert 200 in rehighlightedLines(editor)
+    assert len(rehighlightedLines(editor)) < 200  #not the whole document

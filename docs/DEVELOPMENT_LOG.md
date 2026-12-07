@@ -1726,3 +1726,41 @@
 - **Pending issues:** none new.
 - **Final status:** LUCK-089 VERIFIED.
 - **Commit:** none (no commit was requested).
+
+## 2026-12-07 — LUCK-069 — The parenthesis colors of deleted parentheses are cleared
+
+- **Task:** LUCK-069 (PENDING → IMPLEMENTED).
+- **Branch:** `fix/LUCK-069-clear-stale-parentheses`, created from `dev_1.2.0` (`3e6178a`).
+- **Developer authorization:** 2026-12-07, with the proposed solution.
+- **Work description:** `paintParentheses` only stored data for the lines in the results, which only contain the lines that still have parentheses, and stored nothing when the results were empty. The lines whose parentheses were deleted kept their old data and the highlighter kept coloring the old columns. It now walks every block: the lines in the results get their data, the other lines with data get an empty list, and the cleared lines outside the view are rehighlighted too.
+- **Behavior changes:** the old parenthesis colors disappear from the lines whose parentheses were deleted.
+- **Files modified:**
+  - `src/MyPackages/utils/plain_text_edit_methods.py` (`paintParentheses`).
+  - `tests/gui/test_asyncEditorThread.py` (5 new tests).
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, implementation, criteria, totals) and this log.
+- **Tests run:**
+  1. Windows: `pytest tests/gui/test_asyncEditorThread.py` against the previous code and after the change.
+  2. Windows: time of `paintParentheses` with 10,000 lines (results of `AsyncEditor`, highlighter mocked), median of 5 runs, with a script outside the repository, before (source change stashed) and after.
+  3. Windows: full `pytest` with `QT_QPA_PLATFORM=offscreen`.
+  4. Linux (WSL2): the `~/Luck` clone updated to `3e6178a`, the changed files copied in, full `pytest`; the clone was restored afterwards.
+- **Results:**
+  1. Before: 4 of the 5 new tests failed (the one with `None` results passed); 7 passed in all. After: 11 passed.
+  2. Parentheses on every line: 9.7 ms before, 8.6 ms after; on 1 line in 10: 1.3 ms before, 7.6 ms after.
+  3. 465 passed, 3 xfailed, 0 failed.
+  4. 463 passed, 2 skipped (`windows_only`), 3 xfailed, 0 failed.
+- **Not run yet:** the manual check on Windows and Linux.
+- **Pending issues:** LUCK-070 (text typed while the parentheses are computed), not changed.
+- **Final status:** LUCK-069 IMPLEMENTED (automated tests on Windows and Linux, times recorded; manual check pending).
+- **Commit:** none (no commit was requested).
+
+## 2026-12-07 — LUCK-069 — Manual check on Windows and Linux
+
+- **Task:** LUCK-069 (IMPLEMENTED → VERIFIED).
+- **Branch:** `fix/LUCK-069-clear-stale-parentheses`.
+- **Work description:** LUCK was started on Windows from the branch, and on Linux (WSL2) from the `~/Luck` clone at `3e6178a` with the changed files copied in; the developer checked the parenthesis colors by hand. The clone was restored afterwards.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals) and this log.
+- **Tests run:** manual check on Windows and Linux by the developer: deleting the parentheses of a line one by one, deleting every parenthesis of the editor, deleting a `(` at the top of a long script and scrolling to the end, and replacing the whole text with one without parentheses.
+- **Results:** the developer reported that everything works correctly on both systems. LUCK closed with exit code 0 on Windows; no console output other than the usual messages and no errors in the debug log on either system.
+- **Pending issues:** LUCK-070.
+- **Final status:** LUCK-069 VERIFIED.
+- **Commit:** none (no commit was requested).
