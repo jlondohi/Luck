@@ -400,7 +400,6 @@ def dropEventParam(self, event:QDropEvent, *args):
 def prepareUrlsDrop(self, data, types:str, *args):
     #Creating a valid list of URLS
     urls = data.urls()
-    other_urls = data.text().split('file:///')
     ##File explorer URLS have priority
     if len(urls)>0:
         final_list = []
@@ -408,13 +407,18 @@ def prepareUrlsDrop(self, data, types:str, *args):
             file_path = url.toLocalFile()
             if file_path.endswith(types):
                 final_list += [file_path]
-    elif len(other_urls)>0:
+    else:
+        #Dragged text: one path or file URL per line. The file URLs are converted to
+        ##local paths: cutting 'file:///' lost the leading / of the Linux paths and
+        ##kept the %20 of the spaces (LUCK-048)
         final_list = []
-        for _list in other_urls:
-            full_url = _list.split('\n')
-            for url in full_url:
-                if url.lower().endswith(types) and os.path.exists(url):
-                    final_list += [url]
+        for line in data.text().splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            filePath = QUrl(line).toLocalFile() if line.lower().startswith('file:') else line
+            if filePath.lower().endswith(types) and os.path.exists(filePath):
+                final_list += [filePath]
     return final_list
 
 #Functions to save the splitter sizes from ecosystem tab

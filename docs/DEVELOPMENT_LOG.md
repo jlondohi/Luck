@@ -2018,3 +2018,23 @@
 - **Pending issues:** none new.
 - **Final status:** LUCK-056 IMPLEMENTED (review pending).
 - **Commit:** `fix(styles): log the undefined CSS variables without a logging error` (authorized by the developer).
+
+## 2026-12-07 — LUCK-048 — Dragged file URLs are converted to local paths
+
+- **Task:** LUCK-048 (PENDING → IMPLEMENTED).
+- **Branch:** `fix/LUCK-048-file-url-drop`, created from `integration/batch-007-055-056-048-061` (`e815640`).
+- **Developer authorization:** 2026-12-07, fourth task of the batch of five (one commit per task, manual check after the five).
+- **Work description:** when the dragged data has no URLs, `prepareUrlsDrop` used to cut the text at `file:///`, so `file:///home/u/a.sql` became the relative `home/u/a.sql` on Linux. It now reads one path or file URL per line and converts the URLs with `QUrl.toLocalFile()`, which also decodes `%20` and accepts Windows line breaks.
+- **Behavior changes:** dragging text with file URLs (or plain paths) onto the editor area (`.sql`) or the parameter manager (`.sqlp`, `.txt`) opens the files on Linux, and files with spaces on both systems. Files dragged from the file explorer are handled as before.
+- **Files modified:**
+  - `src/MyPackages/utils/window_methods.py` (`prepareUrlsDrop`).
+  - `tests/unit/test_prepareUrlsDrop.py` (new, 8 tests).
+  - `docs/DEVELOPMENT_ROADMAP.md` and this log.
+- **Tests run:**
+  - `tests/unit/test_prepareUrlsDrop.py`: 8 passed on Windows; without the change, 5 fail.
+  - Full suite: Windows 509 passed, 2 skipped; Linux (WSL2) 508 passed, 3 skipped (the new skip is the Windows-only drive URL test).
+- **Problem found and solved while testing:** on Linux, Qt converts `file:///C:/...` to `/C:/...`; the drive URL test was marked Windows-only.
+- **Not run yet:** the developer's review of the batch (dragging `file:///` text onto LUCK).
+- **Pending issues:** none new.
+- **Final status:** LUCK-048 IMPLEMENTED (review pending).
+- **Commit:** `fix(window): convert dragged file URLs to local paths` (authorized by the developer).
