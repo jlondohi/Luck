@@ -2781,3 +2781,29 @@
 - **Pending issues:** none new. Seen and not changed: napoleon splits at the first colon a method of a `Methods:` section written with a type annotation; it gives no warning.
 - **Final status:** LUCK-090 VERIFIED (the completion criterion is the build output, which was run; there is no manual criterion).
 - **Commit:** `docs(sphinx): build the documentation without docutils warnings` (authorized by the developer).
+
+## 2026-12-07 — LUCK-047 — Scope widened: bundle the fonts with LUCK
+
+- **Task:** LUCK-047 (P3, PENDING).
+- **Branch:** `docs/LUCK-047-098-register`.
+- **Developer authorization:** 2026-12-07: "Incluyamos fuentes con luck" — Noto Sans and Cascadia Mono, plus the pairs Inter / JetBrains Mono NL and a third pair; filter the font menu to the installed fonts; update the roadmap with this scope.
+- **Work description:** the developer asked for the base look of LUCK to be the same at the first start on every operating system. The font usage was reviewed: the defaults are Windows fonts, no font is bundled, and the font menu offers fonts whether or not they are installed. In WSL Ubuntu 24.04, `fc-match` showed that Cascadia Code, Fira Code and Roboto Mono fall back to the proportional DejaVu Sans, which makes the SQL editor proportional; this finding was added to the task. The agreed solution bundles three font pairs under the SIL Open Font License (default Noto Sans / Cascadia Mono; Inter / JetBrains Mono NL; IBM Plex Sans / IBM Plex Mono, proposed as the third pair), loads them at startup and shows only the installed fonts in the menu. The task now depends on LUCK-098 for the location of the fonts folder.
+- **Behavior changes:** none (roadmap only).
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (summary row, task entry) and this log.
+- **Tests run:** none (roadmap only). `fc-match` in WSL and a search of the code were used for the evidence.
+- **Pending issues:** LUCK-047 itself; the download of the font files needs authorization when the task is implemented.
+- **Final status:** LUCK-047 PENDING.
+- **Commit:** `docs(roadmap): widen LUCK-047 to bundled fonts and register LUCK-098` (authorized by the developer).
+
+## 2026-12-07 — LUCK-098 — Registered: distributed resources are not organized by type
+
+- **Task:** LUCK-098 (new, P3, PENDING).
+- **Branch:** `docs/LUCK-047-098-register`.
+- **Developer authorization:** 2026-12-07: the developer asked for a new task to reorganize the paths of the `.ui` files, the license files, the images and the icons, because LUCK-047 adds new kinds of resources.
+- **Work description:** the current tree and the places that build resource paths were reviewed: `MainWindow` and seven other classes, `Luck.py`, the `.ui` files (relative `Resources/` paths) and the CSS themes (`--app:resourcesPath`). The Flaticon license PDF in `src/Guis/Resources/` is not referenced by the code. The task records a proposed `src/resources/` layout with one lowercase subfolder per kind of file and one paths module; the layout must be confirmed by the developer before it is implemented.
+- **Behavior changes:** none (registration only).
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (new task, totals) and this log.
+- **Tests run:** none (registration only).
+- **Pending issues:** LUCK-098 itself; the decision on moving `styles`, `i18n` and `settings`.
+- **Final status:** LUCK-098 PENDING.
+- **Commit:** `docs(roadmap): widen LUCK-047 to bundled fonts and register LUCK-098` (authorized by the developer).

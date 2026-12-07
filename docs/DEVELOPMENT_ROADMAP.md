@@ -109,7 +109,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-044 | Validate full startup on Linux | Linux | To verify | 🔴 P0 | LUCK-036, LUCK-042, LUCK-043 | 🟩 VERIFIED |
 | LUCK-045 | Moving and resizing the frameless window on Wayland | Linux | To verify | 🟡 P2 | LUCK-044 | ⬜ PENDING |
 | LUCK-046 | System tray not available on some desktops | Linux | Improvement | 🟡 P2 | LUCK-044 | ⬜ PENDING |
-| LUCK-047 | Windows-only default fonts | Linux | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-047 | Default fonts depend on the operating system: bundle the fonts with LUCK | Linux | Improvement | 🔵 P3 | LUCK-098 | ⬜ PENDING |
 | LUCK-048 | Dragging `file:///` text loses the leading `/` on Linux | Linux | Confirmed (code reading) | 🔵 P3 | — | ⬛ DISCARDED |
 | LUCK-049 | `time.sleep(0.5)` on the interface thread (`reportLog`) | Performance | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-050 | Cell-by-cell clipboard copy | Performance | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
@@ -160,6 +160,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-095 | Settings files are not saved atomically | Files and paths | Confirmed (code review) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-096 | `JsonHandler` saves non-atomically and is not used by the application | Quality | Confirmed (code review) | 🔵 P3 | LUCK-095 | 🟩 VERIFIED |
 | LUCK-097 | A session tree file with an unexpected shape prevents LUCK from starting | Files and paths | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
+| LUCK-098 | Distributed resources are not organized by type and their paths are built in many places | Architecture | Improvement | 🔵 P3 | — | ⬜ PENDING |
 
 **Totals**
 
@@ -168,8 +169,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 0 | 1 | 19 | 0 | 19/20 |
 | 🟡 P2 | 9 | 1 | 20 | 0 | 20/30 |
-| 🔵 P3 | 18 | 0 | 20 | 2 | 20/38 |
-| **Total** | **27** | **2** | **67** | **2** | **67/96** |
+| 🔵 P3 | 19 | 0 | 20 | 2 | 20/39 |
+| **Total** | **28** | **2** | **67** | **2** | **67/97** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -231,6 +232,53 @@ Discarded tasks are not counted in "Verified / total".
   - Behavior agreed and documented.
   - Real console run recorded (success, SQL error, nonexistent file) with its exit codes.
   - Tested on Windows; on Linux after LUCK-044.
+
+#### LUCK-098 — Distributed resources are not organized by type and their paths are built in many places
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-07):** at the developer's request, because LUCK-047 adds new kinds of resources (fonts and their licenses).
+- **Problem:**
+  - The files distributed with LUCK that are not code are spread out:
+    - `src/Guis/` holds the `.ui` files and `About.html`.
+    - `src/Guis/Resources/` mixes 46 interface icons (`.png`), the four application icons (`.ico`) and the Flaticon license (`0-license-84186104.pdf`, "Free License (with attribution)"). No code refers to the PDF; the attribution is in `About.html` and `README.md`.
+    - `src/Styles/`, `src/i18n/`, `src/Settings/` and `src/Examples.sql` are at the top of `src`.
+  - The paths are built by hand in many places:
+    - `MainWindow.__init__` (`guisPath`, `i18nPath`, `stylesPath`, the `resourcesPath` value passed to the CSS) and about 25 more references in `MainWindow`.
+    - `AboutWidget`, `MySearchWidget`, `MySplashScreen`, `MyTitleBar`, `MyTooltip`, `MyTreeView`, `UploadDBWidget` and `Luck.py` (`baseDir / 'Settings'`).
+    - The `.ui` files refer to `Resources/<file>.png`, relative to their own folder (16 references).
+    - The CSS themes use `--app:resourcesPath`.
+  - Without an agreed place for each kind of file, each new kind ends up in the same folder.
+  - The folder names mix upper and lower case (`Guis`, `Resources`, `Styles`, `Settings`, `i18n`), which is easy to get wrong on Linux, where paths are case-sensitive.
+- **Evidence:** `src/Luck.py` (`baseDir`, approx. lines 36 and 358); `src/MyPackages/MainWindow.py` (approx. lines 290–348); `src/Guis/*.ui`; `src/Styles/themes/dark.css` (approx. line 35); 16 test files under `tests/` and `docs/source/conf.py` refer to these folders (code review, 2026-12-07).
+- **Proposed layout (to be confirmed by the developer before implementing):** the layout most used in Python desktop applications keeps every distributed non-code file in one `resources` folder inside the package, with one subfolder per kind of file and lowercase names:
+  ```
+  src/
+    resources/
+      ui/          .ui files and About.html
+      icons/       interface icons (.png)
+        app/       application icons (.ico and icon.png)
+      images/      other images, only if needed
+      fonts/       one folder per family, each with its OFL.txt (LUCK-047)
+      licenses/    third-party licenses (the Flaticon PDF) and a THIRD_PARTY_NOTICES.md
+      styles/      themes, profiles and widgets
+      i18n/        translations
+      settings/    distributed default settings
+  ```
+  - One module builds every path from `baseDir` (name to be agreed, for example `MyPackages/utils/path_methods.py`), and every class uses it instead of building paths by hand.
+  - Qt compiled resources (`.qrc`) are not used: PyQt6 no longer includes `pyrcc`, and the files must stay readable from the packaged builds.
+  - Decision pending: whether `styles`, `i18n` and `settings` also move (recommended, for one single rule), or only the contents of `src/Guis/`.
+  - Only the distributed tree moves. The names of the user data folders (for example `Settings` and `Sessions` under the user folder) do not change, so existing user data keeps working.
+- **Risks:**
+  - The packaged builds (PyInstaller data files, MSIX, Linux package) must be updated in the same change.
+  - The relative paths of the `.ui` files and the `resourcesPath` value of the CSS must follow the new tree.
+  - The updater (LUCK-034) may leave the old folders in an installation updated in place; to be checked.
+- **Dependencies:** none. LUCK-047 depends on it (location of the fonts folder). Related to LUCK-034 (updater) and LUCK-067 (packaged build).
+- **Completion criteria:**
+  - Layout agreed with the developer and documented.
+  - No path to a distributed resource is built outside the paths module (code search).
+  - Test: every file named by the code, the `.ui` files and the CSS exists in the new tree.
+  - Real start on Windows and on Linux (WSL), with an empty user folder and with an existing one; the icons, the About window and the styles show as before.
+  - Full suite on Windows and Linux; Sphinx build with no new warnings.
+  - Packaged build checked when one is available (as in LUCK-067).
 
 ### 3.2 Code quality and maintainability
 
@@ -1374,13 +1422,34 @@ Discarded tasks are not counted in "Verified / total".
 - **Observation (2026-12-05, LUCK-044):** on WSLg (no tray), Qt prints `QDBusTrayIcon encountered a D-Bus error ... org.kde.StatusNotifierWatcher was not provided`; LUCK keeps working and closes normally, but the tray icon and its menu are not available.
 - **Completion criteria:** test on a Linux desktop without a tray (no errors) and on Windows (tray as before).
 
-#### LUCK-047 — Windows-only default fonts
-- **Type:** Improvement (cosmetic only) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
-- **Problem:** Segoe UI and Consolas are Windows fonts; on Linux Qt substitutes other fonts.
-- **Evidence:** `src/Settings/config_app.yaml` (`1st-font`, `2nd-font`); `src/Settings/config_session.yaml` (`prede_font`); `src/Guis/MainWindow.ui` (approx. lines 31 and 180); `src/Guis/UploadLZ.ui` (approx. 276 and 377); `plain_text_edit_methods.addParamToManager` (default value `'Segoe UI'`). Source: A1 §5; A2 §4.
-- **Recommended solution:** define fallbacks (for example, `'Segoe UI', 'Noto Sans', sans-serif` in CSS) or choose defaults by platform, without changing the user's choice.
-- **Dependencies:** related to LUCK-037.
-- **Completion criteria:** screenshot or visual review on Linux recorded; no visible changes on Windows.
+#### LUCK-047 — Default fonts depend on the operating system: bundle the fonts with LUCK
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Scope widened (2026-12-07):** by the developer. The goal is no longer only to avoid Windows fonts on Linux: the first start of LUCK must look the same on every operating system. The original title was "Windows-only default fonts".
+- **Problem:**
+  - The defaults are Windows fonts: Segoe UI for the interface (`1st-font`, `2nd-font`, the `.ui` files) and the results (`result-font`), and Consolas for the editor and the parameters (`editor-font`). On Linux, Qt substitutes whatever fonts the distribution has, so the first start looks different on each system and on each distribution.
+  - Confirmed on 2026-12-07 in WSL Ubuntu 24.04, which has only the DejaVu and Ubuntu families. `fc-match` gives DejaVu Sans for Segoe UI and DejaVu Sans Mono for Consolas and Courier New. For Cascadia Code, Fira Code and Roboto Mono it gives DejaVu Sans, which is **proportional**: choosing one of them in the font menu makes the SQL editor proportional and breaks the alignment of the text.
+  - The font menu offers every font of `list_fonts`, installed or not.
+  - LUCK bundles no font and never calls `QFontDatabase.addApplicationFont`.
+- **Evidence:** `src/Settings/config_app.yaml` (`1st-font`, `2nd-font`, `list_fonts`); `src/Settings/config_session.yaml` (`prede_font`); `src/Guis/MainWindow.ui` (approx. lines 31 and 180); `src/Guis/UploadLZ.ui` (approx. 276 and 377); `plain_text_edit_methods.addParamToManager` (default value `'Segoe UI'`); `create_menus.py` (`list_fonts`, approx. line 217); the CSS uses `var(--1st-font)` and `var(--2nd-font)`. Source: A1 §5; A2 §4; `fc-match` in WSL (2026-12-07).
+- **Previous recommended solution (replaced on 2026-12-07):** define fallbacks (for example, `'Segoe UI', 'Noto Sans', sans-serif` in CSS) or choose defaults by platform. It was not kept because each system would still show different fonts.
+- **Solution agreed with the developer (2026-12-07):**
+  - Bundle the fonts with LUCK, with their license text (all under the SIL Open Font License 1.1). Register them at startup with `QFontDatabase.addApplicationFont`, before the splash screen. A font that cannot be loaded is logged, and LUCK continues with the system fonts.
+  - Three pairs (interface and results / editor and parameters):
+    1. **Noto Sans / Cascadia Mono** — the default pair. Noto Sans is humanist like Segoe UI; Cascadia Mono is the successor of Consolas.
+    2. **Inter / JetBrains Mono NL.**
+    3. **IBM Plex Sans / IBM Plex Mono** — one family designed as a set.
+  - The editor fonts have no programming ligatures (Cascadia Mono, JetBrains Mono NL and IBM Plex Mono are the variants without them), so `>=`, `<>`, `!=` and `--` show as typed.
+  - New defaults in `config_app.yaml`, `config_session.yaml`, the `.ui` files and `addParamToManager`. Existing users keep their values through the merge of LUCK-037; the new defaults apply to new installations and to restored settings files (LUCK-094).
+  - Font menu: it shows only the installed fonts (`QFontDatabase.families()`, which includes the bundled ones), with the bundled fonts first. A font of `list_fonts` that is not installed is hidden, not removed from the file.
+  - The font files go to the fonts folder defined by LUCK-098. The packaged builds (MSIX and Linux) must include it.
+  - Downloading the font files from their official repositories needs the developer's authorization when the task is implemented. The total size is to be confirmed (estimated at a few MB).
+- **Known limit:** the font, the width of each character and the layout of the text will be the same on every system, but not pixel-identical: Windows draws text with DirectWrite and Linux with FreeType, and the real size depends on the DPI and the scaling of each screen.
+- **Dependencies:** depends on LUCK-098 (location of the fonts folder). Related to LUCK-037 (merge of the settings), LUCK-087 (monospaced tooltip) and LUCK-094 (restored settings files).
+- **Completion criteria:**
+  - Tests: the bundled fonts load (offscreen); the defaults name bundled fonts; the menu shows only installed fonts, bundled first; a missing or damaged font file is logged and does not stop the start.
+  - First start with an empty user folder on Windows and on Linux (WSL), with screenshots of the main window: same fonts on both systems, and a monospaced editor on Linux.
+  - A user folder with the old values (Segoe UI, Consolas) keeps them.
+  - Full suite on Windows and Linux.
 
 #### LUCK-048 — Dragging `file:///` text loses the leading `/` on Linux
 - **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬛ DISCARDED (2026-12-07, authorized by the developer)
