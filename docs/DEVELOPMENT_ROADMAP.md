@@ -70,7 +70,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-005 | Silenced exceptions without logging | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-006 | Debug `print` calls in production code | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-007 | Outdated and non-isolated tests | Quality | Confirmed (code reading) | 🟡 P2 | LUCK-000 | ⬜ PENDING |
-| LUCK-008 | Sphinx configuration probably broken | Quality | To verify | 🟡 P2 | — | 🟨 IMPLEMENTED |
+| LUCK-008 | Sphinx configuration probably broken | Quality | To verify | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-009 | Language keys used in code that do not exist | Quality | Confirmed (code reading + script) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-010 | Hard-coded `'Clasico'` profile in `lightenFrame` | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-011 | Ctrl+PgUp shortcut = next tab (reversed convention) | Quality | Decision | 🔵 P3 | — | ⬜ PENDING |
@@ -84,7 +84,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-019 | `UploadDBWidget` broken (feature disabled) | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-020 | Parameters restored in the wrong tab | Interface | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-021 | `MyTooltip` does not escape HTML | Interface | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
-| LUCK-022 | Hidden numeric filters (between, top 10, average) | Interface | Confirmed (code reading) | 🟡 P2 | LUCK-032 | 🟨 IMPLEMENTED |
+| LUCK-022 | Hidden numeric filters (between, top 10, average) | Interface | Confirmed (code reading) | 🟡 P2 | LUCK-032 | 🟩 VERIFIED |
 | LUCK-023 | Minor syntax highlighting defects | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-024 | Minor `MyParamsManager` defects | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-025 | Minor `MyTreeView` defects | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
@@ -116,7 +116,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-051 | `requirements.txt` mixes runtime, build and documentation | Dependencies | Improvement | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-052 | Unpinned dependency versions | Dependencies | Improvement | 🟡 P2 | LUCK-051 | ⬜ PENDING |
 | LUCK-053 | Declared dependencies with no apparent use | Dependencies | To verify | 🔵 P3 | LUCK-051 | ⬜ PENDING |
-| LUCK-054 | Undocumented ODBC requirements (Windows and Linux) | Dependencies | Improvement | 🟡 P2 | — | 🟨 IMPLEMENTED |
+| LUCK-054 | Undocumented ODBC requirements (Windows and Linux) | Dependencies | Improvement | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-055 | `PolarsModel` row/column counts ignore the parent index | PyQt6 | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-056 | Malformed debug log call in `CssHandler` | Quality | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-057 | A `--` comment in a selection deletes the rest of the selection | SQL | Confirmed (test) | 🔴 P0 | — | 🟩 VERIFIED |
@@ -149,7 +149,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-084 | The uncaught exception message raises `SystemError` when the error comes from a signal emitted during the close | PyQt6 | To verify | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-085 | `AsyncEditor` and `AsyncMetadata` hide the `QThread.finished` signal | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | ⬛ DISCARDED |
 | LUCK-086 | Stopping a block of queries whose current query is not cancelled ends the execution with an error and leaves LUCK unable to run queries | SQL | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
-| LUCK-087 | The cell tooltip uses a proportional font, so aligned text (the `^` of SQL errors) is not aligned | Interface | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
+| LUCK-087 | The cell tooltip uses a proportional font, so aligned text (the `^` of SQL errors) is not aligned | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-088 | Size limit and number of copies of the debug log configurable by the user and by an administrator | Files and paths | Improvement | 🔵 P3 | LUCK-038 ✅ | ⬜ PENDING |
 | LUCK-089 | Copying a large selection is slowed down by the Qt selection queries | Performance | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-090 | Docstrings that break the reStructuredText of the Sphinx build | Quality | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
@@ -161,9 +161,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 7 | 0 | 7/7 |
 | 🟠 P1 | 0 | 1 | 18 | 0 | 18/19 |
-| 🟡 P2 | 10 | 4 | 14 | 0 | 14/28 |
-| 🔵 P3 | 34 | 1 | 2 | 1 | 2/37 |
-| **Total** | **44** | **6** | **41** | **1** | **41/91** |
+| 🟡 P2 | 10 | 1 | 17 | 0 | 17/28 |
+| 🔵 P3 | 34 | 0 | 3 | 1 | 3/37 |
+| **Total** | **44** | **2** | **45** | **1** | **45/91** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -282,7 +282,7 @@ Discarded tasks are not counted in "Verified / total".
   - Run result recorded in the log (Windows; Linux after LUCK-044).
 
 #### LUCK-008 — Sphinx configuration probably broken
-- **Type:** To verify (the build was not run) · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-07, review pending)
+- **Type:** To verify (the build was not run) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-07, review by the developer in the batch of five tasks)
 - **Problem:**
   - `docs/source/conf.py` adds `../../../src` to the path, which points outside the repository (`C:\src`), while the `.rst` files import `src.MyPackages.*`.
   - The stated version is `release = 'v1.0.0'`; the current one is 1.1.0.
@@ -299,7 +299,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:**
   - `sphinx-build` run without import errors on Windows, with its output recorded. ✅ (2026-12-07: from `C:\`, code 0, 0 import errors, 47 `Inline emphasis` warnings, 1 `Block quote` warning and 1 `Unexpected indentation` error, all from the docstrings (LUCK-090); 23 module source pages generated, none before)
   - On Linux. Not run: Sphinx is not installed in the Linux environment (`No module named sphinx`); installing it needs the developer's authorization.
-  - Review of the generated pages by the developer. Pending.
+  - Review of the generated pages by the developer. ✅ (2026-12-07, pages built again from the integration branch: code 0, no import errors, the same docstring warnings of LUCK-090; the developer confirmed the review)
 
 #### LUCK-090 — Docstrings that break the reStructuredText of the Sphinx build
 - **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
@@ -530,7 +530,7 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check on Windows: the tooltip of a cell with `<`, `>`, `&` and line breaks shows the value literally and Copy pastes the original text. ✅ (2026-12-06, LUCK run from the branch, `dsn_impala`: `select '<a & b>' as x, concat('linea 1', chr(10), 'linea 2 <tag>') as y`; the developer confirmed that `<a & b>` is shown complete, the second value is shown in two lines with `<tag>`, and Copy pastes two real lines. The tooltip of an Impala syntax error showed `<tag>` and Copy pasted the message with its spaces: in a monospaced editor the `^` is under the right word. Inside the tooltip the `^` is not aligned, because the tooltip uses the proportional system font; registered as LUCK-087. No errors in the debug log.) Not run on Linux: the change is plain Qt and Python, and the automated tests pass on Linux.
 
 #### LUCK-022 — Hidden numeric filters (between, top 10, average)
-- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-07, manual check pending)
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-07, review by the developer in the batch of five tasks)
 - **Problem:** the `between`, `top_10`, `above_avg` and `below_avg` actions have no text in `filtersTexts`, so `headerMenuH` treats them as separators and they never appear. If they were shown, they would fail, because `filterNumColumn` runs `float(value)` before checking the filter type (`float(None)` or `float(tuple)`).
 - **Evidence:** `src/MyPackages/MyResultTable.py` → `__init__` (`filtersTexts`, `numFilterActions`), `headerMenuH`, `showNumFilterInput`, `filterNumColumn`; `src/i18n/*.yaml` (`tab-result.filter-value-num`, `tab-result.between`). Source: A2 §2 point 6.
 - **Recommended solution:** after LUCK-032, add the texts in both languages and reorder the value conversion according to the filter type.
@@ -542,7 +542,7 @@ Discarded tasks are not counted in "Verified / total".
   - The averages are still computed and compared as `Float64` (the nulls are left out by polars).
 - **Completion criteria:**
   - Tests: the four filters have a menu text in both languages (a real `MyResultTable` built with the language files); `between` includes both limits, keeps the precision of integers above 2**53, leaves the nulls out on decimals, warns about invalid limits without filtering, and asks for text limits; `top_10` leaves the nulls out and shows every value when there are fewer than ten; above and below average leave the nulls out; "Restore" loads the original table. ✅ (2026-12-07, `tests/gui/test_ResultTableNumFilters.py`: 9 of the new tests failed and 6 passed with the previous code; 19 passed after; Windows and Linux)
-  - Manual check on Windows: the four filters appear and work with test data (including nulls); "Restore" returns to the original table. Pending.
+  - Manual check on Windows: the four filters appear and work with test data (including nulls); "Restore" returns to the original table. ✅ (2026-12-07, LUCK run from the integration branch, `dsn_impala`, test values 1, 5, null, 12.5 and 30; the developer confirmed that it works correctly)
 
 #### LUCK-023 — Minor syntax highlighting defects
 - **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
@@ -948,7 +948,7 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check on Windows with `select sleep(30000); select 1` on `dsn_impala`. ✅ (2026-12-06: the developer pressed Stop execution during the `sleep` and confirmed that everything works correctly: no unexpected error message, `select 1` was not run and its row showed the failed status with the stop message, the traffic light and the tray icon turned red, and LUCK accepted a new query; the debug log has the stop request at 19:08:46 and "Luck ended well" at 19:09:48, with no errors; exit code 0.) Not run on Linux: the change is plain Python logic, and the automated tests pass on Linux.
 
 #### LUCK-087 — The cell tooltip uses a proportional font, so aligned text (the `^` of SQL errors) is not aligned
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-07, manual check pending)
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-07, review by the developer in the batch of five tasks)
 - **Problem:** `MyTooltip` does not set a font (neither `Tooltip.ui` nor the style sheets), so it uses the proportional system font (Segoe UI on Windows). Since LUCK-021 the spaces of the value are kept, but in a proportional font a space is narrower than a letter: text aligned with spaces, such as the `^` that Impala puts under the wrong word of a syntax error, or fixed-width data, is shown out of place. The copied text is correct.
 - **Evidence:** `src/MyPackages/MyTooltip.py`, `src/Guis/Tooltip.ui`. Seen on 2026-12-06 during the manual check of LUCK-021: in the tooltip of an Impala `ParseException`, the `^` was under `'linea 1'` instead of under `char`; pasted in a monospaced editor it was under `char`.
 - **Recommended solution:** use a monospaced font in the tooltip text, consistent with the profile and cross-platform (for example `QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)` or the editor font of the profile). It changes the look of every tooltip, so the choice is the developer's. Related to LUCK-047 (Windows-only default fonts).
@@ -962,7 +962,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:**
   - Decision on the font recorded. ✅ (2026-12-07, system monospaced font, see above)
   - A test that the tooltip text uses a fixed-pitch font. ✅ (2026-12-07, five tests in `tests/gui/test_MyTooltip.py`: the family of the text is the system one, it wins over a style sheet with `13pt 'Segoe UI'` and keeps its size, the font has a fixed pitch, the text before the `^` is as wide as the spaces that align it, and the family has no quotes. They fail without the change. The two width tests are skipped with the offscreen plugin on Windows, which has no font database; they ran with the native Windows plugin (13 passed) and on Linux (offscreen with fontconfig).)
-  - Manual check on Windows and Linux that the `^` of a SQL error is under the right word. Pending (batch review).
+  - Manual check on Windows and Linux that the `^` of a SQL error is under the right word. ✅ on Windows (2026-12-07, LUCK run from the integration branch, `dsn_impala`; the developer confirmed that it works correctly). Linux: the developer decided that the manual check is not needed, because the change does not depend on the operating system; the automated tests, including the width measurements, pass on Linux.
 
 #### LUCK-088 — Size limit and number of copies of the debug log configurable by the user and by an administrator
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
@@ -1331,7 +1331,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** per-package analysis recorded; after removal, the application starts and CSV/XLSX export works (tests recorded).
 
 #### LUCK-054 — Undocumented ODBC requirements (Windows and Linux)
-- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-07, review pending)
+- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-07, review by the developer in the batch of five tasks)
 - **Problem:** LUCK needs an ODBC driver (`version.yaml` requires Cloudera ODBC ≥ 2.6) and a DSN already configured. On Linux, unixODBC, the driver and `odbc.ini` are also needed. None of this is documented. The syntax of the tree and the templates is Impala/Hive. `PRIVACY-POLICY.md` mentions the Windows Registry for DSNs.
 - **Evidence:** `src/Settings/version.yaml` (`dependencies`); `src/MyPackages/AsyncConnectionManager.py`; `create_menus.createPMenu` (`pyodbc.dataSources()`, with a guarded exception if it fails); `README.md`; `PRIVACY-POLICY.md`. Source: A1 §4 and §5; A2 §4.
 - **Recommended solution:** add a requirements and installation section per platform (README or a document in `docs/`).
@@ -1343,7 +1343,7 @@ Discarded tasks are not counted in "Verified / total".
   - `PRIVACY-POLICY.md` only mentions the Windows Registry; it was not changed and was registered as LUCK-091.
 - **Completion criteria:**
   - Linux instructions tested or marked as untested. ✅ (2026-12-07: the document records the configuration tested on 2026-12-05 on Ubuntu 24.04 in WSL2, unixODBC 2.3.12, Cloudera driver 2.9.0.1000, Impala 3.2.0, and marks `.rpm` distributions and native desktops as untested)
-  - Document reviewed by the developer. Pending.
+  - Document reviewed by the developer. ✅ (2026-12-07)
 
 ---
 

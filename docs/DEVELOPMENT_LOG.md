@@ -1904,3 +1904,13 @@
 - **Pending issues:** none new.
 - **Final status:** LUCK-085 DISCARDED.
 - **Commit:** `docs(roadmap): discard LUCK-085, the async workers do not hide QThread.finished` (authorized by the developer).
+
+## 2026-12-07 — LUCK-022, LUCK-008, LUCK-054, LUCK-087 — Batch review by the developer
+
+- **Tasks:** LUCK-022, LUCK-008, LUCK-054 and LUCK-087 (IMPLEMENTED → VERIFIED). LUCK-085 was discarded before the review.
+- **Branch:** `integration/batch-022-008-054-087-085` (`f0abeb6`).
+- **Review:** LUCK run on Windows from the integration branch; the developer checked the numeric filters (LUCK-022) and the monospaced tooltip of a SQL error (LUCK-087) with `dsn_impala` test data, the Sphinx pages built from the branch (LUCK-008) and `docs/ODBC_REQUIREMENTS.md` (LUCK-054), and confirmed that everything works correctly. The debug log showed a normal start.
+- **Not run:** the manual check on Linux; the developer decided that it is not needed, because the changes do not depend on the operating system. The automated suite passed on Linux for every task.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (statuses, criteria, totals) and this log.
+- **Final status:** LUCK-022, LUCK-008, LUCK-054 and LUCK-087 VERIFIED.
+- **Commit:** `docs(roadmap): mark the batch tasks LUCK-022, LUCK-008, LUCK-054 and LUCK-087 as verified` (authorized by the developer).
