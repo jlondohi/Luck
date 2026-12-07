@@ -2691,3 +2691,23 @@
 - **Pending issues:** none new.
 - **Final status:** LUCK-096 VERIFIED (the completion criteria of option (a) are automated and were run; there is no manual criterion).
 - **Commit:** `refactor: remove the unused JsonHandler` (authorized by the developer).
+
+## 2026-12-07 — LUCK-097 — A session tree file of another shape no longer prevents LUCK from starting
+
+- **Task:** LUCK-097 (PENDING → IMPLEMENTED).
+- **Branch:** `fix/LUCK-097-session-tree-shape`, created from `dev_1.2.0` (`15daf52`).
+- **Developer authorization:** 2026-12-07: "I authorize LUCK-097, LUCK-001, LUCK-090 ... We will implement them one by one" (LUCK-023 and LUCK-025 were not authorized).
+- **Work description:** `SessionHandler.loadSessionTree` now checks the shape of the tree with the new `checkSessionTree`: an object with a `date` in the form `YYYY-MM-DD` and a `tree` object whose value for each database is an object of tables. A tree of another shape is logged with the load error and treated as missing, as an unreadable file already was, so `downloadTree` downloads it again on the next connection.
+- **Behavior changes:** a `session_tree.json` that is valid JSON but has another shape (or a missing or invalid date) no longer stops the start; the tree starts empty and is downloaded again on the next connection. A valid tree loads as before.
+- **Files modified:**
+  - `src/MyPackages/SessionHandler.py` (`checkSessionTree`, `loadSessionTree`).
+  - `tests/unit/test_SessionHandler.py` (13 new tests), `tests/gui/test_sessionTreeShape.py` (new, 6 tests).
+  - `docs/DEVELOPMENT_ROADMAP.md` and this log.
+- **Tests run:**
+  - The two test files: 46 passed. Against the previous `SessionHandler`, the 11 unit tests of the wrong shapes fail, and the GUI test fails with `AttributeError: 'list' object has no attribute 'get'` (`MyTreeView.loadData`); when all of them run together the run stops after the first GUI failures, probably because of the windows left half built.
+  - The 15 starts of the real LUCK, offscreen, with a damaged session file, in a temporary `LOCALAPPDATA` with a fake DSN: all of them opened the main window, including the 4 shapes that did not start before; the invalid date is now logged when the file is loaded.
+  - Full suite: Windows 656 passed, 3 skipped; Linux (WSL2) 657 passed, 2 skipped.
+- **Not run yet:** the manual check on Windows and Linux, including the download of the tree on a real connection after a file with an invalid date.
+- **Pending issues:** none new.
+- **Final status:** LUCK-097 IMPLEMENTED (manual check pending).
+- **Commit:** `fix(session): treat a session tree of an unexpected shape as missing` (authorized by the developer).

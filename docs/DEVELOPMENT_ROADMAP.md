@@ -159,7 +159,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-094 | A damaged settings file prevents LUCK from starting or silently disables features | Files and paths | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-095 | Settings files are not saved atomically | Files and paths | Confirmed (code review) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-096 | `JsonHandler` saves non-atomically and is not used by the application | Quality | Confirmed (code review) | 🔵 P3 | LUCK-095 | 🟩 VERIFIED |
-| LUCK-097 | A session tree file with an unexpected shape prevents LUCK from starting | Files and paths | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-097 | A session tree file with an unexpected shape prevents LUCK from starting | Files and paths | Confirmed (test) | 🔵 P3 | — | 🟨 IMPLEMENTED |
 
 **Totals**
 
@@ -168,8 +168,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 0 | 1 | 19 | 0 | 19/20 |
 | 🟡 P2 | 9 | 1 | 20 | 0 | 20/30 |
-| 🔵 P3 | 21 | 0 | 17 | 2 | 17/38 |
-| **Total** | **30** | **2** | **64** | **2** | **64/96** |
+| 🔵 P3 | 20 | 1 | 17 | 2 | 17/38 |
+| **Total** | **29** | **3** | **64** | **2** | **64/96** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1252,12 +1252,17 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** option (a): no reference to `JsonHandler` is left and the suite passes on Windows and Linux; option (b): the tests of LUCK-095 repeated for `JsonHandler`, plus a file with non-ASCII text saved and read on Windows and Linux. ✅ (2026-12-07: `git grep JsonHandler` finds no reference in `src`, `tests` or `docs/source`; full suite: Windows 637 passed, 3 skipped; Linux 638 passed, 2 skipped, 3 tests fewer than before, the ones of `JsonHandler`; 8 starts of the real LUCK, offscreen, in a temporary `LOCALAPPDATA`, all opened the main window. There is no manual criterion: the module was not used by the application.)
 
 #### LUCK-097 — A session tree file with an unexpected shape prevents LUCK from starting
-- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED
 - **Problem:** `SessionHandler.loadSessionTree` only checks that `Sessions/session_tree.json` is valid JSON. When it is valid JSON but not an object with a `tree` object (for example `[]`, `null`, `{}`, or a `tree` that is a list), `ecosystemTab` passes it to `MyTreeView.loadData`, which calls `.get('tree')` and `.items()` on it; the main window is not created and the user is left in front of the splash screen with the message of LUCK-078. An invalid or empty file is already handled (the error is logged and the tree is treated as missing). The file is written atomically (LUCK-035), so an interrupted save cannot leave it in that shape; it can happen when the file is edited by hand or through a programming error. Likely related, not reproduced: with a `date` that is missing or not `YYYY-MM-DD`, `downloadTree` would fail in `datetime.strptime` on the first connection.
 - **Evidence:** `src/MyPackages/SessionHandler.py` → `loadSessionTree`; `src/MyPackages/utils/ecosystem_methods.py` → `ecosystemTab` (approx. line 89) and `downloadTree` (approx. line 29: `self.actualSession.tree.get('date')` and `datetime.strptime`); `src/MyPackages/MyTreeView.py` → `loadData` (approx. line 185). Reproduced on 2026-12-07 with the real LUCK, offscreen, in a temporary `LOCALAPPDATA` with a fake DSN: `[]` and `null` → `AttributeError: ... has no attribute 'get'`; `{}` and `{"tree": [1, 2]}` → `AttributeError: ... has no attribute 'items'`. A `date` of `"not-a-date"` started LUCK, but the fake DSN never connected, so `downloadTree` was not reached.
 - **Recommended solution:** in `loadSessionTree`, accept the tree only when it is an object whose `tree` is an object and whose `date` is a valid `YYYY-MM-DD` text; otherwise log the error and treat it as missing (`sessionTreeExists = False`, `None`), as is already done for an unreadable file. The tree is downloaded again on the next connection.
 - **Dependencies:** related to LUCK-035 (session files), LUCK-078 (uncaught exceptions) and LUCK-094 (damaged settings files).
-- **Completion criteria:** tests of `loadSessionTree` with each shape above and with a missing or invalid `date`: the tree is treated as missing and the error is logged; a valid tree loads as before; LUCK starts with each of those files (repeat of the starts above); the suite passes on Windows and Linux.
+- **Implementation (2026-12-07, branch `fix/LUCK-097-session-tree-shape`):** authorized by the developer, one task at a time with LUCK-001 and LUCK-090.
+  - New `SessionHandler.checkSessionTree(tree)`: raises `ValueError` unless the tree is an object with a `date` text in the form `YYYY-MM-DD` (checked with `datetime.strptime`, as `downloadTree` reads it) and a `tree` object whose value for each database is an object of tables, the shape written by `AsynTree` and read by `MyTreeView.loadData`. The values of the tables (rows and size) are not checked, because nothing reads them.
+  - `loadSessionTree` calls it inside its `try`, as `loadSession` does with the tabs: a tree of another shape is logged with the load error and treated as missing (`sessionTreeExists = False`, `None`), so the tree is downloaded again on the next connection.
+- **Completion criteria:**
+  - Tests of `loadSessionTree` with each shape above and with a missing or invalid `date`: the tree is treated as missing and the error is logged; a valid tree loads as before; LUCK starts with each of those files (repeat of the starts above); the suite passes on Windows and Linux. ✅ (2026-12-07: `tests/unit/test_SessionHandler.py`, 13 new tests: 11 files of another shape (`[]`, `null`, a text, `{}`, no `date`, a numeric date, `not-a-date`, `06/12/2026`, no `tree`, a `tree` list, a database with a list of tables) are logged and treated as missing, and 2 valid trees (empty, and with databases with and without tables) load as before. New `tests/gui/test_sessionTreeShape.py`, 6 tests: the real `MainWindow` starts with an empty tree for 5 of those files, and shows a valid tree. Against the previous `SessionHandler`, the 11 unit tests fail and the GUI test fails with the `AttributeError` of the evidence. Full suite: Windows 656 passed, 3 skipped; Linux 657 passed, 2 skipped. The 15 starts of the real LUCK with a damaged session file, repeated: all of them opened the main window, the 4 that did not start included.)
+  - Manual check on Windows and Linux, including the download of the tree after a file with an invalid date. ⬜ pending (developer review).
 
 ### 3.8 Windows compatibility
 

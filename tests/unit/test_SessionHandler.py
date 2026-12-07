@@ -328,3 +328,44 @@ def testSaveSessionHistoryWithoutHistoryWritesNothing(sessionsDir):
     handler.saveSessionHistory()
 
     assert not (sessionsDir / 'session_history.arrow').exists()
+
+
+#Shape of the session tree (LUCK-097)
+#------------------------------------
+@pytest.mark.parametrize('content', [
+    '[]',
+    'null',
+    '"text"',
+    '{}',
+    '{"tree": {}}',
+    '{"date": 20261206, "tree": {}}',
+    '{"date": "not-a-date", "tree": {}}',
+    '{"date": "06/12/2026", "tree": {}}',
+    '{"date": "2026-12-06"}',
+    '{"date": "2026-12-06", "tree": [1, 2]}',
+    '{"date": "2026-12-06", "tree": {"db1": ["t1", "t2"]}}',
+])
+def testATreeWithAnUnexpectedShapeIsLoggedAndTreatedAsMissing(sessionsDir, caplog, content):
+    """Before LUCK-097 these files were loaded, and MainWindow failed while building the tree."""
+    (sessionsDir / 'session_tree.json').write_text(content, encoding='utf-8')
+
+    with caplog.at_level(logging.ERROR):
+        handler = SessionHandler(makeParent())
+
+    assert handler.tree is None
+    assert handler.sessionTreeExists is False
+    assert fakeI18n('log-messages', 'error-load') in caplog.text
+    assert 'session_tree.json' in caplog.text
+
+
+@pytest.mark.parametrize('tree', [
+    {'date': '2026-12-06', 'tree': {}},
+    {'date': '2026-12-06', 'tree': {'db1': {'t1': [None, None], 't2': [10, 2048]}, 'db2': {}}},
+])
+def testATreeWithTheExpectedShapeIsLoaded(sessionsDir, tree):
+    (sessionsDir / 'session_tree.json').write_text(json.dumps(tree), encoding='utf-8')
+
+    handler = SessionHandler(makeParent())
+
+    assert handler.tree == tree
+    assert handler.sessionTreeExists is True

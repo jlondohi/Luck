@@ -213,10 +213,38 @@ class SessionHandler:
             session[count] = tab
         return session
 
+    #Function to check the shape of a tree
+    def checkSessionTree(self, tree, *args):
+        """
+        Checks that `tree` has the shape written by AsynTree (LUCK-097): an object with a
+        `date` text in the form YYYY-MM-DD and a `tree` object whose value for each
+        database is an object of tables.
+
+        Args:
+            tree (object): The data read from the session tree file.
+            *args: Additional arguments (unused).
+
+        Raises:
+            ValueError: If the shape is not the expected one.
+        """
+        if not isinstance(tree, dict):
+            raise ValueError(f'the tree is {type(tree).__name__}, not an object')
+        date = tree.get('date')
+        if not isinstance(date, str):
+            raise ValueError('the tree has no date')
+        datetime.strptime(date, '%Y-%m-%d')
+        databases = tree.get('tree')
+        if not isinstance(databases, dict):
+            raise ValueError('the databases of the tree are not an object')
+        if not all(isinstance(tables, dict) for tables in databases.values()):
+            raise ValueError('the tables of a database of the tree are not an object')
+
     #Function to load the tree
     def loadSessionTree(self, *args):
         """
-        Loads the session tree data from the session tree file.
+        Loads the session tree data from the session tree file. A file that cannot be
+        read or does not have the expected shape (LUCK-097) is logged and treated as
+        missing, so the tree is downloaded again on the next connection.
 
         Args:
             *args: Additional arguments (unused).
@@ -226,6 +254,7 @@ class SessionHandler:
         """
         try:
             tree = self.readJson(self.sessionTreePath)
+            self.checkSessionTree(tree)
         except Exception as exc:
             logging.error(f'{self._errorL}: {self.sessionTreePath}: {exc}')
             self.sessionTreeExists = False
