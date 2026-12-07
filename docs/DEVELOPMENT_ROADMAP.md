@@ -116,7 +116,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-051 | `requirements.txt` mixes runtime, build and documentation | Dependencies | Improvement | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-052 | Unpinned dependency versions | Dependencies | Improvement | 🟡 P2 | LUCK-051 | ⬜ PENDING |
 | LUCK-053 | Declared dependencies with no apparent use | Dependencies | To verify | 🔵 P3 | LUCK-051 | ⬜ PENDING |
-| LUCK-054 | Undocumented ODBC requirements (Windows and Linux) | Dependencies | Improvement | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-054 | Undocumented ODBC requirements (Windows and Linux) | Dependencies | Improvement | 🟡 P2 | — | 🟨 IMPLEMENTED |
 | LUCK-055 | `PolarsModel` row/column counts ignore the parent index | PyQt6 | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-056 | Malformed debug log call in `CssHandler` | Quality | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-057 | A `--` comment in a selection deletes the rest of the selection | SQL | Confirmed (test) | 🔴 P0 | — | 🟩 VERIFIED |
@@ -153,6 +153,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-088 | Size limit and number of copies of the debug log configurable by the user and by an administrator | Files and paths | Improvement | 🔵 P3 | LUCK-038 ✅ | ⬜ PENDING |
 | LUCK-089 | Copying a large selection is slowed down by the Qt selection queries | Performance | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-090 | Docstrings that break the reStructuredText of the Sphinx build | Quality | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-091 | The privacy policy only mentions the Windows Registry for the DSNs | Security | Improvement | 🔵 P3 | — | ⬜ PENDING |
 
 **Totals**
 
@@ -160,9 +161,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 7 | 7/7 |
 | 🟠 P1 | 0 | 1 | 18 | 18/19 |
-| 🟡 P2 | 11 | 3 | 14 | 14/28 |
-| 🔵 P3 | 35 | 0 | 2 | 2/37 |
-| **Total** | **46** | **4** | **41** | **41/91** |
+| 🟡 P2 | 10 | 4 | 14 | 14/28 |
+| 🔵 P3 | 36 | 0 | 2 | 2/38 |
+| **Total** | **46** | **5** | **41** | **41/92** |
 
 ---
 
@@ -1034,6 +1035,14 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Dependencies:** depends on LUCK-073 (certificate store, otherwise the check fails behind HTTPS inspection). Related to LUCK-034, LUCK-041 (MSIX detection) and LUCK-074.
 - **Completion criteria:** tests that nothing is requested when the setting is disabled (default), that the check runs at most once every N days when enabled, that a failure is only logged, and that the interface is not blocked; manual check on Windows and Linux.
 
+#### LUCK-091 — The privacy policy only mentions the Windows Registry for the DSNs
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Problem:** `PRIVACY-POLICY.md` says that LUCK "accesses the Windows Registry to identify and utilize existing Data Source Names (DSN)" and that credential security is governed by "the user's local Windows DSN settings". LUCK also runs on Linux, where the DSNs are read by unixODBC from `odbc.ini` files (`~/.odbc.ini`, `/etc/odbc.ini`). On both systems LUCK only asks the ODBC driver manager for the DSN list (`pyodbc.dataSources()`); it does not read the Registry or the files itself.
+- **Evidence:** `PRIVACY-POLICY.md` (ODBC connectivity and DSN credentials points); `docs/ODBC_REQUIREMENTS.md`; `src/MyPackages/utils/create_menus.py` and `src/MyPackages/AsyncConnectionManager.py` (`pyodbc.dataSources()`). Found on 2026-12-07 while writing LUCK-054.
+- **Recommended solution:** the developer decides the wording, since it is the published privacy policy: for example, "reads the DSNs through the operating system's ODBC driver manager (the Windows Registry on Windows, `odbc.ini` files on Linux)".
+- **Dependencies:** related to LUCK-054.
+- **Completion criteria:** wording approved by the developer and the policy updated.
+
 ### 3.7 File and path management
 
 #### LUCK-036 — `SessionHandler` depends on `LOCALAPPDATA`
@@ -1310,12 +1319,19 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** per-package analysis recorded; after removal, the application starts and CSV/XLSX export works (tests recorded).
 
 #### LUCK-054 — Undocumented ODBC requirements (Windows and Linux)
-- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-07, review pending)
 - **Problem:** LUCK needs an ODBC driver (`version.yaml` requires Cloudera ODBC ≥ 2.6) and a DSN already configured. On Linux, unixODBC, the driver and `odbc.ini` are also needed. None of this is documented. The syntax of the tree and the templates is Impala/Hive. `PRIVACY-POLICY.md` mentions the Windows Registry for DSNs.
 - **Evidence:** `src/Settings/version.yaml` (`dependencies`); `src/MyPackages/AsyncConnectionManager.py`; `create_menus.createPMenu` (`pyodbc.dataSources()`, with a guarded exception if it fails); `README.md`; `PRIVACY-POLICY.md`. Source: A1 §4 and §5; A2 §4.
 - **Recommended solution:** add a requirements and installation section per platform (README or a document in `docs/`).
 - **Dependencies:** related to LUCK-044.
-- **Completion criteria:** document reviewed by the developer; Linux instructions tested in LUCK-044 or marked as untested.
+- **Implementation (2026-12-07, branch `docs/LUCK-054-odbc-requirements`, merged into `integration/batch-022-008-054-087-085`):** authorized by the developer as part of a batch of five tasks.
+  - New `docs/ODBC_REQUIREMENTS.md`: how LUCK uses ODBC (DSN list from the driver manager, `DSN=<name>` with autocommit, Impala/Hive syntax and the recommended Cloudera ODBC Driver for Impala 2.6 or later), the Windows steps (64-bit driver and administrator, user or system DSN, Registry, MSIX), the Linux steps (unixODBC, the driver package, `DriverManagerEncoding` and `ODBCInstLib` in `cloudera.impalaodbc.ini`, `/etc/odbcinst.ini`, `~/.odbc.ini` or `/etc/odbc.ini` with `chmod 600`, `odbcinst -j` and `-q -s`), the tested configuration and a troubleshooting table.
+  - `README.md`: new "Requirements" section with a link to the document.
+  - The Linux configuration was taken from the WSL2 test environment (read-only, with the DSN values masked); no credential was read or written.
+  - `PRIVACY-POLICY.md` only mentions the Windows Registry; it was not changed and was registered as LUCK-091.
+- **Completion criteria:**
+  - Linux instructions tested or marked as untested. ✅ (2026-12-07: the document records the configuration tested on 2026-12-05 on Ubuntu 24.04 in WSL2, unixODBC 2.3.12, Cloudera driver 2.9.0.1000, Impala 3.2.0, and marks `.rpm` distributions and native desktops as untested)
+  - Document reviewed by the developer. Pending.
 
 ---
 

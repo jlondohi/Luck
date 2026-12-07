@@ -1853,3 +1853,20 @@
 - **Pending issues:** LUCK-090 (docstrings that break the reStructuredText).
 - **Final status:** LUCK-008 IMPLEMENTED (build checked on Windows; Linux not run; review pending).
 - **Commit:** `fix(docs): make the Sphinx build import the application modules` (authorized by the developer).
+
+## 2026-12-07 — LUCK-054 — The ODBC requirements are documented for Windows and Linux
+
+- **Task:** LUCK-054 (PENDING → IMPLEMENTED). New task: LUCK-091 (P3).
+- **Branch:** `docs/LUCK-054-odbc-requirements`, created from `integration/batch-022-008-054-087-085` (`0bbcf79`).
+- **Developer authorization:** 2026-12-07, third task of the batch of five (one commit per task, manual check after the five).
+- **Work description:** new `docs/ODBC_REQUIREMENTS.md` with what LUCK needs to connect (an ODBC driver and a DSN, unixODBC on Linux), how it uses them, the configuration steps on Windows and Linux, the tested configuration and a troubleshooting table; a "Requirements" section in `README.md` links to it. The statements about LUCK were checked against the code (`pyodbc.dataSources()`, `DSN=<name>` with autocommit, the DSN existence check, the `None` menu entry when the list cannot be read). The Linux configuration was read from the WSL2 test environment with the DSN values masked.
+- **Behavior changes:** none (documentation).
+- **Files modified:**
+  - `docs/ODBC_REQUIREMENTS.md` (new), `README.md`.
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, implementation, criteria, LUCK-091, totals) and this log.
+- **Tests run:** none automated (documentation only). Linux facts checked in WSL2: `odbcinst -j`, `/etc/odbcinst.ini`, the driver folder and its `[Driver]` settings, the key names of `~/.odbc.ini` (values masked) and its mode (600), and the installed packages (`unixodbc` 2.3.12, `clouderaimpalaodbc` 2.9.0.1000).
+- **Results:** the document matches the tested environment; the untested cases are marked as such.
+- **Not run yet:** the developer's review of the document, planned after the five tasks of the batch.
+- **Pending issues:** LUCK-091 (the privacy policy only mentions the Windows Registry).
+- **Final status:** LUCK-054 IMPLEMENTED (review pending).
+- **Commit:** `docs: document the ODBC requirements on Windows and Linux` (authorized by the developer).

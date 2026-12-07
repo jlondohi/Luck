@@ -14,6 +14,14 @@ The project is free to use, modify, and distribute, as long as it complies with 
 
 ---
 
+## Requirements
+
+LUCK connects to databases through ODBC data sources (DSNs) that already exist on the computer.  
+It needs an ODBC driver (the Cloudera ODBC Driver for Impala 2.6 or later is recommended) and a DSN configured with it; on Linux it also needs unixODBC.  
+See [ODBC requirements](docs/ODBC_REQUIREMENTS.md) for the installation and configuration steps on Windows and Linux.
+
+---
+
 ## License
 
 This project is licensed under the **GNU GPLv3**.  
