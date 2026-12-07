@@ -147,7 +147,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-082 | Abandon a running query and keep working with a new connection | SQL | Improvement | 🔵 P3 | LUCK-014 | ⬜ PENDING |
 | LUCK-083 | Stop execution freezes the interface and a new query undoes the stop | SQL | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-084 | The uncaught exception message raises `SystemError` when the error comes from a signal emitted during the close | PyQt6 | To verify | 🔵 P3 | — | ⬜ PENDING |
-| LUCK-085 | `AsyncEditor` and `AsyncMetadata` hide the `QThread.finished` signal | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-085 | `AsyncEditor` and `AsyncMetadata` hide the `QThread.finished` signal | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | ⬛ DISCARDED |
 | LUCK-086 | Stopping a block of queries whose current query is not cancelled ends the execution with an error and leaves LUCK unable to run queries | SQL | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-087 | The cell tooltip uses a proportional font, so aligned text (the `^` of SQL errors) is not aligned | Interface | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-088 | Size limit and number of copies of the debug log configurable by the user and by an administrator | Files and paths | Improvement | 🔵 P3 | LUCK-038 ✅ | ⬜ PENDING |
@@ -157,13 +157,15 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 
 **Totals**
 
-| Priority | ⬜ Pending | 🟨 Implemented | 🟩 Verified | Verified / total |
-|---|---|---|---|---|
-| 🔴 P0 | 0 | 0 | 7 | 7/7 |
-| 🟠 P1 | 0 | 1 | 18 | 18/19 |
-| 🟡 P2 | 10 | 4 | 14 | 14/28 |
-| 🔵 P3 | 35 | 1 | 2 | 2/38 |
-| **Total** | **45** | **6** | **41** | **41/92** |
+| Priority | ⬜ Pending | 🟨 Implemented | 🟩 Verified | ⬛ Discarded | Verified / total |
+|---|---|---|---|---|---|
+| 🔴 P0 | 0 | 0 | 7 | 0 | 7/7 |
+| 🟠 P1 | 0 | 1 | 18 | 0 | 18/19 |
+| 🟡 P2 | 10 | 4 | 14 | 0 | 14/28 |
+| 🔵 P3 | 34 | 1 | 2 | 1 | 2/37 |
+| **Total** | **44** | **6** | **41** | **1** | **41/91** |
+
+Discarded tasks are not counted in "Verified / total".
 
 ---
 
@@ -926,7 +928,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** a test that reproduces the `SystemError` with an error raised from a signal emitted by Qt during the close, and the same test passing after the change; the tests of LUCK-078 and LUCK-081 still pass.
 
 #### LUCK-085 — `AsyncEditor` and `AsyncMetadata` hide the `QThread.finished` signal
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬛ DISCARDED (2026-12-07, authorized by the developer)
+- **Reason for discarding (2026-12-07):** the problem does not exist. `AsyncEditor` and `AsyncMetadata` inherit from `QObject`, not from `QThread`: they are workers moved to a `QThread` (`editorThread`, `metadataThread` in `MainWindow.__init__`), and the Git history shows that they never inherited from `QThread`. `QObject` has no `finished` signal, so their custom `finished` signals hide nothing, and the `finished` signal of the two threads is intact. The only class that does hide `QThread.finished` is `UploadDB` (`src/MyPackages/UploadDBWidget.py`), which stays in LUCK-019. Renaming the signals only for readability was offered as an option and not chosen. Found while starting the task in the batch of five tasks; no code was changed.
 - **Problem:** as in LUCK-015, `AsyncEditor` declares `finished = pyqtSignal(object, object)` and `AsyncMetadata` declares `finished = pyqtSignal(int, str, object, object, str)`. Both hide the inherited `QThread.finished` signal, which is confusing and blocks Qt mechanisms that rely on it. `UploadDBWidget` does the same (`finished = pyqtSignal()`), but that feature is disabled (LUCK-019).
 - **Evidence:** `src/MyPackages/AsyncEditor.py`, `src/MyPackages/AsyncMetadata.py`, `src/MyPackages/UploadDBWidget.py` (signal declarations); connections in `MainWindow.__init__` (`asyncEditor.finished` → `paintParentheses`, `asyncMetadata.finished` → `endMetadataRequest`) and in `tests/gui/test_asyncEditorThread.py` and `tests/gui/test_asyncMetadata.py`. Found on 2026-12-06 while preparing LUCK-015.
 - **Recommended solution:** rename the custom signals (for example, `parenthesesComputed` and `metadataReady`) and update their connections and tests, keeping the behavior. Leave `UploadDBWidget` to LUCK-019.

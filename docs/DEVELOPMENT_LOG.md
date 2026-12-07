@@ -1891,3 +1891,16 @@
 - **Pending issues:** none new.
 - **Final status:** LUCK-087 IMPLEMENTED (manual check pending).
 - **Commit:** `fix(results): show the cell tooltip text in a monospaced font` (authorized by the developer).
+
+## 2026-12-07 — LUCK-085 — Discarded: the async workers do not hide `QThread.finished`
+
+- **Task:** LUCK-085 (PENDING → DISCARDED).
+- **Branch:** `docs/LUCK-085-discard`, created from `integration/batch-022-008-054-087-085` (`d075987`).
+- **Developer authorization:** 2026-12-07, option a) "mark LUCK-085 as DISCARDED with this reason".
+- **Work description:** when the task was started (fifth task of the batch), the code showed that `AsyncEditor` and `AsyncMetadata` inherit from `QObject` and are moved to their own `QThread`; they never inherited from `QThread` (`git log -S`). Their `finished` signals therefore hide no Qt signal, and `editorThread.finished` and `metadataThread.finished` are intact. `UploadDB`, a real `QThread` subclass, does hide it; it stays in LUCK-019. The task branch had no changes and was deleted.
+- **Behavior changes:** none.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, reason, a "Discarded" column in the totals) and this log.
+- **Tests run:** none (no code change).
+- **Pending issues:** none new.
+- **Final status:** LUCK-085 DISCARDED.
+- **Commit:** `docs(roadmap): discard LUCK-085, the async workers do not hide QThread.finished` (authorized by the developer).
