@@ -1905,12 +1905,57 @@
 - **Final status:** LUCK-085 DISCARDED.
 - **Commit:** `docs(roadmap): discard LUCK-085, the async workers do not hide QThread.finished` (authorized by the developer).
 
-## 2026-12-07 — LUCK-022, LUCK-008, LUCK-054, LUCK-087 — Batch review by the developer
+## 2026-12-07 — LUCK-022 — Manual check on Windows
 
-- **Tasks:** LUCK-022, LUCK-008, LUCK-054 and LUCK-087 (IMPLEMENTED → VERIFIED). LUCK-085 was discarded before the review.
-- **Branch:** `integration/batch-022-008-054-087-085` (`f0abeb6`).
-- **Review:** LUCK run on Windows from the integration branch; the developer checked the numeric filters (LUCK-022) and the monospaced tooltip of a SQL error (LUCK-087) with `dsn_impala` test data, the Sphinx pages built from the branch (LUCK-008) and `docs/ODBC_REQUIREMENTS.md` (LUCK-054), and confirmed that everything works correctly. The debug log showed a normal start.
-- **Not run:** the manual check on Linux; the developer decided that it is not needed, because the changes do not depend on the operating system. The automated suite passed on Linux for every task.
-- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (statuses, criteria, totals) and this log.
-- **Final status:** LUCK-022, LUCK-008, LUCK-054 and LUCK-087 VERIFIED.
-- **Commit:** `docs(roadmap): mark the batch tasks LUCK-022, LUCK-008, LUCK-054 and LUCK-087 as verified` (authorized by the developer).
+- **Task:** LUCK-022 (IMPLEMENTED → VERIFIED).
+- **Branch:** `integration/batch-022-008-054-087-085` (review at `f0abeb6`).
+- **Work description:** LUCK was started on Windows from the integration branch; the developer checked the numeric filters by hand.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals) and this log.
+- **Tests run:** manual check on Windows by the developer with `dsn_impala` test data (values 1, 5, null, 12.5 and 30): the "Between", "Top 10", "Above average" and "Below average" entries of the numeric filter menu, an invalid limit in "Between", and "Restore".
+- **Results:** the developer reported that everything works correctly. LUCK closed with exit code 0; no errors in the debug log.
+- **Not run:** the manual check on Linux; the developer decided that it is not needed, because the change does not depend on the operating system. The automated suite passed on Linux.
+- **Pending issues:** none.
+- **Final status:** LUCK-022 VERIFIED.
+- **Note:** first recorded together with the other tasks of the batch in one entry; split into one entry per task on 2026-12-07 at the developer's request.
+- **Commit:** `docs(roadmap): mark the batch tasks LUCK-022, LUCK-008, LUCK-054 and LUCK-087 as verified` (`ad0f7bd`, authorized by the developer).
+
+## 2026-12-07 — LUCK-008 — Review of the generated documentation
+
+- **Task:** LUCK-008 (IMPLEMENTED → VERIFIED).
+- **Branch:** `integration/batch-022-008-054-087-085` (review at `f0abeb6`).
+- **Work description:** the Sphinx pages were built again from the integration branch (`python -m sphinx -b html docs/source <scratch folder>`, run from `C:\`) and reviewed by the developer.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals) and this log.
+- **Tests run:** the build ended with code 0, no import errors, and the same docstring warnings and error already registered in LUCK-090; review of the module pages by the developer.
+- **Results:** the developer confirmed the review.
+- **Not run:** the build on Linux (Sphinx is not installed in the WSL environment; installing it needs authorization).
+- **Pending issues:** LUCK-090.
+- **Final status:** LUCK-008 VERIFIED.
+- **Note:** first recorded together with the other tasks of the batch in one entry; split into one entry per task on 2026-12-07 at the developer's request.
+- **Commit:** `docs(roadmap): mark the batch tasks LUCK-022, LUCK-008, LUCK-054 and LUCK-087 as verified` (`ad0f7bd`, authorized by the developer).
+
+## 2026-12-07 — LUCK-054 — Review of the ODBC requirements document
+
+- **Task:** LUCK-054 (IMPLEMENTED → VERIFIED).
+- **Branch:** `integration/batch-022-008-054-087-085` (review at `f0abeb6`).
+- **Work description:** the developer reviewed `docs/ODBC_REQUIREMENTS.md` and the "Requirements" section of `README.md`.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals) and this log.
+- **Tests run:** review of the document by the developer (documentation only).
+- **Results:** the developer confirmed the review.
+- **Pending issues:** LUCK-091.
+- **Final status:** LUCK-054 VERIFIED.
+- **Note:** first recorded together with the other tasks of the batch in one entry; split into one entry per task on 2026-12-07 at the developer's request.
+- **Commit:** `docs(roadmap): mark the batch tasks LUCK-022, LUCK-008, LUCK-054 and LUCK-087 as verified` (`ad0f7bd`, authorized by the developer).
+
+## 2026-12-07 — LUCK-087 — Manual check on Windows
+
+- **Task:** LUCK-087 (IMPLEMENTED → VERIFIED).
+- **Branch:** `integration/batch-022-008-054-087-085` (review at `f0abeb6`).
+- **Work description:** LUCK was started on Windows from the integration branch; the developer checked the cell and error tooltip by hand.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals) and this log.
+- **Tests run:** manual check on Windows by the developer with `dsn_impala`: the tooltip of a syntax error (`select 'linea 1' char`), its Copy button, and the tooltip of a normal cell.
+- **Results:** the developer reported that everything works correctly: the text is shown in a monospaced font and the `^` is under the right word. LUCK closed with exit code 0; no errors in the debug log.
+- **Not run:** the manual check on Linux; the developer decided that it is not needed, because the change does not depend on the operating system. The automated tests, including the width measurements, pass on Linux.
+- **Pending issues:** none.
+- **Final status:** LUCK-087 VERIFIED.
+- **Note:** first recorded together with the other tasks of the batch in one entry; split into one entry per task on 2026-12-07 at the developer's request.
+- **Commit:** `docs(roadmap): mark the batch tasks LUCK-022, LUCK-008, LUCK-054 and LUCK-087 as verified` (`ad0f7bd`, authorized by the developer).
