@@ -1621,3 +1621,30 @@
 - **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (new task, totals) and this log.
 - **Tests run:** none (documentation only).
 - **Commit:** none (no commit was requested).
+
+## 2026-12-06 — LUCK-035 and LUCK-079 — Sessions saved as JSON and Arrow instead of `pickle`
+
+- **Tasks:** LUCK-035 (PENDING → VERIFIED) and LUCK-079 (PENDING → VERIFIED).
+- **Branch:** `feat/LUCK-035-session-json-arrow`, created from `dev_1.2.0` (`0c5e97d`).
+- **Developer authorization:** 2026-12-06. The developer chose the medium-term solution of LUCK-035 (a new format) and decided that the previous `.pkl` sessions do not need to be read or preserved at this point; LUCK-079 was included because the same method is rewritten.
+- **Work description:** `SessionHandler` no longer uses `pickle`. The session and the tree are JSON files, and the DataFrames (the result of each tab and the history) are Arrow IPC files, which keep the column types. Every write goes to a temporary file of the same folder that then replaces the previous file, so a failed write never loses the saved session. Load and save errors are logged; a corrupt file is ignored without stopping LUCK. The interface of `SessionHandler` does not change. `saveSessionHistory` uses `is None` (LUCK-079).
+- **Behavior changes:** the session, tree and history saved by previous versions (`.pkl`) are not restored; the `.pkl` files are left in the folder. The tree is downloaded again by LUCK. A result that cannot be saved is left out of the session with a warning in the log.
+- **Files modified:**
+  - `src/MyPackages/SessionHandler.py` (new format, atomic writes, error handling, LUCK-079).
+  - `tests/unit/test_SessionHandler.py` (the tests that saved lists as tree values and as the history now use the real types; 16 new test cases for LUCK-035 and LUCK-079).
+  - `tests/unit/test_queryHistory.py` (fixture: a history that is not a DataFrame is put in memory instead of in the file).
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, decision, implementation, criteria of LUCK-035 and LUCK-079, totals) and this log.
+- **Tests run:**
+  1. Windows: `pytest tests/unit/test_SessionHandler.py` against the previous code (source change stashed) and after the change.
+  2. Windows: full `pytest` with `QT_QPA_PLATFORM=offscreen`.
+  3. Linux (WSL2): the `~/Luck` clone updated to `0c5e97d`, the changed files copied in, full `pytest`; the clone was restored afterwards.
+  4. Manual check on Windows: LUCK run twice from the branch. First run: three tabs (two with parameters, one with `select now() as ts, cast(1.5 as decimal(5,2)) as d, 1 as n, cast(null as string) as s` on `dsn_impala`), a few queries, close. Second run: restore checked by the developer, close.
+  5. Manual check on Linux (WSL2): the new `SessionHandler.py` copied into the clone, LUCK launched twice with `setsid`, the same steps; the clone was restored afterwards.
+- **Results:**
+  1. Before: 15 failed, 12 passed. After: 27 passed. A first run of the new tests failed in `testAFailedWriteKeepsThePreviousFile` because the test called `monkeypatch.undo()`, which also undid the isolation of the user folders; the following check of that test only read files and the developer's `Sessions` folder was confirmed unchanged. The test now uses `monkeypatch.context()`.
+  2. First run: 1 failed (`test_queryHistory.py`, the history saved as a list, adjusted as described). Then 381 passed, 3 xfailed, 0 failed.
+  3. 379 passed, 2 skipped (`windows_only`), 3 xfailed, 0 failed.
+  4. LUCK started without the previous session, as expected. The first close (19:57) wrote `session.json` (format 1, 3 tabs with their SQL, parameters `{1}` and `{2}` and `rType`), two result files with the types kept (`Datetime`, `Decimal(38,2)`, `Int64`, null), `session_history.arrow` (3 queries) and `session_tree.json`; no temporary files. The developer confirmed that the tabs, parameters, results, history and tree were restored. The second close (19:59) replaced `session.json` and wrote the results with new names, removing the previous ones. No errors in the debug log; exit code 0 both times.
+  5. The same results (3 tabs, 2 results with the same types, 2 queries in the history); the developer confirmed the restore; the second close replaced the files; no errors in the debug log; the console only has the usual WSL graphics and tray messages. On Linux the new files have mode `0600` (only the user can read them), because they are created through `tempfile`; the `.pkl` files had `0644`. This is kept: the session holds SQL and results.
+- **Final status:** LUCK-035 and LUCK-079 VERIFIED (automated tests and manual checks on Windows and Linux).
+- **Commit:** none (no commit was requested).

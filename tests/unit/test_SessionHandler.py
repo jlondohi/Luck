@@ -4,20 +4,77 @@ The autouse fixture ``isolatedUserDirs`` points LOCALAPPDATA to a temporary
 folder, so the real sessions of the developer are never touched. The fake
 MainWindow receives ``UserDataDir`` computed as ``Luck.py`` does on Windows
 (``LOCALAPPDATA/Luck``).
-"""
-import os
-from pathlib import Path
 
+Since LUCK-035 the session and the tree are JSON files and the DataFrames (the
+result of each tab and the history) are Arrow IPC files: none of them runs code
+when it is read. The previous ``.pkl`` files are not read.
+"""
+import json
+import logging
+import os
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
+import polars as pl
 import pytest
 
+import MyPackages.SessionHandler as sessionModule
 from MyPackages.SessionHandler import SessionHandler
-from helpers.fakes import FakeConfig, makeFakeMain
+from helpers.fakes import FakeConfig, fakeI18n, makeFakeMain
+
+tabInfoTemplate = {
+      'text_editor'    : None
+    , 'params_manager' : None
+    , 'result'         : None
+    , 'saved'          : True
+    , 'dict_paramsEtl' : {}
+    , 'origin'         : ''
+    , 'origin_param'   : ''
+    , 'result_data'    : {}
+    , 'rType'          : 'base'
+    , 'fetched'        : False
+}
 
 
-def makeParent(version: str = '1.2.0', userDataDir: Path | None = None):
+class FakeTabWidget:
+    """The tabs of the fake MainWindow: (object name, tab text) pairs."""
+
+    def __init__(self, tabs):
+        self.tabs = tabs
+
+    def count(self):
+        return len(self.tabs)
+
+    def widget(self, index):
+        return SimpleNamespace(objectName=self.tabs[index][0])
+
+    def tabText(self, index):
+        return self.tabs[index][1]
+
+
+def makeParent(version: str = '1.2.0', userDataDir: Path | None = None, tabs=()):
     if userDataDir is None:
         userDataDir = Path(os.environ['LOCALAPPDATA']) / 'Luck'
-    return makeFakeMain(version=FakeConfig({'version': version}), UserDataDir=userDataDir)
+    return makeFakeMain(version=FakeConfig({'version': version}), UserDataDir=userDataDir,
+                        tabWidget=FakeTabWidget(list(tabs)), tabInfoTemplate=tabInfoTemplate)
+
+
+def makeTab(text: str, **values) -> dict:
+    """The tabInfo entry of a tab, as MainWindow keeps it."""
+    tab = dict(tabInfoTemplate)
+    tab['text_editor'] = MagicMock(toPlainText=MagicMock(return_value=text))
+    tab['params_manager'] = MagicMock(name='params_manager')
+    tab['result'] = MagicMock(name='result')
+    tab.update(values)
+    return tab
+
+
+def history(*queries) -> pl.DataFrame:
+    return pl.DataFrame({'type': ['console'] * len(queries), 'time': ['2026-12-06'] * len(queries),
+                         'query': list(queries), 'parameters': ['{}'] * len(queries)})
 
 
 @pytest.fixture
@@ -36,14 +93,16 @@ def testUsesTheIsolatedSessionsFolder(sessionsDir):
 
 
 def testTreeAndHistoryRoundTrip(sessionsDir):
+    tree = {'date': '2026-12-06', 'tree': {'db1': {'t1': [None, None]}, 'db2': {}}}
     handler = SessionHandler(makeParent())
-    handler.saveSessionTree({'DSN_TEST': ['db1', 'db2']})
-    handler.saveSessionHistory(['SELECT 1'])
+    handler.saveSessionTree(tree)
+    handler.saveSessionHistory(history('SELECT 1'))
 
     reloaded = SessionHandler(makeParent())
 
-    assert reloaded.tree == {'DSN_TEST': ['db1', 'db2']}
-    assert reloaded.history == ['SELECT 1']
+    assert reloaded.tree == tree
+    assert reloaded.history.equals(history('SELECT 1'))
+    assert reloaded.sessionTreeExists and reloaded.sessionHistoryExists
 
 
 @pytest.mark.parametrize(('sessionVersion', 'expected'), [
@@ -72,12 +131,12 @@ def testUsesTheUserDataDirOfTheApplication(tmp_path):
     userDataDir = tmp_path / 'share' / 'Luck'
     (userDataDir / 'Sessions').mkdir(parents=True)
     handler = SessionHandler(makeParent(userDataDir=userDataDir))
-    handler.saveSessionHistory(['SELECT 1'])
+    handler.saveSessionHistory(history('SELECT 1'))
 
     reloaded = SessionHandler(makeParent(userDataDir=userDataDir))
 
     assert Path(handler.sessionHistoryPath).parent == userDataDir / 'Sessions'
-    assert reloaded.history == ['SELECT 1']
+    assert reloaded.history['query'].to_list() == ['SELECT 1']
 
 
 def testWorksWithoutLocalAppData(monkeypatch, tmp_path):
@@ -88,3 +147,184 @@ def testWorksWithoutLocalAppData(monkeypatch, tmp_path):
 
     assert handler.path == tmp_path / 'Luck' / 'Sessions'
     assert handler.session is None
+
+
+#LUCK-035: session files that do not run code when they are read
+#----------------------------------------------------------------
+
+def testTheSessionFilesAreJsonAndArrow(sessionsDir):
+    handler = SessionHandler(makeParent())
+
+    assert handler.sessionPath.endswith('session.json')
+    assert handler.sessionTreePath.endswith('session_tree.json')
+    assert handler.sessionHistoryPath.endswith('session_history.arrow')
+    assert not hasattr(sessionModule, 'pickle')
+
+
+def testSessionRoundTripKeepsTabsParametersAndResults(sessionsDir):
+    result = pl.DataFrame({'id': [1, 2, None], 'day': [date(2026, 12, 6), None, date(2024, 3, 13)],
+                           'amount': [Decimal('1.50'), Decimal('2.25'), None], 'name': ['a', 'ñ', None]})
+    tabInfo = {
+        'tab_1': makeTab('SELECT * FROM t\nWHERE y = {year}', saved=False, result_data=result,
+                         rType='result', fetched=True, dict_paramsEtl={'{year}': '2026'},
+                         origin='C:/sql/q.sql', origin_param='C:/sql/q.sqlp'),
+        'tab_2': makeTab('-- empty'),
+    }
+    parent = makeParent(tabs=[('tab_eco', fakeI18n('tab-eco', 'eco')), ('tab_1', 'q.sql'),
+                              ('tab_log', 'Log 1'), ('tab_2', 'Script 2')])
+    SessionHandler(parent).saveSession(tabInfo)
+
+    session = SessionHandler(makeParent()).session
+
+    assert sorted(session, key=str) == [0, 1, 'version']
+    assert session['version'] == '1.2.0'
+    first, second = session[0], session[1]
+    assert first['text_editor'] == 'SELECT * FROM t\nWHERE y = {year}'
+    assert first['dict_paramsEtl'] == {'{year}': '2026'}
+    assert (first['saved'], first['rType'], first['fetched']) == (False, 'result', True)
+    assert (first['origin'], first['origin_param']) == ('C:/sql/q.sql', 'C:/sql/q.sqlp')
+    assert first['result_data'].equals(result)
+    assert first['result_data'].schema == result.schema
+    assert second['text_editor'] == '-- empty'
+    assert second['result_data'] == {}
+    assert set(first) == set(tabInfoTemplate)
+
+
+def testSavingAgainRemovesThePreviousResults(sessionsDir):
+    tabInfo = {'tab_1': makeTab('SELECT 1', result_data=pl.DataFrame({'n': [1]}), rType='result')}
+    handler = SessionHandler(makeParent(tabs=[('tab_1', 'Script 1')]))
+    handler.saveSession(tabInfo)
+    tabInfo['tab_1']['result_data'] = pl.DataFrame({'n': [2]})
+    handler.saveSession(tabInfo)
+
+    [resultFile] = list((sessionsDir / 'results').glob('*.arrow'))
+    stored = json.loads((sessionsDir / 'session.json').read_text(encoding='utf-8'))
+    assert stored['tabs'][0]['resultFile'] == resultFile.name
+    assert SessionHandler(makeParent()).session[0]['result_data']['n'].to_list() == [2]
+
+
+def testDatesInParametersAreSavedAsText(sessionsDir):
+    """YAML parameter files may hold dates, which JSON cannot store."""
+    tabInfo = {'tab_1': makeTab('SELECT 1', dict_paramsEtl={'{day}': date(2026, 12, 6)})}
+    SessionHandler(makeParent(tabs=[('tab_1', 'Script 1')])).saveSession(tabInfo)
+
+    session = SessionHandler(makeParent()).session
+
+    assert session[0]['dict_paramsEtl'] == {'{day}': '2026-12-06'}
+
+
+def testAResultThatCannotBeSavedIsLeftOut(sessionsDir, caplog):
+    unsupported = pl.DataFrame({'value': [object()]}, schema={'value': pl.Object})
+    tabInfo = {'tab_1': makeTab('SELECT 1', result_data=unsupported, rType='result')}
+
+    with caplog.at_level(logging.WARNING):
+        SessionHandler(makeParent(tabs=[('tab_1', 'Script 1')])).saveSession(tabInfo)
+
+    session = SessionHandler(makeParent()).session
+    assert session[0]['text_editor'] == 'SELECT 1'
+    assert session[0]['result_data'] == {}
+    assert session[0]['rType'] == 'base'
+    assert 'was not saved in the session' in caplog.text
+    assert not list((sessionsDir / 'results').glob('*'))
+
+
+def testAFailedWriteKeepsThePreviousFile(sessionsDir, monkeypatch):
+    handler = SessionHandler(makeParent())
+    handler.saveSessionHistory(history('SELECT 1'))
+
+    def failingWrite(self, file, *args, **kwargs):
+        file.write(b'partial')
+        raise OSError('disk full')
+    #A nested context: undo() would also undo the isolation of the user folders
+    with monkeypatch.context() as patch:
+        patch.setattr(pl.DataFrame, 'write_ipc', failingWrite)
+        handler.saveSessionHistory(history('SELECT 2'))
+
+    assert handler.sessionHistoryExists is False
+    assert sorted(path.name for path in sessionsDir.iterdir()) == ['session_history.arrow']
+    assert SessionHandler(makeParent()).history['query'].to_list() == ['SELECT 1']
+
+
+def testAFileCanBeReplacedAfterItWasRead(sessionsDir):
+    """The Arrow files are read into memory: on Windows a memory-mapped file cannot
+    be replaced, so the next save would fail."""
+    SessionHandler(makeParent()).saveSessionHistory(history('SELECT 1'))
+    handler = SessionHandler(makeParent())
+
+    handler.saveSessionHistory(history('SELECT 1', 'SELECT 2'))
+
+    assert handler.sessionHistoryExists is True
+    assert SessionHandler(makeParent()).history.height == 2
+
+
+@pytest.mark.parametrize(('fileName', 'content'), [
+    ('session.json', b'{not json'),
+    ('session.json', b'{"version": "1.2.0", "tabs": "x"}'),
+    ('session_tree.json', b'\xff\xfe broken'),
+    ('session_history.arrow', b'not an arrow file'),
+])
+def testACorruptFileIsLoggedAndIgnored(sessionsDir, caplog, fileName, content):
+    (sessionsDir / fileName).write_bytes(content)
+
+    with caplog.at_level(logging.ERROR):
+        handler = SessionHandler(makeParent())
+
+    assert (handler.session, handler.tree, handler.history) == (None, None, None)
+    assert (handler.sessionExists, handler.sessionTreeExists, handler.sessionHistoryExists) == (False, False, False)
+    assert fakeI18n('log-messages', 'error-load') in caplog.text
+    assert fileName in caplog.text
+
+
+def testAMissingResultFileRestoresTheTabWithoutResult(sessionsDir, caplog):
+    tabInfo = {'tab_1': makeTab('SELECT 1', result_data=pl.DataFrame({'n': [1]}), rType='result')}
+    SessionHandler(makeParent(tabs=[('tab_1', 'Script 1')])).saveSession(tabInfo)
+    for path in (sessionsDir / 'results').iterdir():
+        path.unlink()
+
+    with caplog.at_level(logging.ERROR):
+        session = SessionHandler(makeParent()).session
+
+    assert session[0]['text_editor'] == 'SELECT 1'
+    assert session[0]['result_data'] == {}
+    assert session[0]['rType'] == 'base'
+
+
+def testAnIncompatibleSessionIsNotRestored(sessionsDir):
+    tabInfo = {'tab_1': makeTab('SELECT 1')}
+    SessionHandler(makeParent('1.3.0', tabs=[('tab_1', 'Script 1')])).saveSession(tabInfo)
+
+    handler = SessionHandler(makeParent('1.2.0'))
+
+    assert handler.session is None
+    assert handler.sessionExists is False
+
+
+def testPreviousPickleFilesAreNotRead(sessionsDir):
+    for name in ('session_ppl.pkl', 'session_tree.pkl', 'session_history.pkl'):
+        (sessionsDir / name).write_bytes(b'previous format')
+
+    handler = SessionHandler(makeParent())
+
+    assert (handler.session, handler.tree, handler.history) == (None, None, None)
+    assert (sessionsDir / 'session_ppl.pkl').exists()     #not removed
+
+
+#LUCK-079: saveSessionHistory(object) with a DataFrame
+#-----------------------------------------------------
+
+def testSaveSessionHistorySavesTheGivenDataFrame(sessionsDir):
+    handler = SessionHandler(makeParent())
+    handler.history = history('SELECT old')
+
+    handler.saveSessionHistory(history('SELECT given'))
+
+    assert handler.sessionHistoryExists is True
+    assert SessionHandler(makeParent()).history['query'].to_list() == ['SELECT given']
+
+
+def testSaveSessionHistoryWithoutHistoryWritesNothing(sessionsDir):
+    handler = SessionHandler(makeParent())
+
+    handler.saveSessionHistory()
+
+    assert not (sessionsDir / 'session_history.arrow').exists()

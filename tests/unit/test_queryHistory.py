@@ -38,7 +38,7 @@ def makeWindow(languages):
         userDataDir = Path(os.environ['LOCALAPPDATA']) / 'Luck'
         (userDataDir / 'Sessions').mkdir(parents=True, exist_ok=True)
         parent = makeFakeMain(version=FakeConfig({'version': '1.2.0'}), UserDataDir=userDataDir)
-        if saved is not None:
+        if isinstance(saved, pl.DataFrame):
             #Saved as LUCK does it (saveSessionHistory without arguments)
             handler = SessionHandler(parent)
             handler.history = saved
@@ -47,6 +47,11 @@ def makeWindow(languages):
         texts.index = languages[language]
         window = makeFakeMain(dict_languages=languages, i18nNes=texts.getNested,
                               actualSession=SessionHandler(parent), hitoricResult=MagicMock())
+        if saved is not None and not isinstance(saved, pl.DataFrame):
+            #The history file only holds DataFrames since LUCK-035: any other value can
+            ##only be in memory
+            window.actualSession.history = saved
+            window.actualSession.sessionHistoryExists = True
         for name in ('normalizeHistory', 'historyForDisplay'):
             if hasattr(execute_methods, name):
                 setattr(window, name, getattr(execute_methods, name).__get__(window))

@@ -97,7 +97,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-032 | Numeric filters with `Float32` and unvalidated input | SQL / Results | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-033 | Text filters interpret the input as regex | SQL / Results | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-034 | Updater without integrity verification and with unsafe extraction | Security | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
-| LUCK-035 | Sessions serialized with `pickle` | Security | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-035 | Sessions serialized with `pickle` | Security | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-036 | `SessionHandler` depends on `LOCALAPPDATA` | Files and paths | Confirmed (code reading) | 🔴 P0 | — | 🟩 VERIFIED |
 | LUCK-037 | All user Settings are overwritten when the version changes | Files and paths | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-038 | `Luck-Debug.log` grows without limit | Files and paths | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
@@ -141,7 +141,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-076 | Connection errors never reach the recorded log | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-077 | LUCK closes when a query runs after a language change (history columns) | Interface | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-078 | An uncaught exception in a slot closes LUCK silently | PyQt6 | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
-| LUCK-079 | `saveSessionHistory(object)` fails with a DataFrame | Quality | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-079 | `saveSessionHistory(object)` fails with a DataFrame | Quality | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-080 | Restarting the packaged application may pass its own path as an argument | Interface | To verify | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-081 | The process stays alive after an error message shown once the main window is closed | PyQt6 | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-082 | Abandon a running query and keep working with a new connection | SQL | Improvement | 🔵 P3 | LUCK-014 | ⬜ PENDING |
@@ -158,9 +158,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 7 | 7/7 |
 | 🟠 P1 | 0 | 1 | 18 | 18/19 |
-| 🟡 P2 | 17 | 1 | 9 | 9/27 |
-| 🔵 P3 | 35 | 0 | 1 | 1/36 |
-| **Total** | **52** | **2** | **35** | **35/89** |
+| 🟡 P2 | 16 | 1 | 10 | 10/27 |
+| 🔵 P3 | 34 | 0 | 2 | 2/36 |
+| **Total** | **50** | **2** | **37** | **37/89** |
 
 ---
 
@@ -926,20 +926,31 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** decision on the administrator mechanism recorded; tests for defaults, user values, administrator values taking precedence, locked values, and invalid values falling back to the defaults; manual check on Windows (local run and MSIX) and Linux that the configured limits are applied and logged at start.
 
 #### LUCK-079 — `saveSessionHistory(object)` fails with a DataFrame
-- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-06, together with LUCK-035, Windows and Linux)
 - **Problem:** `SessionHandler.saveSessionHistory` decides what to save with `if object==None`. With a polars DataFrame the comparison is done cell by cell, so the condition raises; the error is logged and `sessionHistoryExists` becomes `False`. LUCK only calls it without arguments today, so the problem is latent.
 - **Evidence:** `src/MyPackages/SessionHandler.py` → `saveSessionHistory` (also `object==None` pattern to check in the other save methods). Found on 2026-12-06 while writing the tests of LUCK-077.
 - **Recommended solution:** use `if object is None`.
 - **Dependencies:** related to LUCK-035 and LUCK-077.
-- **Completion criteria:** test that `saveSessionHistory(dataFrame)` saves the given history.
+- **Implementation (2026-12-06, branch `feat/LUCK-035-session-json-arrow`):** included in LUCK-035 with the developer's authorization, because that task rewrites `saveSessionHistory`. It uses `self.history if object is None else object`, and writes nothing when there is no history.
+- **Completion criteria:** test that `saveSessionHistory(dataFrame)` saves the given history. ✅ (2026-12-06, `tests/unit/test_SessionHandler.py`, Windows and Linux; it failed with the previous code)
 
 #### LUCK-035 — Sessions serialized with `pickle`
-- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-06, Windows and Linux)
 - **Problem:** `pickle.load(open(...))` and `pickle.dump(..., open(...))` do not close the files explicitly. `pickle` executes code if the file were tampered with (low risk, because the file is local to the user) and is fragile across library versions (the history stores a Polars `DataFrame`). `loadSession` catches the exception without logging it.
 - **Evidence:** `src/MyPackages/SessionHandler.py` → `loadSession`, `loadSessionTree`, `loadSessionHistory`, `saveSession`, `saveSessionTree`, `saveSessionHistory`. Source: A1 §6 point 11.
 - **Recommended solution:** in the short term, use `with open(...)` and log errors. In the medium term (with authorization, because it changes the format): migrate session data to JSON/YAML, reading old `.pkl` files so existing sessions are not lost.
 - **Dependencies:** related to LUCK-036.
-- **Completion criteria:** saving and restoring session, tree and history still work, including an existing session created with the previous version (test recorded).
+- **Decision (2026-12-06):** the developer chose the medium-term solution directly, and decided that the previous `.pkl` sessions do not need to be read or preserved at this point. Implemented together with LUCK-079, with the developer's authorization.
+- **Implementation (2026-12-06, branch `feat/LUCK-035-session-json-arrow`):** only `src/MyPackages/SessionHandler.py` changes; its interface (`session` with the tabs under the keys 0, 1, ..., `tree` as a dictionary, `history` as a DataFrame, and the method names) is the same, so `MainWindow`, `MyTreeView` and the utils modules do not change.
+  - Files in the `Sessions` folder: `session.json` (format number, version and tabs without their results), `session_tree.json` and `session_history.arrow`; the result of each tab is an Arrow IPC file in `Sessions/results/` with a new random name on every save, named by `session.json`. Neither JSON nor Arrow runs code when it is read; Arrow keeps the column types (dates, decimals, nulls) and is written by polars without new dependencies.
+  - Every file is written to a temporary file of the same folder and replaces the previous one with `os.replace`; if the write fails, the previous file is kept and the temporary file is removed. The result files no longer named are removed after `session.json` is written. Arrow files are read into memory (not memory-mapped), so they can be replaced on Windows.
+  - Load errors (corrupt or unreadable files, a missing result) are logged and the data is ignored; a tab whose result is missing is restored without it. A result that cannot be written (for example a column of type `Object`) is left out with a warning. Dates in the parameters are saved as ISO texts; other values that JSON cannot store, as texts.
+  - The localized log messages are created before the files are loaded: before, a load error of the tree or the history raised `AttributeError` (`_errorL` did not exist yet) and stopped the creation of the main window.
+  - The previous `.pkl` files are not read and not removed.
+  - Test adjusted: `tests/unit/test_queryHistory.py` saved a list as the history to check that an unexpected history is restarted; the history file only holds DataFrames now, so a value of another type is put directly in the session in memory. The check is the same.
+- **Completion criteria:**
+  - Tests: round trip of the session (texts, parameters, results with dates, decimals and nulls, the ecosystem and log tabs left out), the tree and the history; a new save removes the previous results; dates in parameters; a result that cannot be saved; a failed write keeps the previous file and leaves no temporary file; a file can be replaced after it was read; corrupt files are logged and ignored; a missing result; an incompatible version; `.pkl` files are not read; `pickle` is not used. ✅ (2026-12-06, `tests/unit/test_SessionHandler.py`: 15 of the 27 tests failed with the previous code; Windows and Linux)
+  - Manual check on Windows and Linux: LUCK starts without the previous session (expected); tabs with SQL, parameters and results, the history and the tree are restored after closing and opening LUCK again. ✅ (2026-12-06, the developer confirmed on both systems that everything was restored correctly. Windows: first close at 19:57 wrote `session.json` with 3 tabs and parameters, 2 result files with the types kept (`Datetime`, `Decimal(38,2)`, `Int64`, null), the history and the tree; the second close at 19:59 replaced `session.json` and wrote the results with new names, removing the previous ones; no temporary files, no errors in the debug log, exit code 0. Linux (WSL2): the same checks between 19:59 and 20:01, no errors; on Linux the new files have mode `0600` (only the user can read them), because they are created through `tempfile`; the `.pkl` files had `0644`.)
 
 #### LUCK-073 — The update check fails when HTTPS is inspected by an antivirus or a proxy
 - **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
