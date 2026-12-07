@@ -1,6 +1,8 @@
 import yaml, os
 import logging
 
+from MyPackages.utils.file_methods import writeAtomically
+
 #=================================================================
 ### Creating a yaml handler to load and save system configuration
 #=================================================================
@@ -58,6 +60,10 @@ class YamlHandler:
         """
         Saves the current index dictionary to the YAML file.
 
+        The data is converted first and written through a temporary file that then
+        replaces the file, so a failed or interrupted save keeps the previous file
+        (LUCK-095). The lines end as in a text file of the system, as before.
+
         Args:
             *args: Additional arguments (unused).
 
@@ -65,8 +71,9 @@ class YamlHandler:
             bool: True if saved successfully, False otherwise.
         """
         try:
-            with open(self.yaml_path, 'w', encoding='utf-8') as file:
-                yaml.dump(self.index, file, indent=4, allow_unicode=True, sort_keys=False)
+            text = yaml.dump(self.index, indent=4, allow_unicode=True, sort_keys=False)
+            content = text.replace('\n', os.linesep).encode('utf-8')
+            writeAtomically(self.yaml_path, lambda file: file.write(content))
         except Exception as exc:
             logging.error(f'Error saving parameters: {exc}.')
             return False

@@ -157,7 +157,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-092 | A query run in a new tab executes the text of the previous tab | Interface | Confirmed (test) | 🔴 P0 | — | 🟩 VERIFIED |
 | LUCK-093 | Damaged or missing style profiles prevent LUCK from starting | Files and paths | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-094 | A damaged settings file prevents LUCK from starting or silently disables features | Files and paths | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
-| LUCK-095 | Settings files are not saved atomically | Files and paths | Confirmed (code review) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-095 | Settings files are not saved atomically | Files and paths | Confirmed (code review) | 🟡 P2 | — | 🟨 IMPLEMENTED |
 | LUCK-096 | `JsonHandler` saves non-atomically and is not used by the application | Quality | Confirmed (code review) | 🔵 P3 | LUCK-095 | ⬜ PENDING |
 | LUCK-097 | A session tree file with an unexpected shape prevents LUCK from starting | Files and paths | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
 
@@ -167,9 +167,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 0 | 1 | 19 | 0 | 19/20 |
-| 🟡 P2 | 10 | 1 | 19 | 0 | 19/30 |
+| 🟡 P2 | 9 | 2 | 19 | 0 | 19/30 |
 | 🔵 P3 | 22 | 0 | 16 | 2 | 16/38 |
-| **Total** | **32** | **2** | **62** | **2** | **62/96** |
+| **Total** | **31** | **3** | **62** | **2** | **62/96** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1227,12 +1227,19 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check on Windows and Linux with a damaged file in an isolated user folder. ✅ (2026-12-07, LUCK started from the branch with a temporary user folder (`LOCALAPPDATA` in the session scratchpad on Windows, `XDG_DATA_HOME` in `~/luck-test` on Linux), so the real settings were not touched; confirmed by the developer. Case 1, Windows, empty `config_session.yaml`: the warning listed the file and its copy in `Settings/damaged`, and LUCK worked with the distributed session. Case 2, Windows, invalid `config_assistant.yaml`: the warning was shown and the assistant had its actions. Case 3, Windows, `config_app.yaml` truncated after `max-width-tabs` with a custom `300px`: no warning, the 5 missing keys were added, `300px` was kept, and LUCK worked (the comments of the file are lost when it is rewritten, as with the merge of LUCK-037). Case 4, Linux (WSL2, X11), empty `config_session.yaml`: same result as case 1. Every run ended with exit code 0 and without uncaught exceptions.)
 
 #### LUCK-095 — Settings files are not saved atomically
-- **Type:** Confirmed (code review) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code review) · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED
 - **Problem:** `YamlHandler.save` opens the file with `'w'`, which empties it, and then writes the data. If LUCK is closed by force, the power fails or the disk fills up between both steps, the file is left empty or truncated, and the previous content is lost. With LUCK-094 still open, a damaged settings file can then stop LUCK from starting. `YamlHandler` saves every settings file of the user folder, among them `config_session.yaml`, which is saved often. The session files already avoid this: `SessionHandler.writeAtomically` (LUCK-035) writes a temporary file of the same folder and then replaces the previous file with `os.replace`.
 - **Evidence:** `src/MyPackages/YamlHandler.py` → `save` (approx. line 57: `open(self.yaml_path, 'w', ...)` followed by `yaml.dump`); `src/MyPackages/SessionHandler.py` → `writeAtomically` (the pattern already used by LUCK). Not reproduced with a real interruption; the risk follows from the code.
 - **Recommended solution:** `YamlHandler.save` serializes the data first, writes it to a temporary file of the same folder, and replaces the file with `os.replace`; when the write fails, the previous file is kept and the temporary file is removed. Keep the `True`/`False` result of `save` and its signature. Consider sharing the helper with `SessionHandler.writeAtomically` instead of duplicating it.
 - **Dependencies:** related to LUCK-094 (recovery of a damaged file) and LUCK-035 (atomic session writes).
-- **Completion criteria:** tests: a save writes the same content as before; a failure while writing (for example, a value that cannot be serialized, or a simulated error) keeps the previous file intact and leaves no temporary file; the suite passes on Windows and Linux.
+- **Implementation (2026-12-07, branch `fix/LUCK-095-atomic-settings-save`):** authorized by the developer ("start LUCK-095 in a branch of its own").
+  - New `src/MyPackages/utils/file_methods.py` with `writeAtomically(path, writer)`, moved from `SessionHandler.writeAtomically`: the content is written to a temporary file of the same folder, flushed to the disk (`os.fsync`, so a power failure cannot leave an empty file after the replacement), given the permissions of the file it replaces (on Linux the temporary file is created with `0600`), and moved over the file with `os.replace`; on any failure the temporary file is removed, the previous file is kept and the exception is raised again. It does not create the folder.
+  - `SessionHandler.writeAtomically` keeps its signature: it creates the folder, as before, and calls the shared function. The session files now get the `fsync` and the permissions too.
+  - `YamlHandler.save` converts the data with `yaml.dump` first and writes it with `writeAtomically`. The lines end with `os.linesep`, as the previous text-mode write did, so the bytes are the same as before. The signature and the `True`/`False` result are kept; a missing folder still gives `False`.
+  - Not done: retrying `os.replace` when another program holds the file open on Windows; the save fails and is logged, as a failed `open` did before.
+- **Completion criteria:**
+  - Tests: a save writes the same content as before; a failure while writing keeps the previous file intact and leaves no temporary file. ✅ (2026-12-07: new `tests/unit/test_fileMethods.py`, 7 tests: the content is written without leftovers, a failed writer or a failed replacement keeps the previous file and removes the temporary file, `fsync` runs before the replacement, the permissions are kept (Linux only), and a missing folder is not created. `tests/unit/test_YamlHandler.py`, 8 new tests: the bytes of 5 real settings files are the same as with the previous text-mode save; a failure in `fsync` (a full disk) or in `yaml.dump` keeps the previous file and returns `False`; a missing folder still gives `False`. Against the previous `save`, the two failure tests fail, because the file was emptied first. The `SessionHandler` tests pass unchanged.)
+  - The suite passes on Windows and Linux. ✅ (2026-12-07: Windows 640 passed, 3 skipped; Linux 641 passed, 2 skipped; the extra skip on Windows is the permissions test.)
 
 #### LUCK-096 — `JsonHandler` saves non-atomically and is not used by the application
 - **Type:** Confirmed (code review) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING

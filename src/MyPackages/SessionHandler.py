@@ -1,10 +1,12 @@
-import os, json, tempfile, uuid
+import os, json, uuid
 import io
 import logging
 from datetime import date, datetime
 from pathlib import Path
 
 import polars as pl
+
+from MyPackages.utils.file_methods import writeAtomically
 
 #==================================================================
 ### Creating a session handler to load and save system configuration
@@ -103,18 +105,8 @@ class SessionHandler:
         """
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmpFile = tempfile.NamedTemporaryFile(dir=path.parent, prefix=f'.{path.name}.',
-                                              suffix='.tmp', delete=False)
-        try:
-            with tmpFile:
-                writer(tmpFile)
-            os.replace(tmpFile.name, path)
-        except BaseException:
-            try:
-                os.remove(tmpFile.name)
-            except OSError as exc:
-                logging.warning(f'The temporary session file {tmpFile.name} was not removed: {exc}')
-            raise
+        #Shared with the settings files (LUCK-095)
+        writeAtomically(path, writer)
 
     #Function to write a JSON file
     def writeJson(self, path, data, *args):

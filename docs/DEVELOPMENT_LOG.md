@@ -2628,3 +2628,27 @@
 - **Pending issues:** none new.
 - **Final status:** LUCK-094 VERIFIED.
 - **Commit:** `docs(roadmap): mark LUCK-094 as verified` (authorized by the developer).
+
+## 2026-12-07 — LUCK-095 — Settings files are saved atomically
+
+- **Task:** LUCK-095 (PENDING → IMPLEMENTED).
+- **Branch:** `fix/LUCK-095-atomic-settings-save`, created from `dev_1.2.0` (`7d82558`).
+- **Developer authorization:** 2026-12-07, "start LUCK-095 in a branch of its own".
+- **Work description:** the atomic write of the session files (LUCK-035) was moved to a shared function, `writeAtomically` in the new `MyPackages/utils/file_methods.py`, and `YamlHandler.save` now uses it: the YAML text is built first, written to a temporary file of the same folder, flushed to the disk with `os.fsync`, given the permissions of the previous file, and moved over it with `os.replace`. A failed or interrupted save keeps the previous file and leaves no temporary file. `SessionHandler.writeAtomically` keeps its signature and still creates the folder before it calls the shared function.
+- **Behavior changes:**
+  - A settings file is no longer emptied when a save fails or is interrupted (a forced close, a power failure, a full disk, a value that cannot be converted).
+  - Every atomic write (settings and session files) now flushes the content to the disk before the replacement, and keeps the permissions of the file it replaces. The bytes of a saved settings file are the same as before, including the line endings of each system.
+- **Files modified:**
+  - `src/MyPackages/utils/file_methods.py` (new, `writeAtomically`).
+  - `src/MyPackages/SessionHandler.py` (`writeAtomically` calls the shared function; unused `tempfile` import removed).
+  - `src/MyPackages/YamlHandler.py` (`save`).
+  - `tests/unit/test_fileMethods.py` (new, 7 tests), `tests/unit/test_YamlHandler.py` (8 new tests).
+  - `docs/DEVELOPMENT_ROADMAP.md` and this log.
+- **Tests run:**
+  - The handler tests (`test_fileMethods.py`, `test_YamlHandler.py`, `test_SessionHandler.py`): 47 passed, 1 skipped on Windows (the permissions test, Linux only). With the previous `YamlHandler.save` and the new shared function, the 2 failure tests of `YamlHandler` fail; the byte comparison passes with both, as expected.
+  - 8 starts of the real LUCK, offscreen, each with one settings file missing, in a temporary `LOCALAPPDATA` with a fake DSN: the main window opened in all of them.
+  - Full suite: Windows 640 passed, 3 skipped; Linux (WSL2) 641 passed, 2 skipped.
+- **Not run:** a real power failure or a forced close in the middle of a save (simulated in the tests).
+- **Pending issues:** none new. LUCK-096 (`JsonHandler`) depends on this task.
+- **Final status:** LUCK-095 IMPLEMENTED (developer review pending).
+- **Commit:** `fix(settings): save the settings files atomically` (authorized by the developer).

@@ -1,5 +1,11 @@
 """Unit tests for MyPackages.YamlHandler (configuration loading and saving)."""
+import logging
+
+import pytest
+import yaml
+
 from MyPackages.YamlHandler import YamlHandler
+from MyPackages.utils import file_methods
 
 
 def writeYaml(folder, text: str):
@@ -60,3 +66,63 @@ def testSaveAndReloadPreservesUnicodeAndOrder(tmp_path):
     assert reloaded.index == {'zeta': 'Configuración', 'alpha': [1, 2]}
     assert list(reloaded.index) == ['zeta', 'alpha']
     assert 'Configuración' in path.read_text(encoding='utf-8')
+
+
+#Atomic save (LUCK-095)
+#----------------------
+def textModeSave(path, index):
+    """The save of YamlHandler before LUCK-095, to compare the bytes it wrote."""
+    with open(path, 'w', encoding='utf-8') as file:
+        yaml.dump(index, file, indent=4, allow_unicode=True, sort_keys=False)
+
+
+@pytest.mark.parametrize('fileName', ['config_app.yaml', 'config_session.yaml', 'config_shortcut.yaml',
+                                      'config_templates.yaml', 'version.yaml'])
+def testSaveWritesTheSameBytesAsBefore(srcPath, tmp_path, fileName):
+    index = YamlHandler(str(srcPath / 'Settings' / fileName)).index
+    handler = YamlHandler(str(tmp_path / fileName))
+    handler.index = index
+
+    assert handler.save() is True
+
+    textModeSave(tmp_path / 'expected.yaml', index)
+    assert (tmp_path / fileName).read_bytes() == (tmp_path / 'expected.yaml').read_bytes()
+
+
+def testAnInterruptedSaveKeepsThePreviousFile(tmp_path, monkeypatch, caplog):
+    """Before LUCK-095 the file was emptied first, so a failed write left it empty or truncated."""
+    path = writeYaml(tmp_path, 'language: es-CO\nfetch: 500\n')
+    handler = YamlHandler(str(path))
+    handler.index['fetch'] = 1000
+
+    def fullDisk(fd):
+        raise OSError(28, 'No space left on device (test)')
+
+    monkeypatch.setattr(file_methods.os, 'fsync', fullDisk)
+    with caplog.at_level(logging.ERROR):
+        assert handler.save() is False
+
+    assert path.read_text(encoding='utf-8') == 'language: es-CO\nfetch: 500\n'
+    assert [p.name for p in tmp_path.iterdir()] == ['config.yaml']
+    assert 'Error saving parameters' in caplog.text
+
+
+def testAValueThatCannotBeConvertedKeepsThePreviousFile(tmp_path, monkeypatch):
+    path = writeYaml(tmp_path, 'language: es-CO\n')
+    handler = YamlHandler(str(path))
+
+    def failingDump(*args, **kwargs):
+        raise yaml.representer.RepresenterError('cannot represent an object (test)')
+
+    monkeypatch.setattr(yaml, 'dump', failingDump)
+
+    assert handler.save() is False
+    assert path.read_text(encoding='utf-8') == 'language: es-CO\n'
+
+
+def testSaveInAMissingFolderFailsAsBefore(tmp_path):
+    handler = YamlHandler(str(tmp_path / 'missing' / 'config.yaml'))
+    handler.index = {'a': 1}
+
+    assert handler.save() is False
+    assert not (tmp_path / 'missing').exists()
