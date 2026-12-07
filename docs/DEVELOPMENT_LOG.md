@@ -2611,3 +2611,20 @@
 - **Pending issues:** none new. LUCK-095 (non-atomic saves) remains the likely cause.
 - **Final status:** LUCK-094 IMPLEMENTED (manual check pending).
 - **Commit:** `fix(settings): restore damaged settings files at the start and tell the user` (authorized by the developer).
+
+## 2026-12-07 — LUCK-094 — Manual check on Windows and Linux
+
+- **Task:** LUCK-094 (IMPLEMENTED → VERIFIED).
+- **Branch:** `fix/LUCK-094-damaged-settings` (`a6b0b40`).
+- **Developer authorization:** 2026-12-07, "the case 4 worked, mark it as verified", after confirming cases 1 to 3.
+- **Work description:** LUCK was started from the branch with a temporary user folder holding a copy of the distributed settings and one damaged file (`LOCALAPPDATA` in the session scratchpad on Windows; `XDG_DATA_HOME` in `~/luck-test` on Linux, with the WSL clone checked out at the branch). The real user settings were not touched. The session DSN was the distributed `dsn_impala` (test VM).
+  - Case 1, Windows, empty `config_session.yaml`: the damaged file was copied to `Settings/damaged/config_session.<stamp>.yaml` and restored; the warning listed the file and its copy, selectable; LUCK worked with the distributed session.
+  - Case 2, Windows, invalid `config_assistant.yaml`: restored, with the warning; the assistant menu had its actions.
+  - Case 3, Windows, `config_app.yaml` truncated after `max-width-tabs`, set to `300px`: no warning; the 5 missing keys were added with their default values and `300px` was kept; the tabs and the font menu worked. The comments of the file were lost when it was rewritten, as with the merge of LUCK-037.
+  - Case 4, Linux (WSL2, X11), empty `config_session.yaml`: same result as case 1.
+- **Behavior changes:** none (verification only).
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, completion criteria, totals) and this log.
+- **Tests run:** the 4 manual cases above, confirmed by the developer; each run ended with exit code 0, and its debug log had no uncaught exception (only the lines of the restored or completed file).
+- **Pending issues:** none new.
+- **Final status:** LUCK-094 VERIFIED.
+- **Commit:** `docs(roadmap): mark LUCK-094 as verified` (authorized by the developer).
