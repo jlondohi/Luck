@@ -120,7 +120,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-055 | `PolarsModel` row/column counts ignore the parent index | PyQt6 | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-056 | Malformed debug log call in `CssHandler` | Quality | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-057 | A `--` comment in a selection deletes the rest of the selection | SQL | Confirmed (test) | 🔴 P0 | — | 🟩 VERIFIED |
-| LUCK-058 | Previous/next query navigation ignores quotes | SQL | Confirmed (code reading) | 🔵 P3 | LUCK-028 | ⬜ PENDING |
+| LUCK-058 | Previous/next query navigation ignores quotes | SQL | Confirmed (code reading) | 🔵 P3 | LUCK-028 | 🟨 IMPLEMENTED |
 | LUCK-059 | "Run below" drops the last character of the text | SQL | Confirmed (test) | 🔴 P0 | — | 🟩 VERIFIED |
 | LUCK-060 | Running with nothing to execute closes the application | SQL | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-061 | Editing any editor marks the active tab as unsaved | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
@@ -163,8 +163,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 0 | 1 | 18 | 0 | 18/19 |
 | 🟡 P2 | 9 | 1 | 18 | 0 | 18/28 |
-| 🔵 P3 | 25 | 0 | 11 | 2 | 11/36 |
-| **Total** | **34** | **2** | **55** | **2** | **55/91** |
+| 🔵 P3 | 24 | 1 | 11 | 2 | 11/36 |
+| **Total** | **33** | **3** | **55** | **2** | **55/91** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -853,12 +853,18 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** both tests pass ✅ (2026-12-03); manual check of a multi-line selection with comments ✅ (2026-12-03, developer, shared with LUCK-028).
 
 #### LUCK-058 — Previous/next query navigation ignores quotes
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-07, manual check pending)
 - **Problem:** "Previous query" / "Next query" and "Select up to previous/next query" move to the next `;` with `QPlainTextEdit.find`, including a `;` inside quotes or comments. After LUCK-028, execution already ignores those, so navigation and execution boundaries can differ.
 - **Evidence:** `src/MyPackages/utils/plain_text_edit_methods.py` → `specialFind`, `selectUpToPreviousQuery`, `selectUpToNextQuery`; `src/MyPackages/utils/create_menus.py` (`actionPrevQuery`, `actionNextQuery`). Found during LUCK-028.
 - **Recommended solution:** move the cursor to the next/previous position returned by `sqlSeparatorPositions` (LUCK-028 helper) instead of a plain text search.
 - **Dependencies:** depends on LUCK-028.
-- **Completion criteria:** tests with a `;` inside quotes and inside a comment; the navigation shortcuts keep working (manual check).
+- **Implementation (2026-12-07, branch `fix/LUCK-058-query-navigation-quotes`, merged into `integration/batch-058-027-010-074-006`):** authorized by the developer as part of a batch of five tasks.
+  - New function `findQuerySeparator(textEditor, forward)` in `plain_text_edit_methods.py`: it takes the separators from `sqlSeparatorPositions` (the LUCK-028 helper used by the execution) and selects the next or previous one, moving the cursor as `QPlainTextEdit.find` did (the `;` is selected; a forward search starts after the selection and wraps to the first separator; a backward search without a separator goes to the start of the text).
+  - `specialFind` uses it for `;`; the block markers (`--#-`) keep the text search. `selectUpToPreviousQuery` and `selectUpToNextQuery` call `specialFind`, so they follow the same separators without changes.
+  - Known limit, shared with `identifyQuery`: the positions are Python string indexes, which differ from the positions of Qt after a character outside the Basic Multilingual Plane (for example an emoji) in the text.
+- **Completion criteria:**
+  - Tests with a `;` inside quotes and inside a comment. ✅ (2026-12-07: new `tests/gui/test_queryNavigation.py`, 17 tests with a real `QPlainTextEdit`: quotes, double quotes, `--` and `/* */` comments, both directions, the wrap, the block markers, and the two "select up to" functions; for texts without quotes or comments, the cursor is compared with the old search from every position and in two consecutive searches. 7 fail without the change. Full suite: Windows and Linux 541 passed, 2 skipped)
+  - The navigation shortcuts keep working (manual check). Pending (batch review).
 
 #### LUCK-059 — "Run below" drops the last character of the text
 - **Type:** Confirmed (test) · **Priority:** 🔴 P0 · **Status:** 🟩 VERIFIED (2026-12-03, Windows)

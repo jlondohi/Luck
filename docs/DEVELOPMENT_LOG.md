@@ -2322,3 +2322,22 @@
 - **Pending issues:** none.
 - **Final status:** LUCK-092 VERIFIED.
 - **Commit:** `docs(roadmap): mark LUCK-092 as verified` (authorized by the developer).
+
+## 2026-12-07 — LUCK-058 — Query navigation skips the `;` inside quotes and comments
+
+- **Task:** LUCK-058 (PENDING → IMPLEMENTED).
+- **Branch:** `fix/LUCK-058-query-navigation-quotes`, created from `integration/batch-058-027-010-074-006` (`b5f490b`).
+- **Developer authorization:** 2026-12-07, first task of a batch of five (one commit per task, manual check after the five).
+- **Work description:** "Previous query", "Next query" and "Select up to previous/next query" moved to any `;` with a plain text search, also inside quotes or comments, while the execution ignores those since LUCK-028. The new `findQuerySeparator` selects the separators given by `sqlSeparatorPositions` and moves the cursor as the old search did. The block markers keep the text search.
+- **Behavior changes:** the navigation skips a `;` inside quotes or comments, so it stops at the same boundaries as the execution. With texts without quotes or comments it moves exactly as before.
+- **Files modified:**
+  - `src/MyPackages/utils/plain_text_edit_methods.py` (`findQuerySeparator`, `specialFind`, import of `sqlSeparatorPositions`).
+  - `tests/gui/test_queryNavigation.py` (new, 17 tests).
+  - `docs/DEVELOPMENT_ROADMAP.md` and this log.
+- **Tests run:**
+  - `tests/gui/test_queryNavigation.py`: 17 passed; without the change, 7 fail (the 10 that compare with the old search on plain texts pass in both cases, as intended).
+  - Full suite: Windows 541 passed, 2 skipped; Linux (WSL2) 541 passed, 2 skipped.
+- **Not run yet:** the manual check of the navigation shortcuts, planned after the five tasks of the batch.
+- **Pending issues:** none new.
+- **Final status:** LUCK-058 IMPLEMENTED (manual check pending).
+- **Commit:** `fix(editor): navigate between queries with the separators of the execution` (authorized by the developer).

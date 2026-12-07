@@ -13,6 +13,7 @@ from MyPackages import (MySearchWidget, MyPlainTextEdit
     , MyResultTable, MyParamsManager, MyFlowLayout
     , YamlHandler)
 from MyPackages.AsyncEditor import ParenthesisBlockData
+from MyPackages.utils.execute_methods import sqlSeparatorPositions
 
 #==================================================================
 #Creating functions related to the Scripts tabs (Editor and Param)
@@ -750,6 +751,11 @@ def specialFind(self, character=';', forward=True, *args):
     #Terminating process if there is no active tab
     if not self.tabWidget:
         return None
+    #The query separator moves to the ';' that the execution uses, skipping the
+    ##ones inside quotes or comments (LUCK-058)
+    if character == ';':
+        findQuerySeparator(self.current_etlEditor, forward)
+        return None
     #going back
     if forward==False:
         textEditor = self.current_etlEditor
@@ -764,6 +770,36 @@ def specialFind(self, character=';', forward=True, *args):
         if status == False:
             textEditor.moveCursor(QTextCursor.MoveOperation.Start)
             textEditor.find(character, QTextDocument.FindFlag(0))
+
+#Function to move to the previous or next query separator
+def findQuerySeparator(textEditor, forward=True):
+    """
+    Selects the previous or next ';' that separates queries, as the execution does
+    (sqlSeparatorPositions): a ';' inside quotes or comments is skipped.
+
+    It moves the cursor as QPlainTextEdit.find did: the found ';' is selected,
+    forward searches start after the current selection and backward searches before
+    it. Without a separator forward, the first one of the text is selected; without
+    one backward, the cursor goes to the start of the text.
+
+    Args:
+        textEditor (QPlainTextEdit): The editor whose cursor is moved.
+        forward (bool): True for the next separator, False for the previous one.
+    """
+    separators = sqlSeparatorPositions(textEditor.toPlainText())
+    cursor = textEditor.textCursor()
+    if forward:
+        found = [pos for pos in separators if pos >= cursor.selectionEnd()]
+        target = found[0] if found else (separators[0] if separators else None)
+    else:
+        found = [pos for pos in separators if pos < cursor.selectionStart()]
+        target = found[-1] if found else None
+    if target is None:
+        textEditor.moveCursor(QTextCursor.MoveOperation.Start)
+        return None
+    cursor.setPosition(target)
+    cursor.setPosition(target + 1, QTextCursor.MoveMode.KeepAnchor)
+    textEditor.setTextCursor(cursor)
 
 #Function to select up to previous query
 def selectUpToPreviousQuery(self, *args):
