@@ -2220,3 +2220,69 @@
 - **Pending issues:** none new.
 - **Final status:** LUCK-016 IMPLEMENTED (manual check pending).
 - **Commit:** `fix(editor): use the kept editor in the size hint of the line number area` (authorized by the developer).
+
+## 2026-12-07 — LUCK-076 — Manual check on Windows and Linux
+
+- **Task:** LUCK-076 (IMPLEMENTED → VERIFIED).
+- **Branch:** `integration/batch-076-039-009-018-016` (review at `bf7e368`).
+- **Work description:** LUCK was started from the integration branch on Windows and on Linux (WSL2, X11, a review branch of the test clone, removed afterwards). The developer recorded a log while connecting to `dsn_impala` with the test VM not answering.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals) and this log.
+- **Tests run:** manual check by the developer on Windows and on Linux. Full suite at the review commit: Windows 520 passed, 2 skipped; Linux (WSL2) 520 passed, 2 skipped.
+- **Results:**
+  - First try on Windows: the recording ran from 10:21:34 to 10:21:55, and the driver reported the error at 10:22:15 (debug log), after the recording had ended; nothing was written to the log, which is the expected behavior when no log is being recorded.
+  - Second try on Windows, waiting for the "not connected" status: the recorded log has the `[DSN]: Error in connection: ('HY000', ...)` entry. Reported by the developer.
+  - Linux: the recorded log `Luck Log-2026-12-07 10-32-26.log` has the same entry before the closing block; LUCK closed with exit code 0 ("Luck ended well").
+- **Pending issues:** none.
+- **Final status:** LUCK-076 VERIFIED.
+- **Commit:** `docs(roadmap): mark the batch tasks LUCK-076, LUCK-039, LUCK-009, LUCK-018 and LUCK-016 as verified` (authorized by the developer).
+
+## 2026-12-07 — LUCK-039 — Manual check on Windows
+
+- **Task:** LUCK-039 (IMPLEMENTED → VERIFIED).
+- **Branch:** `integration/batch-076-039-009-018-016` (review at `bf7e368`).
+- **Work description:** LUCK was started on Windows from the integration branch, on a machine without a `%TEMP%\Luck` folder (checked before the review). The developer opened the hidden message with Alt and three right-clicks on the title icon.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals) and this log.
+- **Tests run:** manual check on Windows by the developer. Full suite at the review commit: Windows 520 passed, 2 skipped; Linux (WSL2) 520 passed, 2 skipped.
+- **Results:** the message opened in a new tab without errors. Reported by the developer.
+- **Not run:** a manual check on Linux, which the criteria do not require; the automated tests pass on Linux.
+- **Pending issues:** none.
+- **Final status:** LUCK-039 VERIFIED.
+- **Commit:** `docs(roadmap): mark the batch tasks LUCK-076, LUCK-039, LUCK-009, LUCK-018 and LUCK-016 as verified` (authorized by the developer).
+
+## 2026-12-07 — LUCK-009 — Batch review
+
+- **Task:** LUCK-009 (IMPLEMENTED → VERIFIED).
+- **Branch:** `integration/batch-076-039-009-018-016` (review at `bf7e368`).
+- **Work description:** the completion criterion is automated (no missing keys, both languages with the same keys) and was met when the task was implemented. The developer reviewed the batch and approved it.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, totals) and this log.
+- **Tests run:** Full suite at the review commit: Windows 520 passed, 2 skipped; Linux (WSL2) 520 passed, 2 skipped.
+- **Not run:** the MSIX update dialog, which only appears in the packaged MSIX version (see LUCK-041).
+- **Pending issues:** none.
+- **Final status:** LUCK-009 VERIFIED.
+- **Commit:** `docs(roadmap): mark the batch tasks LUCK-076, LUCK-039, LUCK-009, LUCK-018 and LUCK-016 as verified` (authorized by the developer).
+
+## 2026-12-07 — LUCK-018 — Manual check on Windows
+
+- **Task:** LUCK-018 (IMPLEMENTED → VERIFIED).
+- **Branch:** `integration/batch-076-039-009-018-016` (review at `bf7e368`).
+- **Work description:** LUCK was started on Windows from the integration branch; the developer ran a query and used the cell context menu.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals) and this log.
+- **Tests run:** manual check on Windows by the developer. Full suite at the review commit: Windows 520 passed, 2 skipped; Linux (WSL2) 520 passed, 2 skipped.
+- **Results:** the menu opens at the click position and its four copy actions work. Reported by the developer.
+- **Not run:** a manual check on Linux; the change does not depend on the operating system and the automated tests pass on Linux.
+- **Pending issues:** none.
+- **Final status:** LUCK-018 VERIFIED.
+- **Commit:** `docs(roadmap): mark the batch tasks LUCK-076, LUCK-039, LUCK-009, LUCK-018 and LUCK-016 as verified` (authorized by the developer).
+
+## 2026-12-07 — LUCK-016 — Manual check on Windows
+
+- **Task:** LUCK-016 (IMPLEMENTED → VERIFIED).
+- **Branch:** `integration/batch-076-039-009-018-016` (review at `bf7e368`).
+- **Work description:** LUCK was started on Windows from the integration branch; the developer checked the line numbers of the editor.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals) and this log.
+- **Tests run:** manual check on Windows by the developer. Full suite at the review commit: Windows 520 passed, 2 skipped; Linux (WSL2) 520 passed, 2 skipped.
+- **Results:** the line numbers look the same as before. Reported by the developer.
+- **Not run:** a manual check on Linux; the change does not depend on the operating system and the automated tests pass on Linux.
+- **Pending issues:** none.
+- **Final status:** LUCK-016 VERIFIED.
+- **Commit:** `docs(roadmap): mark the batch tasks LUCK-076, LUCK-039, LUCK-009, LUCK-018 and LUCK-016 as verified` (authorized by the developer).

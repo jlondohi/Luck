@@ -71,16 +71,16 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-006 | Debug `print` calls in production code | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-007 | Outdated and non-isolated tests | Quality | Confirmed (code reading) | 🟡 P2 | LUCK-000 | 🟩 VERIFIED |
 | LUCK-008 | Sphinx configuration probably broken | Quality | To verify | 🟡 P2 | — | 🟩 VERIFIED |
-| LUCK-009 | Language keys used in code that do not exist | Quality | Confirmed (code reading + script) | 🔵 P3 | — | 🟨 IMPLEMENTED |
+| LUCK-009 | Language keys used in code that do not exist | Quality | Confirmed (code reading + script) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-010 | Hard-coded `'Clasico'` profile in `lightenFrame` | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-011 | Ctrl+PgUp shortcut = next tab (reversed convention) | Quality | Decision | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-012 | `AsyncEditor` modifies the `QTextDocument` from another thread | PyQt6 | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-013 | `AsynTree` error path broken | PyQt6 | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-014 | Incorrect thread shutdown in `closeEvent` | PyQt6 | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-015 | `AsyncExecute` hides the `QThread.finished` signal | PyQt6 | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
-| LUCK-016 | `MyLineNumberArea.sizeHint` uses a nonexistent attribute | PyQt6 | Confirmed (code reading), latent | 🔵 P3 | — | 🟨 IMPLEMENTED |
+| LUCK-016 | `MyLineNumberArea.sizeHint` uses a nonexistent attribute | PyQt6 | Confirmed (code reading), latent | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-017 | `MyTitleBar.nativeEvent` never runs (str vs bytes) | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
-| LUCK-018 | `MyResultTable.cellMenu` replaces the method of the same name | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | 🟨 IMPLEMENTED |
+| LUCK-018 | `MyResultTable.cellMenu` replaces the method of the same name | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-019 | `UploadDBWidget` broken (feature disabled) | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-020 | Parameters restored in the wrong tab | Interface | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-021 | `MyTooltip` does not escape HTML | Interface | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
@@ -101,7 +101,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-036 | `SessionHandler` depends on `LOCALAPPDATA` | Files and paths | Confirmed (code reading) | 🔴 P0 | — | 🟩 VERIFIED |
 | LUCK-037 | All user Settings are overwritten when the version changes | Files and paths | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-038 | `Luck-Debug.log` grows without limit | Files and paths | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
-| LUCK-039 | `disguiseFrame` writes to a temporary folder that does not exist | Files and paths | Confirmed (code reading) | 🔵 P3 | — | 🟨 IMPLEMENTED |
+| LUCK-039 | `disguiseFrame` writes to a temporary folder that does not exist | Files and paths | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-040 | Updater depends on `cmd` and on `python` being on the PATH | Windows | Confirmed (code reading) | 🟡 P2 | LUCK-034 | ⬜ PENDING |
 | LUCK-041 | MSIX detection through `APPX_PACKAGE_FAMILY_NAME` | Windows | To verify | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-042 | Unconditional `import winreg` prevents startup on Linux | Linux | Confirmed (code reading) | 🔴 P0 | — | 🟩 VERIFIED |
@@ -138,7 +138,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-073 | The update check fails when HTTPS is inspected by an antivirus or a proxy | Security | Confirmed (test) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-074 | No message when the release page cannot be opened | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-075 | Optional automatic update check, disabled by default | Interface | Improvement | 🔵 P3 | LUCK-073 | ⬜ PENDING |
-| LUCK-076 | Connection errors never reach the recorded log | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟨 IMPLEMENTED |
+| LUCK-076 | Connection errors never reach the recorded log | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-077 | LUCK closes when a query runs after a language change (history columns) | Interface | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-078 | An uncaught exception in a slot closes LUCK silently | PyQt6 | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-079 | `saveSessionHistory(object)` fails with a DataFrame | Quality | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
@@ -162,8 +162,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 7 | 0 | 7/7 |
 | 🟠 P1 | 0 | 1 | 18 | 0 | 18/19 |
 | 🟡 P2 | 9 | 1 | 18 | 0 | 18/28 |
-| 🔵 P3 | 25 | 5 | 6 | 2 | 6/36 |
-| **Total** | **34** | **7** | **49** | **2** | **49/90** |
+| 🔵 P3 | 25 | 0 | 11 | 2 | 11/36 |
+| **Total** | **34** | **2** | **54** | **2** | **54/90** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -315,7 +315,7 @@ Discarded tasks are not counted in "Verified / total".
 
 
 #### LUCK-009 — Language keys used in code that do not exist
-- **Type:** Confirmed (code reading + comparison script) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-07, review pending)
+- **Type:** Confirmed (code reading + comparison script) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-07, batch review by the developer)
 - **Problem:** `i18nNes` returns `''` for nonexistent keys.
   - `update-app.title4` (used in `window_methods.startUpdate`): the MSIX dialog has no title.
   - `sql.query-file` (used in `AsyncExecute.__init__`): no place where the value is used was found.
@@ -354,7 +354,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** the xfail marker is removed and the test passes. ✅ (2026-12-07: the test checks the exact message `Non defined variables: --undefined-color` and fails without the change; the unused `pytest` import of the test file was removed. Full suite: Windows and Linux 501 passed, 2 skipped, no xfail left)
 
 #### LUCK-076 — Connection errors never reach the recorded log
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-07, manual check pending)
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-07, Windows and Linux)
 - **Problem:** `AsyncConnectionManager.__init__` copies `parent.log_file` once, when LUCK starts and no log is being recorded (`None`). When a connection fails later, `run` checks that copy, so the error is never written to the recorded log; it only goes to the debug log. If the copy were a file, it would be written from the connection thread, while the interface thread writes the same file, and it could point to a file already closed by `recLog`.
 - **Evidence:** `src/MyPackages/AsyncConnectionManager.py` → `__init__` (`self.log_file = parent.log_file`), `run` (`self.log_file.write(...)`); `src/MyPackages/utils/execute_methods.py` → `recLog`, `reportLog`. Found on 2026-12-06 while preparing LUCK-049.
 - **Recommended solution:** do not write the log from the connection thread: report the error to the interface thread (for example with the existing `conManFinished` signal or a new signal carrying the message) and write it there with the other entries, only while the log is being recorded.
@@ -365,7 +365,7 @@ Discarded tasks are not counted in "Verified / total".
   - Unchanged: the error still goes to the debug log, and an unknown DSN still ends without a log entry, as before.
 - **Completion criteria:**
   - Test that a failed connection while recording adds a `[DSN]` error line to the recorded log, written on the interface thread, and that nothing is written when the log is not being recorded. ✅ (2026-12-07: `tests/sql/test_AsyncConnectionManager.py`, the old test of the direct write replaced by 4 tests, one of them with the real thread and the two recording states; the 4 fail without the change. Full suite: Windows and Linux 509 passed, 2 skipped)
-  - Manual check with a DSN that is not available, on Windows and Linux. Pending (batch review).
+  - Manual check with a DSN that is not available, on Windows and Linux. ✅ (2026-12-07, `dsn_impala` with the test VM not answering: on Windows and on Linux (WSL2, X11) the recorded log has the `[DSN]: Error in connection: ('HY000', ...)` entry before the closing block. In a first try on Windows the recording was ended before the driver gave up, and nothing was written, as expected when no log is being recorded)
 
 ### 3.3 Python and PyQt6
 
@@ -446,7 +446,7 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check on Windows: one query, several queries, a query with an error and stop execution still update the interface (status bar, working animation, tray icon). ✅ (2026-12-06: the developer ran one query, several queries, a query with a syntax error and `select sleep(30000)` on `dsn_impala` with Stop execution, and confirmed that everything works correctly; the debug log has the stop request at 19:01:06 and "Luck ended well" at 19:01:39, with no errors; exit code 0.) Not run on Linux: the change only renames a signal, and the automated tests pass on Linux.
 
 #### LUCK-016 — `MyLineNumberArea.sizeHint` uses a nonexistent attribute
-- **Type:** Confirmed (code reading), latent · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-07, manual check pending)
+- **Type:** Confirmed (code reading), latent · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-07, Windows)
 - **Problem:** `sizeHint` uses `self.editor`, which does not exist (the attribute is `codeEditor`). It is not invoked today because the geometry is set manually, but it would fail with `AttributeError` if Qt called it.
 - **Evidence:** `src/MyPackages/MyLineNumberArea.py` → `sizeHint`. Source: A2 §2 point 8.
 - **Recommended solution:** use `self.codeEditor`.
@@ -454,7 +454,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Implementation (2026-12-07, branch `fix/LUCK-016-line-number-size-hint`, merged into `integration/batch-076-039-009-018-016`):** authorized by the developer as part of a batch of five tasks. `sizeHint` uses `self.codeEditor`, the recommended one-line change. The geometry of the line number area is still set by `MyPlainTextEdit`, so nothing visible should change.
 - **Completion criteria:**
   - Unit test that calls `sizeHint()` without an exception. ✅ (2026-12-07: new `tests/unit/test_MyLineNumberArea.py`; it fails with `AttributeError` without the change. Full suite: Windows and Linux 520 passed, 2 skipped)
-  - Line numbers still look the same (manual check). Pending (batch review).
+  - Line numbers still look the same (manual check). ✅ (2026-12-07, Windows: confirmed by the developer in the batch review)
 
 #### LUCK-017 — `MyTitleBar.nativeEvent` never runs (str vs bytes)
 - **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
@@ -465,13 +465,13 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** decision recorded; if completed, manual test on Windows of dragging, double-click and system menu.
 
 #### LUCK-018 — `MyResultTable.cellMenu` replaces the method of the same name
-- **Type:** Confirmed (code reading), fragile · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-07, manual check pending)
+- **Type:** Confirmed (code reading), fragile · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-07, Windows)
 - **Problem:** `__init__` connects `customContextMenuRequested` to the `cellMenu` method and then assigns `self.cellMenu = QMenu(self)`, which replaces the method on the instance. It works because the connection already held the bound method, but it is fragile.
 - **Evidence:** `src/MyPackages/MyResultTable.py` → `__init__` and the `cellMenu` method. Source: A2 §2 point 13.
 - **Recommended solution:** give the menu and the method different names.
 - **Dependencies:** related to LUCK-026.
 - **Implementation (2026-12-07, branch `fix/LUCK-018-cell-menu-name`, merged into `integration/batch-076-039-009-018-016`):** authorized by the developer as part of a batch of five tasks. The menu is now the `cellContextMenu` attribute; the `cellMenu` method keeps its name and signature, is still connected to `customContextMenuRequested`, and shows `cellContextMenu`. The menu actions did not change. No other module used the attribute.
-- **Completion criteria:** the cell context menu opens and its actions work (manual test or with `pytest-qt`). ✅ automated (2026-12-07: new `tests/gui/test_ResultTableCellMenu.py`, 4 tests with a real `MyResultTable` and the English texts: `cellMenu` stays a method, the menu has its four actions, a right-click shows it at the click position, and the copy table action copies the table; the 4 fail without the change. Full suite: Windows and Linux 519 passed, 2 skipped). Manual check on Windows pending (batch review).
+- **Completion criteria:** the cell context menu opens and its actions work (manual test or with `pytest-qt`). ✅ automated (2026-12-07: new `tests/gui/test_ResultTableCellMenu.py`, 4 tests with a real `MyResultTable` and the English texts: `cellMenu` stays a method, the menu has its four actions, a right-click shows it at the click position, and the copy table action copies the table; the 4 fail without the change. Full suite: Windows and Linux 519 passed, 2 skipped). Manual check on Windows ✅ (2026-12-07: the cell menu opens at the click position and its four copy actions work; confirmed by the developer in the batch review).
 
 #### LUCK-019 — `UploadDBWidget` broken (feature disabled)
 - **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
@@ -1126,7 +1126,7 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check on Windows and Linux: LUCK starts and closes, and the debug log is still written in the same file with the same format. ✅ (2026-12-06: the developer ran a query, stopped a query and closed LUCK on both systems and confirmed that it works correctly. Windows: lines from 19:32:42 to "Luck ended well" at 19:33:50 appended to `%LOCALAPPDATA%\Luck\Logs\Luck-Debug.log`, empty console output, exit code 0; an older LUCK instance open at the same time wrote to the same file without errors. Linux (WSL2): lines from 19:34:55 to "Luck ended well" at 19:35:52 appended to `~/.local/share/Luck/Logs/Luck-Debug.log`; the console only shows the usual graphics and tray messages of WSL, no logging error.)
 
 #### LUCK-039 — `disguiseFrame` writes to a temporary folder that does not exist
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-07, manual check pending)
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-07, Windows)
 - **Problem:** the hidden message (3 right-clicks with Alt on the title icon) writes to `tempfile.gettempdir()/Luck/<rnd>.sql`. Nobody creates that folder, so on a fresh system `open()` fails with `FileNotFoundError`. Note: it decrypts with an AES key written in the code; **it is not a secret**, it only hides the message (observation, not a vulnerability).
 - **Evidence:** `src/MyPackages/utils/window_methods.py` → `disguiseFrame`, `labelTitleClicked`. Source: A1 §6 point 17.
 - **Recommended solution:** load the text directly into a new tab without a temporary file, or create the folder with `mkdir(parents=True, exist_ok=True)` and use `tempfile` safely.
@@ -1134,7 +1134,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Implementation (2026-12-07, branch `fix/LUCK-039-disguise-temp-folder`, merged into `integration/batch-076-039-009-018-016`):** authorized by the developer as part of a batch of five tasks.
   - `disguiseFrame` writes the message into a new temporary folder of its own (`tempfile.TemporaryDirectory(prefix='Luck-')`), which always exists, and opens it with `newScriptTab` as before. The folder and the file are removed when the tab is loaded, also if loading fails (before, a failure left the file).
   - Not chosen: loading the text into a tab without a file, because `newScriptTab` takes a file path and changing it would touch the file opening flow.
-- **Completion criteria:** the message opens on a system without the `%TEMP%/Luck` folder (test recorded on Windows; on Linux after LUCK-044). ✅ automated (2026-12-07: new `tests/unit/test_disguiseFrame.py`, 2 tests with an empty temporary folder; both fail without the change. Full suite: Windows and Linux 511 passed, 2 skipped). Manual check on Windows pending (batch review).
+- **Completion criteria:** the message opens on a system without the `%TEMP%/Luck` folder (test recorded on Windows; on Linux after LUCK-044). ✅ automated (2026-12-07: new `tests/unit/test_disguiseFrame.py`, 2 tests with an empty temporary folder; both fail without the change. Full suite: Windows and Linux 511 passed, 2 skipped). Manual check on Windows ✅ (2026-12-07: without a `%TEMP%\Luck` folder, the hidden message opened in a new tab; confirmed by the developer in the batch review).
 
 ### 3.8 Windows compatibility
 
