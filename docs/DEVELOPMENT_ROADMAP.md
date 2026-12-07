@@ -161,7 +161,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-096 | `JsonHandler` saves non-atomically and is not used by the application | Quality | Confirmed (code review) | 🔵 P3 | LUCK-095 | 🟩 VERIFIED |
 | LUCK-097 | A session tree file with an unexpected shape prevents LUCK from starting | Files and paths | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-098 | Distributed resources are not organized by type and their paths are built in many places | Architecture | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-099 | Legacy `.sqlfluff` settings file that nothing uses | Quality | Confirmed (code review) | 🔵 P3 | LUCK-098 | ⬜ PENDING |
+| LUCK-099 | Legacy `.sqlfluff` settings file that nothing uses | Quality | Confirmed (code review) | 🔵 P3 | LUCK-098 ✅ | 🟩 VERIFIED |
 
 **Totals**
 
@@ -170,8 +170,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 0 | 1 | 19 | 0 | 19/20 |
 | 🟡 P2 | 9 | 1 | 20 | 0 | 20/30 |
-| 🔵 P3 | 18 | 0 | 22 | 2 | 22/40 |
-| **Total** | **27** | **2** | **69** | **2** | **69/98** |
+| 🔵 P3 | 17 | 0 | 23 | 2 | 23/40 |
+| **Total** | **26** | **2** | **70** | **2** | **70/98** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -449,7 +449,7 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check with a DSN that is not available, on Windows and Linux. ✅ (2026-12-07, `dsn_impala` with the test VM not answering: on Windows and on Linux (WSL2, X11) the recorded log has the `[DSN]: Error in connection: ('HY000', ...)` entry before the closing block. In a first try on Windows the recording was ended before the driver gave up, and nothing was written, as expected when no log is being recorded)
 
 #### LUCK-099 — Legacy `.sqlfluff` settings file that nothing uses
-- **Type:** Confirmed (code review) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code review) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-07, Windows and Linux, automated tests)
 - **Registered (2026-12-07):** at the developer's request. During the manual review of LUCK-098 the developer deleted the file by hand ("No hace nada y es un archivo heredado"); it was restored so that LUCK-098 stays a pure reorganization, and its removal was registered here.
 - **Problem:** the distributed settings folder holds a `.sqlfluff` file (configuration of the SQL linter sqlfluff: dialect `hive`, line length, two disabled rules) that nothing reads:
   - `sqlfluff` is commented out in `requirements.txt` and is not installed.
@@ -458,11 +458,17 @@ Discarded tasks are not counted in "Verified / total".
   - `prepareEnvironment` still copies it to the user folder of every user, where nothing reads it either.
 - **Evidence:** `src/resources/settings/.sqlfluff` (before LUCK-098, `src/Settings/.sqlfluff`); `requirements.txt` (approx. line 47, `# sqlfluff>=3.2.0`); `src/MyPackages/utils/create_menus.py` (approx. lines 77 and 188); `src/Luck.py` (comment of `replacedSettingsFiles`, approx. line 164). Code review, 2026-12-07.
 - **Recommended solution:** remove the file from the distributed settings and update the comment of `Luck.py` that cites it. The tests of `prepareEnvironment` build their own `.sqlfluff` as an example of a settings file that is not YAML; they can keep it or use another name. Decision (2026-12-07, by the developer): the copies already in the user folders are left there; they are neither removed nor modified.
-- **Dependencies:** depends on LUCK-098 (the file is in the moved settings folder). Related to LUCK-003 (the unconnected "analyze query" action) and LUCK-053 (declared dependencies with no apparent use).
+- **Dependencies:** depends on LUCK-098 (the file is in the moved settings folder) ✅. Related to LUCK-003 (the unconnected "analyze query" action) and LUCK-053 (declared dependencies with no apparent use).
+- **Implementation (2026-12-07, branch `refactor/LUCK-099-remove-sqlfluff`):** authorized by the developer.
+  - `src/resources/settings/.sqlfluff` was removed with `git rm`.
+  - The comment of `replacedSettingsFiles` in `Luck.py` no longer cites it. The rule it describes is unchanged: a distributed settings file that is not YAML cannot be merged and is replaced on a version change.
+  - The tests of that rule in `test_prepareEnvironment.py` used a made-up `.sqlfluff` as their example of a file that is not YAML; they now use a neutral `example.ini` and check the same behavior.
+  - The copies already in the user folders are not touched, as the developer decided: `prepareEnvironment` only goes through the distributed files, so a user file that is no longer distributed is neither removed nor changed (it is still copied with the rest when the user settings are backed up on a version change).
+  - Not changed: the `# sqlfluff>=3.2.0` line of `requirements.txt`, which names the package, not the file (part of LUCK-053); the unconnected menu action (part of LUCK-003).
 - **Completion criteria:**
-  - The file is no longer distributed, and no code or comment refers to it.
-  - Test that a new user folder is created complete without it.
-  - Full suite on Windows and Linux.
+  - The file is no longer distributed, and no code or comment refers to it. ✅ (2026-12-07: a code search finds it only in the new tests that check its absence and the kept user copy, and in the roadmap and the log)
+  - Test that a new user folder is created complete without it. ✅ (2026-12-07: 4 new tests in `tests/unit/test_prepareEnvironment.py`: the distributed settings have no `.sqlfluff`; a new user folder built from the real distributed settings has exactly the distributed files; a user copy of `.sqlfluff` is kept byte for byte on a version change and on a start of the same version)
+  - Full suite on Windows and Linux. ✅ (2026-12-07: Windows 702 passed, 1 skipped; Linux 701 passed, 2 skipped)
 
 ### 3.3 Python and PyQt6
 

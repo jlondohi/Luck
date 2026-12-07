@@ -161,7 +161,7 @@ def setApplicationId(app=None):
 
 #Settings files owned by the application: replaced by the distributed version on a
 ##version change, instead of being merged with the user's file (LUCK-037). Files that
-##are not YAML (such as .sqlfluff) cannot be merged and are replaced too.
+##are not YAML cannot be merged and are replaced too.
 replacedSettingsFiles = ('version.yaml', 'config_syntax_list.yaml')
 
 def isReplacedSettingsFile(item: Path) -> bool:

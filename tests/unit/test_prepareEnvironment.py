@@ -53,7 +53,7 @@ def folders(Luck, tmp_path, monkeypatch):
     writeYaml(srcSettings / 'config_shortcut.yaml', {'file': {'open': 'Ctrl+O', 'save': 'Ctrl+S'}})
     writeYaml(srcSettings / 'config_syntax_list.yaml', {'command_format': ['SELECT', 'FROM', 'QUALIFY']})
     writeYaml(srcSettings / 'config_autocomplete_list.yaml', {'levelOne': ['SELECT count(*) FROM ']})
-    (srcSettings / '.sqlfluff').write_text('[sqlfluff]\ndialect = hive\n', encoding='utf-8')
+    (srcSettings / 'example.ini').write_text('[example]\nvalue = distributed\n', encoding='utf-8')
     return srcSettings, userSettings
 
 
@@ -66,7 +66,7 @@ def installUserVersion(userSettings, version='1.1.0'):
     writeYaml(userSettings / 'config_shortcut.yaml', {'file': {'open': 'Ctrl+Shift+O'}})
     writeYaml(userSettings / 'config_syntax_list.yaml', {'command_format': ['SELECT', 'FROM']})
     writeYaml(userSettings / 'config_autocomplete_list.yaml', {'levelOne': ['my_table', 'my_column']})
-    (userSettings / '.sqlfluff').write_text('[sqlfluff]\ndialect = ansi\n', encoding='utf-8')
+    (userSettings / 'example.ini').write_text('[example]\nvalue = user\n', encoding='utf-8')
 
 
 def testVersionChangeKeepsTheUserValuesAndAddsTheNewKeys(Luck, folders):
@@ -104,7 +104,7 @@ def testVersionChangeReplacesTheFilesThatAreNotYaml(Luck, folders, caplog):
     with caplog.at_level(logging.ERROR):
         Luck.prepareEnvironment()
 
-    assert (userSettings / '.sqlfluff').read_bytes() == (srcSettings / '.sqlfluff').read_bytes()
+    assert (userSettings / 'example.ini').read_bytes() == (srcSettings / 'example.ini').read_bytes()
     assert 'Unable to merge' not in caplog.text
 
 
@@ -345,3 +345,34 @@ def testEveryRealSettingsFileIsRestored(Luck, srcPath, tmp_path, monkeypatch, fi
 
     assert [name for name, damagedCopy in restored] == [fileName]
     assert (userSettings / fileName).read_bytes() == (AppPaths(srcPath).settingsDir / fileName).read_bytes()
+
+
+def testTheDistributedSettingsHaveNoSqlfluffFile(srcPath):
+    """LUCK-099: the legacy linter settings file, which nothing read, is no longer distributed."""
+    assert '.sqlfluff' not in [item.name for item in AppPaths(srcPath).settingsDir.iterdir()]
+
+
+def testANewUserFolderIsCompleteWithTheRealSettings(Luck, srcPath, tmp_path, monkeypatch):
+    userSettings = tmp_path / 'Settings'
+    userSettings.mkdir()
+    monkeypatch.setattr(Luck, 'baseDir', srcPath)
+    monkeypatch.setattr(Luck, 'settingsDir', userSettings)
+
+    assert Luck.prepareEnvironment() == []
+
+    distributed = sorted(item.name for item in AppPaths(srcPath).settingsDir.iterdir() if item.is_file())
+    assert sorted(item.name for item in userSettings.iterdir()) == distributed
+
+
+@pytest.mark.parametrize('version', ['1.1.0', '1.2.0'])
+def testTheUserCopyOfSqlfluffIsKeptAsItIs(Luck, folders, version):
+    """LUCK-099: the copy left in the user folder by earlier versions is neither removed nor changed."""
+    srcSettings, userSettings = folders
+    installUserVersion(userSettings, version=version)
+    completeUserSession(userSettings)
+    userCopy = userSettings / '.sqlfluff'
+    userCopy.write_bytes(b'[sqlfluff]\r\ndialect = hive\r\n')
+
+    Luck.prepareEnvironment()
+
+    assert userCopy.read_bytes() == b'[sqlfluff]\r\ndialect = hive\r\n'

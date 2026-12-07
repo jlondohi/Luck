@@ -2900,3 +2900,29 @@
 - **Pending issues:** the packaged builds must include `resources/fonts` (they copy the whole `src/resources`); to be checked when one is available.
 - **Final status:** LUCK-047 VERIFIED.
 - **Commit:** `feat(fonts): bundle the fonts and offer only installed fonts in the font menus` (same commit as the implementation; authorized by the developer on 2026-12-07).
+
+## 2026-12-07 — LUCK-099 — Implemented: the legacy `.sqlfluff` settings file is no longer distributed
+
+- **Task:** LUCK-099 (P3).
+- **Branch:** `refactor/LUCK-099-remove-sqlfluff`.
+- **Developer authorization:** 2026-12-07: "Sí, empieza LUCK-099 en una rama propia", with the decision recorded earlier that the copies in the user folders are left there, neither removed nor modified.
+- **Work description:** `src/resources/settings/.sqlfluff` was removed; nothing read it. The comment of `Luck.py` that cited it as an example was updated. The tests of the rule for settings files that are not YAML used a made-up `.sqlfluff`; they now use `example.ini`. Four new tests check that the file is not distributed, that a new user folder is complete without it, and that an existing user copy is kept unchanged.
+- **Behavior changes:** a new user folder no longer receives `.sqlfluff`. Existing user folders keep their copy, which nothing reads.
+- **Files modified:** `src/resources/settings/.sqlfluff` (removed); `src/Luck.py` (comment); `tests/unit/test_prepareEnvironment.py` (example file renamed, 4 new tests); the roadmap and this log.
+- **Tests run:** `tests/unit/test_prepareEnvironment.py`, 41 passed. Full suite: Windows 702 passed, 1 skipped; Linux (WSL, the change applied as a git patch) 701 passed, 2 skipped.
+- **Pending issues:** none for the task. The completion criteria are automated and met; a manual start is offered to the developer before marking the task as verified.
+- **Final status:** LUCK-099 IMPLEMENTED.
+- **Commit:** `refactor(settings): stop distributing the legacy .sqlfluff file` (authorized by the developer on 2026-12-07).
+
+## 2026-12-07 — LUCK-099 — Verified: the legacy `.sqlfluff` settings file is no longer distributed
+
+- **Task:** LUCK-099 (P3).
+- **Branch:** `refactor/LUCK-099-remove-sqlfluff`.
+- **Developer authorization:** 2026-12-07: "Márcala como verificada, haz el commit, fusiona, sincroniza y borra la rama".
+- **Work description:** the three completion criteria of the task are automated and were met in the implementation (no code refers to the file, a new user folder is complete without it, full suite on Windows and Linux). The developer chose to mark the task as verified without the optional manual start that was offered (a real start with a user folder that already holds `.sqlfluff`); the kept user copy is covered by the tests on a version change and on a start of the same version.
+- **Behavior changes:** none (verification only).
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, totals) and this log.
+- **Tests run:** none beyond those of the implementation entry (Windows 702 passed, 1 skipped; Linux 701 passed, 2 skipped).
+- **Pending issues:** none.
+- **Final status:** LUCK-099 VERIFIED.
+- **Commit:** `refactor(settings): stop distributing the legacy .sqlfluff file` (same commit as the implementation; authorized by the developer on 2026-12-07).
