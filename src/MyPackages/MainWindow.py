@@ -1,5 +1,5 @@
 #Importing native packages
-import os, sys, getpass, ctypes, shutil, subprocess
+import os, sys, getpass, ctypes, shutil, subprocess, copy
 import polars as pl
 from datetime import datetime
 from pathlib import Path
@@ -151,34 +151,23 @@ class MainWindow(QMainWindow):
         , 'rType'          : 'base' #('base', 'status', 'results')
         , 'fetched'        : False
     }
-    tabInfo = {}
+    #Each tab gets a deep copy of the template (newTabInfo), so the dictionaries of the
+    ##template are never shared between tabs (LUCK-001). The mutable dictionaries of the
+    ##window (tabInfo, current_paramsEtl, current_result, dict_MySearchWidget,
+    ##dict_languages, dict_profiles, dict_themeSheets, dict_styleSheets, dict_styledSheets
+    ##and dict_paths) are instance attributes created in __init__: as class attributes
+    ##they were shared by every window of the process (LUCK-001).
 
     #Reference current tab
     current_tabName   = None
     current_etlEditor = None
     current_pManager  = None
-    current_paramsEtl = {}
-    current_result    = {}
     current_fetched   = False
 
-    #secont thread functions
-    #-------------------------
-
-    #List of object styleables
-    dict_MySearchWidget = {}
-    
     #Languages, styles or themes
     lgg               = None
     theme             = None
     internalProfile   = None
-    dict_languages    = {}
-    dict_profiles     = {}
-    dict_themeSheets  = {}
-    dict_styleSheets  = {} #Original
-    dict_styledSheets = {} #Formated with styler()
-
-    #Paths
-    dict_paths        = {}
 
     #Definitions
     #--------------------------
@@ -194,6 +183,17 @@ class MainWindow(QMainWindow):
         subprocess.Popen([sys.executable] + sys.argv)
         QApplication.exit(0)
     
+    #New entry of tabInfo
+    def newTabInfo(self):
+        """
+        Returns the tabInfo entry of a new tab: a deep copy of tabInfoTemplate, so that
+        no tab shares the dictionaries of the template or of another tab (LUCK-001).
+
+        Returns:
+            dict: The new entry, with the keys and values of the template.
+        """
+        return copy.deepcopy(self.tabInfoTemplate)
+
     #Binding Current Tab
     def bindCurrentTab(self):
         tab_name = self.tabWidget.currentWidget().objectName
@@ -269,6 +269,18 @@ class MainWindow(QMainWindow):
         
     def __init__(self, baseDir, UserDataDir):
         super().__init__()
+        #Mutable state of this window (LUCK-001)
+        self.tabInfo             = {}
+        self.current_paramsEtl   = {}
+        self.current_result      = {}
+        self.dict_MySearchWidget = {}
+        self.dict_languages      = {}
+        self.dict_profiles       = {}
+        self.dict_themeSheets    = {}
+        self.dict_styleSheets    = {} #Original
+        self.dict_styledSheets   = {} #Formated with styler()
+        self.dict_paths          = {}
+
         self.user = getpass.getuser()
         self.app  = QApplication.instance()
         self.gui  = QGuiApplication.instance()

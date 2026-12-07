@@ -2726,3 +2726,24 @@
 - **Pending issues:** none new.
 - **Final status:** LUCK-097 VERIFIED.
 - **Commit:** `docs(roadmap): mark LUCK-097 as verified` (authorized by the developer).
+
+## 2026-12-07 — LUCK-001 — The mutable state of MainWindow belongs to each window
+
+- **Task:** LUCK-001 (PENDING → IMPLEMENTED).
+- **Branch:** `fix/LUCK-001-instance-state`, created from `dev_1.2.0` (`1f94a99`).
+- **Developer authorization:** 2026-12-07: "I authorize LUCK-097, LUCK-001, LUCK-090 ... We will implement them one by one", and "then let's continue with LUCK-001" after LUCK-097 was merged.
+- **Work description:** the 10 mutable dictionaries that `MainWindow` defined on the class (`tabInfo`, `current_paramsEtl`, `current_result`, `dict_MySearchWidget`, `dict_languages`, `dict_profiles`, `dict_themeSheets`, `dict_styleSheets`, `dict_styledSheets`, `dict_paths`) are now created at the start of `__init__`, with the same names and shapes. Each new tab gets a deep copy of `tabInfoTemplate` through the new `newTabInfo`, used by `newScriptTab`. Before the change, the new tests showed two concrete failures: a second window built in the same process failed while restoring the session, because the class-level `tabInfo` still held the tabs of the first window (`TypeError: 'NoneType' object is not subscriptable`); and `result_data` was one dictionary shared by every new tab and by the template.
+- **Behavior changes:** none for the application, which has one window per process. Two windows of the same process (the tests) no longer share their tabs, languages, style sheets or search widgets.
+- **Files modified:**
+  - `src/MyPackages/MainWindow.py` (instance dictionaries in `__init__`, `newTabInfo`, `import copy`).
+  - `src/MyPackages/utils/plain_text_edit_methods.py` (`newScriptTab` uses `newTabInfo`).
+  - `tests/gui/test_instanceState.py` (new, 13 tests).
+  - `docs/DEVELOPMENT_ROADMAP.md` and this log.
+- **Tests run:**
+  - The new file: 13 passed; against the previous code the 13 fail (the class attributes, the `TypeError` of the second window, the shared `result_data`, and the template changed through a tab).
+  - 8 starts of the real LUCK, offscreen, each with one settings file missing, in a temporary `LOCALAPPDATA` with a fake DSN: all of them opened the main window.
+  - Full suite: Windows 669 passed, 3 skipped; Linux (WSL2) 670 passed, 2 skipped.
+- **Not run yet:** the manual check of opening, editing, saving and restoring a session on Windows and Linux.
+- **Pending issues:** none new.
+- **Final status:** LUCK-001 IMPLEMENTED (manual check pending).
+- **Commit:** `fix(window): keep the mutable state of MainWindow per window and per tab` (authorized by the developer).

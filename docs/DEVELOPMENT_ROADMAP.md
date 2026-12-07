@@ -63,7 +63,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | ID | Name | Category | Type | Priority | Depends on | Status |
 |---|---|---|---|---|---|---|
 | LUCK-000 | Automated test infrastructure | Quality | Improvement | 🟡 P2 | — | 🟨 IMPLEMENTED |
-| LUCK-001 | Mutable class-level state shared in MainWindow | Architecture | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-001 | Mutable class-level state shared in MainWindow | Architecture | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-002 | `objectName` used without calling it as the tab key | Architecture | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-003 | Incomplete features and placeholders | Architecture | Incomplete feature | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-004 | `--silent` mode not implemented | Architecture | Incomplete feature | 🟡 P2 | LUCK-028 | ⬜ PENDING |
@@ -168,8 +168,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 0 | 1 | 19 | 0 | 19/20 |
 | 🟡 P2 | 9 | 1 | 20 | 0 | 20/30 |
-| 🔵 P3 | 20 | 0 | 18 | 2 | 18/38 |
-| **Total** | **29** | **2** | **65** | **2** | **65/96** |
+| 🔵 P3 | 19 | 1 | 18 | 2 | 18/38 |
+| **Total** | **28** | **3** | **65** | **2** | **65/96** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -180,15 +180,20 @@ Discarded tasks are not counted in "Verified / total".
 ### 3.1 Architecture and project structure
 
 #### LUCK-001 — Mutable class-level state shared in MainWindow
-- **Type:** Improvement (latent risk) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement (latent risk) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED
 - **Problem:** `tabInfo`, `dict_languages`, `dict_profiles`, `dict_themeSheets`, `dict_styleSheets`, `dict_styledSheets`, `dict_paths` and `dict_MySearchWidget` are **class** attributes, shared between instances. In addition, `tabInfoTemplate.copy()` is a shallow copy: the template's mutable values (`dict_paramsEtl: {}`, `result_data: {}`) are the same object in every tab until they are reassigned. It works today because there is only one `MainWindow` per process and the values are reassigned, but it is fragile.
 - **Evidence:** `src/MyPackages/MainWindow.py` (class attributes, approx. lines 136-175); `src/MyPackages/utils/plain_text_edit_methods.py` → `newScriptTab` (`self.tabInfoTemplate.copy()`); `src/MyPackages/SessionHandler.py` → `saveSession`. Source: A1 §6 point 16.
 - **Recommended solution:** initialize the mutable dictionaries in `__init__` (instance attributes) and use `copy.deepcopy` (or build the dictionary) for each new tab, without changing the names or the shape of the dictionary.
 - **Dependencies:** related to LUCK-002 and LUCK-007.
+- **Confirmed while implementing (2026-12-07):** with the class attributes, a second `MainWindow` built in the same process (as the tests do) failed while restoring the session of the first one: it walked the class-level `tabInfo`, which still held the tabs of the first window, so it had more tabs than the saved session and raised `TypeError: 'NoneType' object is not subscriptable` (`MainWindow.__init__`, session restore). And `result_data` was the same dictionary in every new tab and in the template: a change made through one tab changed the template. LUCK runs one window per process (`restartApp` starts a new process), so the application itself was not affected.
+- **Implementation (2026-12-07, branch `fix/LUCK-001-instance-state`):** authorized by the developer, one task at a time with LUCK-097 and LUCK-090.
+  - `MainWindow`: `tabInfo`, `current_paramsEtl`, `current_result`, `dict_MySearchWidget`, `dict_languages`, `dict_profiles`, `dict_themeSheets`, `dict_styleSheets`, `dict_styledSheets` and `dict_paths` are no longer defined on the class; they are created empty at the start of `__init__`, right after `super().__init__()`, with the same names and shapes (`dict_profiles` was already replaced by an instance dictionary since LUCK-093). The immutable class defaults (`current_tabName`, `lgg`, flags and others) are kept.
+  - New `MainWindow.newTabInfo()`, which returns `copy.deepcopy(tabInfoTemplate)`; `newScriptTab` uses it instead of the shallow `tabInfoTemplate.copy()`.
+  - Not changed: the shallow copy of the template in `SessionHandler.saveSession`, because it is only a dictionary of the saved values and every mutable value of it is replaced by the value of the tab.
 - **Completion criteria:**
-  - The mutable dictionaries are instance attributes.
-  - Two new tabs do not share mutable objects from the template (automated test).
-  - Opening, editing, saving and restoring a session still work (manual test recorded).
+  - The mutable dictionaries are instance attributes. ✅ (2026-12-07: new `tests/gui/test_instanceState.py`: the 10 dictionaries are not in `vars(MainWindow)`.)
+  - Two new tabs do not share mutable objects from the template (automated test). ✅ (2026-12-07, same file: two new tabs have their own `dict_paramsEtl` and `result_data`, different from the template's; a change made through a tab does not change the template; two windows built one after the other share none of the 10 dictionaries, and the second one does not see the tabs of the first one. The 13 tests fail before the change. Full suite: Windows 669 passed, 3 skipped; Linux 670 passed, 2 skipped. 8 starts of the real LUCK, offscreen, in a temporary `LOCALAPPDATA`: all of them opened the main window.)
+  - Opening, editing, saving and restoring a session still work (manual test recorded). ⬜ pending (developer review).
 
 #### LUCK-002 — `objectName` used without calling it as the tab key
 - **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING

@@ -134,7 +134,8 @@ def newScriptTab(self, origin = '', *args):
 
     #Store tab information in the tabInfo dictionary
     tab_name = self.tabWidget.currentWidget().objectName
-    self.tabInfo[tab_name] = self.tabInfoTemplate.copy()
+    #A deep copy: the dictionaries of the template are not shared between tabs (LUCK-001)
+    self.tabInfo[tab_name] = self.newTabInfo()
     tab_data = self.tabInfo[tab_name]
     tab_data['text_editor']     = textEditor
     tab_data['params_manager']  = params_manager
