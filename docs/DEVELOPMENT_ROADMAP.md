@@ -112,7 +112,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-047 | Windows-only default fonts | Linux | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-048 | Dragging `file:///` text loses the leading `/` on Linux | Linux | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-049 | `time.sleep(0.5)` on the interface thread (`reportLog`) | Performance | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
-| LUCK-050 | Cell-by-cell clipboard copy | Performance | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-050 | Cell-by-cell clipboard copy | Performance | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-051 | `requirements.txt` mixes runtime, build and documentation | Dependencies | Improvement | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-052 | Unpinned dependency versions | Dependencies | Improvement | 🟡 P2 | LUCK-051 | ⬜ PENDING |
 | LUCK-053 | Declared dependencies with no apparent use | Dependencies | To verify | 🔵 P3 | LUCK-051 | ⬜ PENDING |
@@ -151,6 +151,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-086 | Stopping a block of queries whose current query is not cancelled ends the execution with an error and leaves LUCK unable to run queries | SQL | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-087 | The cell tooltip uses a proportional font, so aligned text (the `^` of SQL errors) is not aligned | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-088 | Size limit and number of copies of the debug log configurable by the user and by an administrator | Files and paths | Improvement | 🔵 P3 | LUCK-038 ✅ | ⬜ PENDING |
+| LUCK-089 | Copying a large selection is slowed down by the Qt selection queries | Performance | Confirmed (test) | 🟡 P2 | — | ⬜ PENDING |
 
 **Totals**
 
@@ -158,9 +159,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 7 | 7/7 |
 | 🟠 P1 | 0 | 1 | 18 | 18/19 |
-| 🟡 P2 | 16 | 1 | 10 | 10/27 |
+| 🟡 P2 | 16 | 1 | 11 | 11/28 |
 | 🔵 P3 | 34 | 0 | 2 | 2/36 |
-| **Total** | **50** | **2** | **37** | **37/89** |
+| **Total** | **50** | **2** | **38** | **38/90** |
 
 ---
 
@@ -925,6 +926,14 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Dependencies:** depends on LUCK-038 (done). Related to LUCK-037 (settings merge on version changes) and LUCK-075 (setting that an administrator can lock).
 - **Completion criteria:** decision on the administrator mechanism recorded; tests for defaults, user values, administrator values taking precedence, locked values, and invalid values falling back to the defaults; manual check on Windows (local run and MSIX) and Linux that the configured limits are applied and logged at start.
 
+#### LUCK-089 — Copying a large selection is slowed down by the Qt selection queries
+- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Problem:** before copying, `MyResultTable` asks Qt which rows and columns are selected: `selectedColumns()` and `selectedRows()` to choose the kind of copy, and `copySelected` uses `selectedIndexes()`, which creates one object per selected cell, to find the rows and columns. With 10,000 rows × 20 columns selected with Ctrl+A these queries took 0.62 s (`selectedColumns` + `selectedRows`) and 0.41 s (`selectedIndexes` with the sets of rows and columns) on Windows, more than building the text after LUCK-050 (about 0.05 s). The interface is blocked meanwhile.
+- **Evidence:** `src/MyPackages/MyResultTable.py` → the method that chooses the kind of copy (`selection.selectedColumns()`, `selection.selectedRows()`) and `copySelected` (`selectedIndexes()`). Measured on 2026-12-06 during LUCK-050 with a script outside the repository (`QTableView` with a minimal model of 10,000 × 20 cells, `selectAll()`).
+- **Recommended solution:** read the selection by ranges (`selectionModel().selection()`, a list of `QItemSelectionRange` with top, bottom, left and right) instead of by cells: it gives the rows and columns of rectangular selections without creating one object per cell, and it also tells whether the selection is rectangular (related to LUCK-026). Keep the current choice of the kind of copy.
+- **Dependencies:** related to LUCK-050 and LUCK-026.
+- **Completion criteria:** tests that the kind of copy and the copied cells do not change for whole tables, whole rows and columns, and partial selections; the time of a Ctrl+A copy with 10,000 rows measured and recorded before and after; manual check on Windows.
+
 #### LUCK-079 — `saveSessionHistory(object)` fails with a DataFrame
 - **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-06, together with LUCK-035, Windows and Linux)
 - **Problem:** `SessionHandler.saveSessionHistory` decides what to save with `if object==None`. With a polars DataFrame the comparison is done cell by cell, so the condition raises; the error is logged and `sessionHistoryExists` becomes `False`. LUCK only calls it without arguments today, so the problem is latent.
@@ -1216,12 +1225,19 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Manual check on Windows and Linux: record the log while a block of queries runs. ✅ (2026-12-06, Windows and Linux, confirmed by the developer: all entries in order, interface more fluid).
 
 #### LUCK-050 — Cell-by-cell clipboard copy
-- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-07)
 - **Problem:** `copyWholeTable`, `copySelectedValue`, `copySelectedValueH`, `copySelectedRow` and `copyWholeColumn` iterate over the cells one by one in Python (`df[i, j]`); with 10,000 rows or more the interface freezes.
 - **Evidence:** `src/MyPackages/MyResultTable.py` (methods cited). Source: A2 §2 point 5.
 - **Recommended solution:** generate the text with vectorized Polars operations (for example, in-memory `write_csv(separator='\t')`) keeping the current format (tab separator, `None` for nulls if that is expected).
 - **Dependencies:** related to LUCK-026.
-- **Completion criteria:** the copied text is identical to the current one on a test table (test), and the time with 10,000 rows is measured and recorded before and after.
+- **Implementation (2026-12-06, branch `perf/LUCK-050-fast-clipboard-copy`):** authorized by the developer. New module function `frameToClipboardText(frame, withHeader=False)` in `src/MyPackages/MyResultTable.py`: it builds the text from `DataFrame.rows()` (converted by polars at once) with `str()` of every value, tabs between values and new lines between rows, and the column names first if requested. `copyWholeTable`, `copySelectedValue`, `copySelectedValueH`, `copySelectedRow` and `copySelectedRowWithHeader` use it (the two row copies through `ResultDF.slice(row, 1)`); `copyWholeColumn` already used `to_list()` and does not change.
+  - `write_csv` was not used, although it was the recommended solution: it would change the format (empty nulls, `true` in lower case, quotes around values with tabs or new lines).
+  - The text is identical for every type except list columns: before, a list cell was copied as the multi-line text of a polars `Series`, which broke the rows of the copied table; now it is copied as `[1, 2]`.
+  - The Qt selection queries used by the copy were measured too and are slower than the text itself; registered as LUCK-089.
+- **Completion criteria:**
+  - Tests: the text of every copy function is identical to the previous cell-by-cell text on a table with integers, decimals, floats, dates, datetimes, times, booleans, nulls and `ñ`, for whole tables, partial selections and single rows; nothing is copied without data; a list column is copied on one line; no cell is read one by one. ✅ (2026-12-06, `tests/unit/test_clipboardCopy.py`: 15 passed and 2 failed (list column, cell reads) with the previous code; Windows and Linux)
+  - Time with 10,000 rows × 20 columns (Windows, median of 5 runs, without the Qt selection): before `copyWholeTable` 0.308 s, `copySelectedValue` 0.302 s, `copySelectedValueH` 0.303 s; after 0.051 s, 0.048 s and 0.045 s. ✅ (2026-12-06)
+  - Manual check on Windows: copying a large result (Ctrl+A and Ctrl+C, copy row, copy with header) and pasting it gives the same content. ✅ (2026-12-07, by the developer: whole table, partial selection, rows with and without header, types and speed correct)
 
 ### 3.11 Dependencies and distribution
 

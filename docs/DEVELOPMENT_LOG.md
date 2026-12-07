@@ -1648,3 +1648,43 @@
   5. The same results (3 tabs, 2 results with the same types, 2 queries in the history); the developer confirmed the restore; the second close replaced the files; no errors in the debug log; the console only has the usual WSL graphics and tray messages. On Linux the new files have mode `0600` (only the user can read them), because they are created through `tempfile`; the `.pkl` files had `0644`. This is kept: the session holds SQL and results.
 - **Final status:** LUCK-035 and LUCK-079 VERIFIED (automated tests and manual checks on Windows and Linux).
 - **Commit:** none (no commit was requested).
+
+## 2026-12-06 — LUCK-050 — The clipboard copy no longer reads the cells one by one
+
+- **Task:** LUCK-050 (PENDING → IMPLEMENTED). New task: LUCK-089 (P2).
+- **Branch:** `perf/LUCK-050-fast-clipboard-copy`, created from `dev_1.2.0` (`28576e2`).
+- **Developer authorization:** 2026-12-06, with the proposed solution.
+- **Work description:** the copy functions of the results grid built the text reading every cell with `df[i, j]`. The new `frameToClipboardText` builds it from `DataFrame.rows()`, with the same format (`str()` of every value, tabs, new lines, optional header), and is used by the five functions that read cells. `write_csv` was not used because it changes the format.
+- **Behavior changes:** none in the copied text, except list columns, which were copied as the multi-line text of a polars `Series` and are now copied on one line (`[1, 2]`).
+- **Files modified:**
+  - `src/MyPackages/MyResultTable.py` (`frameToClipboardText`; `copyWholeTable`, `copySelectedValue`, `copySelectedValueH`, `copySelectedRow`, `copySelectedRowWithHeader`).
+  - `tests/unit/test_clipboardCopy.py` (new, 17 test cases; the reference is the previous cell-by-cell text).
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, implementation, criteria, LUCK-089, totals) and this log.
+- **Tests run:**
+  1. Windows: `pytest tests/unit/test_clipboardCopy.py` against the previous code and after the change.
+  2. Windows: time of `copyWholeTable`, `copySelectedValue` and `copySelectedValueH` with 10,000 rows × 20 columns (integers, text, decimals, datetimes, booleans with nulls, floats), median of 5 runs, with a script outside the repository, before (source change stashed) and after.
+  3. Windows: time of the Qt selection queries of a Ctrl+A copy (`QTableView` with a minimal model of 10,000 × 20 cells, `selectAll()`), with a script outside the repository.
+  4. Windows: full `pytest` with `QT_QPA_PLATFORM=offscreen`.
+  5. Linux (WSL2): the `~/Luck` clone updated to `28576e2`, the changed and new files copied in, full `pytest`; the clone was restored afterwards.
+- **Results:**
+  1. Before: 15 passed, 2 failed (the list column and the check that no cell is read one by one). After: 17 passed.
+  2. Before: 0.308 s, 0.302 s and 0.303 s. After: 0.051 s, 0.048 s and 0.045 s (about 6 times faster).
+  3. `selectedColumns` + `selectedRows`: 0.616 s; `selectedIndexes` with the sets of rows and columns: 0.414 s (200,000 indexes). Registered as LUCK-089.
+  4. 398 passed, 3 xfailed, 0 failed.
+  5. 396 passed, 2 skipped (`windows_only`), 3 xfailed, 0 failed.
+- **Not run yet:** the manual check on Windows.
+- **Pending issues:** LUCK-089 (the Qt selection queries of a large copy).
+- **Final status:** LUCK-050 IMPLEMENTED (automated tests on Windows and Linux, times recorded; manual check pending).
+- **Commit:** none (no commit was requested).
+
+## 2026-12-07 — LUCK-050 — Manual check on Windows
+
+- **Task:** LUCK-050 (IMPLEMENTED → VERIFIED).
+- **Branch:** `perf/LUCK-050-fast-clipboard-copy`.
+- **Work description:** LUCK was started on Windows from the branch and the developer checked the clipboard copy by hand.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, criteria, totals) and this log.
+- **Tests run:** manual check on Windows by the developer: a query with integers, decimals, floats, dates, datetimes, booleans, nulls and `ñ`, and a large result; Ctrl+A and Ctrl+C, partial selection with and without header, copy row and copy row with header, pasted into another application.
+- **Results:** the developer reported that everything works correctly. LUCK closed with exit code 0, with no console output and no errors in the debug log.
+- **Pending issues:** LUCK-089.
+- **Final status:** LUCK-050 VERIFIED.
+- **Commit:** none (no commit was requested).

@@ -36,6 +36,16 @@ def parseFilterNumber(text, *args) -> Decimal:
         raise ValueError(f'Not a finite number: {text!r}')
     return number
 
+def frameToClipboardText(frame: pl.DataFrame, withHeader: bool = False, *args) -> str:
+    """Text of `frame` for the clipboard: one line per row, values separated by tabs
+    and written with str() (a null is 'None'), with the column names first if
+    `withHeader`. The rows are converted by polars at once: reading the cells one by
+    one froze the interface with large results (LUCK-050)."""
+    lines = ['\t'.join(map(str, row)) for row in frame.rows()]
+    if withHeader:
+        lines.insert(0, '\t'.join(frame.columns))
+    return '\n'.join(lines)
+
 def numericFilterMask(series: pl.Series, filter_type: str, number: Decimal, *args) -> pl.Series:
     """Boolean mask of `series` compared with `number`, without losing precision.
 
@@ -872,25 +882,15 @@ class MyResultTable(QTableView):
         data = self.copySelected()
         if data is not None and data.height > 0:
             #Converts to tabular text (without heading)
-            rows = []
-            for i in range(data.height):
-                row = [str(data[i, j]) for j in range(data.width)]
-                rows.append('\t'.join(row))
-            text = '\n'.join(rows)
+            text = frameToClipboardText(data)
             self.app.clipboard().setText(text)
 
     #Function to copy the entire table
     def copyWholeTable(self, *args):
         df = self.model.ResultDF
         if df is not None and df.height > 0:
-            #Headers
-            header = '\t'.join(df.columns)
-            #Rows
-            rows = []
-            for i in range(df.height):
-                row = [str(df[i, j]) for j in range(df.width)]
-                rows.append('\t'.join(row))
-            text = header + '\n' + '\n'.join(rows)
+            #Headers and rows, separated by tabs
+            text = frameToClipboardText(df, withHeader=True)
             clipboard = self.app.clipboard()
             clipboard.setText(text)
 
@@ -920,14 +920,8 @@ class MyResultTable(QTableView):
     def copySelectedValueH(self, *args):
         data = self.copySelected()
         if data is not None and data.height > 0:
-            #Selected columns headers
-            header = '\t'.join(data.columns)
-            #Selected ranks
-            rows = []
-            for i in range(data.height):
-                row = [str(data[i, j]) for j in range(data.width)]
-                rows.append('\t'.join(row))
-            text = header + '\n' + '\n'.join(rows)
+            #Selected columns headers and selected rows
+            text = frameToClipboardText(data, withHeader=True)
             self.app.clipboard().setText(text)
     
     #Function to copy the entire column
@@ -1084,10 +1078,10 @@ class MyResultTable(QTableView):
         selection = self.selectionModel().currentIndex()
         if selection.isValid():
             row_idx = selection.row()
-            #Getting the data from the row directly from the dataframe
-            row_data = [str(self.model.ResultDF[row_idx, col]) for col in range(self.model.ResultDF.width)]
-            #Coping to the clipboard, separated by tabulators
-            self.app.clipboard().setText('\t'.join(row_data))
+            #Getting the data from the row directly from the dataframe and coping it
+            ##to the clipboard, separated by tabulators
+            row_data = frameToClipboardText(self.model.ResultDF.slice(row_idx, 1))
+            self.app.clipboard().setText(row_data)
 
     #Function to copy the entire row with header
     def copySelectedRowWithHeader(self, *args):
@@ -1095,11 +1089,9 @@ class MyResultTable(QTableView):
         selection = self.selectionModel().currentIndex()
         if selection.isValid():
             row_idx = selection.row()
-            #Getting headers and row data from Dataframe
-            header_data = list(self.model.ResultDF.columns)
-            row_data = [str(self.model.ResultDF[row_idx, col]) for col in range(self.model.ResultDF.width)]
-            #Coping to the clipboard, separated by tabulators
-            data_with_header = '\t'.join(header_data) + '\n' + '\t'.join(row_data)
+            #Getting headers and row data from Dataframe and coping them to the
+            ##clipboard, separated by tabulators
+            data_with_header = frameToClipboardText(self.model.ResultDF.slice(row_idx, 1), withHeader=True)
             self.app.clipboard().setText(data_with_header)
 
     #-------------------------------------------
