@@ -148,17 +148,17 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-083 | Stop execution freezes the interface and a new query undoes the stop | SQL | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-084 | The uncaught exception message raises `SystemError` when the error comes from a signal emitted during the close | PyQt6 | To verify | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-085 | `AsyncEditor` and `AsyncMetadata` hide the `QThread.finished` signal | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
-| LUCK-086 | Stopping a block of queries whose current query is not cancelled ends the execution with an error and leaves LUCK unable to run queries | SQL | Confirmed (test) | 🟠 P1 | — | ⬜ PENDING |
+| LUCK-086 | Stopping a block of queries whose current query is not cancelled ends the execution with an error and leaves LUCK unable to run queries | SQL | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 
 **Totals**
 
 | Priority | ⬜ Pending | 🟨 Implemented | 🟩 Verified | Verified / total |
 |---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 7 | 7/7 |
-| 🟠 P1 | 1 | 1 | 17 | 17/19 |
+| 🟠 P1 | 0 | 1 | 18 | 18/19 |
 | 🟡 P2 | 19 | 1 | 7 | 7/27 |
 | 🔵 P3 | 33 | 0 | 1 | 1/34 |
-| **Total** | **53** | **2** | **32** | **32/87** |
+| **Total** | **52** | **2** | **33** | **33/87** |
 
 ---
 
@@ -887,12 +887,15 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 - **Completion criteria:** the tests of both threads pass with the new names and check that `QThread.finished` is emitted when the thread ends; manual check that the parentheses colors and the metadata (tooltips, autocompletion) still work.
 
 #### LUCK-086 — Stopping a block of queries whose current query is not cancelled ends the execution with an error and leaves LUCK unable to run queries
-- **Type:** Confirmed (test) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🟠 P1 · **Status:** 🟩 VERIFIED (2026-12-06, Windows)
 - **Problem:** when the stop is requested during a block of several queries and the current query ends normally (the engine does not cancel it, as Impala, or it ends before the cancel), `AsyncExecute.run` reaches the stop branch of the next task, which uses `status = self._stop` (the boolean `True`) as the status text. Writing it into the task list raises `polars.exceptions.SchemaError: type Boolean is incompatible with expected type String`. The exception escapes from the thread (message of LUCK-078), `executionFinished` is never emitted, so `endAsyncExecute` never runs: the cursor stays open, `cursorIsWorking` and `stoppingQuery` stay set, and every new query is refused with the message of LUCK-083 until LUCK is restarted.
 - **Evidence:** `src/MyPackages/AsyncExecute.py` → `run` (stop branch: `status = self._stop`, `error = self._msg5`). Reproduced on 2026-12-06 while writing the tests of LUCK-015: a fake cursor that calls `killProcess` during the first of two queries and then returns normally raises the `SchemaError` in `run`. The branch is older than LUCK-083; LUCK-083 only adds the refusal of new queries while the stop is pending.
 - **Recommended solution:** in the stop branch, use a status text (for example the failed status or a new "stopped" text) instead of the boolean, so that the execution ends and emits `executionFinished`. Check that the stop flag is cleared in every path.
 - **Dependencies:** related to LUCK-015 and LUCK-083.
-- **Completion criteria:** a test that stops a block of two queries while the first one ends normally: the second query is not run, its row shows the stop message, `executionFinished` is emitted and the cursor is closed (failing before the change); manual check on Windows with `select sleep(30000); select 1` on `dsn_impala`.
+- **Implementation (2026-12-06, branch `fix/LUCK-086-stop-block-status`):** authorized by the developer. In the stop branch of `AsyncExecute.run`, the status is the failed status text (`self._failed`) instead of the stop flag; the error column keeps the "Process interrupted by user" message. It is the same status shown when the engine cancels the query, so the traffic light and the tray icon need no change. The stop flag was already cleared in that branch, and `endAsyncExecute` clears `stoppingQuery`.
+- **Completion criteria:**
+  - Test: a block of two queries stopped while the first one ends normally: the second query is not run, its row shows the failed status and the stop message, `executionFinished` is emitted with the failed status, the cursor is closed and the stop flag is cleared. ✅ (2026-12-06, `tests/sql/test_AsyncExecute.py`: failed before the change with the `SchemaError`, passes after it; Windows and Linux)
+  - Manual check on Windows with `select sleep(30000); select 1` on `dsn_impala`. ✅ (2026-12-06: the developer pressed Stop execution during the `sleep` and confirmed that everything works correctly: no unexpected error message, `select 1` was not run and its row showed the failed status with the stop message, the traffic light and the tray icon turned red, and LUCK accepted a new query; the debug log has the stop request at 19:08:46 and "Luck ended well" at 19:09:48, with no errors; exit code 0.) Not run on Linux: the change is plain Python logic, and the automated tests pass on Linux.
 
 #### LUCK-079 — `saveSessionHistory(object)` fails with a DataFrame
 - **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING

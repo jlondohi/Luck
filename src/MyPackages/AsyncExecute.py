@@ -180,9 +180,10 @@ class AsyncExecute(QThread):
             #Flag to end the process
             #-----------------------
             if self._stop:
-                #Ending message
+                #Ending message. The status is a text: the stop flag (a boolean) broke
+                ##the task list when the stopped query was not cancelled (LUCK-086)
                 state  = False
-                status = self._stop
+                status = self._failed
                 error  = self._msg5
                 self.tasks = pm.replace_row(self.tasks, self.current_task,
                     {'status': status,

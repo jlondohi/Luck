@@ -204,3 +204,44 @@ def testQThreadFinishedSignalIsNotHidden(qtbot):
 
     assert order == [('executionFinished', fakeI18n('execution', 'status', 'executed')), ('finished',)]
     assert executor.isFinished()
+
+
+class StopWithoutCancelCursor(FakeCursor):
+    """Cursor whose first query is stopped while it runs but ends normally, as an engine
+    that does not cancel it (Impala waits for the query in ``cancel``)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.executor = None
+
+    def execute(self, query, *params):
+        if self.executor is not None and not self.executed:
+            self.executor.killProcess()
+        return super().execute(query, *params)
+
+
+def testStoppingABlockWhoseQueryIsNotCancelledEndsTheExecution(qtbot):
+    """LUCK-086: the stop branch used the boolean stop flag as the status text, so run()
+    raised SchemaError and executionFinished was never emitted."""
+    cursor = StopWithoutCancelCursor(columns=['n'], rows=[(1,)])
+    parent = makeFakeMain(conn=FakeConnection(cursor), fetch=100, tabInfo={tabName: {'fetched': None}})
+    executor = AsyncExecute(tabName, parent)
+    cursor.executor = executor
+    finished, statuses = [], []
+    executor.executionFinished.connect(finished.append)
+    executor.status.connect(lambda data, tab, kind: statuses.append((kind, data)))
+    executor.prepareTask(makeTasks('SELECT 1', 'SELECT 2'))
+
+    executor.run()
+
+    failed = fakeI18n('execution', 'status', 'failed')
+    assert cursor.executed == ['SELECT 1']  # the second query never runs
+    assert finished == [failed]
+    assert cursor.closed is True
+    assert executor.working is False
+    assert executor._stop is False
+    lastTasks = [data for kind, data in statuses if kind == 'status'][-1]
+    first, second = lastTasks.rows(named=True)
+    assert first['status'] == fakeI18n('execution', 'status', 'executed')
+    assert second['status'] == failed
+    assert second['error'] == fakeI18n('execution', 'msgs', 'msg5')

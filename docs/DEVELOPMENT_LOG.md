@@ -1536,3 +1536,27 @@
 - **Pending issues:** LUCK-085 (`AsyncEditor` and `AsyncMetadata` hide `QThread.finished`); LUCK-086 (stopping a block whose current query is not cancelled breaks the execution).
 - **Final status:** LUCK-015 VERIFIED (automated tests on Windows and Linux, manual check on Windows).
 - **Commit:** none (no commit was requested).
+
+## 2026-12-06 — LUCK-086 — Stopping a block whose query is not cancelled ends the execution
+
+- **Task:** LUCK-086 (PENDING → VERIFIED).
+- **Branch:** `fix/LUCK-086-stop-block-status`, created from `dev_1.2.0` (`98e3991`).
+- **Developer authorization:** 2026-12-06, with the proposed solution.
+- **Work description:** the stop branch of `AsyncExecute.run` used the stop flag (`True`) as the status of the task that is not run, which broke the task list with a `SchemaError` when the stopped query ended normally and more queries were queued. It now uses the failed status text and keeps the "Process interrupted by user" message, so the execution ends, emits `executionFinished` and the interface is released.
+- **Files modified:**
+  - `src/MyPackages/AsyncExecute.py` (`run`, stop branch).
+  - `tests/sql/test_AsyncExecute.py` (1 new test with a cursor that is stopped during the first of two queries and ends normally).
+  - `docs/DEVELOPMENT_ROADMAP.md` (status, implementation, criteria, totals) and this log.
+- **Tests run:**
+  1. Windows: `pytest tests/sql/test_AsyncExecute.py` with the new test, before the change.
+  2. Windows: full `pytest` with `QT_QPA_PLATFORM=offscreen`, after the change.
+  3. Linux (WSL2): the `~/Luck` clone at `98e3991`, the changed files copied in, full `pytest`; the clone was restored afterwards.
+  4. Manual check on Windows: LUCK run from the branch; `select sleep(30000); select 1` on `dsn_impala`, stopped with Stop execution during the `sleep`; then a new query.
+- **Results:**
+  1. 1 failed (`polars.exceptions.SchemaError: type Boolean is incompatible with expected type String`), 11 passed.
+  2. 355 passed, 4 xfailed, 0 failed.
+  3. 353 passed, 2 skipped (`windows_only`), 4 xfailed, 0 failed.
+  4. The developer confirmed that everything works correctly (no unexpected error message, `select 1` not run and shown as failed with the stop message, red traffic light and tray icon, new query accepted). Debug log: stop request at 19:08:46, "Luck ended well" at 19:09:48, no errors; exit code 0.
+- **Not run:** the manual check on Linux (plain Python logic; the automated tests pass on Linux).
+- **Final status:** LUCK-086 VERIFIED (automated tests on Windows and Linux, manual check on Windows).
+- **Commit:** none (no commit was requested).
