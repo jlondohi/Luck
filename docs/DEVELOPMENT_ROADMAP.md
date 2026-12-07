@@ -156,16 +156,19 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-091 | The privacy policy only mentions the Windows Registry for the DSNs | Security | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-092 | A query run in a new tab executes the text of the previous tab | Interface | Confirmed (test) | 🔴 P0 | — | 🟩 VERIFIED |
 | LUCK-093 | Damaged or missing style profiles prevent LUCK from starting | Files and paths | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
+| LUCK-094 | A damaged settings file prevents LUCK from starting or silently disables features | Files and paths | Confirmed (test) | 🟠 P1 | — | ⬜ PENDING |
+| LUCK-095 | Settings files are not saved atomically | Files and paths | Confirmed (code review) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-096 | `JsonHandler` saves non-atomically and is not used by the application | Quality | Confirmed (code review) | 🔵 P3 | LUCK-095 | ⬜ PENDING |
 
 **Totals**
 
 | Priority | ⬜ Pending | 🟨 Implemented | 🟩 Verified | ⬛ Discarded | Verified / total |
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
-| 🟠 P1 | 0 | 1 | 18 | 0 | 18/19 |
-| 🟡 P2 | 9 | 1 | 19 | 0 | 19/29 |
-| 🔵 P3 | 20 | 0 | 16 | 2 | 16/36 |
-| **Total** | **29** | **2** | **61** | **2** | **61/92** |
+| 🟠 P1 | 1 | 1 | 18 | 0 | 18/20 |
+| 🟡 P2 | 10 | 1 | 19 | 0 | 19/30 |
+| 🔵 P3 | 21 | 0 | 16 | 2 | 16/37 |
+| **Total** | **32** | **2** | **61** | **2** | **61/95** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1188,6 +1191,47 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:**
   - Tests with the real `MainWindow` for each case above (session profile missing or unknown, invalid YAML, empty file, missing key, no profile, no folder). ✅ (2026-12-07: new `tests/gui/test_damagedProfiles.py`, 10 tests over a temporary copy of `src`: a missing, invalid, empty or incomplete session profile, or an unknown name, is replaced by `Clasico` and the session is corrected; a valid one is kept; with no profile, no folder or every profile damaged the window is not built, `NoValidProfileError` carries the texts and no connection is attempted; the splash screen shows the message and exits with code 1. New `tests/unit/test_styleProfiles.py`, 16 tests: the distributed profiles are valid and have exactly the required keys, the damaged ones are rejected, `loadProfiles` skips them with a warning, and `chooseProfile`. The failures before the change were reproduced when the task was registered. Full suite: Windows and Linux 581 passed, 2 skipped)
   - Manual check on Windows and Linux with a damaged profile in a copy of the application. ✅ (2026-12-07, copies of the branch in the session scratchpad and in `~/luck-test/app093`, with a temporary user folder (`LOCALAPPDATA` or `XDG_DATA_HOME`), so the real settings were not touched. Windows and Linux (WSL2, X11), empty `Gris oscuro` (the session profile of the distributed settings): LUCK started with `Clasico`, the debug log has the two warnings, the session was corrected, `Gris oscuro` was not in the profile menu and changing the profile worked; exit code 0. Windows, no profile at all: the message was shown, LUCK closed with exit code 1, the debug log has the critical line and no connection was attempted. Confirmed by the developer)
+
+#### LUCK-094 — A damaged settings file prevents LUCK from starting or silently disables features
+- **Type:** Confirmed (test) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
+- **Problem:** `prepareEnvironment` only restores a settings file of the user folder (`Settings/config_*.yaml`, `version.yaml`) when it is missing. A file that exists but is damaged is kept as it is: `mergeSettingsFile` keeps the user's file when it cannot be read (LUCK-037), and `YamlHandler.load` leaves `index` empty (`{}`, invalid YAML) or `None` (empty file). The main window then reads keys of those files without a check. For `config_app.yaml`, `config_session.yaml` and `config_autocomplete_list.yaml`, any damage stops the start: the main window is not created and the user is left in front of the splash screen with the message of LUCK-078; the only way out is to delete the file by hand. For `config_assistant.yaml`, `config_syntax_list.yaml` and `config_templates.yaml`, invalid YAML starts LUCK without that feature (assistant, syntax highlighting, templates) and without telling the user, and an empty file stops the start. For `config_shortcut.yaml`, LUCK starts without the shortcuts. A realistic cause is LUCK-095: a save that is interrupted (forced close, power loss, full disk) leaves the file empty or truncated, and `config_session.yaml` is saved often (DSN, profile, language, settings changes).
+- **Evidence:** `src/Luck.py` → `prepareEnvironment` (approx. line 245: a file is copied only when `not destFile.exists()` or on a version change) and `mergeSettingsFile` (approx. line 194: "the user's file is kept"); `src/MyPackages/YamlHandler.py` → `load` (approx. line 35). Reproduced on 2026-12-07 with the real LUCK, offscreen, 24 starts in a temporary `LOCALAPPDATA` with a copy of `src/Settings` and a fake DSN, each of the 8 files damaged as invalid YAML, empty or missing:
+
+  | File | Invalid YAML | Empty | Missing |
+  |---|---|---|---|
+  | `config_app.yaml` | does not start | does not start | restored |
+  | `config_session.yaml` | does not start | does not start | restored |
+  | `config_autocomplete_list.yaml` | does not start | does not start | restored |
+  | `config_assistant.yaml` | starts without the feature | does not start | restored |
+  | `config_syntax_list.yaml` | starts without the feature | does not start | restored |
+  | `config_templates.yaml` | starts without the feature | does not start | restored |
+  | `config_shortcut.yaml` | starts without the feature | starts without the feature | restored |
+  | `version.yaml` | replaced | replaced | restored |
+
+  "Does not start" is an uncaught `TypeError`, `AttributeError` or `KeyError` while the main window is built. Found at the developer's question after LUCK-093 (which covers the style profiles only).
+- **Recommended solution:**
+  1. In `prepareEnvironment`, check that every settings file of the user folder loads as a dictionary.
+  2. A file that cannot be read, is empty or is not a dictionary is copied as `<file>.damaged-<date>` in the same folder, the distributed file is restored in its place, and both steps are logged.
+  3. Missing keys are still filled by the existing merge, keeping the user's values.
+  4. After the main window opens, the user is told which files were restored and where the damaged copies are.
+- **Dependencies:** related to LUCK-037 (settings merge), LUCK-078 (uncaught exceptions), LUCK-093 (style profiles) and LUCK-095 (cause).
+- **Completion criteria:** tests for each damage (invalid YAML, empty file, not a dictionary) of each settings file: the file is backed up and restored, the user's values of a readable file are kept, and LUCK starts; the 24 starts above repeated with the change; manual check on Windows and Linux with a damaged file in an isolated user folder.
+
+#### LUCK-095 — Settings files are not saved atomically
+- **Type:** Confirmed (code review) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Problem:** `YamlHandler.save` opens the file with `'w'`, which empties it, and then writes the data. If LUCK is closed by force, the power fails or the disk fills up between both steps, the file is left empty or truncated, and the previous content is lost. With LUCK-094 still open, a damaged settings file can then stop LUCK from starting. `YamlHandler` saves every settings file of the user folder, among them `config_session.yaml`, which is saved often. The session files already avoid this: `SessionHandler.writeAtomically` (LUCK-035) writes a temporary file of the same folder and then replaces the previous file with `os.replace`.
+- **Evidence:** `src/MyPackages/YamlHandler.py` → `save` (approx. line 57: `open(self.yaml_path, 'w', ...)` followed by `yaml.dump`); `src/MyPackages/SessionHandler.py` → `writeAtomically` (the pattern already used by LUCK). Not reproduced with a real interruption; the risk follows from the code.
+- **Recommended solution:** `YamlHandler.save` serializes the data first, writes it to a temporary file of the same folder, and replaces the file with `os.replace`; when the write fails, the previous file is kept and the temporary file is removed. Keep the `True`/`False` result of `save` and its signature. Consider sharing the helper with `SessionHandler.writeAtomically` instead of duplicating it.
+- **Dependencies:** related to LUCK-094 (recovery of a damaged file) and LUCK-035 (atomic session writes).
+- **Completion criteria:** tests: a save writes the same content as before; a failure while writing (for example, a value that cannot be serialized, or a simulated error) keeps the previous file intact and leaves no temporary file; the suite passes on Windows and Linux.
+
+#### LUCK-096 — `JsonHandler` saves non-atomically and is not used by the application
+- **Type:** Confirmed (code review) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Problem:** `JsonHandler.save` has the same problem as LUCK-095: it opens the file with `'w'` and then writes, so an interrupted save leaves it empty or truncated. `load` and `save` also open the file without `encoding='utf-8'`, so the text encoding depends on the system (on Windows, the ANSI code page). No module of the application uses `JsonHandler`: only `tests/unit/test_JsonHandler.py` imports it. The session files, the only JSON files that LUCK writes, are handled by `SessionHandler`, which already writes atomically (LUCK-035) and catches the read errors.
+- **Evidence:** `src/MyPackages/JsonHandler.py` → `load` (approx. line 42) and `save` (approx. line 57); a search of `src` on 2026-12-07 found no use of `JsonHandler` outside its own file. In the same check, 15 starts of the real LUCK with a damaged `session.json`, `session_tree.json` or `session_history.arrow` (invalid or empty) all started and logged the error.
+- **Recommended solution:** decide between two options, with the developer's authorization: (a) remove `JsonHandler` and its test, since it is not used; or (b) keep it and apply the atomic write of LUCK-095 and `encoding='utf-8'`. Option (a) is preferred if no future use is planned.
+- **Dependencies:** LUCK-095 (for option b, the same atomic write).
+- **Completion criteria:** option (a): no reference to `JsonHandler` is left and the suite passes on Windows and Linux; option (b): the tests of LUCK-095 repeated for `JsonHandler`, plus a file with non-ASCII text saved and read on Windows and Linux.
 
 ### 3.8 Windows compatibility
 

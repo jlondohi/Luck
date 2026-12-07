@@ -2533,3 +2533,42 @@
 - **Pending issues:** none.
 - **Final status:** LUCK-093 VERIFIED.
 - **Commit:** `docs(roadmap): mark LUCK-093 as verified` (authorized by the developer).
+
+## 2026-12-07 — LUCK-094 — Registered: a damaged settings file prevents LUCK from starting or silently disables features
+
+- **Task:** LUCK-094 (new, P1, PENDING).
+- **Branch:** `docs/LUCK-094-096-register`, created from `dev_1.2.0` (`0f53511`).
+- **Developer authorization:** 2026-12-07: register LUCK-094 and LUCK-095 with the proposed priorities, then check whether `JsonHandler` has the same problem and register the similar ones; a new kind of problem needs the developer's confirmation first.
+- **Behavior changes:** none (registration only).
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (new task, totals) and this log.
+- **Work description:** after LUCK-093, the developer asked what happens when any `config_*` file is damaged. The real LUCK was started offscreen 24 times, each in a temporary `LOCALAPPDATA` with a copy of `src/Settings` and a fake DSN, with one of the 8 settings files damaged as invalid YAML, empty or missing. A missing file is restored by `prepareEnvironment`; a damaged one is kept, and for `config_app.yaml`, `config_session.yaml` and `config_autocomplete_list.yaml` it stops the start (uncaught exception while the main window is built), while the other files start LUCK without their feature or stop it when empty. The table is in the roadmap entry.
+- **Tests run:** the 24 starts described above (scratch script, not added to the repository; no real user data was read or written).
+- **Pending issues:** LUCK-094 itself.
+- **Final status:** LUCK-094 PENDING.
+- **Commit:** `docs(roadmap): register LUCK-094, LUCK-095 and LUCK-096, damaged and non-atomic settings files` (authorized by the developer).
+
+## 2026-12-07 — LUCK-095 — Registered: settings files are not saved atomically
+
+- **Task:** LUCK-095 (new, P2, PENDING).
+- **Branch:** `docs/LUCK-094-096-register`, created from `dev_1.2.0` (`0f53511`).
+- **Developer authorization:** 2026-12-07: register LUCK-094 and LUCK-095 with the proposed priorities, then check whether `JsonHandler` has the same problem and register the similar ones; a new kind of problem needs the developer's confirmation first.
+- **Behavior changes:** none (registration only).
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (new task, totals) and this log.
+- **Work description:** while looking for the cause of LUCK-094, the code review showed that `YamlHandler.save` opens the file with `'w'` before it writes, so an interrupted save leaves an empty or truncated settings file. `SessionHandler.writeAtomically` (LUCK-035) already uses a temporary file and `os.replace` for the session files.
+- **Tests run:** none (code review only; no interruption was reproduced).
+- **Pending issues:** LUCK-095 itself.
+- **Final status:** LUCK-095 PENDING.
+- **Commit:** `docs(roadmap): register LUCK-094, LUCK-095 and LUCK-096, damaged and non-atomic settings files` (authorized by the developer).
+
+## 2026-12-07 — LUCK-096 — Registered: `JsonHandler` saves non-atomically and is not used by the application
+
+- **Task:** LUCK-096 (new, P3, PENDING).
+- **Branch:** `docs/LUCK-094-096-register`, created from `dev_1.2.0` (`0f53511`).
+- **Developer authorization:** 2026-12-07: register LUCK-094 and LUCK-095 with the proposed priorities, then check whether `JsonHandler` has the same problem and register the similar ones; a new kind of problem needs the developer's confirmation first.
+- **Behavior changes:** none (registration only).
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (new task, totals) and this log.
+- **Work description:** at the developer's request, `JsonHandler` was checked for the problem of LUCK-095. Its `save` has the same non-atomic write, and `load` and `save` open the file without `encoding='utf-8'`. A search of `src` found no use of `JsonHandler` outside its own file and its unit test. The session files are written by `SessionHandler`, which is atomic. The real LUCK was started offscreen 15 times with a damaged session file (`session.json`, `session_tree.json` or `session_history.arrow`, invalid or empty, plus JSON values of the wrong shape): every invalid or empty file was logged and LUCK started. A `session_tree.json` that is valid JSON but has the wrong shape (`[]`, `null`, `{}`, or a `tree` that is not an object) stops the start; that is a different problem and was not registered, pending the developer's confirmation.
+- **Tests run:** the 15 starts described above (scratch script, not added to the repository; no real user data was read or written).
+- **Pending issues:** LUCK-096 itself; the `session_tree.json` shape problem, pending confirmation.
+- **Final status:** LUCK-096 PENDING.
+- **Commit:** `docs(roadmap): register LUCK-094, LUCK-095 and LUCK-096, damaged and non-atomic settings files` (authorized by the developer).
