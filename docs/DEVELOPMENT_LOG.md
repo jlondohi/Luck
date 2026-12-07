@@ -1870,3 +1870,24 @@
 - **Pending issues:** LUCK-091 (the privacy policy only mentions the Windows Registry).
 - **Final status:** LUCK-054 IMPLEMENTED (review pending).
 - **Commit:** `docs: document the ODBC requirements on Windows and Linux` (authorized by the developer).
+
+## 2026-12-07 — LUCK-087 — The cell tooltip shows its text in a monospaced font
+
+- **Task:** LUCK-087 (PENDING → IMPLEMENTED).
+- **Branch:** `fix/LUCK-087-tooltip-monospace`, created from `integration/batch-022-008-054-087-085` (`f8e81b6`).
+- **Developer authorization:** 2026-12-07, fourth task of the batch of five (one commit per task, manual check after the five).
+- **Work description:** the text of the cell tooltip uses the monospaced font of the system, so the `^` of the SQL errors and other text aligned with spaces keep their columns. The family is set in the HTML of the text, because `MyTooltip.css` sets the font of the `QTextEdit` (the roadmap said that no style sheet did; corrected in the task). The size of the profile is kept, and the window size is computed with the font shown.
+- **Behavior changes:** the text of the cell and error tooltip is shown in Courier New on Windows and in the monospaced font of fontconfig on Linux, with the size of the profile. The copied text does not change.
+- **Files modified:**
+  - `src/MyPackages/MyTooltip.py` (`fixedFamily`, `setText`).
+  - `tests/gui/test_MyTooltip.py` (5 new tests).
+  - `docs/DEVELOPMENT_ROADMAP.md` and this log.
+- **Tests run:**
+  - Before the change: the 5 new tests fail (native Windows plugin).
+  - `tests/gui/test_MyTooltip.py`: Windows offscreen 11 passed, 2 skipped (no font database in that plugin); Windows with the native plugin (`QT_QPA_PLATFORM=windows`) 13 passed.
+  - Full suite: Windows 491 passed, 2 skipped, 3 xfailed; Linux (WSL2) 491 passed, 2 skipped, 3 xfailed (the 2 skipped on Linux are the earlier ones; the width tests ran there).
+- **Problem found and solved while testing:** a `skipif` that asked `QFontDatabase` at import time, before the `QApplication` existed, made Qt abort the test process; it was replaced by a fixture.
+- **Not run yet:** the manual check on Windows and Linux with a SQL error, planned after the five tasks of the batch.
+- **Pending issues:** none new.
+- **Final status:** LUCK-087 IMPLEMENTED (manual check pending).
+- **Commit:** `fix(results): show the cell tooltip text in a monospaced font` (authorized by the developer).

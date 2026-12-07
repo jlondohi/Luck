@@ -4,7 +4,7 @@ The real ``Tooltip.ui`` file and icons are loaded from src/Guis (read-only).
 """
 import pytest
 from PyQt6.QtCore import QEvent, QPointF, Qt
-from PyQt6.QtGui import QMouseEvent
+from PyQt6.QtGui import QFontDatabase, QFontInfo, QFontMetrics, QMouseEvent, QTextCursor
 from PyQt6.QtWidgets import QApplication
 
 from MyPackages.MyTooltip import MyTooltip
@@ -82,3 +82,71 @@ def testMovingTheMouseBeforeAClickDoesNotFail(tooltip):
     tooltip.mouseMoveEvent_fm(event)
 
     assert tooltip.pos() == position
+
+
+def shownFont(tooltip):
+    """Font of the first character shown in the tooltip."""
+    cursor = QTextCursor(tooltip.textContent.document())
+    cursor.movePosition(QTextCursor.MoveOperation.NextCharacter)
+    return cursor.charFormat().font()
+
+
+def systemFixedFont():
+    return QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
+
+
+@pytest.fixture
+def needsFonts(qapp):
+    """Skips where the widths cannot be measured.
+
+    The offscreen plugin of Qt on Windows has no font database: every font is reported
+    without family and without fixed pitch. It is checked once the QApplication exists.
+    """
+    if not QFontInfo(systemFixedFont()).fixedPitch():
+        pytest.skip('the Qt platform plugin has no font database')
+
+
+def testTextUsesTheSystemFixedFontFamily(tooltip):
+    """LUCK-087: the proportional font moved the ^ of the SQL errors."""
+    tooltip.setText('abc')
+
+    assert tooltip.fixedFamily == systemFixedFont().family()
+    assert shownFont(tooltip).families()[0] == tooltip.fixedFamily
+
+
+def testFixedFamilyWinsOverTheProfileStyleSheetAndKeepsItsSize(tooltip):
+    """The profile style sheet sets a proportional font on the QTextEdit; its size is kept."""
+    tooltip.setStyleSheet("QTextEdit { font: 13pt 'Segoe UI'; }")
+    tooltip.setText("select 'linea 1' char\n                 ^")
+
+    cursor = QTextCursor(tooltip.textContent.document())
+    cursor.movePosition(QTextCursor.MoveOperation.NextCharacter)
+
+    assert cursor.charFormat().fontFamilies()[0] == tooltip.fixedFamily
+    assert cursor.charFormat().fontPointSize() == 0
+    assert tooltip.textContent.font().pointSize() == 13
+
+
+def testTextFontHasAFixedPitch(tooltip, needsFonts):
+    tooltip.setText('abc')
+
+    font = shownFont(tooltip)
+
+    assert QFontInfo(font).fixedPitch()
+    metrics = QFontMetrics(font)
+    assert metrics.horizontalAdvance('iiii') == metrics.horizontalAdvance('MMMM')
+
+
+def testCaretOfASqlErrorIsUnderTheRightWord(tooltip, needsFonts):
+    """The ^ keeps its column: the text before it is as wide as the spaces that align it."""
+    tooltip.setText("select 'linea 1' char\n                 ^")
+
+    metrics = QFontMetrics(shownFont(tooltip))
+
+    assert metrics.horizontalAdvance("select 'linea 1' ") == metrics.horizontalAdvance(' ' * 17)
+    assert tooltip.textContent.toPlainText().endswith('\n                 ^')
+
+
+def testFontFamilyIsUsableInTheHtml(tooltip):
+    assert tooltip.fixedFamily
+    assert '"' not in tooltip.fixedFamily and "'" not in tooltip.fixedFamily

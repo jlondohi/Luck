@@ -4,7 +4,7 @@ import math
 from functools import partial
 from PyQt6 import uic
 from PyQt6.QtWidgets import QMainWindow, QApplication
-from PyQt6.QtGui import QFontMetrics, QIcon
+from PyQt6.QtGui import QFont, QFontDatabase, QFontMetrics, QIcon
 from PyQt6.QtCore import Qt, pyqtSignal, QTimer
 
 #========================================================
@@ -27,6 +27,7 @@ class MyTooltip(QMainWindow):
         originalStyle (str): Original style sheet of the copy button.
         iconCerrar (QIcon): Icon for the close button.
         stateClose (bool): Indicates if the tooltip is pinned.
+        fixedFamily (str): Monospaced font family of the system, used for the text (LUCK-087).
         text (str): The current text displayed in the tooltip.
         clickPosition (QPoint): Last mouse click position for moving the window.
 
@@ -87,6 +88,10 @@ class MyTooltip(QMainWindow):
         #Loading second icon
         self.iconCerrar = QIcon(str(parent.parent.guisPath / 'Resources' /'close.png'))
         self.stateClose = False
+        #Monospaced font of the system: text aligned with spaces, such as the ^ of SQL
+        ##errors, keeps its columns (LUCK-087). Quotes are removed to use it in the HTML
+        self.fixedFamily = QFontDatabase.systemFont(
+            QFontDatabase.SystemFont.FixedFont).family().replace('"', '').replace("'", '')
     
     def initWindow(self, *args):
         """
@@ -136,9 +141,15 @@ class MyTooltip(QMainWindow):
         ##literally: values with <, > or & were read as HTML (LUCK-021)
         self.text = text
         shownText = html.escape(text).replace('\n', '<br>')
-        self.textContent.setHtml(f"<div style='white-space: pre-wrap;'>{shownText}</div>")
-        #Calculating text size and adjusting the window
-        fm = QFontMetrics(self.textContent.font())
+        #The family is set in the HTML, because the style sheet sets the font of the
+        ##QTextEdit; the size of the profile is kept (LUCK-087)
+        self.textContent.setHtml(
+            f"<div style=\"white-space: pre-wrap; font-family: '{self.fixedFamily}', monospace;\">"
+            f"{shownText}</div>")
+        #Calculating text size and adjusting the window, with the font shown
+        shownFont = QFont(self.textContent.font())
+        shownFont.setFamily(self.fixedFamily)
+        fm = QFontMetrics(shownFont)
         text_width = fm.horizontalAdvance(text)
         text_height = fm.height()
         if text_width > 600:

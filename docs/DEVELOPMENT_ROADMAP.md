@@ -149,7 +149,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-084 | The uncaught exception message raises `SystemError` when the error comes from a signal emitted during the close | PyQt6 | To verify | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-085 | `AsyncEditor` and `AsyncMetadata` hide the `QThread.finished` signal | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-086 | Stopping a block of queries whose current query is not cancelled ends the execution with an error and leaves LUCK unable to run queries | SQL | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
-| LUCK-087 | The cell tooltip uses a proportional font, so aligned text (the `^` of SQL errors) is not aligned | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-087 | The cell tooltip uses a proportional font, so aligned text (the `^` of SQL errors) is not aligned | Interface | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-088 | Size limit and number of copies of the debug log configurable by the user and by an administrator | Files and paths | Improvement | 🔵 P3 | LUCK-038 ✅ | ⬜ PENDING |
 | LUCK-089 | Copying a large selection is slowed down by the Qt selection queries | Performance | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-090 | Docstrings that break the reStructuredText of the Sphinx build | Quality | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
@@ -162,8 +162,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 7 | 7/7 |
 | 🟠 P1 | 0 | 1 | 18 | 18/19 |
 | 🟡 P2 | 10 | 4 | 14 | 14/28 |
-| 🔵 P3 | 36 | 0 | 2 | 2/38 |
-| **Total** | **46** | **5** | **41** | **41/92** |
+| 🔵 P3 | 35 | 1 | 2 | 2/38 |
+| **Total** | **45** | **6** | **41** | **41/92** |
 
 ---
 
@@ -945,12 +945,21 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
   - Manual check on Windows with `select sleep(30000); select 1` on `dsn_impala`. ✅ (2026-12-06: the developer pressed Stop execution during the `sleep` and confirmed that everything works correctly: no unexpected error message, `select 1` was not run and its row showed the failed status with the stop message, the traffic light and the tray icon turned red, and LUCK accepted a new query; the debug log has the stop request at 19:08:46 and "Luck ended well" at 19:09:48, with no errors; exit code 0.) Not run on Linux: the change is plain Python logic, and the automated tests pass on Linux.
 
 #### LUCK-087 — The cell tooltip uses a proportional font, so aligned text (the `^` of SQL errors) is not aligned
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-07, manual check pending)
 - **Problem:** `MyTooltip` does not set a font (neither `Tooltip.ui` nor the style sheets), so it uses the proportional system font (Segoe UI on Windows). Since LUCK-021 the spaces of the value are kept, but in a proportional font a space is narrower than a letter: text aligned with spaces, such as the `^` that Impala puts under the wrong word of a syntax error, or fixed-width data, is shown out of place. The copied text is correct.
 - **Evidence:** `src/MyPackages/MyTooltip.py`, `src/Guis/Tooltip.ui`. Seen on 2026-12-06 during the manual check of LUCK-021: in the tooltip of an Impala `ParseException`, the `^` was under `'linea 1'` instead of under `char`; pasted in a monospaced editor it was under `char`.
 - **Recommended solution:** use a monospaced font in the tooltip text, consistent with the profile and cross-platform (for example `QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)` or the editor font of the profile). It changes the look of every tooltip, so the choice is the developer's. Related to LUCK-047 (Windows-only default fonts).
 - **Dependencies:** related to LUCK-021 and LUCK-047.
-- **Completion criteria:** decision on the font recorded; a test that the tooltip text uses a fixed-pitch font; manual check on Windows and Linux that the `^` of a SQL error is under the right word.
+- **Implementation (2026-12-07, branch `fix/LUCK-087-tooltip-monospace`, merged into `integration/batch-022-008-054-087-085`):** authorized by the developer as part of a batch of five tasks ("the cell tooltip will use a monospaced font").
+  - Correction of the problem statement: the style sheet does set the font. `src/Styles/widgets/MyTooltip.css` gives the `QTextEdit` `font: var(--1st-font)` (9pt Segoe UI by default), so `setFont` on the widget would be overridden by it.
+  - `MyTooltip.__init__` stores `fixedFamily`, the monospaced family of the system (`QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)`, Courier New on Windows; the fontconfig monospace font on Linux), without quotes so that it can be used in the HTML.
+  - `MyTooltip.setText` sets that family in the HTML of the text (`font-family: '<family>', monospace`), which wins over the style sheet; the size of the profile (`1st-font`) is kept. The window size is computed with the same font.
+  - The copied text, the escaping of LUCK-021 and the other tooltips (buttons) do not change.
+  - Decision on the font: the system monospaced font, not the editor font of the profile, because the profile default (`Consolas`) does not exist on Linux (LUCK-047).
+- **Completion criteria:**
+  - Decision on the font recorded. ✅ (2026-12-07, system monospaced font, see above)
+  - A test that the tooltip text uses a fixed-pitch font. ✅ (2026-12-07, five tests in `tests/gui/test_MyTooltip.py`: the family of the text is the system one, it wins over a style sheet with `13pt 'Segoe UI'` and keeps its size, the font has a fixed pitch, the text before the `^` is as wide as the spaces that align it, and the family has no quotes. They fail without the change. The two width tests are skipped with the offscreen plugin on Windows, which has no font database; they ran with the native Windows plugin (13 passed) and on Linux (offscreen with fontconfig).)
+  - Manual check on Windows and Linux that the `^` of a SQL error is under the right word. Pending (batch review).
 
 #### LUCK-088 — Size limit and number of copies of the debug log configurable by the user and by an administrator
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
