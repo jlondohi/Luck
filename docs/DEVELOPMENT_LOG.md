@@ -2800,10 +2800,10 @@
 - **Task:** LUCK-098 (new, P3, PENDING).
 - **Branch:** `docs/LUCK-047-098-register`.
 - **Developer authorization:** 2026-12-07: the developer asked for a new task to reorganize the paths of the `.ui` files, the license files, the images and the icons, because LUCK-047 adds new kinds of resources.
-- **Work description:** the current tree and the places that build resource paths were reviewed: `MainWindow` and seven other classes, `Luck.py`, the `.ui` files (relative `Resources/` paths) and the CSS themes (`--app:resourcesPath`). The Flaticon license PDF in `src/Guis/Resources/` is not referenced by the code. The task records a proposed `src/resources/` layout with one lowercase subfolder per kind of file and one paths module; the layout must be confirmed by the developer before it is implemented.
+- **Work description:** the current tree and the places that build resource paths were reviewed: `MainWindow` and seven other classes, `Luck.py`, the `.ui` files (relative `Resources/` paths) and the CSS themes (`--app:resourcesPath`). The Flaticon license PDF in `src/Guis/Resources/` is not referenced by the code. The task records a `src/resources/` layout with one lowercase subfolder per kind of file and one paths module. On 2026-12-07 the developer accepted the recommendation that `styles`, `i18n` and `settings` also move ("me gusta tu recomendacion").
 - **Behavior changes:** none (registration only).
 - **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (new task, totals) and this log.
 - **Tests run:** none (registration only).
-- **Pending issues:** LUCK-098 itself; the decision on moving `styles`, `i18n` and `settings`.
+- **Pending issues:** LUCK-098 itself; the name of the paths module.
 - **Final status:** LUCK-098 PENDING.
 - **Commit:** `docs(roadmap): widen LUCK-047 to bundled fonts and register LUCK-098` (authorized by the developer).

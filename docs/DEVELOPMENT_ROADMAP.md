@@ -249,7 +249,7 @@ Discarded tasks are not counted in "Verified / total".
   - Without an agreed place for each kind of file, each new kind ends up in the same folder.
   - The folder names mix upper and lower case (`Guis`, `Resources`, `Styles`, `Settings`, `i18n`), which is easy to get wrong on Linux, where paths are case-sensitive.
 - **Evidence:** `src/Luck.py` (`baseDir`, approx. lines 36 and 358); `src/MyPackages/MainWindow.py` (approx. lines 290–348); `src/Guis/*.ui`; `src/Styles/themes/dark.css` (approx. line 35); 16 test files under `tests/` and `docs/source/conf.py` refer to these folders (code review, 2026-12-07).
-- **Proposed layout (to be confirmed by the developer before implementing):** the layout most used in Python desktop applications keeps every distributed non-code file in one `resources` folder inside the package, with one subfolder per kind of file and lowercase names:
+- **Agreed layout (2026-12-07, chosen by the developer):** the layout most used in Python desktop applications keeps every distributed non-code file in one `resources` folder inside the package, with one subfolder per kind of file and lowercase names:
   ```
   src/
     resources/
@@ -265,7 +265,7 @@ Discarded tasks are not counted in "Verified / total".
   ```
   - One module builds every path from `baseDir` (name to be agreed, for example `MyPackages/utils/path_methods.py`), and every class uses it instead of building paths by hand.
   - Qt compiled resources (`.qrc`) are not used: PyQt6 no longer includes `pyrcc`, and the files must stay readable from the packaged builds.
-  - Decision pending: whether `styles`, `i18n` and `settings` also move (recommended, for one single rule), or only the contents of `src/Guis/`.
+  - Decision (2026-12-07): `styles`, `i18n` and `settings` also move, so one single rule applies to every distributed file (the developer accepted the recommendation; the other option was to move only the contents of `src/Guis/`). The name of the paths module is still to be agreed.
   - Only the distributed tree moves. The names of the user data folders (for example `Settings` and `Sessions` under the user folder) do not change, so existing user data keeps working.
 - **Risks:**
   - The packaged builds (PyInstaller data files, MSIX, Linux package) must be updated in the same change.
@@ -273,7 +273,7 @@ Discarded tasks are not counted in "Verified / total".
   - The updater (LUCK-034) may leave the old folders in an installation updated in place; to be checked.
 - **Dependencies:** none. LUCK-047 depends on it (location of the fonts folder). Related to LUCK-034 (updater) and LUCK-067 (packaged build).
 - **Completion criteria:**
-  - Layout agreed with the developer and documented.
+  - Layout agreed with the developer and documented. ✅ (2026-12-07)
   - No path to a distributed resource is built outside the paths module (code search).
   - Test: every file named by the code, the `.ui` files and the CSS exists in the new tree.
   - Real start on Windows and on Linux (WSL), with an empty user folder and with an existing one; the icons, the About window and the styles show as before.
