@@ -2926,3 +2926,16 @@
 - **Pending issues:** none.
 - **Final status:** LUCK-099 VERIFIED.
 - **Commit:** `refactor(settings): stop distributing the legacy .sqlfluff file` (same commit as the implementation; authorized by the developer on 2026-12-07).
+
+## 2026-12-09 — LUCK-100 to LUCK-104 — Registered: packaging, MSIX, development guide, Linux distribution and continuous integration
+
+- **Tasks:** LUCK-100 (new, P1), LUCK-101 (new, P1), LUCK-102 (new, P3), LUCK-103 (new, P3, decision), LUCK-104 (new, P3); note added to LUCK-053.
+- **Branch:** `docs/LUCK-100-104-register`.
+- **Developer authorization:** 2026-12-09: the developer asked for the packaging scripts of the separate repository `C:\LucknoFunctional` to be read and for the tasks to be proposed, with their logic rewritten to the best practice for each case instead of copied, and only what adds value brought into this repository. Decisions: compiling or obfuscating the code is discarded; the published build is the one-folder build of `40-Build_ligth.bat`; the MSIX build and its test installation are grouped in one task; the five tasks accepted as proposed.
+- **Work description:** the 13 scripts and notes, `old/` and `src_old/` were read without changes. Findings: the build used for the published version still copies the folders that LUCK-098 moved, so it would not start; `*.spec` is ignored by git; the `_internal` handling of `Luck.py` must be agreed with the build; the MSIX manifest is written with `echo`, with a hand-typed version; the test scripts import a self-signed certificate into the trusted root store and leave it there; several scripts and dependencies are obsolete. The git history of both repositories was searched for private keys: none was found.
+- **Behavior changes:** none (registration only).
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (five new tasks in 3.11, totals, dependency chains, note in LUCK-053) and this log.
+- **Tests run:** none (registration only).
+- **Pending issues:** the five tasks.
+- **Final status:** LUCK-100 to LUCK-104 PENDING.
+- **Commit:** none yet; committing needs the developer's authorization.
