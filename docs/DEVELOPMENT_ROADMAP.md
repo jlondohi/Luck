@@ -169,6 +169,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-104 | No continuous integration: tests and packages are only built by hand | Distribution | Improvement | 🔵 P3 | LUCK-100 | ⬜ PENDING |
 | LUCK-105 | The Windows build is not code-signed: Smart App Control and corporate policies block it | Distribution | Confirmed (test) | 🟠 P1 | LUCK-100 | ⬜ PENDING |
 | LUCK-106 | No portable zip package for Windows, the main distribution channel | Distribution | Improvement | 🟠 P1 | LUCK-100, LUCK-105 | ⬜ PENDING |
+| LUCK-107 | Indirect dependency versions are not pinned | Dependencies | Confirmed (test) | 🔵 P3 | LUCK-052 | ⬜ PENDING |
 
 **Totals**
 
@@ -177,8 +178,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 7 | 3 | 20 | 0 | 20/30 |
-| 🔵 P3 | 19 | 1 | 23 | 2 | 23/43 |
-| **Total** | **28** | **4** | **73** | **2** | **73/105** |
+| 🔵 P3 | 20 | 1 | 23 | 2 | 23/44 |
+| **Total** | **29** | **4** | **73** | **2** | **73/106** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1664,6 +1665,15 @@ Discarded tasks are not counted in "Verified / total".
   - Per-package analysis recorded. ✅ (2026-12-09, table above)
   - After removal, the application starts and CSV/XLSX export works (tests recorded). ✅ (2026-12-09: in the clean environments recorded in LUCK-052, which do not have `regex`, `DateTime`, `tqdm`, `PyJWT` or `cryptography` (`openpyxl` only after the development file), LUCK started on Windows and Linux, and the full suite passed: Windows 745 passed, 1 skipped, including `tests/export` 17 passed; Linux 744 passed, 2 skipped)
 
+#### LUCK-107 — Indirect dependency versions are not pinned
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-09):** at the developer's request, after the clean-environment checks of LUCK-052.
+- **Problem:** LUCK-052 pinned the packages declared in the requirement files, but not the packages they bring (indirect dependencies). A new environment installs the newest version of each one allowed by its parents, so two installations made on different days may differ, and the build may pack versions never tested.
+- **Evidence:** clean environments of LUCK-052 (2026-12-09, Windows and Linux) compared with `.venv`: `python-dateutil` 4.0.0 instead of 2.9.0.post0, `urllib3` 2.8.0 instead of 2.7.0, `PyQt6_sip` 13.13.1 instead of 13.11.1, and newer `certifi`, `idna`, `charset-normalizer` and `tzdata`. All tests passed with the newer versions.
+- **Recommended solution:** add a constraints file (for example `constraints.txt`, used with `pip install -r requirements.txt -c constraints.txt`) with the tested versions of the indirect dependencies, generated from a clean environment and kept in step with the requirement files; document how to regenerate it. Decide with the developer which versions to take (the ones in `.venv` or the newer ones tested in the clean environments). **Do not upgrade dependencies without authorization** (CLAUDE.md §3).
+- **Dependencies:** depends on LUCK-052. Related to LUCK-102 (the development guide must explain the file) and LUCK-104 (continuous integration).
+- **Completion criteria:** a clean installation with the constraints file gets exactly the recorded versions on Windows and Linux; the application starts and the full suite passes there (recorded).
+
 #### LUCK-054 — Undocumented ODBC requirements (Windows and Linux)
 - **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-07, review by the developer in the batch of five tasks)
 - **Problem:** LUCK needs an ODBC driver (`version.yaml` requires Cloudera ODBC ≥ 2.6) and a DSN already configured. On Linux, unixODBC, the driver and `odbc.ini` are also needed. None of this is documented. The syntax of the tree and the templates is Impala/Hive. `PRIVACY-POLICY.md` mentions the Windows Registry for DSNs.
@@ -1836,7 +1846,7 @@ LUCK-029 ─► LUCK-031 ─► LUCK-071
 LUCK-073 ─► LUCK-075
 LUCK-032 ─► LUCK-022
 LUCK-034 ─► LUCK-040
-LUCK-051 ─┬─► LUCK-052
+LUCK-051 ─┬─► LUCK-052 ─► LUCK-107
           └─► LUCK-053
 LUCK-100 ─┬─► LUCK-105 ─► LUCK-106
           ├─► LUCK-101 ─► verification of LUCK-041

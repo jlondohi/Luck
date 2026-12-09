@@ -3085,3 +3085,16 @@
 - **Pending issues:** the indirect dependencies are not pinned and the clean environments got newer ones than `.venv` (`python-dateutil` 4.0.0, `urllib3` 2.8.0, `PyQt6_sip` 13.13.1); all tests passed with them. Proposed to the developer as a new task (lock or constraints file); not registered until confirmed.
 - **Final status:** LUCK-052 IMPLEMENTED (all completion criteria met; pending the developer's review of the batch). LUCK-051 and LUCK-053: their pending criteria are now met (recorded in the roadmap); they stay IMPLEMENTED until the same review.
 - **Commit:** `build(deps): pin the dependency versions to the tested ones` (batch of five tasks; commits per task authorized for batches).
+
+## 2026-12-09 — LUCK-107 — Registered: indirect dependency versions are not pinned
+
+- **Task:** LUCK-107 (new, P3).
+- **Branch:** `feat/batch-LUCK-051-053-052-040-102`.
+- **Developer authorization:** 2026-12-09: "Si", to the proposal of registering a task for the indirect dependencies found in the checks of LUCK-052 (registration only, not implemented in this batch).
+- **Work description:** the clean environments of LUCK-052 installed newer indirect dependencies than `.venv` (`python-dateutil` 4.0.0, `urllib3` 2.8.0, `PyQt6_sip` 13.13.1, among others). The new task proposes a constraints file with the tested versions. The dependency chains of section 5 were updated.
+- **Behavior changes:** none (registration only).
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (new task, totals, dependency chains) and this log.
+- **Tests run:** none (registration only).
+- **Pending issues:** the new task.
+- **Final status:** LUCK-107 PENDING.
+- **Commit:** `docs(roadmap): register LUCK-107 to pin the indirect dependencies` (batch of five tasks; commits per task authorized for batches).
