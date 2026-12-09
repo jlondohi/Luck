@@ -2991,3 +2991,29 @@
 - **Pending issues:** none.
 - **Final status:** LUCK-100 VERIFIED (unchanged).
 - **Commit:** `fix(packaging): run the build interpreter with the bytecode optimization` (authorized by the developer on 2026-12-09).
+
+## 2026-12-09 — LUCK-067 — Verified: saving results to Excel works in the packaged build
+
+- **Task:** LUCK-067 (P1).
+- **Branch:** `docs/LUCK-067-080-verification`.
+- **Developer authorization:** 2026-12-09: "Prepara la verificación de LUCK-067 y LUCK-080", "Sí, la VM está encendida, abre el caso 1", and the developer's report that the check with `dsn_impala` was successful.
+- **Work description:** the last pending criterion, the packaged build, was checked with the Windows PyInstaller build of LUCK-100 (`dist\Luck\Luck.exe`, built with `packaging/build.py`), started with an isolated user folder (`LOCALAPPDATA` set to a temporary folder) so the developer's settings were not touched. The MSIX was not needed: the PyInstaller build is the build of the main channel (LUCK-106).
+- **Behavior changes:** none.
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (status, completion criterion, totals) and this log.
+- **Tests run:** manual check on Windows: the developer connected to `dsn_impala`, ran a query and saved the results with "Save as" Excel; LUCK did not close. The saved `e1.xlsx` read with pandas: 24 rows × 6 columns (integers, text, dates, decimals), values correct. The debug log of the session shows the bundled fonts loaded and no error of the save.
+- **Pending issues:** none.
+- **Final status:** LUCK-067 VERIFIED.
+- **Commit:** `docs(roadmap): verify LUCK-067 and confirm LUCK-080 with the packaged build` (authorized by the developer on 2026-12-09).
+
+## 2026-12-09 — LUCK-080 — Confirmed: the packaged application does not reopen after a language change
+
+- **Task:** LUCK-080, type changed from To verify to Confirmed (test) and priority raised from P2 to P1.
+- **Branch:** `docs/LUCK-067-080-verification`.
+- **Developer authorization:** 2026-12-09: "Prepara la verificación de LUCK-067 y LUCK-080" and the developer's report of the manual check.
+- **Work description:** checked with the Windows PyInstaller build of LUCK-100 and an isolated user folder. `restartApp` starts `[sys.executable] + sys.argv`; in the build both are the executable, so the new process receives its own path as an argument and `parseArguments` rejects it.
+- **Behavior changes:** none (confirmation only; the fix is the implementation of this task).
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (type, title, priority, confirmation, totals) and this log.
+- **Tests run:** simulation: `Luck.exe "C:\Luck\dist\Luck\Luck.exe"` with a temporary user folder ended at once with exit code 2 and `unrecognized arguments`, without writing its debug log; without the argument it kept running. Manual check by the developer: after a language change LUCK closed and did not open again; the debug log ends with "Luck ended well" and shows no second start, and no `Luck.exe` process was left.
+- **Pending issues:** the fix (`[sys.executable] + sys.argv[1:]` when `sys.frozen` is set) and its tests; the priority was raised to P1 by the developer (2026-12-09), because the packaged build is the main distribution channel.
+- **Final status:** LUCK-080 PENDING (confirmed).
+- **Commit:** `docs(roadmap): verify LUCK-067 and confirm LUCK-080 with the packaged build` (authorized by the developer on 2026-12-09).

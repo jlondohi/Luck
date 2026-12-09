@@ -129,7 +129,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-064 | Opening the downloads folder closes LUCK when the opener fails | Linux | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-065 | Save dialogs do not add the file extension on Linux | Linux | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-066 | "Save as" CSV filters write a different separator than their label | SQL / Results | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
-| LUCK-067 | Saving results to Excel closes LUCK on Windows (native crash loading pyarrow) | Windows | Confirmed (test) | 🟠 P1 | — | 🟨 IMPLEMENTED |
+| LUCK-067 | Saving results to Excel closes LUCK on Windows (native crash loading pyarrow) | Windows | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-068 | A name completed with the filter extension overwrites an existing file without warning | Linux | Confirmed (test) | 🟠 P1 | LUCK-065 | 🟩 VERIFIED |
 | LUCK-069 | Parenthesis colors remain on a line after its parentheses are deleted | Interface | Confirmed (test) | 🟡 P2 | LUCK-012 | 🟩 VERIFIED |
 | LUCK-070 | Text typed while the parentheses are being computed is not processed | Interface | Confirmed (test) | 🟡 P2 | LUCK-012 | 🟩 VERIFIED |
@@ -142,7 +142,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-077 | LUCK closes when a query runs after a language change (history columns) | Interface | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-078 | An uncaught exception in a slot closes LUCK silently | PyQt6 | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-079 | `saveSessionHistory(object)` fails with a DataFrame | Quality | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-080 | Restarting the packaged application may pass its own path as an argument | Interface | To verify | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-080 | Restarting the packaged application passes its own path as an argument: LUCK does not reopen after a language change | Interface | Confirmed (test) | 🟠 P1 | — | ⬜ PENDING |
 | LUCK-081 | The process stays alive after an error message shown once the main window is closed | PyQt6 | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-082 | Abandon a running query and keep working with a new connection | SQL | Improvement | 🔵 P3 | LUCK-014 | ⬜ PENDING |
 | LUCK-083 | Stop execution freezes the interface and a new query undoes the stop | SQL | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
@@ -175,10 +175,10 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | Priority | ⬜ Pending | 🟨 Implemented | 🟩 Verified | ⬛ Discarded | Verified / total |
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
-| 🟠 P1 | 2 | 1 | 20 | 0 | 20/23 |
-| 🟡 P2 | 10 | 1 | 20 | 0 | 20/31 |
+| 🟠 P1 | 3 | 0 | 21 | 0 | 21/24 |
+| 🟡 P2 | 9 | 1 | 20 | 0 | 20/30 |
 | 🔵 P3 | 20 | 0 | 23 | 2 | 23/43 |
-| **Total** | **32** | **2** | **71** | **2** | **71/105** |
+| **Total** | **32** | **1** | **72** | **2** | **72/105** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -799,13 +799,16 @@ Discarded tasks are not counted in "Verified / total".
     - Windows: es-CO → en-US. The developer confirmed the tabs and the recorded log; `Luck-Debug.log` has "Luck ended well" at 11:54:16 and the new start at 11:54:17; the session files were saved at 11:54.
     - Linux (WSL2): en-US → es-CO and es-CO → en-US. The closing tasks ran ("Luck ended well", session saved) and the `QObject::killTimer` warnings no longer appear. In the first run the new process did not start: WSL ends the child processes when the `wsl.exe` command that launched LUCK returns (checked with a `sleep` child: it survives only when started in its own session with `setsid`). This is a test environment effect, also present before the change. Launched with `setsid`, the developer confirmed the restart, the tabs and the recorded log; "Luck ended well" at 11:57:11 and the new start at 11:57:12, with no Qt warnings.
 
-#### LUCK-080 — Restarting the packaged application may pass its own path as an argument
-- **Type:** To verify · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+#### LUCK-080 — Restarting the packaged application passes its own path as an argument: LUCK does not reopen after a language change
+- **Type:** Confirmed (test) (until 2026-12-09: To verify) · **Priority:** 🟠 P1 (raised from P2 on 2026-12-09: the packaged build is the main distribution channel, and a language change closes LUCK without any message) · **Status:** ⬜ PENDING
 - **Problem:** `restartApp` starts the new process with `[sys.executable] + sys.argv`. From the source code this is `python Luck.py`, which is correct. In a PyInstaller build (the code of `Luck.py` handles its `_internal` folder), `sys.executable` is the executable and `sys.argv[0]` is the executable too, so the command would be `Luck.exe Luck.exe`. `parseArguments` would then reject the extra argument (`unrecognized arguments`) and the new process would end at once: after a language change LUCK would close and not open again. Not checked: no packaged build was available.
 - **Evidence:** `src/MyPackages/MainWindow.py` → `restartApp`; `src/Luck.py` → `parseArguments`. Found on 2026-12-06 while analyzing LUCK-072.
 - **Recommended solution:** first check it with a packaged build (Windows, MSIX and Linux if applicable). If confirmed, start the new process with `sys.argv[1:]` when `sys.frozen` is set (`[sys.executable] + sys.argv[1:]`), keeping the current command from the source code.
 - **Dependencies:** related to LUCK-072 and LUCK-067 (checks with the packaged build).
 - **Note (2026-12-09):** the PyInstaller build of LUCK-100 (`packaging/build.py`), started in Windows Sandbox and in WSL, is enough for the check; it does not need the MSIX.
+- **Confirmed (2026-12-09, Windows PyInstaller build):**
+  - The restart command, simulated: `Luck.exe` started with its own path as argument (what `[sys.executable] + sys.argv` gives in the build) ends at once with exit code 2, `Luck.exe: error: unrecognized arguments: C:\Luck\dist\Luck\Luck.exe`, before writing its debug log; started without arguments, it keeps running.
+  - Manual check by the developer, with an isolated user folder: after a language change LUCK closed and did not open again. The debug log ends with "Luck ended well" (the orderly close of LUCK-072 ran) and shows no second start; no `Luck.exe` process was left. The user sees no message.
 - **Completion criteria:** with a packaged build, changing the language restarts LUCK in the new language (manual check recorded); test of the restart command for the source and frozen cases.
 
 #### LUCK-077 — LUCK closes when a query runs after a language change (history columns)
@@ -1383,7 +1386,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** result of the verification on a real MSIX recorded; if the detection is changed, tests on MSIX and in local execution.
 
 #### LUCK-067 — Saving results to Excel closes LUCK on Windows (native crash loading pyarrow)
-- **Type:** Confirmed (test) · **Priority:** 🟠 P1 · **Status:** 🟨 IMPLEMENTED (verified on Windows and Linux from the source code; packaged build pending)
+- **Type:** Confirmed (test) · **Priority:** 🟠 P1 · **Status:** 🟩 VERIFIED (2026-12-09: Windows and Linux from the source code; Windows PyInstaller build)
 - **Problem:** "Save as" with the Excel filter closes LUCK on Windows without any message. `toFile_save` converts the results with `data.to_pandas()`, which imports `pyarrow` (and pandas) for the first time inside the running application. The native code of pyarrow then raises an access violation (`Windows fatal exception: access violation` in `pyarrow/__init__.py` → `import pyarrow.lib`, and later in `pandas/core/arrays/string_arrow.py`), and the process ends with a segmentation fault (exit code 139). No Python traceback is produced, and `Luck-Debug.log` only shows that "Luck ended well" is missing. CSV exports do not use pyarrow and are not affected. The same flow works on Linux (WSL2).
 - **Evidence:** `src/MyPackages/utils/execute_methods.py` → `toFile_save` (`data.to_pandas()`); `src/Luck.py` (import order). Reproduced on 2026-12-05 on Windows 11 during the manual check of LUCK-066: two crashes at 12:42 and 12:44 (`Luck-Debug.log` without "Luck ended well") and a third run with `python -X faulthandler`, which recorded the stack above.
 - **Diagnosis so far (2026-12-05):**
@@ -1397,7 +1400,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Implementation (2026-12-05, branch `fix/LUCK-067-excel-pyarrow-crash`):** `src/Luck.py` imports `pyarrow` and `pandas` before PyQt6, with a comment explaining why. No other module was changed. `tests/unit/test_startupImports.py` reads `Luck.py` with `ast`, without running it, and fails if PyQt6 is imported before them.
 - **Completion criteria:**
   - "Save as" Excel works on Windows from the source code. ✅ (2026-12-05: `dsn_impala` results saved as `d2.xlsx`, 11 rows × 13 columns, values correct; LUCK closed normally, exit code 0, nothing recorded by `faulthandler`)
-  - Packaged build (MSIX). ⏳ Pending. Note (2026-12-09): the PyInstaller build of LUCK-100, started in Windows Sandbox, is the build of the main channel (LUCK-106) and is enough for this check; the MSIX is no longer needed for it.
+  - Packaged build. ✅ (2026-12-09: Windows PyInstaller build of LUCK-100, `dist\Luck\Luck.exe`, started with an isolated user folder; the developer connected to `dsn_impala`, ran a query and saved the results with "Save as" Excel; LUCK did not close, and the saved `e1.xlsx` read with pandas: 24 rows × 6 columns, values correct. The MSIX was not needed: the PyInstaller build is the build of the main channel, LUCK-106)
   - Startup time. ✅ (2026-12-05: loading `pyarrow` + `pandas` costs about 0.5 s on the development machine, pyarrow 0.14 s and pandas 0.37 s, average of 3 runs; it now happens before the splash screen instead of during the first Excel save)
   - Linux unchanged. ✅ (2026-12-05: automated tests and startup; Excel save on WSL2 X11 by the developer, `d.xlsx` valid Excel 2007+, 5 rows × 3 columns, LUCK closed normally)
 
