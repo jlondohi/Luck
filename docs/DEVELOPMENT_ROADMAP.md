@@ -153,7 +153,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-088 | Size limit and number of copies of the debug log configurable by the user and by an administrator | Files and paths | Improvement | 🔵 P3 | LUCK-038 ✅ | ⬜ PENDING |
 | LUCK-089 | Copying a large selection is slowed down by the Qt selection queries | Performance | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-090 | Docstrings that break the reStructuredText of the Sphinx build | Quality | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-091 | The privacy policy only mentions the Windows Registry for the DSNs | Security | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-091 | The privacy policy only mentions the Windows Registry for the DSNs | Security | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-092 | A query run in a new tab executes the text of the previous tab | Interface | Confirmed (test) | 🔴 P0 | — | 🟩 VERIFIED |
 | LUCK-093 | Damaged or missing style profiles prevent LUCK from starting | Files and paths | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-094 | A damaged settings file prevents LUCK from starting or silently disables features | Files and paths | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
@@ -178,8 +178,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 5 | 0 | 25 | 0 | 25/30 |
-| 🔵 P3 | 18 | 0 | 26 | 2 | 26/44 |
-| **Total** | **25** | **0** | **81** | **2** | **81/106** |
+| 🔵 P3 | 17 | 0 | 27 | 2 | 27/44 |
+| **Total** | **24** | **0** | **82** | **2** | **82/106** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1233,12 +1233,18 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** tests that nothing is requested when the setting is disabled (default), that the check runs at most once every N days when enabled, that a failure is only logged, and that the interface is not blocked; manual check on Windows and Linux.
 
 #### LUCK-091 — The privacy policy only mentions the Windows Registry for the DSNs
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-09: wording approved by the developer)
 - **Problem:** `PRIVACY-POLICY.md` says that LUCK "accesses the Windows Registry to identify and utilize existing Data Source Names (DSN)" and that credential security is governed by "the user's local Windows DSN settings". LUCK also runs on Linux, where the DSNs are read by unixODBC from `odbc.ini` files (`~/.odbc.ini`, `/etc/odbc.ini`). On both systems LUCK only asks the ODBC driver manager for the DSN list (`pyodbc.dataSources()`); it does not read the Registry or the files itself.
 - **Evidence:** `PRIVACY-POLICY.md` (ODBC connectivity and DSN credentials points); `docs/ODBC_REQUIREMENTS.md`; `src/MyPackages/utils/create_menus.py` and `src/MyPackages/AsyncConnectionManager.py` (`pyodbc.dataSources()`). Found on 2026-12-07 while writing LUCK-054.
 - **Recommended solution:** the developer decides the wording, since it is the published privacy policy: for example, "reads the DSNs through the operating system's ODBC driver manager (the Windows Registry on Windows, `odbc.ini` files on Linux)".
 - **Dependencies:** related to LUCK-054.
-- **Completion criteria:** wording approved by the developer and the policy updated.
+- **Implementation (2026-12-09, batch branch `feat/batch-LUCK-000-073-107-091-084`):** wording proposed by Claude and approved by the developer ("Autorizo propuestas de redaccion").
+  - `PRIVACY-POLICY.md`, section 2: LUCK reads the DSN list through the ODBC driver manager of the operating system (the ODBC Data Source Administrator and the Windows Registry on Windows; unixODBC and `odbc.ini` files on Linux) and uses it to connect.
+  - Section 3: credential security is governed by the local DSN settings of either system (no longer "Windows DSN settings" only); "utilizes" became "uses", as in the approved wording.
+  - Section 4 (found during this task and approved with it): the GitHub version checks the latest version and, if the user accepts, opens the release page in the browser; it no longer says that LUCK downloads updates, which it has not done since LUCK-034.
+  - "Last Updated" set to December 2026.
+  - New `tests/unit/test_privacyPolicy.py` (3 tests): the DSN access is described for Windows and Linux; the credentials are not tied to Windows settings only; the policy does not claim that LUCK downloads updates. They fail with the previous text.
+- **Completion criteria:** wording approved by the developer and the policy updated. ✅ (2026-12-09: wording approved; policy updated. Tests: `test_privacyPolicy.py` 3 passed (3 failed with the previous policy); full suite Windows 771 passed, 1 skipped; Linux 770 passed, 2 skipped)
 
 ### 3.7 File and path management
 

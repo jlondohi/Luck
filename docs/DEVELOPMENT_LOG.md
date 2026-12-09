@@ -3233,3 +3233,16 @@
 - **Pending issues:** none.
 - **Final status:** LUCK-107 VERIFIED.
 - **Commit:** `build(deps): pin the indirect dependencies in a constraints file` (batch of five tasks; commits per task authorized for batches).
+
+## 2026-12-09 — LUCK-091 — Verified: the privacy policy describes DSN access on Windows and Linux
+
+- **Task:** LUCK-091 (P3), fourth task of the batch LUCK-000, LUCK-073, LUCK-107, LUCK-091 and LUCK-084.
+- **Branch:** `feat/batch-LUCK-000-073-107-091-084`.
+- **Developer authorization:** 2026-12-09: "Autorizo propuestas de redaccion", for the wording of sections 2, 3 and 4 and the date.
+- **Work description:** `PRIVACY-POLICY.md` now says that LUCK reads the DSNs through the ODBC driver manager of the operating system (Windows Registry on Windows, unixODBC `odbc.ini` files on Linux), that credential security depends on the local DSN settings of either system, and that the GitHub version only checks the latest version and opens the release page (no download, since LUCK-034). "Last Updated": December 2026. Three new tests guard the wording.
+- **Behavior changes:** none for the application; the published policy text changes.
+- **Files modified:** `PRIVACY-POLICY.md`; `tests/unit/test_privacyPolicy.py` (new); the roadmap and this log.
+- **Tests run:** `test_privacyPolicy.py` 3 passed (3 failed with the previous text); full suite Windows 771 passed, 1 skipped; Linux (WSL, the changes applied as a git patch) 770 passed, 2 skipped.
+- **Pending issues:** the Microsoft Store listing may show its own copy of the policy; it is updated outside the repository.
+- **Final status:** LUCK-091 VERIFIED.
+- **Commit:** `docs(privacy): describe DSN access on Windows and Linux and the current update check` (batch of five tasks; commits per task authorized for batches).
