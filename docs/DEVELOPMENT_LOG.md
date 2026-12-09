@@ -2938,4 +2938,30 @@
 - **Tests run:** none (registration only).
 - **Pending issues:** the five tasks.
 - **Final status:** LUCK-100 to LUCK-104 PENDING.
-- **Commit:** none yet; committing needs the developer's authorization.
+- **Commit:** `docs(roadmap): register LUCK-100 to LUCK-104 for packaging, MSIX, guide, Linux and CI` (`84d5f70`, authorized by the developer on 2026-12-09).
+
+## 2026-12-09 — LUCK-100 — Implemented: PyInstaller build defined in the repository
+
+- **Task:** LUCK-100 (P1).
+- **Branch:** `feat/LUCK-100-pyinstaller-build`.
+- **Developer authorization:** 2026-12-09: "Sí, empieza LUCK-100 en una rama propia", with the decisions recorded at registration (no compilation or obfuscation; one-folder build as `40-Build_ligth.bat`).
+- **Work description:** `packaging/pyinstaller/luck.spec` and `packaging/build.py` define and run the build on Windows and Linux; `build.py` also copies the license and documents and checks the result, and can start the build with a temporary user folder (`--smoke-test`). `Luck.py` finds `resources` through the new `resolveBaseDir()` (`sys._MEIPASS` in the build) instead of stripping `_internal`. Development tools that library hooks brought in are excluded. `--optimize=2` kept after measuring it (2.6 MiB less) and running LUCK and the exports under `python -OO` without errors. `.gitignore` entries of the discarded tools and `*.spec` removed; the root `Luck.py` (Cython launcher) removed. The LUCK-053 note was corrected: `pycryptodome` and `requests` are still used.
+- **Behavior changes:** none when LUCK runs from the source code. In the build, the application folder is `_internal` (where `resources` is) instead of the folder of the executable; the log line "Execution path" shows it.
+- **Files modified:** `src/Luck.py` (`resolveBaseDir`); `packaging/build.py` and `packaging/pyinstaller/luck.spec` (new); `tests/unit/test_packaging.py` (new, 19 tests); `.gitignore`; `Luck.py` at the root (removed); the roadmap and this log.
+- **Tests run:** `tests/unit/test_packaging.py`, 19 passed. Full suite: Windows 721 passed, 1 skipped; Linux (WSL, the change applied as a git patch) 720 passed, 2 skipped. Windows build with `--optimize` 0 (410.9 MiB, 90 s) and 2 (408.3 MiB, 84 s): `checkBuild` without problems. `python -OO` check: LUCK from the source code ran 25 s with an empty user folder and no error in its log; CSV and Excel exports worked.
+- **Pending issues:** the built `Luck.exe` cannot be started on the development machine: Smart App Control is enforced and blocks it (Code Integrity events 3033, 3077, 3118); not yet discussed with the developer. Linux build pending: PyInstaller is not installed in WSL (needs authorization).
+- **Final status:** LUCK-100 IMPLEMENTED.
+- **Commit:** `build(packaging): define the PyInstaller build in the repository` (same commit as the verification; authorized by the developer on 2026-12-09).
+
+## 2026-12-09 — LUCK-100 — Verified: PyInstaller build defined in the repository
+
+- **Task:** LUCK-100 (P1).
+- **Branch:** `feat/LUCK-100-pyinstaller-build`.
+- **Developer authorization:** 2026-12-09: "Sí, autorizo instalar PyInstaller en WSL. Para probarlo en windows se puede usar SandBox, lo tengo instalado." and "Funcionó en la Sandbox, márcala como verificada".
+- **Work description:** PyInstaller 6.20.0 and pyinstaller-hooks-contrib 2026.5 installed in the WSL environment. Linux build with `build.py --smoke-test`. Windows check in Windows Sandbox: the first attempt was blocked by Smart App Control, which the sandbox inherits from the host; the second sandbox turned it off inside the sandbox only (registry value 0 and `CiTool --refresh`) before starting the build. Fix found while building on Linux: `folderSize` in `build.py` counted the symbolic links of the Linux build twice (823.5 MiB shown, 609 MiB on disk); they are now skipped.
+- **Behavior changes:** none beyond the implementation entry.
+- **Files modified:** `packaging/build.py` (`folderSize`); the roadmap and this log.
+- **Tests run:** Linux (WSL): `build.py --smoke-test`, build complete, LUCK still running after 20 s with a temporary user folder and no error in its log; PyInstaller warns that `libatomic.so.1` (Qt PDF module, not used by LUCK) is missing. Windows: Windows Sandbox with `dist\Luck` mapped read-only, an empty user folder and no network: `Luck.exe` running after 15 s, and the developer checked by hand that LUCK opens with its icons, theme and bundled fonts. `tests/unit/test_packaging.py` after the fix: 19 passed. The full suites of the implementation entry (Windows 721 passed, 1 skipped; Linux 720 passed, 2 skipped) are not affected by the fix.
+- **Pending issues:** Smart App Control blocks unsigned builds on Windows 11 machines that have it enabled (the developer's machine included); proposed to the developer as a new task, not yet registered. No visual check of the Linux build.
+- **Final status:** LUCK-100 VERIFIED.
+- **Commit:** `build(packaging): define the PyInstaller build in the repository` (authorized by the developer on 2026-12-09).

@@ -162,7 +162,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-097 | A session tree file with an unexpected shape prevents LUCK from starting | Files and paths | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-098 | Distributed resources are not organized by type and their paths are built in many places | Architecture | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-099 | Legacy `.sqlfluff` settings file that nothing uses | Quality | Confirmed (code review) | 🔵 P3 | LUCK-098 ✅ | 🟩 VERIFIED |
-| LUCK-100 | The PyInstaller build is not in the repository and no longer matches the resources layout | Distribution | Confirmed (code review) | 🟠 P1 | — | ⬜ PENDING |
+| LUCK-100 | The PyInstaller build is not in the repository and no longer matches the resources layout | Distribution | Confirmed (code review) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-101 | MSIX package and its local test installation built by hand and with an unsafe test certificate | Distribution | Confirmed (code review) | 🟠 P1 | LUCK-100 | ⬜ PENDING |
 | LUCK-102 | No development guide: environment, run, Qt Designer, tests, documentation and build | Distribution | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-103 | No distribution format for Linux | Distribution | Decision | 🔵 P3 | LUCK-100 | ⬜ PENDING |
@@ -173,10 +173,10 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | Priority | ⬜ Pending | 🟨 Implemented | 🟩 Verified | ⬛ Discarded | Verified / total |
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
-| 🟠 P1 | 2 | 1 | 19 | 0 | 19/22 |
+| 🟠 P1 | 1 | 1 | 20 | 0 | 20/22 |
 | 🟡 P2 | 9 | 1 | 20 | 0 | 20/30 |
 | 🔵 P3 | 20 | 0 | 23 | 2 | 23/43 |
-| **Total** | **31** | **2** | **70** | **2** | **70/103** |
+| **Total** | **30** | **2** | **71** | **2** | **71/103** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1615,7 +1615,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Problem:** no import of `regex`, `openpyxl`, `PyJWT` or `cryptography` was found. `numpy` is not imported directly (it may be needed transitively by pandas/pyarrow). `datetime>=5.5` is Zope's `DateTime` package on PyPI, not the standard module.
 - **Evidence:** `requirements.txt`; search for imports in `src`. Source: A1 §4.
 - **Recommended solution:** confirm each one (including indirect uses: pandas engines, packaging) before removing it; remove only with authorization.
-- **Note (2026-12-09):** the review of the packaging scripts (LUCK-100) showed that several declared packages were only used by the discarded builds or by the old updater: `pycryptodome`, `PyJWT` and `cryptography` (the old GitHub updater), `tqdm`, `cython` and `nuitka` (discarded builds), and `qt6-applications` (Qt Designer, a development tool). To be confirmed in this task.
+- **Note (2026-12-09):** the review of the packaging scripts (LUCK-100) showed that several declared packages were only used by the discarded builds or by the old updater: `PyJWT` and `cryptography` (the old GitHub updater), `tqdm`, `cython` and `nuitka` (discarded builds), and `qt6-applications` (Qt Designer, a development tool). To be confirmed in this task. Correction (2026-12-09, LUCK-100): `pycryptodome` is still used (`Crypto.Cipher.AES` in `window_methods.py`), and so is `requests` (`MyPackages/Updater.py`); `cryptography` is still brought into the build by `requests` (`urllib3.contrib.pyopenssl`), so it may stay as an indirect dependency.
 - **Dependencies:** depends on LUCK-051.
 - **Completion criteria:** per-package analysis recorded; after removal, the application starts and CSV/XLSX export works (tests recorded).
 
@@ -1635,7 +1635,7 @@ Discarded tasks are not counted in "Verified / total".
   - Document reviewed by the developer. ✅ (2026-12-07)
 
 #### LUCK-100 — The PyInstaller build is not in the repository and no longer matches the resources layout
-- **Type:** Confirmed (code review) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code review) · **Priority:** 🟠 P1 · **Status:** 🟩 VERIFIED (2026-12-09: Windows build checked by hand in Windows Sandbox; Linux build started automatically in WSL; automated tests on Windows and Linux)
 - **Registered (2026-12-09):** at the developer's request, after a review of the packaging scripts kept in a separate repository. The developer asked for their logic to be rewritten with the best practice for each case, not copied, and for only what adds value to come into this repository.
 - **Problem:**
   - The build is defined by `.bat` files of another repository. The one used for the published version (`40-Build_ligth.bat`, confirmed by the developer) runs PyInstaller in one-folder mode and then copies `src\Guis`, `src\Settings`, `src\Styles`, `src\i18n` and `src\Update.py` next to the executable. Since LUCK-098 those folders are `src/resources/...`, and `Update.py` no longer exists, so the build would not start: nothing warned about it because the build lives outside this repository.
@@ -1652,12 +1652,21 @@ Discarded tasks are not counted in "Verified / total".
   - Remove `*.spec` from `.gitignore` and the entries of the discarded tools (`src_compiled/`, `build_ptgd/`, `release/`, `pyarmor.error.log`, …), and the root `Luck.py` if nothing else uses it.
   - Not brought: the obsolete scripts listed above.
 - **Dependencies:** none. LUCK-101, LUCK-103 and LUCK-104 depend on it. It is needed to verify LUCK-067, LUCK-041 and LUCK-080. Related to LUCK-098 and LUCK-047 (resources and fonts in the build) and LUCK-053 (dependencies only used by the discarded builds).
+- **Implementation (2026-12-09, branch `feat/LUCK-100-pyinstaller-build`):** authorized by the developer.
+  - Where `resources` lives in the build: inside `_internal`, the PyInstaller 6 default, found through `sys._MEIPASS`. `Luck.py` gets the new `resolveBaseDir()`: from the source code it returns the folder of `Luck.py`; in the build, `sys._MEIPASS`. The old rule (take the parent folder when the path ends in `_internal`) is removed; it only served the old scripts, which copied the folders next to the executable. `AppPaths` is unchanged. Putting the files next to the executable (`contents_directory='.'`) was not chosen: it mixes the libraries with the documents of the user.
+  - `packaging/pyinstaller/luck.spec`: one-folder build, `console=False`, no UPX, no strip; `src/resources` as data in `_internal/resources`; `collect_submodules('MyPackages')`; one hidden import, `xlsxwriter`, which pandas imports only when it saves an Excel file; the Windows icon (`icons/app/icon0.ico`) and the version resource of the executable built from `version.yaml` (`1.1.0` → `1.1.0.0`, product name "Luck - SQL Studio"); no absolute paths. It excludes the development tools of the environment (Sphinx, Babel, docutils, pytest, Cython, IPython, matplotlib, tkinter): library hooks brought them in, although LUCK never imports them (461 MiB → 411 MiB).
+  - `packaging/build.py` (Windows and Linux): cleans `dist/Luck` and `build/luck`, runs PyInstaller with the spec, copies `LICENSE`, `README.md`, `TRADEMARK.md` and `PRIVACY-POLICY.md` next to the executable (as `40-Build_ligth.bat` did), and checks that the executable, every file of `resources` (in `_internal/resources`) and the documents are there. `--smoke-test` starts the build with a temporary user folder and the Qt `offscreen` platform, and checks it is still running after 20 s and its debug log has no error; the user's own settings are never touched.
+  - `--optimize=2` is kept (the default of `build.py`): it saves 2.6 MiB (408.3 MiB against 410.9 MiB) and the build takes the same time. The source code of LUCK has no `assert` and does not read `__doc__`. Under `python -OO`, LUCK started from the source code with an empty user folder ran without errors in its log, and the CSV export (polars) and the Excel export (pandas + xlsxwriter) worked.
+  - `.gitignore`: `*.spec`, `msix/` (it would also hide the MSIX template of LUCK-101), `src_compiled/`, `build_ptgd/`, `release/` and `pyarmor.error.log` removed. The root `Luck.py` (launcher of the Cython build) removed; nothing referred to it.
+  - Tests: `tests/unit/test_packaging.py` (19 tests): the application folder from the source code and in the frozen layout; that the build puts `resources` where the application looks for it; the version read from `version.yaml` and its Windows form, with invalid versions rejected; the check of a build folder, including the layout of the old scripts (resources next to the executable), which it rejects.
+  - **Windows: the build cannot be started on the development machine.** Smart App Control is enforced there (`VerifiedAndReputablePolicyState = 1`) and blocks the unsigned, new `Luck.exe` (Code Integrity events 3033, 3077 and 3118, "Una directiva de Control de aplicaciones bloqueó este archivo"). Windows Sandbox inherits the policy and blocked it too. The build was checked in Windows Sandbox after turning Smart App Control off inside the disposable sandbox only (registry value set to 0 and `CiTool --refresh`, no restart needed); the developer's machine was not changed. The packaged MSIX of the Store is signed by Microsoft and is not affected.
+  - **Linux:** PyInstaller 6.20.0 and pyinstaller-hooks-contrib 2026.5 (the Windows versions) installed in the WSL environment with the developer's authorization. PyInstaller warns that `libatomic.so.1`, needed only by the Qt PDF module, is missing; LUCK does not use that module. The Linux build uses symbolic links for some libraries; `build.py` no longer counts them twice in the size it shows (609 MiB on disk).
 - **Completion criteria:**
-  - The build is defined only by files of this repository, with no absolute paths of a machine.
-  - Test that the resources folder is found in the source and in the frozen layout.
-  - Windows build: it starts from an empty user folder and shows the icons, styles and bundled fonts.
-  - Linux build (WSL): same check, or recorded as pending if a library of the system is missing.
-  - Full suite on Windows and Linux.
+  - The build is defined only by files of this repository, with no absolute paths of a machine. ✅ (2026-12-09: `packaging/pyinstaller/luck.spec` and `packaging/build.py`; built on Windows with `--optimize` 0 and 2, `checkBuild` without problems)
+  - Test that the resources folder is found in the source and in the frozen layout. ✅ (2026-12-09: `tests/unit/test_packaging.py`, 19 passed)
+  - Windows build: it starts from an empty user folder and shows the icons, styles and bundled fonts. ✅ (2026-12-09: Windows Sandbox with the build folder mapped read-only, an empty user folder and no network; the developer checked by hand that LUCK opens, with its icons, theme and bundled fonts)
+  - Linux build (WSL): same check, or recorded as pending if a library of the system is missing. ✅ (2026-12-09: `build.py --smoke-test` in WSL: build complete, LUCK started with a temporary user folder and the `offscreen` platform, still running after 20 s, no error in its log; no visual check)
+  - Full suite on Windows and Linux. ✅ (2026-12-09: Windows 721 passed, 1 skipped; Linux 720 passed, 2 skipped)
 
 #### LUCK-101 — MSIX package and its local test installation built by hand and with an unsafe test certificate
 - **Type:** Confirmed (code review) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING

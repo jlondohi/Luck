@@ -33,10 +33,21 @@ from MyPackages.MySplashScreen import MySplashScreen
 #==============================================================================
 #1. ROUTE AND ENVIRONMENT CONFIGURATION
 #==============================================================================
+def resolveBaseDir() -> Path:
+    """
+    Return the application folder: the folder that holds the ``resources`` folder (LUCK-100).
+
+    From the source code it is the folder of this file. In the PyInstaller build it is
+    the folder where PyInstaller puts the data files (``sys._MEIPASS``: the ``_internal``
+    folder next to the executable), where ``packaging/pyinstaller/luck.spec`` puts
+    ``resources``.
+    """
+    if getattr(sys, 'frozen', False):
+        return Path(sys._MEIPASS).resolve()
+    return Path(__file__).resolve().parent
+
 #Secure base directory resolution
-baseDir = Path(__file__).resolve().parent
-if str(baseDir).endswith('_internal'):
-    baseDir = baseDir.parent
+baseDir = resolveBaseDir()
 
 #Critical File System Infrastructure Validations
 if not baseDir.exists():
