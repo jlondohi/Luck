@@ -1,0 +1,111 @@
+"""Requirement files of LUCK (LUCK-051).
+
+``requirements.txt`` holds only what the application needs to run; the tools to
+develop, document and build LUCK are in ``requirements-dev.txt``,
+``requirements-docs.txt`` and ``requirements-build.txt``, which include it. These tests
+read the files and the imports of ``src`` without installing anything.
+"""
+import ast
+import importlib.metadata
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+repoDir = Path(__file__).resolve().parents[2]
+runtimeFile = repoDir / 'requirements.txt'
+toolFiles = {name: repoDir / name for name in ('requirements-dev.txt', 'requirements-docs.txt',
+                                                'requirements-build.txt')}
+
+#Tools that must never be runtime dependencies
+toolPackages = {'pytest', 'pytest-qt', 'coverage', 'qt6-applications', 'sphinx', 'sphinx-autodoc-typehints',
+                'sphinx-rtd-theme', 'pyinstaller', 'pyinstaller-hooks-contrib', 'nuitka', 'pyarmor', 'cython',
+                'ordered-set', 'zstandard'}
+#Modules imported by src that are not installed on purpose: features that are disabled
+##(LUCK-019: UploadDBWidget imports sparky_bc inside a try block)
+disabledFeatureModules = {'sparky_bc'}
+
+
+def normalize(name):
+    """Normalized name of a distribution (PEP 503)."""
+    return re.sub(r'[-_.]+', '-', name).lower()
+
+
+def readRequirements(path):
+    """Return the included files and the {name: line} requirements of a requirement file."""
+    includes, requirements = [], {}
+    for line in path.read_text(encoding='utf-8').splitlines():
+        line = line.split('#', 1)[0].strip()
+        if not line:
+            continue
+        if line.startswith('-r '):
+            includes.append(line[3:].strip())
+            continue
+        name = normalize(re.match(r'[A-Za-z0-9_.\-]+', line).group(0))
+        assert name not in requirements, f'{name} is declared twice in {path.name}'
+        requirements[name] = line
+    return includes, requirements
+
+
+def thirdPartyImports(srcDir):
+    """Top-level modules imported by the code of src that are not standard or of LUCK."""
+    modules = set()
+    for path in srcDir.rglob('*.py'):
+        if '__pycache__' in path.parts:
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding='utf-8'))):
+            if isinstance(node, ast.Import):
+                modules.update(alias.name.split('.')[0] for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                modules.add(node.module.split('.')[0])
+    return {module for module in modules
+            if module not in sys.stdlib_module_names and module not in ('MyPackages', 'Luck')}
+
+
+def testEveryRequirementFileExists():
+    assert runtimeFile.is_file()
+    for path in toolFiles.values():
+        assert path.is_file(), path.name
+
+
+def testTheRuntimeFileHasNoTools():
+    includes, requirements = readRequirements(runtimeFile)
+
+    assert includes == []
+    assert not toolPackages & set(requirements), toolPackages & set(requirements)
+
+
+@pytest.mark.parametrize('name', sorted(toolFiles))
+def testEachToolFileIncludesTheRuntimeFile(name):
+    includes, requirements = readRequirements(toolFiles[name])
+
+    assert includes == ['requirements.txt']
+    #A tool file does not declare again a runtime dependency
+    assert not set(requirements) & set(readRequirements(runtimeFile)[1])
+
+
+def testPyInstallerIsDeclaredOnce():
+    files = [runtimeFile, *toolFiles.values()]
+    declarations = [path.name for path in files if 'pyinstaller' in readRequirements(path)[1]]
+
+    assert declarations == ['requirements-build.txt']
+
+
+def testTheDiscardedBuildToolsAreNotDeclared():
+    #Decision of LUCK-100: no compilation or obfuscation of the code
+    for path in [runtimeFile, *toolFiles.values()]:
+        declared = set(readRequirements(path)[1])
+        assert not {'nuitka', 'pyarmor', 'cython', 'ordered-set', 'zstandard'} & declared, path.name
+
+
+def testEveryThirdPartyImportOfSrcIsARuntimeDependency(srcPath):
+    declared = set(readRequirements(runtimeFile)[1])
+    distributions = importlib.metadata.packages_distributions()
+    missing = []
+    for module in sorted(thirdPartyImports(srcPath) - disabledFeatureModules):
+        names = {normalize(name) for name in distributions.get(module, [])}
+        if not names & declared:
+            missing.append(f'{module} ({", ".join(sorted(names)) or "not installed"})')
+
+    assert missing == []

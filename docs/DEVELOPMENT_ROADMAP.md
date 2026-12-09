@@ -113,7 +113,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-048 | Dragging `file:///` text loses the leading `/` on Linux | Linux | Confirmed (code reading) | 🔵 P3 | — | ⬛ DISCARDED |
 | LUCK-049 | `time.sleep(0.5)` on the interface thread (`reportLog`) | Performance | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-050 | Cell-by-cell clipboard copy | Performance | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
-| LUCK-051 | `requirements.txt` mixes runtime, build and documentation | Dependencies | Improvement | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-051 | `requirements.txt` mixes runtime, build and documentation | Dependencies | Improvement | 🟡 P2 | — | 🟨 IMPLEMENTED |
 | LUCK-052 | Unpinned dependency versions | Dependencies | Improvement | 🟡 P2 | LUCK-051 | ⬜ PENDING |
 | LUCK-053 | Declared dependencies with no apparent use | Dependencies | To verify | 🔵 P3 | LUCK-051 | ⬜ PENDING |
 | LUCK-054 | Undocumented ODBC requirements (Windows and Linux) | Dependencies | Improvement | 🟡 P2 | — | 🟩 VERIFIED |
@@ -176,9 +176,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
-| 🟡 P2 | 9 | 1 | 20 | 0 | 20/30 |
+| 🟡 P2 | 8 | 2 | 20 | 0 | 20/30 |
 | 🔵 P3 | 20 | 0 | 23 | 2 | 23/43 |
-| **Total** | **31** | **1** | **73** | **2** | **73/105** |
+| **Total** | **30** | **2** | **73** | **2** | **73/105** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1607,12 +1607,20 @@ Discarded tasks are not counted in "Verified / total".
 ### 3.11 Dependencies and distribution
 
 #### LUCK-051 — `requirements.txt` mixes runtime, build and documentation
-- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-09; the clean environment from the runtime file is pending)
 - **Problem:** a single file includes runtime, build (nuitka, pyarmor, cython, PyInstaller **twice**), documentation and test dependencies. The comment states Python 3.13.7, but the environment uses 3.13.12.
 - **Evidence:** `requirements.txt`. Source: A1 §4 and §8 point 7.
 - **Recommended solution:** split it into files by purpose (for example, a runtime `requirements.txt` and `requirements-dev.txt`, `-build.txt`, `-docs.txt`) without changing versions in this task, and fix the version comment.
 - **Dependencies:** none. Blocks LUCK-052 and LUCK-053.
-- **Completion criteria:** a new environment created only from the runtime file starts the application (test recorded); PyInstaller appears only once.
+- **Implementation (2026-12-09, batch branch `feat/batch-LUCK-051-053-052-040-102`):** authorized by the developer as part of a batch of five tasks.
+  - `requirements.txt` keeps only the runtime dependencies, grouped by use (interface; query results and exports; database connections; settings, encryption and text; update check), with the commented packages of disabled features. Versions unchanged.
+  - New `requirements-dev.txt` (tests and Qt Designer), `requirements-docs.txt` (Sphinx) and `requirements-build.txt` (PyInstaller, once); each one includes `requirements.txt` with `-r`, because the tests, Sphinx and the build import or pack the application.
+  - Not carried over: `nuitka`, `nuitka[pyqt6]`, `ordered-set`, `zstandard`, `pyarmor` and `cython`, the tools of the builds discarded by the developer in LUCK-100.
+  - The version comment states Python 3.13.12 (it already did). `tests/README.md` points to `requirements-dev.txt`.
+  - Tests: `tests/unit/test_requirements.py` (8): the files exist; the runtime file has no tools and includes nothing; each tool file includes the runtime file and does not repeat its packages; PyInstaller is declared once, in the build file; the discarded build tools are not declared; every third-party module imported by `src` belongs to a runtime dependency (`sparky_bc` excepted: disabled feature, LUCK-019).
+- **Completion criteria:**
+  - A new environment created only from the runtime file starts the application (test recorded). ⏳ Pending: creating it downloads the packages, which needs the developer's authorization.
+  - PyInstaller appears only once. ✅ (2026-12-09: only in `requirements-build.txt`; test `testPyInstallerIsDeclaredOnce`)
 
 #### LUCK-052 — Unpinned dependency versions
 - **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING

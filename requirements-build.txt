@@ -1,0 +1,6 @@
+#LUCK build dependencies (LUCK-051): PyInstaller, used by packaging/build.py (LUCK-100).
+#The build packs the runtime dependencies, so they are included.
+#    python -m pip install -r requirements-build.txt
+-r requirements.txt
+
+pyinstaller>=6.15.0

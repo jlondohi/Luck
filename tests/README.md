@@ -7,8 +7,8 @@ user data.
 ## Requirements
 
 - Python 3.13.12 with the project's virtual environment (`.venv`).
-- Test dependencies from `requirements.txt` (section *Dependencies for tests*):
-  `pytest`, `pytest-qt`, `coverage`.
+- Test dependencies from `requirements-dev.txt` (it includes the runtime ones of
+  `requirements.txt`): `pytest`, `pytest-qt`, `coverage`.
 - **Linux only:**
   - unixODBC (for example `sudo apt install unixodbc`). Without it `pyodbc`
     cannot be imported, and every `MyPackages` import fails because

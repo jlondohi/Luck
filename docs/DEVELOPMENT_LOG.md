@@ -3043,3 +3043,16 @@
 - **Pending issues:** none. Linux build not checked by hand (the fix does not depend on the operating system; covered by the tests).
 - **Final status:** LUCK-080 VERIFIED.
 - **Commit:** `fix(window): restart the packaged application without passing itself as an argument` (authorized by the developer on 2026-12-09).
+
+## 2026-12-09 — LUCK-051 — Implemented: requirement files split by purpose
+
+- **Task:** LUCK-051 (P2), first task of the batch LUCK-051, LUCK-053, LUCK-052, LUCK-040 and LUCK-102.
+- **Branch:** `feat/batch-LUCK-051-053-052-040-102`.
+- **Developer authorization:** 2026-12-09: "Implementemos 5 tareas. ¿Cuales recomiendas?" and, for the batch proposed, "Sí, empieza el lote en una rama propia".
+- **Work description:** `requirements.txt` now holds only the runtime dependencies; new `requirements-dev.txt`, `requirements-docs.txt` and `requirements-build.txt` include it and add the tests and Qt Designer, Sphinx, and PyInstaller. The tools of the builds discarded in LUCK-100 (Nuitka, PyArmor, Cython and their helpers) were not carried over. No version changed. `tests/README.md` updated. New `tests/unit/test_requirements.py` (8 tests), which also checks that every third-party import of `src` is a runtime dependency.
+- **Behavior changes:** none for the application. To prepare a development environment, `requirements-dev.txt` is installed instead of `requirements.txt`.
+- **Files modified:** `requirements.txt`; `requirements-dev.txt`, `requirements-docs.txt`, `requirements-build.txt` (new); `tests/README.md`; `tests/unit/test_requirements.py` (new); the roadmap and this log.
+- **Tests run:** `tests/unit/test_requirements.py`, 8 passed. Full suite: Windows 740 passed, 1 skipped; Linux (WSL, the change applied as a git patch) 739 passed, 2 skipped.
+- **Pending issues:** the clean environment created only from `requirements.txt` (completion criterion): it downloads the packages and needs the developer's authorization; it can be done once for LUCK-051, LUCK-053 and LUCK-052.
+- **Final status:** LUCK-051 IMPLEMENTED.
+- **Commit:** `build(deps): split the requirement files by purpose` (batch of five tasks; commits per task authorized for batches).
