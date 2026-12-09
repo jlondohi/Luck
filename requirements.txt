@@ -5,6 +5,8 @@
 #requirements-docs.txt and requirements-build.txt; each one includes this file.
 #Every version is pinned to the one tested on Windows and Linux (LUCK-052): change a
 #version only on purpose, and run the tests and a build after the change.
+#The indirect dependencies are pinned in constraints.txt (LUCK-107), applied here:
+-c constraints.txt
 
 #Interface
 PyQt6==6.7.1

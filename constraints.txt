@@ -1,0 +1,45 @@
+#Versions of the indirect dependencies of LUCK (LUCK-107): the packages that the
+#requirement files bring without declaring them. requirements.txt applies this file
+#with -c, so every "pip install -r requirements*.txt" installs these versions when a
+#package needs them; a constraint never installs a package by itself.
+#Pinned to the versions of the development environment tested on Windows and Linux.
+#Some are only needed on Windows (colorama, pefile, pywin32-ctypes, tzdata).
+#After adding or changing a requirement, list its new indirect dependencies here with
+#the tested version, and run the tests and a build. Upgrade only with authorization.
+
+alabaster==1.0.0
+altgraph==0.17.5
+babel==2.18.0
+certifi==2026.5.20
+charset-normalizer==3.4.7
+colorama==0.4.6
+docutils==0.22.4
+et-xmlfile==2.0.0
+idna==3.17
+imagesize==2.0.0
+iniconfig==2.3.0
+jinja2==3.1.6
+markupsafe==3.0.3
+pefile==2024.8.26
+pluggy==1.6.0
+polars-runtime-32==1.41.1
+pygments==2.20.0
+pyinstaller-hooks-contrib==2026.5
+pyqt6-qt6==6.7.3
+pyqt6-sip==13.11.1
+python-dateutil==2.9.0.post0
+pywin32-ctypes==0.2.3
+roman-numerals==4.1.0
+setuptools==82.0.1
+six==1.17.0
+snowballstemmer==3.1.0
+sphinxcontrib-applehelp==2.0.0
+sphinxcontrib-devhelp==2.0.0
+sphinxcontrib-htmlhelp==2.1.0
+sphinxcontrib-jquery==4.1
+sphinxcontrib-jsmath==1.0.1
+sphinxcontrib-qthelp==2.0.0
+sphinxcontrib-serializinghtml==2.0.0
+typing-extensions==4.15.0
+tzdata==2026.2
+urllib3==2.7.0

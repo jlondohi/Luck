@@ -3207,3 +3207,29 @@
 - **Pending issues:** none for this task. LUCK-075 (optional automatic check) no longer has a pending dependency.
 - **Final status:** LUCK-073 VERIFIED.
 - **Commit:** `fix(updater): validate the update check with the certificate store of the system` (batch of five tasks; commits per task authorized for batches).
+
+## 2026-12-09 — LUCK-107 — Implemented: the indirect dependencies are pinned in a constraints file
+
+- **Task:** LUCK-107 (P3), third task of the batch LUCK-000, LUCK-073, LUCK-107, LUCK-091 and LUCK-084.
+- **Branch:** `feat/batch-LUCK-000-073-107-091-084`.
+- **Developer authorization:** 2026-12-09: the batch, and "Las de mi .venv" for the versions to pin.
+- **Work description:** new `constraints.txt` with the 36 indirect dependencies of the declared packages (markers of Windows and Linux) pinned to the versions of `.venv`; `requirements.txt` applies it with `-c`, so every requirement file uses it. `packaging` is declared in `requirements-dev.txt`, because the tests import it. `docs/DEVELOPMENT.md` updated. Three new tests check the constraints file and that every installed indirect dependency is listed.
+- **Behavior changes:** none for the application. A new environment installs the tested versions of the indirect dependencies instead of the newest ones.
+- **Files modified:** `constraints.txt` (new); `requirements.txt`; `requirements-dev.txt`; `docs/DEVELOPMENT.md`; `tests/unit/test_requirements.py`; `tests/unit/test_developmentGuide.py`; the roadmap and this log.
+- **Tests run:** `test_requirements.py` 16 passed; `test_developmentGuide.py` 16 passed; full suite Windows 768 passed, 1 skipped; Linux 767 passed, 2 skipped. `pip install --dry-run -r` of the four files in `.venv`: nothing to install.
+- **Pending issues:** the clean installation on Windows and Linux (downloads; needs the developer's authorization). The WSL test environment has newer indirect versions than the constraints.
+- **Final status:** LUCK-107 IMPLEMENTED.
+- **Commit:** `build(deps): pin the indirect dependencies in a constraints file` (batch of five tasks; commits per task authorized for batches).
+
+## 2026-12-09 — LUCK-107 — Verified: clean installations get exactly the pinned versions
+
+- **Task:** LUCK-107 (P3).
+- **Branch:** `feat/batch-LUCK-000-073-107-091-084`.
+- **Developer authorization:** 2026-12-09: "1. a. Autorizado" (clean environments, downloads) and "1.b. Autorizado" (align the WSL test environment).
+- **Work description:** a new clone of the branch and a new environment from `requirements-dev.txt` on Windows and on Linux (WSL), compared with the requirement and constraint files, then LUCK started from the source and the full suite run there; removed afterwards. The WSL test environment `~/Luck/.venv` was aligned with the constraints.
+- **Behavior changes:** none.
+- **Files modified:** the roadmap and this log.
+- **Tests run:** Windows clean environment: 34 distributions, all but pip at the pinned versions, none unpinned; LUCK started; 768 passed, 1 skipped. Linux clean environment: 32 distributions, all but pip pinned and matching; LUCK started; 767 passed, 2 skipped. WSL `.venv`: 11 of 13 indirect dependencies aligned; `setuptools` and `tzdata` stay newer (not needed there).
+- **Pending issues:** none.
+- **Final status:** LUCK-107 VERIFIED.
+- **Commit:** `build(deps): pin the indirect dependencies in a constraints file` (batch of five tasks; commits per task authorized for batches).

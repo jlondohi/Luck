@@ -35,7 +35,7 @@ def testEveryRelativeLinkOfTheGuideExists(guideText):
 
 
 @pytest.mark.parametrize('name', ['requirements.txt', 'requirements-dev.txt', 'requirements-docs.txt',
-                                  'requirements-build.txt'])
+                                  'requirements-build.txt', 'constraints.txt'])
 def testTheGuideNamesEveryRequirementFile(guideText, name):
     assert (repoDir / name).is_file()
     assert f'`{name}`' in guideText

@@ -1,4 +1,4 @@
-"""Requirement files of LUCK (LUCK-051, LUCK-052, LUCK-053).
+"""Requirement files of LUCK (LUCK-051, LUCK-052, LUCK-053, LUCK-107).
 
 ``requirements.txt`` holds only what the application needs to run; the tools to
 develop, document and build LUCK are in ``requirements-dev.txt``,
@@ -15,6 +15,7 @@ import pytest
 
 repoDir = Path(__file__).resolve().parents[2]
 runtimeFile = repoDir / 'requirements.txt'
+constraintsFile = repoDir / 'constraints.txt'
 toolFiles = {name: repoDir / name for name in ('requirements-dev.txt', 'requirements-docs.txt',
                                                 'requirements-build.txt')}
 
@@ -48,6 +49,9 @@ def readRequirements(path):
             continue
         if line.startswith('-r '):
             includes.append(line[3:].strip())
+            continue
+        if line.startswith('-c '):
+            #The constraints file is checked by its own tests
             continue
         name = normalize(re.match(r'[A-Za-z0-9_.\-]+', line).group(0))
         assert name not in requirements, f'{name} is declared twice in {path.name}'
@@ -167,3 +171,53 @@ def testEveryThirdPartyImportOfTheTestsIsADevelopmentDependency():
             missing.append(f'{module} ({", ".join(sorted(names)) or "not installed"})')
 
     assert missing == []
+
+
+def declaredPackages():
+    """Every package declared by the four requirement files."""
+    declared = set()
+    for path in [runtimeFile, *toolFiles.values()]:
+        declared |= set(readRequirements(path)[1])
+    return declared
+
+
+def testTheRuntimeFileAppliesTheConstraints():
+    #Every tool file includes the runtime file, so they all apply the constraints
+    lines = [line.strip() for line in runtimeFile.read_text(encoding='utf-8').splitlines()]
+
+    assert '-c constraints.txt' in lines
+    assert constraintsFile.is_file()
+
+
+def testEveryConstraintIsPinnedAndIsNotADeclaredPackage():
+    includes, constraints = readRequirements(constraintsFile)
+
+    assert includes == []
+    assert constraints
+    assert [line for line in constraints.values() if not re.fullmatch(r'[A-Za-z0-9_.\-]+==[0-9][0-9A-Za-z.]*', line)] == []
+    assert not set(constraints) & declaredPackages()
+
+
+def testEveryInstalledIndirectDependencyIsConstrained():
+    #Walk the requirements of the installed declared packages (markers of this system)
+    from packaging.requirements import Requirement
+    constrained = set(readRequirements(constraintsFile)[1])
+    declared = declaredPackages()
+    installed = {normalize(dist.metadata['Name']): dist for dist in importlib.metadata.distributions()}
+    seen, pending, missing = set(), [name for name in declared if name in installed], set()
+    while pending:
+        name = pending.pop()
+        if name in seen:
+            continue
+        seen.add(name)
+        for text in installed[name].requires or []:
+            requirement = Requirement(text)
+            if requirement.marker is not None and not requirement.marker.evaluate({'extra': ''}):
+                continue
+            dependency = normalize(requirement.name)
+            if dependency not in declared and dependency not in constrained:
+                missing.add(f'{dependency} (needed by {name})')
+            if dependency in installed:
+                pending.append(dependency)
+
+    assert sorted(missing) == []

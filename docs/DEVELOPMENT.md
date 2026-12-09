@@ -68,9 +68,13 @@ The dependencies are split by purpose. Each tool file includes the runtime file.
 python -m pip install -r requirements-dev.txt
 ```
 
-Every version is pinned with `==` to the one tested on Windows and Linux. Change a
-version only on purpose, with the maintainer's authorization, and then run the
-tests and a build. The indirect dependencies are not pinned yet (LUCK-107).
+Every version is pinned with `==` to the one tested on Windows and Linux. The
+indirect dependencies (the packages the declared ones bring) are pinned in
+`constraints.txt`, which `requirements.txt` applies with `-c`, so the commands above
+use it without any extra option. Change a version only on purpose, with the
+maintainer's authorization, and then run the tests and a build. When a new
+requirement brings new indirect dependencies, add them to `constraints.txt` with
+the tested version; `tests/unit/test_requirements.py` fails until they are listed.
 
 ## 4. Running LUCK
 

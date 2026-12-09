@@ -169,7 +169,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-104 | No continuous integration: tests and packages are only built by hand | Distribution | Improvement | 🔵 P3 | LUCK-100 | ⬜ PENDING |
 | LUCK-105 | The Windows build is not code-signed: Smart App Control and corporate policies block it | Distribution | Confirmed (test) | 🟠 P1 | LUCK-100 | ⬜ PENDING |
 | LUCK-106 | No portable zip package for Windows, the main distribution channel | Distribution | Improvement | 🟠 P1 | LUCK-100, LUCK-105 | ⬜ PENDING |
-| LUCK-107 | Indirect dependency versions are not pinned | Dependencies | Confirmed (test) | 🔵 P3 | LUCK-052 | ⬜ PENDING |
+| LUCK-107 | Indirect dependency versions are not pinned | Dependencies | Confirmed (test) | 🔵 P3 | LUCK-052 | 🟩 VERIFIED |
 
 **Totals**
 
@@ -178,8 +178,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 5 | 0 | 25 | 0 | 25/30 |
-| 🔵 P3 | 19 | 0 | 25 | 2 | 25/44 |
-| **Total** | **26** | **0** | **80** | **2** | **80/106** |
+| 🔵 P3 | 18 | 0 | 26 | 2 | 26/44 |
+| **Total** | **25** | **0** | **81** | **2** | **81/106** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1683,13 +1683,22 @@ Discarded tasks are not counted in "Verified / total".
   - After removal, the application starts and CSV/XLSX export works (tests recorded). ✅ (2026-12-09: in the clean environments recorded in LUCK-052, which do not have `regex`, `DateTime`, `tqdm`, `PyJWT` or `cryptography` (`openpyxl` only after the development file), LUCK started on Windows and Linux, and the full suite passed: Windows 745 passed, 1 skipped, including `tests/export` 17 passed; Linux 744 passed, 2 skipped)
 
 #### LUCK-107 — Indirect dependency versions are not pinned
-- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-09: clean installations on Windows and Linux)
 - **Registered (2026-12-09):** at the developer's request, after the clean-environment checks of LUCK-052.
 - **Problem:** LUCK-052 pinned the packages declared in the requirement files, but not the packages they bring (indirect dependencies). A new environment installs the newest version of each one allowed by its parents, so two installations made on different days may differ, and the build may pack versions never tested.
 - **Evidence:** clean environments of LUCK-052 (2026-12-09, Windows and Linux) compared with `.venv`: `python-dateutil` 4.0.0 instead of 2.9.0.post0, `urllib3` 2.8.0 instead of 2.7.0, `PyQt6_sip` 13.13.1 instead of 13.11.1, and newer `certifi`, `idna`, `charset-normalizer` and `tzdata`. All tests passed with the newer versions.
 - **Recommended solution:** add a constraints file (for example `constraints.txt`, used with `pip install -r requirements.txt -c constraints.txt`) with the tested versions of the indirect dependencies, generated from a clean environment and kept in step with the requirement files; document how to regenerate it. Decide with the developer which versions to take (the ones in `.venv` or the newer ones tested in the clean environments). **Do not upgrade dependencies without authorization** (CLAUDE.md §3).
 - **Dependencies:** depends on LUCK-052. Related to LUCK-102 (the development guide must explain the file) and LUCK-104 (continuous integration).
-- **Completion criteria:** a clean installation with the constraints file gets exactly the recorded versions on Windows and Linux; the application starts and the full suite passes there (recorded).
+- **Decision (2026-12-09):** the developer chose the versions of the development environment `.venv` ("Las de mi .venv").
+- **Implementation (2026-12-09, batch branch `feat/batch-LUCK-000-073-107-091-084`):**
+  - New `constraints.txt` with 36 indirect dependencies pinned with `==` to the versions of `.venv` (for example `python-dateutil==2.9.0.post0`, `urllib3==2.7.0`, `PyQt6-sip==13.11.1`), found by walking the requirements of the declared packages with the markers of Windows and Linux; four are only needed on Windows (`colorama`, `pefile`, `pywin32-ctypes`, `tzdata`). A constraint never installs a package by itself.
+  - `requirements.txt` applies it with `-c constraints.txt`, so the four requirement files use it with no extra option. `pip install --dry-run -r` of each file in `.venv`: nothing to install or change.
+  - `packaging==26.2` declared in `requirements-dev.txt` instead of the constraints file, because the tests import it directly.
+  - `docs/DEVELOPMENT.md` explains the file and how to update it.
+  - Tests (`tests/unit/test_requirements.py`, 3 new): the runtime file applies the constraints; every constraint is pinned and is not a declared package; every installed indirect dependency of the declared packages is constrained (it fails when a new requirement brings an unlisted package). `tests/unit/test_developmentGuide.py`: the guide names `constraints.txt`.
+  - The Linux test environment (WSL) has newer versions of 13 indirect dependencies (installed before this task); every test passes there too.
+- **Completion criteria:** a clean installation with the constraints file gets exactly the recorded versions on Windows and Linux; the application starts and the full suite passes there (recorded). ✅ (2026-12-09, downloads authorized by the developer: a new clone of the branch and a new environment from `requirements-dev.txt` on each system, removed afterwards. Windows: 34 distributions installed, every one except pip at the version of the requirement and constraint files, none unpinned; LUCK started from the source (`offscreen`, temporary user folder, still running after 25 s, no ERROR in the debug log); full suite 768 passed, 1 skipped. Linux (WSL2): 32 distributions, every one except pip at the pinned version, none unpinned; LUCK started the same way; 767 passed, 2 skipped.)
+- **Linux test environment aligned (2026-12-09, authorized by the developer):** `pip install -r requirements-dev.txt` in `~/Luck/.venv` (WSL) moved 11 of its 13 newer indirect dependencies to the pinned versions; `setuptools` and `tzdata` stay newer because nothing installed there on Linux needs them (PyInstaller is not installed; `tzdata` is only required on Windows). Packages removed from the requirements in LUCK-053 are still installed there, as in `.venv` on Windows: removing a requirement does not uninstall it.
 
 #### LUCK-054 — Undocumented ODBC requirements (Windows and Linux)
 - **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-07, review by the developer in the batch of five tasks)
