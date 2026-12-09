@@ -103,6 +103,8 @@ class AsynTree(QThread):
                 cursor.execute(f'SHOW TABLES IN {database};')
                 tables = [row[0] for row in cursor.fetchall()]
             except Exception as e:
+                #The database is left out of the tree; the reason is logged (LUCK-005)
+                logging.warning(f'Unable to list the tables of the database {database}: {type(e).__name__}: {e}')
                 tables = []
             else:
                 tree[database] = tables

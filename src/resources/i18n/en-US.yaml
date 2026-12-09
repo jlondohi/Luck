@@ -185,6 +185,8 @@ status-bar:
   lines-msg: Enter number of spaces per tab
   goto-title: Go to
   goto-msg: Go to line [, block]
+  goto-invalid: 'Write a line number, optionally followed by a comma and a block (for example 12 or 12,4).'
+  invalid-integer: 'The value must be a whole number (for example 25).'
   fetch-title: Results fetch limit
   fetch-msg: "Max number of rows to display (fetch).\nHigh values may affect performance.\nWill apply on next execution."
 tab-editor:
@@ -278,6 +280,7 @@ open-file:
   openP2: Open in a single block?
   openP3: SQL parameter files
   folder-error: 'Unable to open the folder. You can open it manually:'
+  file-error: 'The file was saved, but it could not be opened. You can open it manually:'
 save-files:
   toFile1: CSV files comma-delimited
   toFile2: CSV files semicolon-delimited

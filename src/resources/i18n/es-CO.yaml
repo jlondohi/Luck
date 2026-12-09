@@ -185,6 +185,8 @@ status-bar:
   lines-msg: Ingrese el número de espacios por tab
   goto-title: Ir a
   goto-msg: Ir a linea [, bloque]
+  goto-invalid: 'Escribe un número de línea, opcionalmente seguido de una coma y un bloque (por ejemplo 12 o 12,4).'
+  invalid-integer: 'El valor debe ser un número entero (por ejemplo 25).'
   fetch-title: Limitador de resultados
   fetch-msg: "Número máx. de filas a mostrar (fetch).\nValores altos pueden afectar el rendimiento.\nSe aplicará en la próxima ejecución."
 tab-editor:
@@ -278,6 +280,7 @@ open-file:
   openP2: ¿Abrimos en un solo bloque?
   openP3: Archivos de parámetros SQL
   folder-error: 'No fue posible abrir la carpeta. Puedes abrirla manualmente:'
+  file-error: 'El archivo se guardó, pero no fue posible abrirlo. Puedes abrirlo manualmente:'
 save-files:
   toFile1: Archivos CSV delimitado por coma
   toFile2: Archivos CSV delimitado por punto y coma

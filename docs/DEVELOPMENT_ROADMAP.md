@@ -67,7 +67,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-002 | `objectName` used without calling it as the tab key | Architecture | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-003 | Incomplete features and placeholders | Architecture | Incomplete feature | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-004 | `--silent` mode not implemented | Architecture | Incomplete feature | 🟡 P2 | LUCK-028 | ⬜ PENDING |
-| LUCK-005 | Silenced exceptions without logging | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-005 | Silenced exceptions without logging | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-006 | Debug `print` calls in production code | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-007 | Outdated and non-isolated tests | Quality | Confirmed (code reading) | 🟡 P2 | LUCK-000 | 🟩 VERIFIED |
 | LUCK-008 | Sphinx configuration probably broken | Quality | To verify | 🟡 P2 | — | 🟩 VERIFIED |
@@ -179,8 +179,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 5 | 0 | 25 | 0 | 25/30 |
-| 🔵 P3 | 16 | 1 | 27 | 3 | 27/45 |
-| **Total** | **23** | **1** | **82** | **3** | **82/107** |
+| 🔵 P3 | 15 | 2 | 27 | 3 | 27/45 |
+| **Total** | **22** | **2** | **82** | **3** | **82/107** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -321,7 +321,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Verification (2026-12-09, batch branch `feat/batch-LUCK-000-073-107-091-084`):** `tests/README.md` updated: the known limitations no longer say that Linux runs are not validated (LUCK-044 and this check) or that `MainWindow` imports `winreg` (fixed in LUCK-042); they now describe the platform-dependent skips.
 
 #### LUCK-005 — Silenced exceptions without logging
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-09; all criteria met by tests; a manual check of the new messages is pending)
 - **Problem:** several `except:` or `except Exception` blocks end in `return` or `None` without logging or warning, which hides failures.
 - **Evidence:**
   - `execute_methods.toFile` (opening the exported file: `except Exception as exc: None`).
@@ -332,10 +332,17 @@ Discarded tasks are not counted in "Verified / total".
 - **Recommended solution:** catch specific exceptions and log with `logging` (and warn the user where applicable), without changing the normal flow.
 - **Dependencies:** related to LUCK-031.
 - **Observation (2026-12-05, LUCK-044):** on Linux without `xdg-utils`, the quick export (F5) writes the CSV correctly but the silenced `except` in `toFile` hides that the file could not be opened; the user gets no feedback.
+- **Implementation (2026-12-09, batch branch `feat/batch-LUCK-026-005-023-024-108`):** the inventory and the plan were approved by the developer before any change ("Apruebo el plan tal cual"). The inventory (25 blocks, found with an `ast` scan of `src`) is recorded in the log entry of this date.
+  - The three blocks of the evidence: `runAssist` no longer has one (the `DESCRIBE` queries moved to the metadata worker, which logs, in LUCK-031); `toFile` and `changeFetch` are fixed below.
+  - Log only (`logging.warning` with the reason, same flow): `AsynTree.downloadTree` (a database whose tables cannot be listed is left out of the tree), `create_menus.createPMenu` (`pyodbc.dataSources()` fails, for example without unixODBC), `tabs_methods.unsavedChanges` (the original file cannot be read), `window_methods.prepareFramework` (the Downloads folder cannot be used and the working folder is used), `plain_text_edit_methods.newScriptTab` (the parameters written in the script are not valid JSON).
+  - Log and tell the user: `execute_methods.toFile` (quick export: the CSV is saved but cannot be opened; `open`/`xdg-open` ending with a non-zero code now also counts as a failure; new message `open-file.file-error` with the path) and `tabs_methods.savingChanges` with "Save as" (the write fails; the existing error message of the "Save" branch moved to the new `showSaveError` and is used by both branches).
+  - Number inputs (`changeFetch`, `changeSpacePerTab`, `goToLineBlock`): `except ValueError` instead of a bare `except`; a cancelled dialog does nothing, an accepted value that is not a whole number (or not `line[, block]`) shows the new `warnInvalidNumber` with the typed value (new texts `status-bar.invalid-integer` and `status-bar.goto-invalid`, English and Spanish).
+  - Justified and unchanged: `disconnect()` without a previous connection (`MyResultTable.headerMenuH`, `MyTreeView.showMenu` twice), a new file in `writeAtomically`, an unknown account in `getFullUsername`, `filterNumColumn` (already tells the user), `toFile_save` and `toFile_excelError` (`PermissionError`: saved in Downloads and the user is told), `MyParamsManager.actionPaste` (no JSON in the clipboard; reviewed in LUCK-024), `UploadDBWidget` three times (disabled feature, LUCK-019), the statistics block of `AsynTree.downloadTree` (the query is no longer run, nothing can fail), `runSilent` (prints the message of the command line). The bare `except` of `startUpdate` is left to LUCK-108.
+  - New `tests/unit/test_silencedExceptions.py` (20 tests): every silent `except` block of `src` is in the inventory of justified blocks (a new one fails the test); the number inputs report only an accepted invalid value and keep the previous setting; a failed "Save as" is logged and shown; an unreadable original script is logged; a quick export that cannot be opened is logged and reported on Windows and Linux (opener failing, missing) and shows nothing when it opens; the Downloads fallback is logged; the new texts exist in both languages. `tests/sql/test_AsynTree.py`: a database whose tables cannot be listed is logged and left out. 20 of the new tests fail or error with the previous code.
 - **Completion criteria:**
-  - Inventory of the silent `except` blocks recorded in the log.
-  - Each one logs the error or has a documented justification.
-  - Tests of the main error cases (for example, a non-numeric value in `changeFetch`).
+  - Inventory of the silent `except` blocks recorded in the log. ✅ (2026-12-09)
+  - Each one logs the error or has a documented justification. ✅ (2026-12-09: the justifications are in the test `testEverySilentExceptBlockIsJustified`)
+  - Tests of the main error cases (for example, a non-numeric value in `changeFetch`). ✅ (2026-12-09: `test_silencedExceptions.py` 20 passed; full suite Windows 816 passed, 1 skipped; Linux (WSL) 815 passed, 2 skipped)
 
 #### LUCK-006 — Debug `print` calls in production code
 - **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-07, Windows)

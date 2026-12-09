@@ -1,4 +1,4 @@
-import os
+import logging, os
 #Importing PyQt6 packages
 from PyQt6.QtWidgets import QMessageBox
 from MyPackages import YamlHandler
@@ -69,6 +69,8 @@ def unsavedChanges(self, tab_name, *args):
             script_org = file.read()
             file.close()
         except Exception as exc:
+            #The tab is then treated as changed; the reason is logged (LUCK-005)
+            logging.warning(f"Unable to read {tab_data['origin']} to compare it with the tab: {type(exc).__name__}: {exc}")
             script_org = ''
         if script_org != script_edit:
             return True
@@ -89,6 +91,18 @@ def showDialogSavingChanges(self, *args):
     dialogo.setDefaultButton(QMessageBox.StandardButton.Save)
     answer = dialogo.exec()
     return answer
+
+#Showing why a script could not be saved
+def showSaveError(self, exc, path, *args):
+    """Log and show the reason a script could not be written to `path` (LUCK-005)."""
+    logging.warning(f'Unable to save the script {path}: {type(exc).__name__}: {exc}')
+    msg = QMessageBox()
+    msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(QMessageBox.Icon.Critical)
+    msg.setWindowTitle(self.i18nNes('execution', 'msgs', 'msgE'))
+    msg.setText(str(exc))
+    msg.exec()
 
 #Saving script changes
 def savingChanges(self, tab_name = '', cls = 'save', *args):
@@ -111,14 +125,8 @@ def savingChanges(self, tab_name = '', cls = 'save', *args):
             tab_data['saved'] = False
             #Updating tab icons
             self.updateTabIcons()
-            #Creating a QMessageBox instance to display the error message
-            msg = QMessageBox()
-            msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
-            msg.setWindowIcon(self.icon)
-            msg.setIcon(QMessageBox.Icon.Critical)
-            msg.setWindowTitle(self.i18nNes('execution', 'msgs', 'msgE'))
-            msg.setText(str(exc))
-            msg.exec()
+            #Displaying the error message
+            showSaveError(self, exc, tab_data['origin'])
             return False
         else:
             #Changing saved status
@@ -137,7 +145,9 @@ def savingChanges(self, tab_name = '', cls = 'save', *args):
                 file = open(origin, 'w', encoding = 'utf-8')
                 file.write(tab_data['text_editor'].toPlainText())
                 file.close()
-            except:
+            except Exception as exc:
+                #Before LUCK-005 the failure was silent and the tab stayed unsaved
+                showSaveError(self, exc, origin)
                 return False
             else:
                 tab_data['origin'] = origin

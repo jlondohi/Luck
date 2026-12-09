@@ -3285,3 +3285,41 @@
 - **Pending issues:** the developer's confirmation of the behavior for non-rectangular selections and a manual check of the copies.
 - **Final status:** LUCK-026 IMPLEMENTED.
 - **Commit:** `fix(results): copy only the selected cells and escape quotes in copy as filter` (batch of five tasks; commits per task authorized for batches).
+
+## 2026-12-09 — LUCK-005 — Implemented: silenced exceptions now log or tell the user
+
+- **Task:** LUCK-005 (P3), second task of the batch LUCK-026, LUCK-005, LUCK-023, LUCK-024 and LUCK-108.
+- **Branch:** `feat/batch-LUCK-026-005-023-024-108`.
+- **Developer authorization:** 2026-12-09: the batch ("Sí, empieza el lote en una rama propia"); the inventory and plan below, "Apruebo el plan tal cual".
+- **Inventory (25 `except` blocks of `src` that neither logged, raised, used the exception nor told the user; `ast` scan):**
+
+  | Block | Caught | Decision |
+  |---|---|---|
+  | `AsynTree.downloadTree` (tables of a database) | `Exception` | Log |
+  | `AsynTree.downloadTree` (table statistics) | `Exception` | Justified: the statistics query is no longer run |
+  | `MyParamsManager.actionPaste` | `json.JSONDecodeError` | Justified: no JSON in the clipboard (LUCK-024) |
+  | `MyResultTable.headerMenuH` | `TypeError` | Justified: `disconnect()` without a connection |
+  | `MyResultTable.filterNumColumn` (×2) | `ValueError` | Justified: `showInvalidNumber` tells the user |
+  | `MyTreeView.showMenu` (×2) | `TypeError` | Justified: `disconnect()` without a connection |
+  | `UploadDBWidget` (×3) | bare | Justified: disabled feature (LUCK-019) |
+  | `create_menus.createPMenu` | bare | Log |
+  | `execute_methods.toFile_save`, `toFile_excelError` | `PermissionError` | Justified: saved in Downloads, the user is told |
+  | `execute_methods.toFile` (open the quick export) | `Exception` | Log and tell the user |
+  | `execute_methods.getFullUsername` | `KeyError` | Justified: default name |
+  | `file_methods.writeAtomically` | `FileNotFoundError` | Justified: a new file |
+  | `plain_text_edit_methods.changeSpacePerTab`, `goToLineBlock` | bare | `ValueError` and tell the user |
+  | `plain_text_edit_methods.newScriptTab` | `json.JSONDecodeError` | Log |
+  | `results_table_methods.changeFetch` | bare | `ValueError` and tell the user |
+  | `tabs_methods.savingChanges` ("Save as") | bare | Log and tell the user |
+  | `tabs_methods.unsavedChanges` | `Exception` | Log |
+  | `window_methods.prepareFramework` | `Exception` | Log |
+  | `window_methods.startUpdate` | bare | Left to LUCK-108 |
+
+  `runSilent` (`Luck.py`) prints its message to the console and is not silent. The `runAssist` block of the evidence no longer exists (LUCK-031).
+- **Work description:** the decisions of the table were applied: `logging.warning` with the exception type and message, `showSaveError` (the existing message of "Save", now shared with "Save as"), `showOpenExportError` with the new text `open-file.file-error`, and `warnInvalidNumber` with the new texts `status-bar.invalid-integer` and `status-bar.goto-invalid` (English and Spanish). A cancelled number dialog does nothing. `toFile` also treats a non-zero exit code of `open`/`xdg-open` as a failure. A new test keeps the inventory: a new silent block fails it unless it is justified there.
+- **Behavior changes:** a failed "Save as", an exported file that cannot be opened and an invalid number in the fetch limit, spaces per tab or "Go to" now show a message; the other cases only add a warning to the debug log.
+- **Files modified:** `src/MyPackages/AsynTree.py`; `src/MyPackages/utils/create_menus.py`, `execute_methods.py`, `plain_text_edit_methods.py`, `results_table_methods.py`, `tabs_methods.py`, `window_methods.py`; `src/resources/i18n/en-US.yaml`, `es-CO.yaml`; `tests/unit/test_silencedExceptions.py` (new); `tests/sql/test_AsynTree.py`; the roadmap and this log.
+- **Tests run:** `test_silencedExceptions.py` 20 passed and the new `test_AsynTree.py` test passed (20 of the new tests fail or error with the previous code); full suite Windows 816 passed, 1 skipped; Linux (WSL, the changes applied as a git patch) 815 passed, 2 skipped. The log lines of `createPMenu` and `newScriptTab` have no test of their own.
+- **Pending issues:** manual check of the new messages (an invalid value in "Go to", the fetch limit and spaces per tab; a failed "Save as").
+- **Final status:** LUCK-005 IMPLEMENTED.
+- **Commit:** `fix(app): log or report the exceptions that were silenced` (batch of five tasks; commits per task authorized for batches).

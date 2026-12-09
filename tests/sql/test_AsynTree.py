@@ -190,3 +190,15 @@ def testFailureReachesTheInterfaceThread(qtbot, connect):
 
     assert window.results == [(threading.get_ident(), None)]
     assert connectThreads and connectThreads[0] != threading.get_ident()  #opened in the tree thread
+
+
+def testADatabaseWhoseTablesCannotBeListedIsLoggedAndLeftOut(connect, caplog):
+    #LUCK-005: the failure was silent, the database just disappeared from the tree
+    connect.return_value = FakeConnection(TreeCursor({'sales': ['orders'], 'hr': ['people']},
+                                                     failing={'SHOW TABLES IN hr;'}))
+
+    with caplog.at_level(logging.WARNING):
+        emitted, parent = runTree()
+
+    assert list(emitted[0]['tree']) == ['sales']
+    assert 'Unable to list the tables of the database hr: Error' in caplog.text

@@ -2,6 +2,7 @@
 from PyQt6.QtGui import QFont
 from MyPackages import MyResultTable
 from PyQt6.QtWidgets import QInputDialog, QLineEdit
+from MyPackages.utils.plain_text_edit_methods import warnInvalidNumber
 #==================================================================
 #Creating Functions related to results tabs
 #==================================================================    
@@ -31,9 +32,13 @@ def changeFetch(self, *args):
     _input_msg   = self.i18nNes('status-bar', 'fetch-msg')
     #Showing the message
     value, ok = QInputDialog.getText(self, _input_title, _input_msg, QLineEdit.EchoMode.Normal, str(current_fetch))
+    if not ok:
+        return
     try:    
         value = int(value)
-    except:
+    except ValueError:
+        #Not a whole number: the user is told instead of nothing happening (LUCK-005)
+        warnInvalidNumber(self, _input_title, self.i18nNes('status-bar', 'invalid-integer'), value)
         return
     #Making changes
     if ok and isinstance(value, int):

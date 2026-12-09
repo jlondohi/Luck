@@ -396,6 +396,8 @@ def prepareFramework(self, *args):
     except Exception as e:
         #Universal fallback in case of permissions or route error
         download_folder = os.getcwd() 
+        logging.warning(f'Unable to use the Downloads folder ({type(e).__name__}: {e}); '
+                        f'using the working folder instead: {download_folder}')
 
     self.cfg_app.index['dataPath'] = download_folder
 

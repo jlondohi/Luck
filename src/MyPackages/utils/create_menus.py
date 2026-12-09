@@ -1,3 +1,4 @@
+import logging
 import pyodbc
 from functools import partial
 #Importing PyQt6 packages
@@ -220,7 +221,9 @@ def createPMenu(self, *args):
     #Creating submenus to select dsn
     try:
         dict_dsn = pyodbc.dataSources()
-    except:
+    except Exception as e:
+        #For example, without unixODBC on Linux; the reason is logged (LUCK-005)
+        logging.warning(f'Unable to read the ODBC data sources: {type(e).__name__}: {e}')
         dict_dsn = {'None':self.i18nNes('msgs', 'msg1')}
     
     dsnGroup = QActionGroup(self)

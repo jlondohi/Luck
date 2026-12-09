@@ -1,10 +1,10 @@
 #Importing native packages
-import re, os, json
+import re, os, json, logging
 from functools import partial
 
 #Importing PyQt6 packages
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QSplitter
-    , QLabel, QLineEdit, QHBoxLayout, QScrollArea, QInputDialog, QTabBar)
+    , QLabel, QLineEdit, QHBoxLayout, QScrollArea, QInputDialog, QTabBar, QMessageBox)
 from PyQt6.QtCore import Qt
 from PyQt6 import sip
 from PyQt6.QtGui import (QFont, QTextDocument, QTextCursor, QFontMetrics)
@@ -130,6 +130,8 @@ def newScriptTab(self, origin = '', *args):
                     #Loading parameters as a dictionary
                     dict_params = json.loads(last)                    
                 except json.JSONDecodeError as e:
+                    #The parameters of the script are ignored; the reason is logged (LUCK-005)
+                    logging.warning(f'The parameters written in the script are not valid JSON and were ignored: {e}')
                     dict_params = ''
 
     #Store tab information in the tabInfo dictionary
@@ -245,6 +247,18 @@ def changeEtlFontSize(self, delta, *args):
         return None
     self.current_etlEditor.changeFontSize(delta, *args)
 
+#Function to tell the user that a typed number is not valid
+def warnInvalidNumber(self, title, text, value, *args):
+    """Show `text` and the typed `value` when an input dialog expected a number (LUCK-005)."""
+    msg = QMessageBox(self)
+    msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(QMessageBox.Icon.Warning)
+    msg.setWindowTitle(title)
+    msg.setText(text)
+    msg.setInformativeText(str(value))
+    msg.exec()
+
 #Function to change the spaces for tab
 def changeSpacePerTab(self, *args):
     current_spaces = self.cfg_session.index.get('tab-spaces')
@@ -253,9 +267,13 @@ def changeSpacePerTab(self, *args):
     _input_msg   = self.i18nNes('status-bar', 'lines-msg')
     #Showing the message
     value, ok = QInputDialog.getText(self, _input_title, _input_msg, QLineEdit.EchoMode.Normal, str(current_spaces))
+    if not ok:
+        return
     try:
         value = int(value)
-    except:
+    except ValueError:
+        #Not a whole number: the user is told instead of nothing happening (LUCK-005)
+        warnInvalidNumber(self, _input_title, self.i18nNes('status-bar', 'invalid-integer'), value)
         return
     #Making changes
     if ok and isinstance(value, int):
@@ -292,6 +310,8 @@ def goToLineBlock(self, *args):
     _input_msg   = self.i18nNes('status-bar', 'goto-msg')
     #Showing the message
     value, ok = QInputDialog.getText(self, _input_title, _input_msg, QLineEdit.EchoMode.Normal, str(current_line))
+    if not ok:
+        return
     try: 
         if ',' in str(value):
             line, block = str(value).split(',')
@@ -300,7 +320,9 @@ def goToLineBlock(self, *args):
         else:
             line = int(value)
             block = 1
-    except:
+    except ValueError:
+        #Not 'line' or 'line, block': the user is told instead of nothing happening (LUCK-005)
+        warnInvalidNumber(self, _input_title, self.i18nNes('status-bar', 'goto-invalid'), value)
         return
     #Making changes
     if ok and isinstance(line, int) and isinstance(block, int):

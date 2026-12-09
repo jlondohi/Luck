@@ -1054,12 +1054,28 @@ def toFile(self, data:pl.DataFrame, saveAs=False, *args):
             _system = platform.system()
             if _system == 'Windows':
                 os.startfile(download_folder)
-            elif _system == 'Darwin':  #macOS
-                subprocess.call(['open', download_folder])
-            else:  #Linux and other Unix-Like
-                subprocess.call(['xdg-open', download_folder])
+            else:
+                #open on macOS (Darwin); xdg-open on Linux and other Unix-like systems
+                opener = 'open' if _system == 'Darwin' else 'xdg-open'
+                code = subprocess.call([opener, download_folder])
+                if code != 0:
+                    raise OSError(f'{opener} ended with code {code}')
         except Exception as exc:
-            None
+            #The file is saved; the user is told where, to open it by hand (LUCK-005)
+            logging.warning(f'Unable to open the exported file {download_folder}: {type(exc).__name__}: {exc}')
+            showOpenExportError(self, download_folder)
+
+#toFile auxiliary function
+def showOpenExportError(self, path, *args):
+    """Tell the user that the exported file was saved but could not be opened (LUCK-005)."""
+    msg = QMessageBox()
+    msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(QMessageBox.Icon.Warning)
+    msg.setWindowTitle(self.i18nNes('save-files', 'saveM1'))
+    msg.setText(self.i18nNes('open-file', 'file-error'))
+    msg.setInformativeText(str(path))
+    msg.exec()
 
 #toFile auxiliary function
 def toFile_save(self, data, fileName, download_folder, file_type='csv', sep=';', *args):
