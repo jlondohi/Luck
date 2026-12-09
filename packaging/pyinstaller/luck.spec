@@ -58,7 +58,8 @@ pyz = PYZ(a.pure)
 exe = EXE(
     pyz,
     a.scripts,
-    [],
+    #The interpreter runs with the optimization of the bytecode (python -O / -OO)
+    luckBuild.interpreterOptions(specArgs.optimize),
     exclude_binaries=True,
     name=luckBuild.appName,
     debug=False,

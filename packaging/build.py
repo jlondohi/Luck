@@ -76,6 +76,19 @@ def versionTuple(version: str) -> tuple[int, int, int, int]:
     return (*numbers, 0)
 
 
+def interpreterOptions(optimize: int) -> list[tuple[str, None, str]]:
+    """
+    Return the options of the interpreter of the build for the optimization level
+    ``optimize``: one ``O`` per level, as ``python -O`` or ``python -OO``. Without them
+    the bytecode is optimized but the interpreter runs as if it were not
+    (``sys.flags.optimize`` is 0). PyInstaller adds them itself only for ``--optimize``
+    given on its command line, not for the ``optimize`` of a spec file.
+    """
+    if optimize not in (0, 1, 2):
+        raise ValueError(f'The optimization level must be 0, 1 or 2, not {optimize!r}')
+    return [('O', None, 'OPTION')] * optimize
+
+
 def windowsVersionInfo(version: str):
     """Return the version resource of the Windows executable for ``version``."""
     from PyInstaller.utils.win32.versioninfo import (FixedFileInfo, StringFileInfo, StringStruct,

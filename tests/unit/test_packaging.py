@@ -76,6 +76,25 @@ def testAVersionYamlWithoutVersionIsAnError(luckBuild, tmp_path):
         luckBuild.readVersion(versionFile)
 
 
+@pytest.mark.parametrize('optimize', [0, 1, 2])
+def testTheInterpreterRunsWithTheOptimizationOfTheBytecode(luckBuild, optimize):
+    #As PyInstaller does for --optimize on its command line: one 'O' option per level
+    assert luckBuild.interpreterOptions(optimize) == [('O', None, 'OPTION')] * optimize
+
+
+@pytest.mark.parametrize('optimize', [-1, 3])
+def testAnInvalidOptimizationLevelIsAnError(luckBuild, optimize):
+    with pytest.raises(ValueError):
+        luckBuild.interpreterOptions(optimize)
+
+
+def testTheSpecPassesTheInterpreterOptionsToTheExecutable(luckBuild):
+    spec = luckBuild.specFile.read_text(encoding='utf-8')
+
+    assert 'luckBuild.interpreterOptions(specArgs.optimize)' in spec
+    assert 'optimize=specArgs.optimize' in spec
+
+
 @pytest.mark.parametrize('version, expected', [
     ('1.1.0', (1, 1, 0, 0)),
     ('1.2.0', (1, 2, 0, 0)),
