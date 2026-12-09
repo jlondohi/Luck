@@ -1,15 +1,20 @@
-"""Update check without downloading or extracting files (LUCK-034).
+"""Update check without downloading or extracting files (LUCK-034, LUCK-073).
 
 LUCK used to download the first asset of the latest GitHub release, without
 checking its integrity, and to extract it with ``cmd /k python Update.py``.
 Now it only checks the latest version (with a timeout) and opens the release
-page in the browser. ``requests`` and the browser are mocked: no network is used.
+page in the browser. The request validates certificates with the certificate
+store of the operating system (``truststore``), so it works when an antivirus or
+a proxy inspects HTTPS, and a failed check is logged with its reason.
+``requests`` and the browser are mocked: no network is used.
 """
 import importlib
+import logging
 from unittest.mock import MagicMock
 
 import pytest
 import requests
+import truststore
 from PyQt6.QtWidgets import QMessageBox
 
 from MyPackages.utils import window_methods
@@ -33,14 +38,15 @@ class FakeResponse:
 
 @pytest.fixture
 def githubReleases(monkeypatch):
-    """Replace requests.get with a fake GitHub API and record the calls."""
+    """Replace the GET of requests sessions with a fake GitHub API and record the calls
+    (URL, arguments and the adapter the session would use for the URL)."""
     calls = []
 
-    def fakeGet(url, **kwargs):
-        calls.append((url, kwargs))
+    def fakeGet(session, url, **kwargs):
+        calls.append((url, kwargs, session.get_adapter(url)))
         return FakeResponse([{'tag_name': 'v9.9.9', 'html_url': releaseUrl,
                               'assets': [{'browser_download_url': 'https://example.com/luck.zip'}]}])
-    monkeypatch.setattr(requests, 'get', fakeGet)
+    monkeypatch.setattr(requests.Session, 'get', fakeGet)
     return calls
 
 
@@ -55,6 +61,40 @@ def testTheLatestReleaseIsRequestedWithATimeout(githubReleases):
 
     assert updater.checkForUpdate() == 'v9.9.9'
     assert githubReleases[0][1].get('timeout')
+
+
+def testTheUpdateRequestUsesTheCertificateStoreOfTheSystem(githubReleases):
+    makeUpdater().checkForUpdate()
+    adapter = githubReleases[0][2]
+
+    assert isinstance(adapter, updaterModule.SystemTrustAdapter)
+    assert isinstance(adapter.sslContext, truststore.SSLContext)
+    assert adapter.poolmanager.connection_pool_kw['ssl_context'] is adapter.sslContext
+
+
+def testAProxyAlsoUsesTheCertificateStoreOfTheSystem():
+    adapter = updaterModule.SystemTrustAdapter()
+
+    manager = adapter.proxy_manager_for('http://proxy.example.com:8080')
+
+    assert manager.connection_pool_kw['ssl_context'] is adapter.sslContext
+
+
+def testTheOtherRequestsOfTheProcessKeepTheirDefaultCertificates():
+    #truststore is applied to the update session only, not injected into ssl
+    assert not isinstance(requests.Session().get_adapter('https://example.com'), updaterModule.SystemTrustAdapter)
+
+
+def testAFailedCheckIsLoggedWithItsReason(monkeypatch, caplog):
+    def failingGet(session, url, **kwargs):
+        raise requests.exceptions.SSLError('certificate verify failed: unable to get local issuer certificate')
+    monkeypatch.setattr(requests.Session, 'get', failingGet)
+
+    with caplog.at_level(logging.WARNING):
+        version = makeUpdater().checkForUpdate()
+
+    assert version.startswith('error')
+    assert 'Unable to check for updates: SSLError: certificate verify failed' in caplog.text
 
 
 def testTheReleasePageOfTheRepositoryIsUsed():

@@ -23,8 +23,9 @@ pyodbc==5.3.0
 pyyaml==6.0.3
 pycryptodome==3.23.0
 
-#Update check
+#Update check (truststore: certificates of the operating system, LUCK-073)
 requests==2.34.2
+truststore==0.10.5
 
 #Not needed: regex, datetime (Zope DateTime), tqdm, PyJWT and cryptography were
 #removed in LUCK-053 because nothing imports them; openpyxl moved to

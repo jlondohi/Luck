@@ -1,5 +1,40 @@
-import os, requests
+import logging, os, ssl
+import requests
+import truststore
+from requests.adapters import HTTPAdapter
 from PyQt6.QtCore import QObject
+
+#==============================================================================
+### HTTPS with the certificate store of the operating system (LUCK-073)
+#==============================================================================
+class SystemTrustAdapter(HTTPAdapter):
+    """
+    HTTPS adapter of requests that validates certificates with the certificate store
+    of the operating system (through truststore) instead of the certifi bundle of
+    requests. An antivirus or a corporate proxy that inspects HTTPS installs its own
+    root certificate in that store, so the update check keeps working behind them.
+    It is only used by the update check, not by the whole process.
+    """
+    def __init__(self, *args, **kwargs):
+        self.sslContext = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        super().__init__(*args, **kwargs)
+
+    def init_poolmanager(self, *args, **kwargs):
+        kwargs['ssl_context'] = self.sslContext
+        return super().init_poolmanager(*args, **kwargs)
+
+    def proxy_manager_for(self, proxy, **proxyKwargs):
+        #Requests sent through a proxy (HTTPS_PROXY) validate the server the same way
+        proxyKwargs['ssl_context'] = self.sslContext
+        return super().proxy_manager_for(proxy, **proxyKwargs)
+
+
+def systemTrustSession() -> requests.Session:
+    """Session of requests whose HTTPS requests use SystemTrustAdapter."""
+    session = requests.Session()
+    session.mount('https://', SystemTrustAdapter())
+    return session
+
 
 #==============================================================================
 ### Creating Updater (Execution in second thread)
@@ -44,6 +79,8 @@ class Updater(QObject):
                 version = self.latest['tag_name']
 
         except Exception as e:
+            #The reason is logged: the user only sees a generic connection message (LUCK-073)
+            logging.warning(f'Unable to check for updates: {type(e).__name__}: {e}')
             version = f'error: {e}'
         else:
             self.version = version
@@ -74,8 +111,9 @@ class Updater(QObject):
         headers = {
             'Accept': 'application/vnd.github.v3+json'
         }
-        r = requests.get(url, headers=headers, timeout=10)
-        r.raise_for_status()
-        releases = r.json()
+        with systemTrustSession() as session:
+            r = session.get(url, headers=headers, timeout=10)
+            r.raise_for_status()
+            releases = r.json()
 
         return releases

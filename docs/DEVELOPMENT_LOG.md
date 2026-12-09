@@ -3194,3 +3194,16 @@
 - **Pending issues:** none.
 - **Final status:** LUCK-000 VERIFIED.
 - **Commit:** `docs(tests): verify the test suite on Linux` (batch of five tasks; commits per task authorized for batches).
+
+## 2026-12-09 — LUCK-073 — Implemented and verified: the update check uses the certificate store of the operating system
+
+- **Task:** LUCK-073 (P2), second task of the batch LUCK-000, LUCK-073, LUCK-107, LUCK-091 and LUCK-084.
+- **Branch:** `feat/batch-LUCK-000-073-107-091-084`.
+- **Developer authorization:** 2026-12-09: the batch ("Sustituyamos por 084 e iniciemos"); the new dependency "Sí, autorizo 0.10.5"; "Sí, no hay otro LUCK abierto, abre el caso 1"; the confirmation of both manual cases.
+- **Work description:** with AVG Web/Mail Shield inspecting HTTPS, `requests` (certifi bundle) rejected the certificate of `api.github.com`. `getLatestRelease` now uses a requests session with `SystemTrustAdapter`, which validates with the certificate store of the operating system through `truststore` (also through a proxy); the rest of the process keeps the default behavior. A failed check is written to the debug log with its reason. `truststore==0.10.5` added to `requirements.txt`. Four new tests.
+- **Behavior changes:** behind an antivirus or a proxy that inspects HTTPS with a root certificate installed in the system, "Check for updates" reaches GitHub instead of showing a connection error; a failed check leaves its reason in the debug log.
+- **Files modified:** `src/MyPackages/Updater.py`; `requirements.txt`; `tests/unit/test_Updater.py`; the roadmap and this log.
+- **Tests run:** `test_Updater.py` 15 passed; full suite Windows 764 passed, 1 skipped; Linux 763 passed, 2 skipped. Real request to GitHub with the new code: `v1.0.1` on Windows (AVG active) and Linux. Manual check by the developer on Windows (AVG active) and Linux: message that the latest version is in use, no warning in the logs, "Luck ended well". Windows build: `truststore` packed; smoke test blocked by Smart App Control (LUCK-105).
+- **Pending issues:** none for this task. LUCK-075 (optional automatic check) no longer has a pending dependency.
+- **Final status:** LUCK-073 VERIFIED.
+- **Commit:** `fix(updater): validate the update check with the certificate store of the system` (batch of five tasks; commits per task authorized for batches).

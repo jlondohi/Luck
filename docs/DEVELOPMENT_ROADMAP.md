@@ -135,9 +135,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-070 | Text typed while the parentheses are being computed is not processed | Interface | Confirmed (test) | 🟡 P2 | LUCK-012 | 🟩 VERIFIED |
 | LUCK-071 | Table assistants are not available in the tree context menu | Interface | Improvement | 🔵 P3 | LUCK-031 | ⬜ PENDING |
 | LUCK-072 | Restarting LUCK after a language change skips the closing tasks | Interface | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
-| LUCK-073 | The update check fails when HTTPS is inspected by an antivirus or a proxy | Security | Confirmed (test) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-073 | The update check fails when HTTPS is inspected by an antivirus or a proxy | Security | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-074 | No message when the release page cannot be opened | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-075 | Optional automatic update check, disabled by default | Interface | Improvement | 🔵 P3 | LUCK-073 | ⬜ PENDING |
+| LUCK-075 | Optional automatic update check, disabled by default | Interface | Improvement | 🔵 P3 | LUCK-073 ✅ | ⬜ PENDING |
 | LUCK-076 | Connection errors never reach the recorded log | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-077 | LUCK closes when a query runs after a language change (history columns) | Interface | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-078 | An uncaught exception in a slot closes LUCK silently | PyQt6 | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
@@ -177,9 +177,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
-| 🟡 P2 | 6 | 0 | 24 | 0 | 24/30 |
+| 🟡 P2 | 5 | 0 | 25 | 0 | 25/30 |
 | 🔵 P3 | 19 | 0 | 25 | 2 | 25/44 |
-| **Total** | **27** | **0** | **79** | **2** | **79/106** |
+| **Total** | **26** | **0** | **80** | **2** | **80/106** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1188,12 +1188,22 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check on Windows and Linux: LUCK starts without the previous session (expected); tabs with SQL, parameters and results, the history and the tree are restored after closing and opening LUCK again. ✅ (2026-12-06, the developer confirmed on both systems that everything was restored correctly. Windows: first close at 19:57 wrote `session.json` with 3 tabs and parameters, 2 result files with the types kept (`Datetime`, `Decimal(38,2)`, `Int64`, null), the history and the tree; the second close at 19:59 replaced `session.json` and wrote the results with new names, removing the previous ones; no temporary files, no errors in the debug log, exit code 0. Linux (WSL2): the same checks between 19:59 and 20:01, no errors; on Linux the new files have mode `0600` (only the user can read them), because they are created through `tempfile`; the `.pkl` files had `0644`.)
 
 #### LUCK-073 — The update check fails when HTTPS is inspected by an antivirus or a proxy
-- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-09: Windows with AVG HTTPS inspection active, and Linux)
 - **Problem:** `Updater.getLatestRelease` uses `requests`, which validates certificates only against its own bundle (`certifi`), not against the certificate store of the operating system. When an antivirus or a corporate proxy inspects HTTPS, it presents a certificate signed by its own root, which it installs in the system store: the request fails with `CERTIFICATE_VERIFY_FAILED` and LUCK shows "Error connecting to Luck repository". The reason of the failure is not written to the debug log (`checkForUpdate` returns an `error: …` text and `startUpdate` only shows the generic message).
 - **Evidence:** `src/MyPackages/Updater.py` → `getLatestRelease`, `checkForUpdate`; `src/MyPackages/utils/window_methods.py` → `startUpdate`. Reproduced manually on 2026-12-06 during the check of LUCK-034, on Windows with AVG Web/Mail Shield (issuer of the certificate received for `api.github.com`: `CN=AVG Web/Mail Shield Root`); the same request from WSL2 succeeds. It also happened before LUCK-034 (same request).
 - **Recommended solution (chosen by the developer on 2026-12-06, option B):** use the certificate store of the operating system with the `truststore` package (a new dependency, to be authorized before the implementation and added to `requirements.txt`), applied only to the request of the update check (an `ssl.SSLContext` from `truststore`), not to the whole process; write the reason of a failed check to the debug log. Discarded alternative (option A): `QNetworkAccessManager`, which would also make the request asynchronous but needs a larger rewrite.
 - **Dependencies:** related to LUCK-034 (same code). The packaged distributions (MSIX) must include the new dependency.
-- **Completion criteria:** test that the update request uses a `truststore` context and that a failed check is logged with its reason; manual check on Windows with HTTPS inspection active (AVG) and on Linux: "Check for updates" reaches GitHub.
+- **Implementation (2026-12-09, batch branch `feat/batch-LUCK-000-073-107-091-084`):** the developer authorized `truststore==0.10.5` ("Sí, autorizo 0.10.5").
+  - `src/MyPackages/Updater.py`: new `SystemTrustAdapter` (an `HTTPAdapter` of requests with a `truststore.SSLContext`, also used for requests sent through a proxy) and `systemTrustSession()`; `getLatestRelease` uses that session, so only the update check uses the certificate store of the operating system (truststore is not injected into `ssl`). `checkForUpdate` writes the reason of a failed check to the debug log ("Unable to check for updates: <exception>: <message>"); the user still sees the same connection message.
+  - `requirements.txt`: `truststore==0.10.5` (pure Python, no dependencies), installed in `.venv` on Windows and Linux.
+  - `tests/unit/test_Updater.py`: the fake GitHub API now replaces `requests.Session.get`; 4 new tests: the update request uses `SystemTrustAdapter` with a `truststore.SSLContext` in its pool manager; a proxy manager uses the same context; a plain session of requests keeps its default adapter; a failed check (`SSLError`) is logged with its reason.
+  - Diagnosis before the change (Windows, AVG active): `requests.get` to the GitHub API raised `SSLCertVerificationError`; the same request with a truststore context returned 200.
+  - Observed: `Updater.checkForUpdate_render` (a request to `server_url`) is not called anywhere; it was left unchanged.
+- **Completion criteria:** test that the update request uses a `truststore` context and that a failed check is logged with its reason; manual check on Windows with HTTPS inspection active (AVG) and on Linux: "Check for updates" reaches GitHub. ✅ (2026-12-09)
+  - Tests: `tests/unit/test_Updater.py` 15 passed; full suite Windows 764 passed, 1 skipped; Linux (WSL, the change applied as a git patch) 763 passed, 2 skipped.
+  - Real request with the new code (`Updater.checkForUpdate()`): Windows with AVG active and Linux returned `v1.0.1` and its release page.
+  - Manual, by the developer, from the source with an isolated user folder: Windows with AVG active and Linux (WSL2, WSLg X11): "Check for updates" showed that the latest version is in use, instead of "Error connecting to Luck repository" on Windows; no warning in the debug logs; both closed with "Luck ended well".
+  - Build: the Windows build of the branch packs `truststore` and its modules (`truststore._windows`, `truststore._openssl` and others, PyInstaller cross-reference). Its smoke test was blocked by Smart App Control (LUCK-105).
 
 #### LUCK-074 — No message when the release page cannot be opened
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-07, Windows and Linux)
