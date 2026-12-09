@@ -115,7 +115,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-050 | Cell-by-cell clipboard copy | Performance | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-051 | `requirements.txt` mixes runtime, build and documentation | Dependencies | Improvement | 🟡 P2 | — | 🟨 IMPLEMENTED |
 | LUCK-052 | Unpinned dependency versions | Dependencies | Improvement | 🟡 P2 | LUCK-051 | ⬜ PENDING |
-| LUCK-053 | Declared dependencies with no apparent use | Dependencies | To verify | 🔵 P3 | LUCK-051 | ⬜ PENDING |
+| LUCK-053 | Declared dependencies with no apparent use | Dependencies | To verify | 🔵 P3 | LUCK-051 | 🟨 IMPLEMENTED |
 | LUCK-054 | Undocumented ODBC requirements (Windows and Linux) | Dependencies | Improvement | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-055 | `PolarsModel` row/column counts ignore the parent index | PyQt6 | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-056 | Malformed debug log call in `CssHandler` | Quality | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
@@ -177,8 +177,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 8 | 2 | 20 | 0 | 20/30 |
-| 🔵 P3 | 20 | 0 | 23 | 2 | 23/43 |
-| **Total** | **30** | **2** | **73** | **2** | **73/105** |
+| 🔵 P3 | 19 | 1 | 23 | 2 | 23/43 |
+| **Total** | **29** | **3** | **73** | **2** | **73/105** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1631,13 +1631,33 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** clean installation with pinned versions, and startup and CSV/XLSX export tested (recorded).
 
 #### LUCK-053 — Declared dependencies with no apparent use
-- **Type:** To verify · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** To verify · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-09; the check in a clean environment is pending)
 - **Problem:** no import of `regex`, `openpyxl`, `PyJWT` or `cryptography` was found. `numpy` is not imported directly (it may be needed transitively by pandas/pyarrow). `datetime>=5.5` is Zope's `DateTime` package on PyPI, not the standard module.
 - **Evidence:** `requirements.txt`; search for imports in `src`. Source: A1 §4.
 - **Recommended solution:** confirm each one (including indirect uses: pandas engines, packaging) before removing it; remove only with authorization.
 - **Note (2026-12-09):** the review of the packaging scripts (LUCK-100) showed that several declared packages were only used by the discarded builds or by the old updater: `PyJWT` and `cryptography` (the old GitHub updater), `tqdm`, `cython` and `nuitka` (discarded builds), and `qt6-applications` (Qt Designer, a development tool). To be confirmed in this task. Correction (2026-12-09, LUCK-100): `pycryptodome` is still used (`Crypto.Cipher.AES` in `window_methods.py`), and so is `requests` (`MyPackages/Updater.py`); `cryptography` is still brought into the build by `requests` (`urllib3.contrib.pyopenssl`), so it may stay as an indirect dependency.
-- **Dependencies:** depends on LUCK-051.
-- **Completion criteria:** per-package analysis recorded; after removal, the application starts and CSV/XLSX export works (tests recorded).
+- **Dependencies:** depends on LUCK-051 ✅ (implemented).
+- **Per-package analysis (2026-12-09):** imports of `src` and `tests` searched with `ast` and text search; reverse requirements read with `importlib.metadata` in `.venv`.
+
+  | Package | Use found | Decision |
+  |---|---|---|
+  | `xlsxwriter` | Excel engine of pandas: `to_excel(engine='xlsxwriter')` in `execute_methods.py` | Kept |
+  | `numpy` | Not imported by `src`; required by pandas | Kept (to be pinned in LUCK-052) |
+  | `openpyxl` | Not used by the application; `tests/export/test_exportFiles.py` reads the exported Excel files with `openpyxl.load_workbook` | Moved to `requirements-dev.txt` |
+  | `regex` | No import; the code uses the standard `re` | Removed |
+  | `datetime` (Zope `DateTime`, which brings `zope.interface` and `pytz`) | No import; the code uses the standard `datetime` | Removed |
+  | `tqdm` | No import (discarded builds) | Removed |
+  | `PyJWT` | No import (old GitHub updater) | Removed |
+  | `cryptography` | No import, and no installed package requires it. `requests` imports it only when the `ssl` module has no SNI support, inside `try/except ImportError`; Python 3.13 has SNI. The note above about the build is corrected: PyInstaller packed it only because it was installed | Removed |
+  | `qt6-applications` | Qt Designer, a development tool | Kept in `requirements-dev.txt` (already moved in LUCK-051) |
+
+  `pycryptodome`, `requests`, `PyQt6`, `pandas`, `polars`, `pyarrow`, `pyodbc` and `PyYAML` are imported directly by `src` and were not changed.
+- **Implementation (2026-12-09, batch branch `feat/batch-LUCK-051-053-052-040-102`):** authorized by the developer ("Sí, autorizo los dos puntos").
+  - `requirements.txt`: `regex`, `datetime`, `tqdm`, `PyJWT`, `cryptography` and `openpyxl` removed, with a comment that names them and the reason; `requirements-dev.txt`: `openpyxl>=3.1.5` added for the export tests. Versions unchanged. The developer's `.venv` was not changed (removing a requirement does not uninstall it).
+  - `tests/unit/test_requirements.py` (4 new tests): the removed packages are not declared in any file; every runtime dependency is imported by `src` or is one of the two indirect ones with a reason (`numpy`, `xlsxwriter`); those two are still needed (pandas requires numpy; `src` uses the xlsxwriter engine); every third-party import of `tests` is a runtime or development dependency.
+- **Completion criteria:**
+  - Per-package analysis recorded. ✅ (2026-12-09, table above)
+  - After removal, the application starts and CSV/XLSX export works (tests recorded). ⏳ Pending: authorized check in a new clean environment created from the final requirement files, after LUCK-052. The export tests already pass in `.venv` (Windows 744 passed, 1 skipped; Linux 743 passed, 2 skipped), but that environment still has the removed packages.
 
 #### LUCK-054 — Undocumented ODBC requirements (Windows and Linux)
 - **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-07, review by the developer in the batch of five tasks)

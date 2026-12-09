@@ -6,6 +6,8 @@
 pytest>=9.0.3
 pytest-qt>=4.4.0
 coverage>=7.18.0
+#Reads the Excel files written by the export tests (LUCK-053)
+openpyxl>=3.1.5
 
 #Qt Designer, to edit the .ui files of src/resources/ui
 qt6-applications==6.5.0.2.3

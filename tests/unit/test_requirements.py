@@ -1,4 +1,4 @@
-"""Requirement files of LUCK (LUCK-051).
+"""Requirement files of LUCK (LUCK-051, LUCK-053).
 
 ``requirements.txt`` holds only what the application needs to run; the tools to
 develop, document and build LUCK are in ``requirements-dev.txt``,
@@ -25,6 +25,13 @@ toolPackages = {'pytest', 'pytest-qt', 'coverage', 'qt6-applications', 'sphinx',
 #Modules imported by src that are not installed on purpose: features that are disabled
 ##(LUCK-019: UploadDBWidget imports sparky_bc inside a try block)
 disabledFeatureModules = {'sparky_bc'}
+#Packages removed in LUCK-053 because nothing imports them
+unusedPackages = {'regex', 'datetime', 'tqdm', 'pyjwt', 'cryptography'}
+#Runtime dependencies that src does not import, with the reason they are needed
+indirectDependencies = {
+    'numpy': 'required by pandas',
+    'xlsxwriter': "Excel engine of pandas (engine='xlsxwriter')",
+}
 
 
 def normalize(name):
@@ -48,8 +55,15 @@ def readRequirements(path):
     return includes, requirements
 
 
+def localModules(*folders):
+    """Names of the modules and packages written in the given folders."""
+    return {path.stem if path.suffix == '.py' else path.name
+            for folder in folders for path in folder.rglob('*')
+            if (path.suffix == '.py' or path.is_dir()) and '__pycache__' not in path.parts}
+
+
 def thirdPartyImports(srcDir):
-    """Top-level modules imported by the code of src that are not standard or of LUCK."""
+    """Top-level modules imported by the code of a folder that are not standard or of LUCK."""
     modules = set()
     for path in srcDir.rglob('*.py'):
         if '__pycache__' in path.parts:
@@ -60,7 +74,7 @@ def thirdPartyImports(srcDir):
             elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
                 modules.add(node.module.split('.')[0])
     return {module for module in modules
-            if module not in sys.stdlib_module_names and module not in ('MyPackages', 'Luck')}
+            if module not in sys.stdlib_module_names and module not in localModules(srcDir, srcDir.parent / 'src')}
 
 
 def testEveryRequirementFileExists():
@@ -104,6 +118,42 @@ def testEveryThirdPartyImportOfSrcIsARuntimeDependency(srcPath):
     distributions = importlib.metadata.packages_distributions()
     missing = []
     for module in sorted(thirdPartyImports(srcPath) - disabledFeatureModules):
+        names = {normalize(name) for name in distributions.get(module, [])}
+        if not names & declared:
+            missing.append(f'{module} ({", ".join(sorted(names)) or "not installed"})')
+
+    assert missing == []
+
+
+def testThePackagesWithNoUseAreNotDeclared():
+    for path in [runtimeFile, *toolFiles.values()]:
+        declared = set(readRequirements(path)[1])
+        assert not unusedPackages & declared, path.name
+
+
+def testEveryRuntimeDependencyIsUsed(srcPath):
+    distributions = importlib.metadata.packages_distributions()
+    imported = {normalize(name) for module in thirdPartyImports(srcPath)
+                for name in distributions.get(module, [])}
+    unused = set(readRequirements(runtimeFile)[1]) - imported - set(indirectDependencies)
+
+    assert unused == set()
+
+
+def testTheIndirectDependenciesAreStillNeeded(srcPath):
+    pandasRequirements = {normalize(re.match(r'[A-Za-z0-9_.-]+', line).group(0))
+                          for line in importlib.metadata.requires('pandas') or []}
+    srcText = ''.join(path.read_text(encoding='utf-8') for path in srcPath.rglob('*.py'))
+
+    assert 'numpy' in pandasRequirements
+    assert "engine='xlsxwriter'" in srcText or 'engine="xlsxwriter"' in srcText
+
+
+def testEveryThirdPartyImportOfTheTestsIsADevelopmentDependency():
+    declared = set(readRequirements(runtimeFile)[1]) | set(readRequirements(toolFiles['requirements-dev.txt'])[1])
+    distributions = importlib.metadata.packages_distributions()
+    missing = []
+    for module in sorted(thirdPartyImports(repoDir / 'tests')):
         names = {normalize(name) for name in distributions.get(module, [])}
         if not names & declared:
             missing.append(f'{module} ({", ".join(sorted(names)) or "not installed"})')

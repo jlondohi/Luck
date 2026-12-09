@@ -3056,3 +3056,16 @@
 - **Pending issues:** the clean environment created only from `requirements.txt` (completion criterion): it downloads the packages and needs the developer's authorization; it can be done once for LUCK-051, LUCK-053 and LUCK-052.
 - **Final status:** LUCK-051 IMPLEMENTED.
 - **Commit:** `build(deps): split the requirement files by purpose` (batch of five tasks; commits per task authorized for batches).
+
+## 2026-12-09 — LUCK-053 — Implemented: unused dependencies removed from the runtime requirements
+
+- **Task:** LUCK-053 (P3), second task of the batch LUCK-051, LUCK-053, LUCK-052, LUCK-040 and LUCK-102.
+- **Branch:** `feat/batch-LUCK-051-053-052-040-102`.
+- **Developer authorization:** 2026-12-09: "Sí, autorizo los dos puntos" (remove `regex`, `datetime`, `tqdm`, `PyJWT` and `cryptography`, move `openpyxl` to `requirements-dev.txt`, and create temporary clean environments for the checks).
+- **Work description:** per-package analysis of the declared dependencies with no direct import (recorded in the roadmap). Five packages with no use were removed from `requirements.txt`; `openpyxl`, used only by the export tests, moved to `requirements-dev.txt`; `numpy` (required by pandas) and `xlsxwriter` (Excel engine of pandas) stay. Four new tests in `tests/unit/test_requirements.py`.
+- **Behavior changes:** none for the application. A new environment no longer installs the five removed packages; `cryptography` and the Zope packages will no longer be packed into the build once it is made from a clean environment.
+- **Files modified:** `requirements.txt`; `requirements-dev.txt`; `tests/unit/test_requirements.py`; the roadmap and this log.
+- **Tests run:** `tests/unit/test_requirements.py`, 12 passed. Full suite: Windows 744 passed, 1 skipped; Linux (WSL, the change applied as a git patch) 743 passed, 2 skipped.
+- **Pending issues:** startup and CSV/XLSX export in a clean environment without the removed packages (completion criterion), to be done once after LUCK-052.
+- **Final status:** LUCK-053 IMPLEMENTED.
+- **Commit:** `build(deps): remove the unused runtime dependencies` (batch of five tasks; commits per task authorized for batches).

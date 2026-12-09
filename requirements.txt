@@ -12,23 +12,21 @@ numpy>=2.1.1
 pandas>=2.2.2
 polars>=1.30.0
 pyarrow>=20.0.0
-openpyxl>=3.1.5
 xlsxwriter>=3.2.0
 
 #Database connections (an ODBC driver manager is needed too, see docs/ODBC_REQUIREMENTS.md)
 pyodbc>=5.1.0
 
-#Settings, encryption and text processing
+#Settings and encryption
 pyyaml>=6.0.2
 pycryptodome>=3.20.0
-regex>=2024.7.24
-datetime>=5.5
 
 #Update check
 requests>=2.32.4
-tqdm>=4.67.1
-PyJWT>=2.10.1
-cryptography==45.0.5
+
+#Not needed: regex, datetime (Zope DateTime), tqdm, PyJWT and cryptography were
+#removed in LUCK-053 because nothing imports them; openpyxl moved to
+#requirements-dev.txt because only the export tests read Excel files with it.
 
 #Not installed: packages of disabled features (LUCK-003, LUCK-019)
 # sqlfluff>=3.2.0
