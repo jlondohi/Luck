@@ -1,4 +1,4 @@
-"""Requirement files of LUCK (LUCK-051, LUCK-053).
+"""Requirement files of LUCK (LUCK-051, LUCK-052, LUCK-053).
 
 ``requirements.txt`` holds only what the application needs to run; the tools to
 develop, document and build LUCK are in ``requirements-dev.txt``,
@@ -123,6 +123,14 @@ def testEveryThirdPartyImportOfSrcIsARuntimeDependency(srcPath):
             missing.append(f'{module} ({", ".join(sorted(names)) or "not installed"})')
 
     assert missing == []
+
+
+def testEveryVersionIsPinned():
+    #LUCK-052: the versions tested are installed, never a newer one by surprise
+    for path in [runtimeFile, *toolFiles.values()]:
+        unpinned = [line for line in readRequirements(path)[1].values()
+                    if not re.fullmatch(r'[A-Za-z0-9_.\-]+==[0-9][0-9A-Za-z.]*', line)]
+        assert unpinned == [], path.name
 
 
 def testThePackagesWithNoUseAreNotDeclared():

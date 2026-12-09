@@ -3069,3 +3069,19 @@
 - **Pending issues:** startup and CSV/XLSX export in a clean environment without the removed packages (completion criterion), to be done once after LUCK-052.
 - **Final status:** LUCK-053 IMPLEMENTED.
 - **Commit:** `build(deps): remove the unused runtime dependencies` (batch of five tasks; commits per task authorized for batches).
+
+## 2026-12-09 — LUCK-052 — Implemented: dependency versions pinned to the tested ones
+
+- **Task:** LUCK-052 (P2), third task of the batch LUCK-051, LUCK-053, LUCK-052, LUCK-040 and LUCK-102.
+- **Branch:** `feat/batch-LUCK-051-053-052-040-102`.
+- **Developer authorization:** 2026-12-09: "Sí, empieza el lote en una rama propia"; for the clean environments, "Sí, autorizo los dos puntos".
+- **Work description:** every requirement of the four requirement files is pinned with `==` to the version installed in `.venv` (the same versions as in the Linux test environment); nothing was upgraded. New test `testEveryVersionIsPinned`. Then the completion criteria of LUCK-051, LUCK-053 and LUCK-052 were checked once: new virtual environments created only from `requirements.txt` with the base Python 3.13.12 (Windows: in a temporary folder; Linux: WSL Ubuntu 24.04, `/tmp`), removed afterwards.
+- **Behavior changes:** none for the application. `pip install -r` installs the tested versions instead of the newest ones.
+- **Files modified:** `requirements.txt`, `requirements-dev.txt`, `requirements-docs.txt`, `requirements-build.txt`; `tests/unit/test_requirements.py`; the roadmap and this log.
+- **Tests run:**
+  - Clean environments from `requirements.txt`: only the pinned packages and their indirect dependencies were installed (none of the packages removed in LUCK-053). LUCK started from the source (`offscreen`, temporary user folder): still running after 25 s, debug log up to "Main workspace window initialized successfully", no ERROR or CRITICAL line; Windows and Linux.
+  - Same environments after installing `requirements-dev.txt`: full suite Windows 745 passed, 1 skipped (`tests/export` 17 passed); Linux 744 passed, 2 skipped.
+  - `.venv`: `tests/unit/test_requirements.py` passed as part of the suites above.
+- **Pending issues:** the indirect dependencies are not pinned and the clean environments got newer ones than `.venv` (`python-dateutil` 4.0.0, `urllib3` 2.8.0, `PyQt6_sip` 13.13.1); all tests passed with them. Proposed to the developer as a new task (lock or constraints file); not registered until confirmed.
+- **Final status:** LUCK-052 IMPLEMENTED (all completion criteria met; pending the developer's review of the batch). LUCK-051 and LUCK-053: their pending criteria are now met (recorded in the roadmap); they stay IMPLEMENTED until the same review.
+- **Commit:** `build(deps): pin the dependency versions to the tested ones` (batch of five tasks; commits per task authorized for batches).

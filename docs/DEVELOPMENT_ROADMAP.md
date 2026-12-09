@@ -114,7 +114,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-049 | `time.sleep(0.5)` on the interface thread (`reportLog`) | Performance | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-050 | Cell-by-cell clipboard copy | Performance | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-051 | `requirements.txt` mixes runtime, build and documentation | Dependencies | Improvement | 🟡 P2 | — | 🟨 IMPLEMENTED |
-| LUCK-052 | Unpinned dependency versions | Dependencies | Improvement | 🟡 P2 | LUCK-051 | ⬜ PENDING |
+| LUCK-052 | Unpinned dependency versions | Dependencies | Improvement | 🟡 P2 | LUCK-051 | 🟨 IMPLEMENTED |
 | LUCK-053 | Declared dependencies with no apparent use | Dependencies | To verify | 🔵 P3 | LUCK-051 | 🟨 IMPLEMENTED |
 | LUCK-054 | Undocumented ODBC requirements (Windows and Linux) | Dependencies | Improvement | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-055 | `PolarsModel` row/column counts ignore the parent index | PyQt6 | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
@@ -176,9 +176,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
-| 🟡 P2 | 8 | 2 | 20 | 0 | 20/30 |
+| 🟡 P2 | 7 | 3 | 20 | 0 | 20/30 |
 | 🔵 P3 | 19 | 1 | 23 | 2 | 23/43 |
-| **Total** | **29** | **3** | **73** | **2** | **73/105** |
+| **Total** | **28** | **4** | **73** | **2** | **73/105** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1607,7 +1607,7 @@ Discarded tasks are not counted in "Verified / total".
 ### 3.11 Dependencies and distribution
 
 #### LUCK-051 — `requirements.txt` mixes runtime, build and documentation
-- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-09; the clean environment from the runtime file is pending)
+- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-09; all completion criteria met, pending the developer's review of the batch)
 - **Problem:** a single file includes runtime, build (nuitka, pyarmor, cython, PyInstaller **twice**), documentation and test dependencies. The comment states Python 3.13.7, but the environment uses 3.13.12.
 - **Evidence:** `requirements.txt`. Source: A1 §4 and §8 point 7.
 - **Recommended solution:** split it into files by purpose (for example, a runtime `requirements.txt` and `requirements-dev.txt`, `-build.txt`, `-docs.txt`) without changing versions in this task, and fix the version comment.
@@ -1619,19 +1619,24 @@ Discarded tasks are not counted in "Verified / total".
   - The version comment states Python 3.13.12 (it already did). `tests/README.md` points to `requirements-dev.txt`.
   - Tests: `tests/unit/test_requirements.py` (8): the files exist; the runtime file has no tools and includes nothing; each tool file includes the runtime file and does not repeat its packages; PyInstaller is declared once, in the build file; the discarded build tools are not declared; every third-party module imported by `src` belongs to a runtime dependency (`sparky_bc` excepted: disabled feature, LUCK-019).
 - **Completion criteria:**
-  - A new environment created only from the runtime file starts the application (test recorded). ⏳ Pending: creating it downloads the packages, which needs the developer's authorization.
+  - A new environment created only from the runtime file starts the application (test recorded). ✅ (2026-12-09, authorized by the developer, with the files of LUCK-053 and LUCK-052: new virtual environments created only from `requirements.txt` with the base Python 3.13.12 (Windows: in a temporary folder; Linux: WSL Ubuntu 24.04, `/tmp`), removed afterwards. LUCK started from the source with the `offscreen` platform and a temporary user folder, was still running after 25 s, and its debug log reached "Main workspace window initialized successfully" with no ERROR or CRITICAL line, on Windows and Linux)
   - PyInstaller appears only once. ✅ (2026-12-09: only in `requirements-build.txt`; test `testPyInstallerIsDeclaredOnce`)
 
 #### LUCK-052 — Unpinned dependency versions
-- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-09; all completion criteria met, pending the developer's review of the batch)
 - **Problem:** almost everything uses `>=` with no upper bound. pandas is already at 3.x (3.0.3 installed), with a risk of regressions. Versions installed in `.venv` on 2026-12-02: PyQt6 6.7.1, polars 1.41.1, pandas 3.0.3, pyarrow 24.0.0, pyodbc 5.3.0, xlsxwriter 3.2.9, PyYAML 6.0.3, pycryptodome 3.23.0, requests 2.34.2.
 - **Evidence:** `requirements.txt`; `pip list` of `.venv`. Source: A1 §4 and §8 point 7.
 - **Recommended solution:** pin the tested versions (or ranges with an upper bound) for distribution. **Do not upgrade dependencies without authorization** (CLAUDE.md §3).
-- **Dependencies:** depends on LUCK-051.
-- **Completion criteria:** clean installation with pinned versions, and startup and CSV/XLSX export tested (recorded).
+- **Dependencies:** depends on LUCK-051 ✅ (implemented).
+- **Implementation (2026-12-09, batch branch `feat/batch-LUCK-051-053-052-040-102`):** authorized by the developer as part of a batch of five tasks.
+  - Every requirement of `requirements.txt`, `requirements-dev.txt`, `requirements-docs.txt` and `requirements-build.txt` is pinned with `==` to the version installed in `.venv`; the Linux test environment (WSL) has the same versions. Nothing was upgraded: numpy 2.4.6, pandas 3.0.3, polars 1.41.1, pyarrow 24.0.0, xlsxwriter 3.2.9, pyodbc 5.3.0, PyYAML 6.0.3, pycryptodome 3.23.0, requests 2.34.2 (PyQt6 6.7.1 was already pinned); pytest 9.0.3, pytest-qt 4.5.0, coverage 7.18.0, openpyxl 3.1.5 (qt6-applications 6.5.0.2.3 was already pinned); Sphinx 9.1.0, sphinx-autodoc-typehints 3.10.3, sphinx-rtd-theme 3.1.0; pyinstaller 6.20.0.
+  - `requirements.txt` explains that versions are pinned to the tested ones and are changed only on purpose, with tests and a build afterwards.
+  - New test `testEveryVersionIsPinned` (`tests/unit/test_requirements.py`).
+  - Not pinned: the indirect dependencies (for example `python-dateutil`, `urllib3`, `certifi`). The clean environments installed newer ones than `.venv` (`python-dateutil` 4.0.0 instead of 2.9.0.post0, `urllib3` 2.8.0 instead of 2.7.0, `PyQt6_sip` 13.13.1 instead of 13.11.1) and every test passed; pinning them (a lock or constraints file) is proposed to the developer as a new task.
+- **Completion criteria:** clean installation with pinned versions, and startup and CSV/XLSX export tested (recorded). ✅ (2026-12-09, authorized by the developer: new virtual environments created only from `requirements.txt` with the base Python 3.13.12 (Windows: in a temporary folder; Linux: WSL Ubuntu 24.04, `/tmp`), removed afterwards. Startup from the source as recorded in LUCK-051. Then `requirements-dev.txt` was installed in the same environments and the full suite ran there: Windows 745 passed, 1 skipped; Linux 744 passed, 2 skipped; `tests/export` (CSV and XLSX export, the Excel files read back with openpyxl) 17 passed on Windows)
 
 #### LUCK-053 — Declared dependencies with no apparent use
-- **Type:** To verify · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-09; the check in a clean environment is pending)
+- **Type:** To verify · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-09; all completion criteria met, pending the developer's review of the batch)
 - **Problem:** no import of `regex`, `openpyxl`, `PyJWT` or `cryptography` was found. `numpy` is not imported directly (it may be needed transitively by pandas/pyarrow). `datetime>=5.5` is Zope's `DateTime` package on PyPI, not the standard module.
 - **Evidence:** `requirements.txt`; search for imports in `src`. Source: A1 §4.
 - **Recommended solution:** confirm each one (including indirect uses: pandas engines, packaging) before removing it; remove only with authorization.
@@ -1657,7 +1662,7 @@ Discarded tasks are not counted in "Verified / total".
   - `tests/unit/test_requirements.py` (4 new tests): the removed packages are not declared in any file; every runtime dependency is imported by `src` or is one of the two indirect ones with a reason (`numpy`, `xlsxwriter`); those two are still needed (pandas requires numpy; `src` uses the xlsxwriter engine); every third-party import of `tests` is a runtime or development dependency.
 - **Completion criteria:**
   - Per-package analysis recorded. ✅ (2026-12-09, table above)
-  - After removal, the application starts and CSV/XLSX export works (tests recorded). ⏳ Pending: authorized check in a new clean environment created from the final requirement files, after LUCK-052. The export tests already pass in `.venv` (Windows 744 passed, 1 skipped; Linux 743 passed, 2 skipped), but that environment still has the removed packages.
+  - After removal, the application starts and CSV/XLSX export works (tests recorded). ✅ (2026-12-09: in the clean environments recorded in LUCK-052, which do not have `regex`, `DateTime`, `tqdm`, `PyJWT` or `cryptography` (`openpyxl` only after the development file), LUCK started on Windows and Linux, and the full suite passed: Windows 745 passed, 1 skipped, including `tests/export` 17 passed; Linux 744 passed, 2 skipped)
 
 #### LUCK-054 — Undocumented ODBC requirements (Windows and Linux)
 - **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-07, review by the developer in the batch of five tasks)

@@ -3,26 +3,28 @@
 #    python -m pip install -r requirements.txt
 #The tools to develop, document and build LUCK are in requirements-dev.txt,
 #requirements-docs.txt and requirements-build.txt; each one includes this file.
+#Every version is pinned to the one tested on Windows and Linux (LUCK-052): change a
+#version only on purpose, and run the tests and a build after the change.
 
 #Interface
 PyQt6==6.7.1
 
 #Query results and exports
-numpy>=2.1.1
-pandas>=2.2.2
-polars>=1.30.0
-pyarrow>=20.0.0
-xlsxwriter>=3.2.0
+numpy==2.4.6
+pandas==3.0.3
+polars==1.41.1
+pyarrow==24.0.0
+xlsxwriter==3.2.9
 
 #Database connections (an ODBC driver manager is needed too, see docs/ODBC_REQUIREMENTS.md)
-pyodbc>=5.1.0
+pyodbc==5.3.0
 
 #Settings and encryption
-pyyaml>=6.0.2
-pycryptodome>=3.20.0
+pyyaml==6.0.3
+pycryptodome==3.23.0
 
 #Update check
-requests>=2.32.4
+requests==2.34.2
 
 #Not needed: regex, datetime (Zope DateTime), tqdm, PyJWT and cryptography were
 #removed in LUCK-053 because nothing imports them; openpyxl moved to
