@@ -3259,3 +3259,16 @@
 - **Pending issues:** the new task.
 - **Final status:** LUCK-108 PENDING.
 - **Commit:** `docs(roadmap): register LUCK-108 for the update check without releases` (batch of five tasks; commits per task authorized for batches).
+
+## 2026-12-09 — LUCK-084 — Discarded: the SystemError cannot be reached from LUCK and the proposed fix breaks LUCK-081
+
+- **Task:** LUCK-084 (P3), fifth task of the batch LUCK-000, LUCK-073, LUCK-107, LUCK-091 and LUCK-084.
+- **Branch:** `feat/batch-LUCK-000-073-107-091-084`.
+- **Developer authorization:** 2026-12-09: "Descartar con prueba", after the investigation.
+- **Work description:** the error was reproduced in child processes and the contexts were compared: the `SystemError` only happens with a slot connected directly to `QApplication.lastWindowClosed`, which LUCK never uses; the message is still shown and the application ends. Deferring the message with `QTimer.singleShot(0, …)` was tried and reverted, because it lost the message during the close and left the process alive. Two regression tests were added.
+- **Behavior changes:** none (no change to the application code).
+- **Files modified:** `tests/gui/test_uncaughtExceptions.py` (2 new tests); the roadmap and this log.
+- **Tests run:** `test_uncaughtExceptions.py` 14 passed; the new process test fails with the deferred message. Full suite Windows 773 passed, 1 skipped; Linux (WSL, the changes applied as a git patch) 772 passed, 2 skipped.
+- **Pending issues:** none.
+- **Final status:** LUCK-084 DISCARDED.
+- **Commit:** `test(app): cover an error from lastWindowClosed and discard LUCK-084` (batch of five tasks; commits per task authorized for batches).

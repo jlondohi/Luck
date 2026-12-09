@@ -221,3 +221,56 @@ def testAnErrorWhileClosingDoesNotLeaveTheProcessAlive(srcPath):
 
     assert result.stdout.split() == ['message', 'shown', 'ended'], result.stdout + result.stderr
     assert result.returncode == 0
+
+
+#An error raised from a slot connected directly to QApplication.lastWindowClosed
+##(LUCK-084): PyQt calls the hook with the error still set, so the message box raises
+##SystemError when it returns and the failure to show it is logged. The user still sees
+##the message and the application ends. Showing the message later (QTimer) was tried
+##and discarded: the message was lost and the process stayed alive (LUCK-081).
+lastWindowClosedScript = textwrap.dedent('''
+    import os, sys
+    from PyQt6.QtCore import QTimer
+    from PyQt6.QtWidgets import QApplication, QMainWindow
+    import Luck
+    sys.excepthook = Luck.handleUncaughtException
+    app = QApplication(sys.argv)
+    window = QMainWindow()
+    window.i18nNes = lambda *keys: ''
+    window.dict_styledSheets = {}
+    window.show()
+    def acceptMessage():
+        dialog = QApplication.activeModalWidget()
+        print('message shown' if dialog else 'no message')
+        if dialog:
+            dialog.accept()
+    def stillAlive():
+        print('still alive')
+        sys.stdout.flush()
+        os._exit(3)
+    def failingSlot():
+        raise ValueError('failure from lastWindowClosed')
+    app.lastWindowClosed.connect(failingSlot)
+    def closeWindow():
+        QTimer.singleShot(300, acceptMessage)
+        QTimer.singleShot(5000, stillAlive)
+        window.close()
+    QTimer.singleShot(0, closeWindow)
+    app.exec()
+    print('ended')
+''')
+
+
+def testAnErrorFromLastWindowClosedShowsTheMessageAndEnds(srcPath):
+    result = subprocess.run([sys.executable, '-c', lastWindowClosedScript], cwd=srcPath,
+                            capture_output=True, text=True, timeout=60)
+
+    assert result.stdout.split() == ['message', 'shown', 'ended'], result.stdout + result.stderr
+    assert result.returncode == 0
+
+
+def testLuckDoesNotConnectToLastWindowClosed(srcPath):
+    #The reason LUCK-084 was discarded: no slot of LUCK can take that path
+    users = [path.name for path in srcPath.rglob('*.py') if 'lastWindowClosed' in path.read_text(encoding='utf-8')]
+
+    assert users == []
