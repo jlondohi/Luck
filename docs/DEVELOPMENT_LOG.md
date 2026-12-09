@@ -3181,3 +3181,16 @@
 - **Pending issues:** none for this task. The indirect dependencies are covered by LUCK-107.
 - **Final status:** LUCK-052 VERIFIED.
 - **Commit:** `docs(roadmap): verify LUCK-051, LUCK-052 and LUCK-053 after the batch review` (batch of five tasks; commits per task authorized for batches).
+
+## 2026-12-09 — LUCK-000 — Verified: the test suite gives the same result on Linux
+
+- **Task:** LUCK-000 (P2), first task of the batch LUCK-000, LUCK-073, LUCK-107, LUCK-091 and LUCK-084.
+- **Branch:** `feat/batch-LUCK-000-073-107-091-084`.
+- **Developer authorization:** 2026-12-09: "Ahun no tengo diseño para --silent. Sustituyamos por 084 e iniciemos", for the batch LUCK-073, LUCK-000, LUCK-107, LUCK-091 and LUCK-084.
+- **Work description:** the last completion criterion (the suite on Linux with the same result) was checked formally: both suites ran on commit `508cb49` with JUnit reports, compared test by test. `tests/README.md`: the outdated known limitations (Linux not validated; `MainWindow` importing `winreg`) were replaced by a description of the platform-dependent skips.
+- **Behavior changes:** none.
+- **Files modified:** `tests/README.md`; the roadmap and this log.
+- **Tests run:** Windows 760 passed, 1 skipped; Linux (WSL2) 759 passed, 2 skipped; the same 761 tests, no failure, no `xfail`; differences only in three platform checks (two `windows_only` tests skipped on Linux, one permissions test skipped on Windows). The real user data folders of Linux were unchanged by the run.
+- **Pending issues:** none.
+- **Final status:** LUCK-000 VERIFIED.
+- **Commit:** `docs(tests): verify the test suite on Linux` (batch of five tasks; commits per task authorized for batches).

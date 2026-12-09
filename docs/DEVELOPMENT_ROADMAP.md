@@ -62,7 +62,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 
 | ID | Name | Category | Type | Priority | Depends on | Status |
 |---|---|---|---|---|---|---|
-| LUCK-000 | Automated test infrastructure | Quality | Improvement | 🟡 P2 | — | 🟨 IMPLEMENTED |
+| LUCK-000 | Automated test infrastructure | Quality | Improvement | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-001 | Mutable class-level state shared in MainWindow | Architecture | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-002 | `objectName` used without calling it as the tab key | Architecture | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-003 | Incomplete features and placeholders | Architecture | Incomplete feature | 🔵 P3 | — | ⬜ PENDING |
@@ -177,9 +177,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
-| 🟡 P2 | 6 | 1 | 23 | 0 | 23/30 |
+| 🟡 P2 | 6 | 0 | 24 | 0 | 24/30 |
 | 🔵 P3 | 19 | 0 | 25 | 2 | 25/44 |
-| **Total** | **27** | **1** | **78** | **2** | **78/106** |
+| **Total** | **27** | **0** | **79** | **2** | **79/106** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -302,7 +302,7 @@ Discarded tasks are not counted in "Verified / total".
 ### 3.2 Code quality and maintainability
 
 #### LUCK-000 — Automated test infrastructure
-- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (Windows verified; Linux run pending)
+- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-09: Windows and Linux)
 - **Problem:** the project had no working automated tests: no pytest configuration, no isolation of user data or databases, no coverage measurement, and the only test file was obsolete (see LUCK-007). Fixes could not be verified automatically.
 - **Evidence:** no `pytest.ini`, `pyproject.toml`, `conftest.py` or `.coveragerc` in the repository; `tests/test_MainWindow.py` cannot pass with the current code (LUCK-007).
 - **Recommended solution:** pytest + pytest-qt + coverage.py, without changing the source code:
@@ -316,7 +316,8 @@ Discarded tasks are not counted in "Verified / total".
   - `pytest` runs on Windows with every test passing except the documented `xfail` tests. ✅ (2026-12-03)
   - The suite does not touch the real `LOCALAPPDATA` / `XDG_DATA_HOME` and does not connect to any database or network. ✅ (2026-12-03)
   - A coverage report is generated and its baseline recorded in the log. ✅ (2026-12-03)
-  - `pytest` run on Linux with the same result. ⏳ Pending: no Linux environment available (see LUCK-044).
+  - `pytest` run on Linux with the same result. ✅ (2026-12-09, commit `508cb49`, JUnit reports of both runs compared test by test: Windows 760 passed, 1 skipped; Linux (WSL2 Ubuntu 24.04, the environment of LUCK-044) 759 passed, 2 skipped. The same 761 tests on both systems, no failure and no `xfail` left. The only differences are platform checks: `testGetFullUsernameRunsOnWindows` and `testWindowsBranchStillHasWintypes` (`windows_only`) are skipped on Linux, and `testTheReplacedFileKeepsItsPermissions` is skipped on Windows, which only keeps the read-only flag. On Linux the real user data folders (`~/.local/share/Luck`, `~/.config/Luck`) were identical before and after the run.)
+- **Verification (2026-12-09, batch branch `feat/batch-LUCK-000-073-107-091-084`):** `tests/README.md` updated: the known limitations no longer say that Linux runs are not validated (LUCK-044 and this check) or that `MainWindow` imports `winreg` (fixed in LUCK-042); they now describe the platform-dependent skips.
 
 #### LUCK-005 — Silenced exceptions without logging
 - **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING

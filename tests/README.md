@@ -80,11 +80,10 @@ Applied automatically to every test:
 
 ## Known limitations
 
-- Linux runs have not been validated yet (see LUCK-044 in
-  `docs/DEVELOPMENT_ROADMAP.md`).
-- `MyPackages.MainWindow` imports `winreg`, so tests that import it or
-  `utils/window_methods.py` must be marked `windows_only` until LUCK-042 is
-  resolved.
+- The suite gives the same result on Windows and Linux (LUCK-000). The only
+  differences are tests that depend on the platform: `windows_only` tests are
+  skipped on Linux, and a few tests skip themselves on the system where their
+  check does not apply (for example, file permissions that Windows does not keep).
 - `MyPackages/utils/` has no `__init__.py`, so coverage only reports the
   `utils` modules that the tests import; modules never imported are missing
   from the total.
