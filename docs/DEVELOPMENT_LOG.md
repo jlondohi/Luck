@@ -3272,3 +3272,16 @@
 - **Pending issues:** none.
 - **Final status:** LUCK-084 DISCARDED.
 - **Commit:** `test(app): cover an error from lastWindowClosed and discard LUCK-084` (batch of five tasks; commits per task authorized for batches).
+
+## 2026-12-09 — LUCK-026 — Implemented: copy as filter escapes quotes and non-rectangular selections copy only the selected cells
+
+- **Task:** LUCK-026 (P3), first task of the batch LUCK-026, LUCK-005, LUCK-023, LUCK-024 and LUCK-108.
+- **Branch:** `feat/batch-LUCK-026-005-023-024-108`.
+- **Developer authorization:** 2026-12-09: "Sí, empieza el lote en una rama propia", for the batch recommended by Claude, which proposed empty cells for the cells that were not selected.
+- **Work description:** `copyAsFilter` doubled no single quote, so `O'Brien` gave invalid SQL, and the copy functions crossed every selected row with every selected column, so an L-shaped selection copied cells that were not selected. New `selectedCellMask` (only computed for selections that are not a rectangle), an optional mask in `frameToClipboardText` (unselected cells empty), and `sqlStringLiteral` for the text values of `copyAsFilter`, which now only uses the selected cells of each column.
+- **Behavior changes:** copying a selection that is not a rectangle leaves empty the cells that were not selected; "Copy as filter" doubles the single quotes and, with such a selection, only uses the selected values. Rectangular selections copy the same text as before.
+- **Files modified:** `src/MyPackages/MyResultTable.py`; `tests/gui/test_ResultTableSelection.py`; `tests/unit/test_clipboardCopy.py`; the roadmap and this log.
+- **Tests run:** `test_ResultTableSelection.py` 85 passed (12 of the new tests fail with the previous code); `test_clipboardCopy.py` passed; full suite Windows 795 passed, 1 skipped; Linux (WSL) 794 passed, 2 skipped.
+- **Pending issues:** the developer's confirmation of the behavior for non-rectangular selections and a manual check of the copies.
+- **Final status:** LUCK-026 IMPLEMENTED.
+- **Commit:** `fix(results): copy only the selected cells and escape quotes in copy as filter` (batch of five tasks; commits per task authorized for batches).

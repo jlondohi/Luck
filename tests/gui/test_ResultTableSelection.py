@@ -99,7 +99,9 @@ def table(view):
     fake = MagicMock(name='MyResultTable')
     fake.model = view.model()
     fake.selectionModel = view.selectionModel
+    fake.selectionBlocks = partial(MyResultTable.selectionBlocks, fake)
     fake.selectionSummary = partial(MyResultTable.selectionSummary, fake)
+    fake.selectedCellMask = partial(MyResultTable.selectedCellMask, fake)
     fake.copySelected = partial(MyResultTable.copySelected, fake)
     fake.i18nNes = lambda *keys: ('rows', 'cols') if keys[-1] == 'rows-cols' else '.'.join(keys)
     fake.parent.current_fetched = False
@@ -230,3 +232,93 @@ def testSelectionIsNotReadCellByCell(view, table):
     assert data.equals(frame)
     table.parent.bt_rowsCols.setText.assert_called_once_with(
         f'status-bar.cells: {rowTotal * columnTotal:,}')
+
+
+#Selections that are not a rectangle (LUCK-026): the copied text leaves empty the cells
+##that were not selected, and "copy as filter" only uses the selected values, with the
+##single quotes doubled.
+def referenceText(view, withHeader=False) -> str:
+    """The copied text built cell by cell from Qt's selected indexes."""
+    indexes = view.selectionModel().selectedIndexes()
+    selected = {(index.row(), index.column()) for index in indexes}
+    rows = sorted({row for row, _ in selected})
+    columns = sorted({column for _, column in selected})
+    df = view.model().ResultDF
+    lines = ['\t'.join(str(df[row, column]) if (row, column) in selected else '' for column in columns)
+             for row in rows]
+    if withHeader:
+        lines.insert(0, '\t'.join(df.columns[column] for column in columns))
+    return '\n'.join(lines)
+
+
+def copiedText(table) -> str:
+    [text] = table.app.clipboard.return_value.setText.call_args.args
+    return text
+
+
+@pytest.mark.parametrize('scenario', [name for name in scenarios if name != 'nothing'])
+def testOnlyTheSelectedCellsAreCopied(view, table, scenario):
+    scenarios[scenario](view)
+
+    MyResultTable.copySelectedValue(table)
+    assert copiedText(table) == referenceText(view)
+
+    MyResultTable.copySelectedValueH(table)
+    assert copiedText(table) == referenceText(view, withHeader=True)
+
+
+def testAnLShapedSelectionLeavesTheOtherCellsEmpty(view, table):
+    #Rows 1 and 2 of the first two columns, and the whole column 'name'
+    selectBlock(view, 1, 0, 2, 1)
+    selectBlock(view, 0, 1, lastRow(), 1)
+
+    MyResultTable.copySelectedValue(table)
+
+    assert copiedText(table).split('\n') == ['\tname 0', '1\tname 1', '2\tname 2', '\tname 3', '\tname 4', '\tname 5']
+
+
+@pytest.mark.parametrize('scenario', ['one cell', 'partial block', 'select all', 'whole row'])
+def testARectangleNeedsNoMask(view, table, scenario):
+    scenarios[scenario](view)
+
+    assert MyResultTable.selectedCellMask(table) is None
+
+
+@pytest.fixture
+def filterTable(qtbot, table):
+    quoted = QTableView()
+    qtbot.addWidget(quoted)
+    quoted.setModel(FrameModel(pl.DataFrame({
+        'name': ["O'Brien", "D'Arcy", 'Plain'],
+        'id': [1, 2, 3],
+    })))
+    table.model = quoted.model()
+    table.selectionModel = quoted.selectionModel
+    return quoted
+
+
+def testCopyAsFilterDoublesTheSingleQuotes(filterTable, table):
+    selectBlock(filterTable, 0, 0, 0, 0)
+
+    MyResultTable.copyAsFilter(table)
+
+    assert copiedText(table) == "name = 'O''Brien'"
+
+
+def testCopyAsFilterDoublesTheQuotesOfEveryValue(filterTable, table):
+    selectBlock(filterTable, 0, 0, 2, 0)
+
+    MyResultTable.copyAsFilter(table)
+
+    assert copiedText(table) == "name IN ('O''Brien', 'D''Arcy', 'Plain')"
+
+
+def testCopyAsFilterOnlyUsesTheSelectedCells(filterTable, table):
+    #L shape: 'name' of the first row, and 'id' of the three rows
+    selectBlock(filterTable, 0, 0, 0, 0)
+    selectBlock(filterTable, 0, 1, 2, 1)
+
+    MyResultTable.copyAsFilter(table)
+
+    assert copiedText(table) == "name = 'O''Brien'\nAND id IN (1, 2, 3)"
+

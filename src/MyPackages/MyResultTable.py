@@ -37,12 +37,18 @@ def parseFilterNumber(text, *args) -> Decimal:
         raise ValueError(f'Not a finite number: {text!r}')
     return number
 
-def frameToClipboardText(frame: pl.DataFrame, withHeader: bool = False, *args) -> str:
+def frameToClipboardText(frame: pl.DataFrame, withHeader: bool = False, mask: list | None = None, *args) -> str:
     """Text of `frame` for the clipboard: one line per row, values separated by tabs
     and written with str() (a null is 'None'), with the column names first if
     `withHeader`. The rows are converted by polars at once: reading the cells one by
-    one froze the interface with large results (LUCK-050)."""
-    lines = ['\t'.join(map(str, row)) for row in frame.rows()]
+    one froze the interface with large results (LUCK-050).
+    `mask` (one list of booleans per row, see MyResultTable.selectedCellMask) leaves
+    empty the cells that were not selected (LUCK-026)."""
+    if mask is None:
+        lines = ['\t'.join(map(str, row)) for row in frame.rows()]
+    else:
+        lines = ['\t'.join(str(value) if selected else '' for value, selected in zip(row, rowMask))
+                 for row, rowMask in zip(frame.rows(), mask)]
     if withHeader:
         lines.insert(0, '\t'.join(frame.columns))
     return '\n'.join(lines)
@@ -71,6 +77,11 @@ class SelectionSummary(NamedTuple):
 
     def columns(self) -> list:
         return [column for first, last in self.columnSpans for column in range(first, last + 1)]
+
+def sqlStringLiteral(value) -> str:
+    """SQL text literal of `value`: between single quotes, with its single quotes
+    doubled, so that O'Brien gives 'O''Brien' (LUCK-026)."""
+    return "'" + str(value).replace("'", "''") + "'"
 
 def mergeSpans(spans) -> list:
     """Join overlapping or adjacent (first, last) intervals, sorted."""
@@ -700,11 +711,34 @@ class MyResultTable(QTableView):
         self.cellContextMenu.addAction(copyTableAction)
         self.cellContextMenu.addSeparator()
 
+    #Function to read the ranges of the current selection
+    def selectionBlocks(self, *args) -> list:
+        """(top, bottom, left, right) of each range of the selection."""
+        return [(block.top(), block.bottom(), block.left(), block.right())
+                for block in self.selectionModel().selection()]
+
     #Function to summarize the current selection from its ranges
     def selectionSummary(self, *args) -> SelectionSummary:
-        blocks = [(block.top(), block.bottom(), block.left(), block.right())
-                  for block in self.selectionModel().selection()]
-        return summarizeSelection(blocks, self.model.rowCount(), self.model.columnCount())
+        return summarizeSelection(self.selectionBlocks(), self.model.rowCount(), self.model.columnCount())
+
+    #Function to know which cells of the copied rectangle were selected
+    def selectedCellMask(self, *args) -> list | None:
+        """
+        copySelected returns every selected row crossed with every selected column.
+        For a selection that is not a rectangle (an L shape, separate cells), return one
+        list of booleans per copied row telling which of its cells were selected
+        (LUCK-026). Return None when every cell of that rectangle is selected, the usual
+        case, so nothing is computed for it.
+        """
+        summary = self.selectionSummary()
+        rows, columns = summary.rows(), summary.columns()
+        if not summary.cellCount or summary.cellCount == len(rows) * len(columns):
+            return None
+        blocks = self.selectionBlocks()
+        rowSpans = {column: [(top, bottom) for top, bottom, left, right in blocks if left <= column <= right]
+                    for column in columns}
+        return [[any(top <= row <= bottom for top, bottom in rowSpans[column]) for column in columns]
+                for row in rows]
 
     #Function to show in status bar information of the selection
     def onSelectionChanged(self, selected, deselected, *args):
@@ -911,27 +945,29 @@ class MyResultTable(QTableView):
     #Function to copy as filter
     def copyAsFilter(self, *args):
         data = self.copySelected()
-        text = ''
         if data is not None and data.height > 0:
-            for key in data.columns:
+            #Only the selected cells of each column (LUCK-026)
+            mask = self.selectedCellMask()
+            conditions = []
+            for position, key in enumerate(data.columns):
                 values = data[key].to_list()
+                if mask is not None:
+                    values = [value for value, rowMask in zip(values, mask) if rowMask[position]]
                 if len(values) == 1:
                     value = values[0]
                     if isinstance(value, str):
-                        text += f"{key} = '{value}'\nAND "
+                        conditions.append(f'{key} = {sqlStringLiteral(value)}')
                     else:
-                        text += f'{key} = {value}\nAND '
+                        conditions.append(f'{key} = {value}')
                 else:
-                    formatted_values = []
                     all_numeric = all(isinstance(value, (int, float)) for value in values)
-                    for value in values:
-                        if all_numeric:
-                            formatted_values.append(str(value))
-                        else:
-                            formatted_values.append(f"'{value}'")
+                    if all_numeric:
+                        formatted_values = [str(value) for value in values]
+                    else:
+                        formatted_values = [sqlStringLiteral(value) for value in values]
                     values_str = ', '.join(formatted_values)
-                    text += f'{key} IN ({values_str})\nAND '
-            text = text.rstrip('AND \n')
+                    conditions.append(f'{key} IN ({values_str})')
+            text = '\nAND '.join(conditions)
             self.app.clipboard().setText(text)
             
     #Function to identify what to copy
@@ -965,8 +1001,9 @@ class MyResultTable(QTableView):
     def copySelectedValue(self, *args):
         data = self.copySelected()
         if data is not None and data.height > 0:
-            #Converts to tabular text (without heading)
-            text = frameToClipboardText(data)
+            #Converts to tabular text (without heading); the cells that were not
+            ##selected stay empty (LUCK-026)
+            text = frameToClipboardText(data, mask=self.selectedCellMask())
             self.app.clipboard().setText(text)
 
     #Function to copy the entire table
@@ -1004,8 +1041,9 @@ class MyResultTable(QTableView):
     def copySelectedValueH(self, *args):
         data = self.copySelected()
         if data is not None and data.height > 0:
-            #Selected columns headers and selected rows
-            text = frameToClipboardText(data, withHeader=True)
+            #Selected columns headers and selected rows; the cells that were not
+            ##selected stay empty (LUCK-026)
+            text = frameToClipboardText(data, withHeader=True, mask=self.selectedCellMask())
             self.app.clipboard().setText(text)
     
     #Function to copy the entire column

@@ -39,6 +39,8 @@ def cellByCellText(data: pl.DataFrame, withHeader: bool = False) -> str:
 def table():
     fake = MagicMock(name='MyResultTable')
     fake.model.ResultDF = frame
+    #A rectangular selection: every copied cell is selected (LUCK-026)
+    fake.selectedCellMask.return_value = None
     return fake
 
 

@@ -88,7 +88,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-023 | Minor syntax highlighting defects | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-024 | Minor `MyParamsManager` defects | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-025 | Minor `MyTreeView` defects | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
-| LUCK-026 | Copy as filter and non-rectangular selection | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-026 | Copy as filter and non-rectangular selection | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-027 | `replaceAll` does not group undo | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-028 | `cleanQ` and `split(';')` alter SQL | SQL | Confirmed (code reading) | 🔴 P0 | — | 🟩 VERIFIED |
 | LUCK-029 | pyodbc connection shared across threads | SQL | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
@@ -179,8 +179,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 5 | 0 | 25 | 0 | 25/30 |
-| 🔵 P3 | 17 | 0 | 27 | 3 | 27/45 |
-| **Total** | **24** | **0** | **82** | **3** | **82/107** |
+| 🔵 P3 | 16 | 1 | 27 | 3 | 27/45 |
+| **Total** | **23** | **1** | **82** | **3** | **82/107** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -717,14 +717,19 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** tests with an empty database, a deleted table, and a search that filters and restores.
 
 #### LUCK-026 — Copy as filter and non-rectangular selection
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-09; the developer's confirmation of the behavior and a manual check are pending)
 - **Problem:**
   1. `copyAsFilter` does not escape single quotes in values (`O'Brien` generates invalid SQL).
   2. `copySelected` uses the cross product of the selected rows and columns, so a non-rectangular selection copies unselected cells.
 - **Evidence:** `src/MyPackages/MyResultTable.py` → `copyAsFilter`, `copySelected`. Source: A2 §2 point 13.
 - **Recommended solution:** double the single quotes in values; for non-rectangular selections, define the behavior (for example, empty cells where nothing is selected).
 - **Dependencies:** related to LUCK-018 and LUCK-050.
-- **Completion criteria:** tests with a value containing a quote and with an L-shaped selection.
+- **Implementation (2026-12-09, batch branch `feat/batch-LUCK-026-005-023-024-108`):** authorized by the developer as part of a batch of five tasks ("Sí, empieza el lote en una rama propia"). The behavior for non-rectangular selections is the one proposed to the developer when the batch was chosen: the cells that were not selected stay empty.
+  - `src/MyPackages/MyResultTable.py`: new `selectionBlocks` (the ranges of the selection, now shared with `selectionSummary`) and `selectedCellMask`, which returns, for a selection that is not a rectangle, which cells of the copied rectangle were selected; it returns `None` for a rectangle, so the usual case computes nothing more. `copySelected` is unchanged (it still returns the rectangle, as checked by the tests of LUCK-089).
+  - `frameToClipboardText` takes an optional `mask`: the cells that were not selected are written empty. `copySelectedValue` and `copySelectedValueH` pass it.
+  - `copyAsFilter` only uses the selected cells of each column, and writes text values with the new `sqlStringLiteral`, which doubles the single quotes (`'O''Brien'`), in `=` and in `IN`. The conditions are joined with `\nAND ` instead of building the text and stripping the last `AND` with `rstrip`.
+  - Tests (`tests/gui/test_ResultTableSelection.py`, with a real Qt selection): for every selection scenario the copied text (with and without header) equals a reference built cell by cell from Qt's selected indexes; an L-shaped selection leaves the other cells empty; a rectangle needs no mask; `copyAsFilter` doubles the quotes in `=` and `IN`, and only uses the selected cells of an L-shaped selection. 12 of them fail with the previous code. The fake table of `tests/unit/test_clipboardCopy.py` now reports a rectangular selection.
+- **Completion criteria:** tests with a value containing a quote and with an L-shaped selection. ✅ (2026-12-09: `test_ResultTableSelection.py` 85 passed; full suite Windows 795 passed, 1 skipped; Linux (WSL, the changes applied as a git patch) 794 passed, 2 skipped)
 
 #### LUCK-027 — `replaceAll` does not group undo
 - **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-07, batch review by the developer)
