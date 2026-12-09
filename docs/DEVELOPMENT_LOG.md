@@ -3098,3 +3098,21 @@
 - **Pending issues:** the new task.
 - **Final status:** LUCK-107 PENDING.
 - **Commit:** `docs(roadmap): register LUCK-107 to pin the indirect dependencies` (batch of five tasks; commits per task authorized for batches).
+
+## 2026-12-09 — LUCK-040 — Verified: the update flow works in local execution, packaged execution and on Linux
+
+- **Task:** LUCK-040 (P2), fourth task of the batch LUCK-051, LUCK-053, LUCK-052, LUCK-040 and LUCK-102.
+- **Branch:** `feat/batch-LUCK-051-053-052-040-102`.
+- **Developer authorization:** 2026-12-09: "Si", to closing the task by verification without code changes; "Sí, no hay otro LUCK abierto, abre el caso 1", and the developer's confirmation of each case.
+- **Work description:** LUCK-034 had already removed `UpdateAndExit`, `downloadUpdate` and `Update.py` (the `cmd /k python` call and the `sys.exit()`). The remaining completion criteria were checked: the updater tests, the certificate bundle in the build, and "Check for updates" by hand in three environments, each with an isolated user folder.
+- **Behavior changes:** none (verification only).
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` and this log.
+- **Tests run:**
+  - `test_Updater.py` and `test_openReleasePage.py`: 15 passed (Windows). Windows build of the branch: `_internal/certifi/cacert.pem` present.
+  - Windows from the source: message "Error connecting to Luck repository", the expected report while AVG inspects HTTPS on the developer's machine (LUCK-073).
+  - Windows build in Windows Sandbox with networking (Smart App Control turned off only inside the sandbox, because it blocked the new build twice on the developer's machine, LUCK-105): message that the latest version is in use.
+  - Linux (WSL2, WSLg X11) from the source with the batch changes: message that the latest version is in use.
+  - In every case LUCK kept running after the message and closed with "Luck ended well".
+- **Pending issues:** none for this task. The update check still writes nothing to the debug log (part of LUCK-073).
+- **Final status:** LUCK-040 VERIFIED.
+- **Commit:** `docs(roadmap): verify LUCK-040 by checking the update flow` (batch of five tasks; commits per task authorized for batches).

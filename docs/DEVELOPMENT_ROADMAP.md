@@ -102,7 +102,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-037 | All user Settings are overwritten when the version changes | Files and paths | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-038 | `Luck-Debug.log` grows without limit | Files and paths | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-039 | `disguiseFrame` writes to a temporary folder that does not exist | Files and paths | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-040 | Updater depends on `cmd` and on `python` being on the PATH | Windows | Confirmed (code reading) | 🟡 P2 | LUCK-034 | ⬜ PENDING |
+| LUCK-040 | Updater depends on `cmd` and on `python` being on the PATH | Windows | Confirmed (code reading) | 🟡 P2 | LUCK-034 | 🟩 VERIFIED |
 | LUCK-041 | MSIX detection through `APPX_PACKAGE_FAMILY_NAME` | Windows | To verify | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-042 | Unconditional `import winreg` prevents startup on Linux | Linux | Confirmed (code reading) | 🔴 P0 | — | 🟩 VERIFIED |
 | LUCK-043 | `import ctypes.wintypes` on Linux | Linux | To verify | 🔴 P0 | — | 🟩 VERIFIED |
@@ -177,9 +177,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
-| 🟡 P2 | 7 | 3 | 20 | 0 | 20/30 |
+| 🟡 P2 | 6 | 3 | 21 | 0 | 21/30 |
 | 🔵 P3 | 20 | 1 | 23 | 2 | 23/44 |
-| **Total** | **29** | **4** | **73** | **2** | **73/106** |
+| **Total** | **28** | **4** | **74** | **2** | **74/106** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1376,13 +1376,19 @@ Discarded tasks are not counted in "Verified / total".
 ### 3.8 Windows compatibility
 
 #### LUCK-040 — Updater depends on `cmd` and on `python` being on the PATH
-- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-09: closed by verification, no code change; Windows from the source, Windows PyInstaller build in Windows Sandbox, Linux from the source)
 - **Problem:** `Updater.UpdateAndExit` runs `cmd /k python Update.py ...` using `os.getcwd()`. In the packaged version (PyInstaller/Nuitka) there is no `python`, and not necessarily an `Update.py` in the working folder; on Linux `cmd` does not exist. It then calls `sys.exit()` without closing the application in an orderly way.
 - **Evidence:** `src/MyPackages/Updater.py` → `downloadUpdate`, `UpdateAndExit`; `src/Update.py`. Source: A1 §5 (table, Updater row).
 - **Recommended solution:** after LUCK-034, perform the download from within the application itself (in a thread) or just open the release page in the browser with `QDesktopServices`, in a portable way.
 - **Note (2026-12-06):** LUCK-034 (option A) removed `UpdateAndExit`, `downloadUpdate` and `Update.py`, so the cause of this task no longer exists in the code. Its status is kept until the developer decides how to close it; its completion criteria (update flow checked in local execution, packaged execution and on Linux) are still pending.
 - **Dependencies:** depends on LUCK-034. Related to LUCK-041 and LUCK-044.
-- **Completion criteria:** the update flow works (or reports correctly) in local execution, packaged execution and on Linux (tests recorded per environment).
+- **Decision (2026-12-09):** the developer chose to close the task by verification, without code changes ("Si"): the flow chosen in LUCK-034 (check the latest release with `requests`, open its page with `QDesktopServices`, show the URL when no browser is available as in LUCK-074; no download, no external process, no exit) already removes the cause.
+- **Completion criteria:** the update flow works (or reports correctly) in local execution, packaged execution and on Linux (tests recorded per environment). ✅ (2026-12-09, manual checks by the developer of "Check for updates", each with an isolated user folder; LUCK kept running after the message and closed normally ("Luck ended well")):
+  - Automated: `tests/**/test_Updater.py` and `test_openReleasePage.py`, 15 passed (Windows); the Windows build of the batch branch includes `_internal/certifi/cacert.pem`, the certificate bundle that `requests` needs.
+  - Windows, local execution from the source (`.venv`): the message "Error connecting to Luck repository" appeared, the expected report while AVG inspects HTTPS on the developer's machine (LUCK-073).
+  - Windows, packaged execution: build of the batch branch (`packaging/build.py`) started in Windows Sandbox with networking enabled and Smart App Control turned off only inside the sandbox (on the developer's machine Smart App Control blocked the new unsigned build twice, see LUCK-105); the message that the latest version is in use appeared.
+  - Linux (WSL2 Ubuntu 24.04, WSLg X11), from the source with the batch changes applied: the message that the latest version is in use appeared.
+  - Not covered: the case with a newer release on GitHub (none exists), already checked in LUCK-034 and LUCK-074; the packaged Linux build.
 
 #### LUCK-041 — MSIX detection through `APPX_PACKAGE_FAMILY_NAME`
 - **Type:** To verify · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
