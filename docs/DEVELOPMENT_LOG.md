@@ -3246,3 +3246,16 @@
 - **Pending issues:** the Microsoft Store listing may show its own copy of the policy; it is updated outside the repository.
 - **Final status:** LUCK-091 VERIFIED.
 - **Commit:** `docs(privacy): describe DSN access on Windows and Linux and the current update check` (batch of five tasks; commits per task authorized for batches).
+
+## 2026-12-09 — LUCK-108 — Registered: the update check shows a connection error when the repository has no release
+
+- **Task:** LUCK-108 (new, P3).
+- **Branch:** `feat/batch-LUCK-000-073-107-091-084`.
+- **Developer authorization:** 2026-12-09: "Si", to registering the problem found while implementing LUCK-073 (registration only).
+- **Work description:** with an empty list of releases, `checkForUpdate` raises `UnboundLocalError` from its `else` clause; `startUpdate` catches it with a bare `except:` and shows a false connection error, without logging it.
+- **Behavior changes:** none (registration only).
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (new task, totals) and this log.
+- **Tests run:** none (registration only).
+- **Pending issues:** the new task.
+- **Final status:** LUCK-108 PENDING.
+- **Commit:** `docs(roadmap): register LUCK-108 for the update check without releases` (batch of five tasks; commits per task authorized for batches).
