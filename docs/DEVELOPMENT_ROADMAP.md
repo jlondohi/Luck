@@ -113,9 +113,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-048 | Dragging `file:///` text loses the leading `/` on Linux | Linux | Confirmed (code reading) | 🔵 P3 | — | ⬛ DISCARDED |
 | LUCK-049 | `time.sleep(0.5)` on the interface thread (`reportLog`) | Performance | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-050 | Cell-by-cell clipboard copy | Performance | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
-| LUCK-051 | `requirements.txt` mixes runtime, build and documentation | Dependencies | Improvement | 🟡 P2 | — | 🟨 IMPLEMENTED |
-| LUCK-052 | Unpinned dependency versions | Dependencies | Improvement | 🟡 P2 | LUCK-051 | 🟨 IMPLEMENTED |
-| LUCK-053 | Declared dependencies with no apparent use | Dependencies | To verify | 🔵 P3 | LUCK-051 | 🟨 IMPLEMENTED |
+| LUCK-051 | `requirements.txt` mixes runtime, build and documentation | Dependencies | Improvement | 🟡 P2 | — | 🟩 VERIFIED |
+| LUCK-052 | Unpinned dependency versions | Dependencies | Improvement | 🟡 P2 | LUCK-051 | 🟩 VERIFIED |
+| LUCK-053 | Declared dependencies with no apparent use | Dependencies | To verify | 🔵 P3 | LUCK-051 | 🟩 VERIFIED |
 | LUCK-054 | Undocumented ODBC requirements (Windows and Linux) | Dependencies | Improvement | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-055 | `PolarsModel` row/column counts ignore the parent index | PyQt6 | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-056 | Malformed debug log call in `CssHandler` | Quality | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
@@ -177,9 +177,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
-| 🟡 P2 | 6 | 3 | 21 | 0 | 21/30 |
-| 🔵 P3 | 19 | 1 | 24 | 2 | 24/44 |
-| **Total** | **27** | **4** | **75** | **2** | **75/106** |
+| 🟡 P2 | 6 | 1 | 23 | 0 | 23/30 |
+| 🔵 P3 | 19 | 0 | 25 | 2 | 25/44 |
+| **Total** | **27** | **1** | **78** | **2** | **78/106** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1614,7 +1614,7 @@ Discarded tasks are not counted in "Verified / total".
 ### 3.11 Dependencies and distribution
 
 #### LUCK-051 — `requirements.txt` mixes runtime, build and documentation
-- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-09; all completion criteria met, pending the developer's review of the batch)
+- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-09: completion criteria met in clean environments on Windows and Linux; reviewed by the developer)
 - **Problem:** a single file includes runtime, build (nuitka, pyarmor, cython, PyInstaller **twice**), documentation and test dependencies. The comment states Python 3.13.7, but the environment uses 3.13.12.
 - **Evidence:** `requirements.txt`. Source: A1 §4 and §8 point 7.
 - **Recommended solution:** split it into files by purpose (for example, a runtime `requirements.txt` and `requirements-dev.txt`, `-build.txt`, `-docs.txt`) without changing versions in this task, and fix the version comment.
@@ -1630,7 +1630,7 @@ Discarded tasks are not counted in "Verified / total".
   - PyInstaller appears only once. ✅ (2026-12-09: only in `requirements-build.txt`; test `testPyInstallerIsDeclaredOnce`)
 
 #### LUCK-052 — Unpinned dependency versions
-- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-09; all completion criteria met, pending the developer's review of the batch)
+- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-09: completion criteria met in clean environments on Windows and Linux; reviewed by the developer)
 - **Problem:** almost everything uses `>=` with no upper bound. pandas is already at 3.x (3.0.3 installed), with a risk of regressions. Versions installed in `.venv` on 2026-12-02: PyQt6 6.7.1, polars 1.41.1, pandas 3.0.3, pyarrow 24.0.0, pyodbc 5.3.0, xlsxwriter 3.2.9, PyYAML 6.0.3, pycryptodome 3.23.0, requests 2.34.2.
 - **Evidence:** `requirements.txt`; `pip list` of `.venv`. Source: A1 §4 and §8 point 7.
 - **Recommended solution:** pin the tested versions (or ranges with an upper bound) for distribution. **Do not upgrade dependencies without authorization** (CLAUDE.md §3).
@@ -1643,7 +1643,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** clean installation with pinned versions, and startup and CSV/XLSX export tested (recorded). ✅ (2026-12-09, authorized by the developer: new virtual environments created only from `requirements.txt` with the base Python 3.13.12 (Windows: in a temporary folder; Linux: WSL Ubuntu 24.04, `/tmp`), removed afterwards. Startup from the source as recorded in LUCK-051. Then `requirements-dev.txt` was installed in the same environments and the full suite ran there: Windows 745 passed, 1 skipped; Linux 744 passed, 2 skipped; `tests/export` (CSV and XLSX export, the Excel files read back with openpyxl) 17 passed on Windows)
 
 #### LUCK-053 — Declared dependencies with no apparent use
-- **Type:** To verify · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-09; all completion criteria met, pending the developer's review of the batch)
+- **Type:** To verify · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-09: completion criteria met in clean environments on Windows and Linux; reviewed by the developer)
 - **Problem:** no import of `regex`, `openpyxl`, `PyJWT` or `cryptography` was found. `numpy` is not imported directly (it may be needed transitively by pandas/pyarrow). `datetime>=5.5` is Zope's `DateTime` package on PyPI, not the standard module.
 - **Evidence:** `requirements.txt`; search for imports in `src`. Source: A1 §4.
 - **Recommended solution:** confirm each one (including indirect uses: pandas engines, packaging) before removing it; remove only with authorization.

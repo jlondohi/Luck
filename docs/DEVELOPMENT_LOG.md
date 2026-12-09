@@ -3142,3 +3142,42 @@
 - **Pending issues:** none. On WSL `python3.13` is not on the `PATH` of a non-login shell; the guide already gives `~/.local/bin/python3.13`.
 - **Final status:** LUCK-102 VERIFIED.
 - **Commit:** `docs(dev): add the development guide for Windows and Linux` (batch of five tasks; commits per task authorized for batches).
+
+## 2026-12-09 — LUCK-051 — Verified: requirement files split by purpose (batch review)
+
+- **Task:** LUCK-051.
+- **Branch:** `feat/batch-LUCK-051-053-052-040-102`.
+- **Developer authorization:** 2026-12-09: "Ya los revisé todo parece bien", to marking LUCK-051, LUCK-053 and LUCK-052 as verified.
+- **Work description:** review by the developer of the four requirement files; the runtime file alone started LUCK in the clean environments recorded in LUCK-052. The guide of LUCK-102, followed from scratch on Windows and Linux, also installed every requirement file without errors.
+- **Behavior changes:** none beyond the implementation entry.
+- **Files modified:** the roadmap and this log.
+- **Tests run:** as recorded in the implementation entries (clean environments: Windows 745 passed, 1 skipped; Linux 744 passed, 2 skipped) and in the verification of LUCK-102.
+- **Pending issues:** none for this task. The indirect dependencies are covered by LUCK-107.
+- **Final status:** LUCK-051 VERIFIED.
+- **Commit:** `docs(roadmap): verify LUCK-051, LUCK-052 and LUCK-053 after the batch review` (batch of five tasks; commits per task authorized for batches).
+
+## 2026-12-09 — LUCK-053 — Verified: unused dependencies removed (batch review)
+
+- **Task:** LUCK-053.
+- **Branch:** `feat/batch-LUCK-051-053-052-040-102`.
+- **Developer authorization:** 2026-12-09: "Ya los revisé todo parece bien", to marking LUCK-051, LUCK-053 and LUCK-052 as verified.
+- **Work description:** review by the developer of the per-package analysis and the requirement files; without the removed packages LUCK started and the CSV/XLSX export tests passed in the clean environments recorded in LUCK-052. The guide of LUCK-102, followed from scratch on Windows and Linux, also installed every requirement file without errors.
+- **Behavior changes:** none beyond the implementation entry.
+- **Files modified:** the roadmap and this log.
+- **Tests run:** as recorded in the implementation entries (clean environments: Windows 745 passed, 1 skipped; Linux 744 passed, 2 skipped) and in the verification of LUCK-102.
+- **Pending issues:** none for this task. The indirect dependencies are covered by LUCK-107.
+- **Final status:** LUCK-053 VERIFIED.
+- **Commit:** `docs(roadmap): verify LUCK-051, LUCK-052 and LUCK-053 after the batch review` (batch of five tasks; commits per task authorized for batches).
+
+## 2026-12-09 — LUCK-052 — Verified: dependency versions pinned (batch review)
+
+- **Task:** LUCK-052.
+- **Branch:** `feat/batch-LUCK-051-053-052-040-102`.
+- **Developer authorization:** 2026-12-09: "Ya los revisé todo parece bien", to marking LUCK-051, LUCK-053 and LUCK-052 as verified.
+- **Work description:** review by the developer of the pinned versions; the clean installation, startup and CSV/XLSX export tests passed on Windows and Linux. The guide of LUCK-102, followed from scratch on Windows and Linux, also installed every requirement file without errors.
+- **Behavior changes:** none beyond the implementation entry.
+- **Files modified:** the roadmap and this log.
+- **Tests run:** as recorded in the implementation entries (clean environments: Windows 745 passed, 1 skipped; Linux 744 passed, 2 skipped) and in the verification of LUCK-102.
+- **Pending issues:** none for this task. The indirect dependencies are covered by LUCK-107.
+- **Final status:** LUCK-052 VERIFIED.
+- **Commit:** `docs(roadmap): verify LUCK-051, LUCK-052 and LUCK-053 after the batch review` (batch of five tasks; commits per task authorized for batches).
