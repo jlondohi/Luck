@@ -163,20 +163,22 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-098 | Distributed resources are not organized by type and their paths are built in many places | Architecture | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-099 | Legacy `.sqlfluff` settings file that nothing uses | Quality | Confirmed (code review) | 🔵 P3 | LUCK-098 ✅ | 🟩 VERIFIED |
 | LUCK-100 | The PyInstaller build is not in the repository and no longer matches the resources layout | Distribution | Confirmed (code review) | 🟠 P1 | — | 🟩 VERIFIED |
-| LUCK-101 | MSIX package and its local test installation built by hand and with an unsafe test certificate | Distribution | Confirmed (code review) | 🟠 P1 | LUCK-100 | ⬜ PENDING |
+| LUCK-101 | MSIX package and its local test installation built by hand and with an unsafe test certificate | Distribution | Confirmed (code review) | 🟡 P2 | LUCK-100 | ⬜ PENDING |
 | LUCK-102 | No development guide: environment, run, Qt Designer, tests, documentation and build | Distribution | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-103 | No distribution format for Linux | Distribution | Decision | 🔵 P3 | LUCK-100 | ⬜ PENDING |
-| LUCK-104 | No continuous integration: tests and packages are only built by hand | Distribution | Improvement | 🔵 P3 | LUCK-100, LUCK-101 | ⬜ PENDING |
+| LUCK-104 | No continuous integration: tests and packages are only built by hand | Distribution | Improvement | 🔵 P3 | LUCK-100 | ⬜ PENDING |
+| LUCK-105 | The Windows build is not code-signed: Smart App Control and corporate policies block it | Distribution | Confirmed (test) | 🟠 P1 | LUCK-100 | ⬜ PENDING |
+| LUCK-106 | No portable zip package for Windows, the main distribution channel | Distribution | Improvement | 🟠 P1 | LUCK-100, LUCK-105 | ⬜ PENDING |
 
 **Totals**
 
 | Priority | ⬜ Pending | 🟨 Implemented | 🟩 Verified | ⬛ Discarded | Verified / total |
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
-| 🟠 P1 | 1 | 1 | 20 | 0 | 20/22 |
-| 🟡 P2 | 9 | 1 | 20 | 0 | 20/30 |
+| 🟠 P1 | 2 | 1 | 20 | 0 | 20/23 |
+| 🟡 P2 | 10 | 1 | 20 | 0 | 20/31 |
 | 🔵 P3 | 20 | 0 | 23 | 2 | 23/43 |
-| **Total** | **30** | **2** | **71** | **2** | **71/103** |
+| **Total** | **32** | **2** | **71** | **2** | **71/105** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -803,6 +805,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Evidence:** `src/MyPackages/MainWindow.py` → `restartApp`; `src/Luck.py` → `parseArguments`. Found on 2026-12-06 while analyzing LUCK-072.
 - **Recommended solution:** first check it with a packaged build (Windows, MSIX and Linux if applicable). If confirmed, start the new process with `sys.argv[1:]` when `sys.frozen` is set (`[sys.executable] + sys.argv[1:]`), keeping the current command from the source code.
 - **Dependencies:** related to LUCK-072 and LUCK-067 (checks with the packaged build).
+- **Note (2026-12-09):** the PyInstaller build of LUCK-100 (`packaging/build.py`), started in Windows Sandbox and in WSL, is enough for the check; it does not need the MSIX.
 - **Completion criteria:** with a packaged build, changing the language restarts LUCK in the new language (manual check recorded); test of the restart command for the source and frozen cases.
 
 #### LUCK-077 — LUCK closes when a query runs after a language change (history columns)
@@ -1394,7 +1397,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Implementation (2026-12-05, branch `fix/LUCK-067-excel-pyarrow-crash`):** `src/Luck.py` imports `pyarrow` and `pandas` before PyQt6, with a comment explaining why. No other module was changed. `tests/unit/test_startupImports.py` reads `Luck.py` with `ast`, without running it, and fails if PyQt6 is imported before them.
 - **Completion criteria:**
   - "Save as" Excel works on Windows from the source code. ✅ (2026-12-05: `dsn_impala` results saved as `d2.xlsx`, 11 rows × 13 columns, values correct; LUCK closed normally, exit code 0, nothing recorded by `faulthandler`)
-  - Packaged build (MSIX). ⏳ Pending.
+  - Packaged build (MSIX). ⏳ Pending. Note (2026-12-09): the PyInstaller build of LUCK-100, started in Windows Sandbox, is the build of the main channel (LUCK-106) and is enough for this check; the MSIX is no longer needed for it.
   - Startup time. ✅ (2026-12-05: loading `pyarrow` + `pandas` costs about 0.5 s on the development machine, pyarrow 0.14 s and pandas 0.37 s, average of 3 runs; it now happens before the splash screen instead of during the first Excel save)
   - Linux unchanged. ✅ (2026-12-05: automated tests and startup; Excel save on WSL2 X11 by the developer, `d.xlsx` valid Excel 2007+, 5 rows × 3 columns, LUCK closed normally)
 
@@ -1669,7 +1672,7 @@ Discarded tasks are not counted in "Verified / total".
   - Full suite on Windows and Linux. ✅ (2026-12-09: Windows 721 passed, 1 skipped; Linux 720 passed, 2 skipped)
 
 #### LUCK-101 — MSIX package and its local test installation built by hand and with an unsafe test certificate
-- **Type:** Confirmed (code review) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code review) · **Priority:** 🟡 P2 (lowered from P1 on 2026-12-09: the Store is now a secondary channel; the main one is the portable zip of LUCK-106) · **Status:** ⬜ PENDING
 - **Registered (2026-12-09):** at the developer's request, grouping the MSIX build and its local test installation in one task.
 - **Problem:**
   - `60-Build_Microsoft.bat` writes `AppxManifest.xml` with one `echo` per line; the version (`1.1.0.0`) is typed by hand and differs from the last release tag (`v1.1.0.2`); the logos are resized when packaging, and `StoreLogo.png` is the whole icon instead of 50×50; `MaxVersionTested` is Windows 10 2004 (`10.0.19041.0`); the manifest declares a `windows.fullTrustProcess` extension that a desktop application does not need; the path of the Windows SDK is fixed; the final message says "MSIXBUNDLE" but a `.msix` is built.
@@ -1710,8 +1713,39 @@ Discarded tasks are not counted in "Verified / total".
 - **Registered (2026-12-09):** at the developer's request, from the review of the packaging scripts.
 - **Problem:** the tests and the packages only run on the developer's machine; a change that breaks the build (as LUCK-098 did for the packaging scripts) is not noticed.
 - **Recommended solution:** GitHub Actions: the test suite on Windows and Linux for every push and pull request, and the build of the packages (LUCK-100, LUCK-101, and LUCK-103 when it exists) as artifacts when a version tag is created. No secrets are needed for this: the Store signs the published package.
-- **Dependencies:** depends on LUCK-100 and LUCK-101; works best with pinned versions (LUCK-052).
+- **Dependencies:** depends on LUCK-100; works best with pinned versions (LUCK-052).
+- **Update (2026-12-09):** the main package is now the signed portable zip (LUCK-105, LUCK-106), so the workflow builds it first and the MSIX (LUCK-101) when it exists; it no longer depends on LUCK-101. With SignPath (LUCK-105), the signing itself runs in this workflow.
 - **Completion criteria:** a workflow run recorded with the suite passing on both systems and the packages built.
+
+#### LUCK-105 — The Windows build is not code-signed: Smart App Control and corporate policies block it
+- **Type:** Confirmed (test) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
+- **Registered (2026-12-09):** at the developer's request, after the verification of LUCK-100. The developer stated that the main distribution channel is now the build outside the Microsoft Store, because of the corporate limitations of the Store; the Store stays as a secondary channel.
+- **Problem:** Smart App Control (Windows 11) checks every executable and library (`.exe`, `.dll`, `.pyd`) when it is loaded, and lets it run only if Microsoft's cloud service knows it as safe or if it is signed with a certificate of an authority of the Microsoft Trusted Root Program; a self-signed certificate is not accepted. A new build has no reputation, so an unsigned LUCK is blocked on every machine where Smart App Control is enforced, as it was on the developer's machine and in Windows Sandbox. Corporate machines often have AppLocker or WDAC policies that also only accept signed software, and SmartScreen warns about unsigned downloads. The Store version is not affected: Microsoft signs the package.
+- **Evidence:** LUCK-100 verification (2026-12-09): Code Integrity events 3033, 3077 and 3118 for `dist\Luck\Luck.exe`, "Una directiva de Control de aplicaciones bloqueó este archivo", on the developer's machine and in Windows Sandbox. `Get-AuthenticodeSignature` over the Windows build: 245 `.exe`/`.dll`/`.pyd` files, 99 already signed by their makers (Microsoft 51, Python Software Foundation 25, The Qt Company 23) and 146 not signed (`Luck.exe` and libraries of PyQt6, polars, pyarrow, numpy, pandas and others).
+- **Recommended solution:**
+  - Choose the signing provider (decision of the developer, after checking current prices and conditions): SignPath Foundation (free for open-source projects, signs builds made in CI) or a certificate for open-source developers such as Certum Open Source Code Signing (the key on a token or HSM, as every code-signing certificate requires since 2023). Azure Trusted Signing may not accept individual developers outside the USA and Canada.
+  - Add a signing step to `packaging/build.py` after PyInstaller: sign with `signtool` every `.exe`, `.dll` and `.pyd` of the build that has no valid signature, with SHA-256 and an RFC 3161 timestamp (so the signature stays valid after the certificate expires); files already signed by their makers are left as they are. No key or password in the repository.
+  - Check the result: every binary with a valid signature (`Get-AuthenticodeSignature`).
+- **Dependencies:** depends on LUCK-100 ✅. LUCK-106 depends on it. Related to LUCK-104 (signing in CI) and LUCK-101 (the Store signs the MSIX itself).
+- **Completion criteria:**
+  - Signing provider chosen by the developer and recorded.
+  - Every `.exe`, `.dll` and `.pyd` of the build has a valid, timestamped signature (check recorded).
+  - The signed build starts on a machine, or in Windows Sandbox, with Smart App Control enforced (manual check recorded).
+
+#### LUCK-106 — No portable zip package for Windows, the main distribution channel
+- **Type:** Improvement · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
+- **Registered (2026-12-09):** at the developer's request. The developer chose a portable zip as the format of the Windows build outside the Store (instead of an installer or a sideloaded MSIX).
+- **Problem:** LUCK-100 leaves the build in `dist/Luck`, but there is no package to publish: no zip, no version in its name and no checksum.
+- **Evidence:** `packaging/build.py` (output folder `dist/Luck`); `src/resources/settings/version.yaml` (empty `checksum` key).
+- **Recommended solution:**
+  - A step of `packaging/build.py` (after the signing of LUCK-105) that compresses the `Luck` folder into `dist/Luck-<version>-windows-x64.zip` and writes its SHA-256 next to it, to publish with each release.
+  - Notes for the user (README or release notes): extract the zip to any folder (no administrator rights needed; the program folder may be read-only, because the user data is kept in `%LOCALAPPDATA%\Luck`); update by replacing the folder; SmartScreen may warn until the certificate gains reputation.
+  - Checked facts: the longest path inside the build is 94 characters, far from the 260-character limit of Windows.
+  - Not part of this task: an installer, and how the updater of LUCK points to the zip (related to LUCK-041).
+- **Dependencies:** depends on LUCK-100 ✅ and LUCK-105. Related to LUCK-041 and LUCK-104.
+- **Completion criteria:**
+  - The zip and its SHA-256 are produced by `build.py` with the version of `version.yaml`.
+  - The zip, downloaded or copied with the mark of the web, extracted in Windows Sandbox with Smart App Control enforced: LUCK starts from an empty user folder (manual check recorded).
 
 ---
 
@@ -1761,7 +1795,9 @@ LUCK-032 ─► LUCK-022
 LUCK-034 ─► LUCK-040
 LUCK-051 ─┬─► LUCK-052
           └─► LUCK-053
-LUCK-100 ─┬─► LUCK-101 ─┬─► LUCK-104
-          │             └─► verification of LUCK-067, LUCK-041, LUCK-080
-          └─► LUCK-103
+LUCK-100 ─┬─► LUCK-105 ─► LUCK-106
+          ├─► LUCK-101 ─► verification of LUCK-041
+          ├─► LUCK-103
+          ├─► LUCK-104
+          └─► verification of LUCK-067, LUCK-080 (PyInstaller build)
 ```

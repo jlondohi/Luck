@@ -2965,3 +2965,16 @@
 - **Pending issues:** Smart App Control blocks unsigned builds on Windows 11 machines that have it enabled (the developer's machine included); proposed to the developer as a new task, not yet registered. No visual check of the Linux build.
 - **Final status:** LUCK-100 VERIFIED.
 - **Commit:** `build(packaging): define the PyInstaller build in the repository` (authorized by the developer on 2026-12-09).
+
+## 2026-12-09 — LUCK-105 and LUCK-106 — Registered: code signing and portable zip of the Windows build; packaging priorities updated
+
+- **Tasks:** LUCK-105 (new, P1), LUCK-106 (new, P1); LUCK-101 lowered from P1 to P2; LUCK-104 dependencies updated; notes in LUCK-067 and LUCK-080.
+- **Branch:** `docs/LUCK-105-106-register`.
+- **Developer authorization:** 2026-12-09: the developer stated that the main distribution channel is now the build outside the Microsoft Store, because of the corporate limitations of the Store, and that the Store stays because it was already started; chose a portable zip as the Windows format; asked whether the zip must be signed; then "Sí, regístralos en una rama propia".
+- **Work description:** after LUCK-100, Smart App Control blocked the unsigned build on the developer's machine and in Windows Sandbox. A check of the Windows build found 245 binaries, 99 signed by their makers and 146 unsigned. LUCK-105 covers signing them (provider to be chosen); LUCK-106 covers the zip and its SHA-256. With the Store secondary, the MSIX task (LUCK-101) goes to P2, the continuous integration task (LUCK-104) no longer depends on it, and the pending checks of LUCK-067 and LUCK-080 can use the PyInstaller build in Windows Sandbox instead of the MSIX. The dependency chains of section 5 were updated.
+- **Behavior changes:** none (registration only).
+- **Files modified:** `docs/DEVELOPMENT_ROADMAP.md` (two new tasks, LUCK-101 priority, LUCK-104 dependencies, notes in LUCK-067 and LUCK-080, totals, dependency chains) and this log.
+- **Tests run:** none (registration only).
+- **Pending issues:** the two new tasks; the choice of the signing provider (LUCK-105) is the developer's.
+- **Final status:** LUCK-105 and LUCK-106 PENDING.
+- **Commit:** `docs(roadmap): register LUCK-105 and LUCK-106 for code signing and the portable zip` (authorized by the developer on 2026-12-09).
