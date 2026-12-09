@@ -3323,3 +3323,21 @@
 - **Pending issues:** manual check of the new messages (an invalid value in "Go to", the fetch limit and spaces per tab; a failed "Save as").
 - **Final status:** LUCK-005 IMPLEMENTED.
 - **Commit:** `fix(app): log or report the exceptions that were silenced` (batch of five tasks; commits per task authorized for batches).
+
+## 2026-12-09 — LUCK-023 — Implemented: syntax highlighting of bold parentheses, special words and multi-line comments
+
+- **Task:** LUCK-023 (P3), third task of the batch LUCK-026, LUCK-005, LUCK-023, LUCK-024 and LUCK-108.
+- **Branch:** `feat/batch-LUCK-026-005-023-024-108`.
+- **Developer authorization:** 2026-12-09, the batch ("Sí, empieza el lote en una rama propia").
+- **Work description:**
+  - `getParenFormat`: removed the assignment that overwrote `bold` with the error color; balanced parentheses follow the `parenthesis` bold setting (`false` in every bundled profile, so they are no longer bold).
+  - `updateSettings`: each word of the syntax lists goes through the new `wordPattern` (escaped with `QRegularExpression.escape`; word boundaries only next to letters, digits or `_`).
+  - `config_syntax_list.yaml`: `ROW_NUMBER()` → `ROW_NUMBER`. Before, `()` was an empty group of the pattern and only `ROW_NUMBER` was colored; written literally after the escaping it would only match `ROW_NUMBER()` and would paint its parentheses with the word color. The file is replaced on a version change (LUCK-037).
+  - Multi-line `/* */` comments: the rule `Coment2I` (`/\*.*`) is replaced by `Coment2`, kept in the same place of the rule order (after the line comments, before the `--#` blocks), computed by the new `blockCommentRanges` with the block state (1 inside a comment). A `/*` in quotes or after `--` does not open a comment, as in `iterSqlSegments`; that function is not imported because `execute_methods` imports `MyPlainTextEdit`, which imports the highlighter.
+- **Behavior changes:** parentheses are no longer bold with the bundled profiles; the lines between `/*` and `*/` are colored as a comment; the code after `*/` on the same line keeps its colors.
+- **Known limitation (unchanged):** the `--` rule still colors to the end of the line when `--` appears inside a `/* */` comment that closes later on that line.
+- **Files modified:** `src/MyPackages/MySyntaxHighlighter.py`; `src/resources/settings/config_syntax_list.yaml`; `tests/gui/test_syntaxHighlighter.py` (new); the roadmap and this log.
+- **Tests run:** `test_syntaxHighlighter.py` 19 passed (15 fail with the previous code); full suite Windows 835 passed, 1 skipped; Linux (WSL, the changes applied as a git patch) 834 passed, 2 skipped.
+- **Pending issues:** the manual test of the completion criteria (profiles with and without bold, a word with special characters, a multi-line comment).
+- **Final status:** LUCK-023 IMPLEMENTED.
+- **Commit:** `fix(editor): correct parenthesis bold, escape list words and color multi-line comments` (batch of five tasks).

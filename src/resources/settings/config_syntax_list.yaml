@@ -127,7 +127,7 @@ operator_format:
 - POWER
 - RANK
 - ROUND
-- ROW_NUMBER()
+- ROW_NUMBER
 - RTRIM
 - SIN
 - SQRT

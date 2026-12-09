@@ -85,7 +85,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-020 | Parameters restored in the wrong tab | Interface | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-021 | `MyTooltip` does not escape HTML | Interface | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-022 | Hidden numeric filters (between, top 10, average) | Interface | Confirmed (code reading) | 🟡 P2 | LUCK-032 | 🟩 VERIFIED |
-| LUCK-023 | Minor syntax highlighting defects | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-023 | Minor syntax highlighting defects | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-024 | Minor `MyParamsManager` defects | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-025 | Minor `MyTreeView` defects | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-026 | Copy as filter and non-rectangular selection | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟨 IMPLEMENTED |
@@ -179,8 +179,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 5 | 0 | 25 | 0 | 25/30 |
-| 🔵 P3 | 15 | 2 | 27 | 3 | 27/45 |
-| **Total** | **22** | **2** | **82** | **3** | **82/107** |
+| 🔵 P3 | 14 | 3 | 27 | 3 | 27/45 |
+| **Total** | **21** | **3** | **82** | **3** | **82/107** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -692,7 +692,7 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check on Windows: the four filters appear and work with test data (including nulls); "Restore" returns to the original table. ✅ (2026-12-07, LUCK run from the integration branch, `dsn_impala`, test values 1, 5, null, 12.5 and 30; the developer confirmed that it works correctly)
 
 #### LUCK-023 — Minor syntax highlighting defects
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-09; the manual test of the completion criteria is pending)
 - **Problem:**
   1. In `getParenFormat`, the line `error_color = bold = self.otherColors['error'][0]` overwrites `bold` with a color, so parentheses are always bold.
   2. The words from `config_syntax_list.yaml` are not escaped when building the regular expression; a word with special characters would break the pattern.
@@ -700,6 +700,11 @@ Discarded tasks are not counted in "Verified / total".
 - **Evidence:** `src/MyPackages/MySyntaxHighlighter.py` → `getParenFormat`, `updateSettings`, `highlightBlock`. Source: A2 §2 point 9.
 - **Recommended solution:** fix the assignment, use `QRegularExpression.escape` on the words, and use `setCurrentBlockState` for multi-line comments.
 - **Dependencies:** related to LUCK-012.
+- **Implementation (2026-12-09, batch branch `feat/batch-LUCK-026-005-023-024-108`):**
+  1. `getParenFormat` no longer overwrites `bold`: balanced parentheses follow the bold setting of `parenthesis` in the profile. All the bundled profiles set it to `false`, so they are no longer drawn in bold; unbalanced ones keep the `error` style.
+  2. The new `wordPattern` escapes each word with `QRegularExpression.escape` and only requires a word boundary next to a letter, digit or underscore (there is no boundary between `)` and a space). The bundled list had `ROW_NUMBER()`, where `()` was an empty group of the pattern, so only `ROW_NUMBER` was colored; the entry is now `ROW_NUMBER`, which keeps that coloring (`ROW_NUMBER()`, `ROW_NUMBER ()`) and the color of its parentheses. `config_syntax_list.yaml` is replaced on a version change (LUCK-037), so the users receive it.
+  3. The rule `Coment2I` (`/\*.*`, the rest of the line) is replaced by `Coment2`, applied in the same place of the rule order through the new `blockCommentRanges` and the block state: a comment colors every line up to its `*/`, the code after `*/` keeps its colors, and opening or closing a comment recolors the next lines. A `/*` inside quotes or after `--` opens nothing, as in the query preparation.
+  - New `tests/gui/test_syntaxHighlighter.py` (19 tests, real `QTextDocument` with the bundled "Clasico" profile and list): bold of balanced and unbalanced parentheses, words with special characters, boundaries, `ROW_NUMBER`, valid patterns for the bundled list, multi-line comments, recoloring after an edit, comment marks in quotes or line comments, and the ranges of `blockCommentRanges`. 15 of them fail with the previous code.
 - **Completion criteria:** manual test with profiles with and without bold, a word with special characters in the list, and a multi-line comment.
 
 #### LUCK-024 — Minor `MyParamsManager` defects
