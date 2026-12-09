@@ -21,6 +21,20 @@ from MyPackages.utils import (ai_methods, create_menus, set_shortcuts
     , ecosystem_methods, execute_methods, font_methods, plain_text_edit_methods
     , results_table_methods, tabs_methods, window_methods)
 
+def restartCommand() -> list[str]:
+    """
+    Return the command that starts LUCK again with the arguments it received (LUCK-080).
+
+    From the source code it is the interpreter, the script and its arguments
+    (``python Luck.py ...``). In the PyInstaller build ``sys.executable`` is LUCK itself
+    and ``sys.argv[0]`` is that same executable, so only the arguments are added:
+    passing ``sys.argv[0]`` again made the new process reject it as an unknown argument
+    and end at once.
+    """
+    if getattr(sys, 'frozen', False):
+        return [sys.executable] + sys.argv[1:]
+    return [sys.executable] + sys.argv
+
 #===========================================
 ### Main (Execution in first thread)
 #===========================================
@@ -179,7 +193,7 @@ class MainWindow(QMainWindow):
         ##the session was saved, and not at all if the close was refused (LUCK-072)
         if not self.close():
             return
-        subprocess.Popen([sys.executable] + sys.argv)
+        subprocess.Popen(restartCommand())
         QApplication.exit(0)
     
     #New entry of tabInfo

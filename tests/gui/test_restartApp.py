@@ -96,6 +96,51 @@ def testARefusedCloseDoesNotRestart(qtbot, restart):
     assert window.isVisible()
 
 
+def testFromTheSourceTheNewProcessRunsTheScriptWithItsArguments(monkeypatch):
+    monkeypatch.delattr(mainWindowModule.sys, 'frozen', raising=False)
+    monkeypatch.setattr(mainWindowModule.sys, 'executable', 'C:/Python/python.exe')
+    monkeypatch.setattr(mainWindowModule.sys, 'argv', ['C:/Luck/src/Luck.py', '--debug'])
+
+    assert mainWindowModule.restartCommand() == ['C:/Python/python.exe', 'C:/Luck/src/Luck.py', '--debug']
+
+
+@pytest.mark.parametrize('argv, expected', [
+    (['C:/Luck/Luck.exe'], ['C:/Luck/Luck.exe']),
+    (['C:/Luck/Luck.exe', '--debug'], ['C:/Luck/Luck.exe', '--debug']),
+])
+def testInTheBuildTheExecutableIsNotPassedToItselfAsAnArgument(monkeypatch, argv, expected):
+    #In the PyInstaller build sys.executable and sys.argv[0] are both the executable (LUCK-080)
+    monkeypatch.setattr(mainWindowModule.sys, 'frozen', True, raising=False)
+    monkeypatch.setattr(mainWindowModule.sys, 'executable', 'C:/Luck/Luck.exe')
+    monkeypatch.setattr(mainWindowModule.sys, 'argv', argv)
+
+    assert mainWindowModule.restartCommand() == expected
+
+
+def testTheRestartCommandIsAcceptedByLuck(monkeypatch):
+    #The arguments of the command (everything after the program) must pass parseArguments
+    import Luck
+    monkeypatch.setattr(mainWindowModule.sys, 'frozen', True, raising=False)
+    monkeypatch.setattr(mainWindowModule.sys, 'executable', 'C:/Luck/Luck.exe')
+    monkeypatch.setattr(mainWindowModule.sys, 'argv', ['C:/Luck/Luck.exe', '--debug'])
+    command = mainWindowModule.restartCommand()
+
+    monkeypatch.setattr(Luck.sys, 'argv', command)
+    assert Luck.parseArguments().debug
+
+
+def testTheNewProcessUsesTheRestartCommand(qtbot, restart, monkeypatch):
+    steps, popen, exitApp = restart
+    monkeypatch.setattr(mainWindowModule, 'restartCommand', lambda: ['C:/Luck/Luck.exe'])
+    window = ClosingWindow(steps)
+    qtbot.addWidget(window)
+    window.show()
+
+    window.restartApp()
+
+    popen.assert_called_once_with(['C:/Luck/Luck.exe'])
+
+
 def testTheLanguageIsSavedBeforeTheRestart():
     """applySelectedLanguage keeps saving the language before calling restartApp."""
     steps = []

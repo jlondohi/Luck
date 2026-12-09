@@ -142,7 +142,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-077 | LUCK closes when a query runs after a language change (history columns) | Interface | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-078 | An uncaught exception in a slot closes LUCK silently | PyQt6 | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-079 | `saveSessionHistory(object)` fails with a DataFrame | Quality | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-080 | Restarting the packaged application passes its own path as an argument: LUCK does not reopen after a language change | Interface | Confirmed (test) | 🟠 P1 | — | ⬜ PENDING |
+| LUCK-080 | Restarting the packaged application passes its own path as an argument: LUCK does not reopen after a language change | Interface | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-081 | The process stays alive after an error message shown once the main window is closed | PyQt6 | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-082 | Abandon a running query and keep working with a new connection | SQL | Improvement | 🔵 P3 | LUCK-014 | ⬜ PENDING |
 | LUCK-083 | Stop execution freezes the interface and a new query undoes the stop | SQL | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
@@ -175,10 +175,10 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | Priority | ⬜ Pending | 🟨 Implemented | 🟩 Verified | ⬛ Discarded | Verified / total |
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
-| 🟠 P1 | 3 | 0 | 21 | 0 | 21/24 |
+| 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 9 | 1 | 20 | 0 | 20/30 |
 | 🔵 P3 | 20 | 0 | 23 | 2 | 23/43 |
-| **Total** | **32** | **1** | **72** | **2** | **72/105** |
+| **Total** | **31** | **1** | **73** | **2** | **73/105** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -800,7 +800,7 @@ Discarded tasks are not counted in "Verified / total".
     - Linux (WSL2): en-US → es-CO and es-CO → en-US. The closing tasks ran ("Luck ended well", session saved) and the `QObject::killTimer` warnings no longer appear. In the first run the new process did not start: WSL ends the child processes when the `wsl.exe` command that launched LUCK returns (checked with a `sleep` child: it survives only when started in its own session with `setsid`). This is a test environment effect, also present before the change. Launched with `setsid`, the developer confirmed the restart, the tabs and the recorded log; "Luck ended well" at 11:57:11 and the new start at 11:57:12, with no Qt warnings.
 
 #### LUCK-080 — Restarting the packaged application passes its own path as an argument: LUCK does not reopen after a language change
-- **Type:** Confirmed (test) (until 2026-12-09: To verify) · **Priority:** 🟠 P1 (raised from P2 on 2026-12-09: the packaged build is the main distribution channel, and a language change closes LUCK without any message) · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) (until 2026-12-09: To verify) · **Priority:** 🟠 P1 (raised from P2 on 2026-12-09: the packaged build is the main distribution channel, and a language change closes LUCK without any message) · **Status:** 🟩 VERIFIED (2026-12-09: Windows PyInstaller build, manual check; automated tests on Windows and Linux)
 - **Problem:** `restartApp` starts the new process with `[sys.executable] + sys.argv`. From the source code this is `python Luck.py`, which is correct. In a PyInstaller build (the code of `Luck.py` handles its `_internal` folder), `sys.executable` is the executable and `sys.argv[0]` is the executable too, so the command would be `Luck.exe Luck.exe`. `parseArguments` would then reject the extra argument (`unrecognized arguments`) and the new process would end at once: after a language change LUCK would close and not open again. Not checked: no packaged build was available.
 - **Evidence:** `src/MyPackages/MainWindow.py` → `restartApp`; `src/Luck.py` → `parseArguments`. Found on 2026-12-06 while analyzing LUCK-072.
 - **Recommended solution:** first check it with a packaged build (Windows, MSIX and Linux if applicable). If confirmed, start the new process with `sys.argv[1:]` when `sys.frozen` is set (`[sys.executable] + sys.argv[1:]`), keeping the current command from the source code.
@@ -809,7 +809,13 @@ Discarded tasks are not counted in "Verified / total".
 - **Confirmed (2026-12-09, Windows PyInstaller build):**
   - The restart command, simulated: `Luck.exe` started with its own path as argument (what `[sys.executable] + sys.argv` gives in the build) ends at once with exit code 2, `Luck.exe: error: unrecognized arguments: C:\Luck\dist\Luck\Luck.exe`, before writing its debug log; started without arguments, it keeps running.
   - Manual check by the developer, with an isolated user folder: after a language change LUCK closed and did not open again. The debug log ends with "Luck ended well" (the orderly close of LUCK-072 ran) and shows no second start; no `Luck.exe` process was left. The user sees no message.
-- **Completion criteria:** with a packaged build, changing the language restarts LUCK in the new language (manual check recorded); test of the restart command for the source and frozen cases.
+- **Implementation (2026-12-09, branch `fix/LUCK-080-frozen-restart`):** authorized by the developer.
+  - New module function `restartCommand()` in `MainWindow.py`: from the source code it returns `[sys.executable] + sys.argv` (unchanged, `python Luck.py ...`); when `sys.frozen` is set it returns `[sys.executable] + sys.argv[1:]`, so the executable is not passed to itself and the arguments LUCK received (such as `--debug`) are kept. `restartApp` starts `restartCommand()`; the order of LUCK-072 (close the window and its tasks first, then the new process, then the exit) is unchanged.
+  - Tests in `tests/gui/test_restartApp.py` (5 new): the command from the source code; the command in the build, with and without arguments; that `parseArguments` of `Luck.py` accepts the command of the build; that `restartApp` starts the command of `restartCommand`.
+  - Windows build rebuilt with `packaging/build.py --smoke-test`: complete, and it starts.
+- **Completion criteria:**
+  - With a packaged build, changing the language restarts LUCK in the new language (manual check recorded). ✅ (2026-12-09: Windows build with the fix, isolated user folder; the developer changed the language and LUCK reopened in the new language. Debug log: "Luck ended well" at 03:50:36, then a second start at 03:50:38 with the same user folder; the new `Luck.exe` process kept running)
+  - Test of the restart command for the source and frozen cases. ✅ (2026-12-09: `tests/gui/test_restartApp.py`, 8 passed; full suite Windows 732 passed, 1 skipped; Linux 731 passed, 2 skipped)
 
 #### LUCK-077 — LUCK closes when a query runs after a language change (history columns)
 - **Type:** Confirmed (test) · **Priority:** 🟠 P1 · **Status:** 🟩 VERIFIED (2026-12-06, Windows)

@@ -3017,3 +3017,29 @@
 - **Pending issues:** the fix (`[sys.executable] + sys.argv[1:]` when `sys.frozen` is set) and its tests; the priority was raised to P1 by the developer (2026-12-09), because the packaged build is the main distribution channel.
 - **Final status:** LUCK-080 PENDING (confirmed).
 - **Commit:** `docs(roadmap): verify LUCK-067 and confirm LUCK-080 with the packaged build` (authorized by the developer on 2026-12-09).
+
+## 2026-12-09 — LUCK-080 — Implemented: the packaged application restarts without passing itself as an argument
+
+- **Task:** LUCK-080 (P1).
+- **Branch:** `fix/LUCK-080-frozen-restart`.
+- **Developer authorization:** 2026-12-09: "Sí, empieza LUCK-080 en una rama propia".
+- **Work description:** `restartApp` started `[sys.executable] + sys.argv`, which in the PyInstaller build is `Luck.exe Luck.exe`; the new process rejected the extra argument and ended. The new `restartCommand()` of `MainWindow.py` drops `sys.argv[0]` when `sys.frozen` is set and keeps the command from the source code. Five new tests.
+- **Behavior changes:** in the packaged build, a language change restarts LUCK instead of closing it; the arguments LUCK received are passed to the new process. No change from the source code.
+- **Files modified:** `src/MyPackages/MainWindow.py` (`restartCommand`, `restartApp`); `tests/gui/test_restartApp.py` (5 new tests); the roadmap and this log.
+- **Tests run:** `tests/gui/test_restartApp.py`, 8 passed. Full suite: Windows 732 passed, 1 skipped; Linux (WSL, the change applied as a git patch) 731 passed, 2 skipped. Windows build with `packaging/build.py --smoke-test`: complete, and it starts.
+- **Pending issues:** manual check with the build: a language change must restart LUCK in the new language.
+- **Final status:** LUCK-080 IMPLEMENTED.
+- **Commit:** `fix(window): restart the packaged application without passing itself as an argument` (authorized by the developer on 2026-12-09).
+
+## 2026-12-09 — LUCK-080 — Verified: the packaged application restarts in the new language
+
+- **Task:** LUCK-080 (P1).
+- **Branch:** `fix/LUCK-080-frozen-restart`.
+- **Developer authorization:** 2026-12-09: "Sí, no hay otro LUCK abierto, abre el caso", and the developer's confirmation that they changed the language and LUCK reopened in the new language.
+- **Work description:** manual check with the Windows build of this branch (`packaging/build.py`), started with an isolated user folder (`LOCALAPPDATA` set to a temporary folder).
+- **Behavior changes:** none beyond the implementation entry.
+- **Files modified:** the roadmap and this log.
+- **Tests run:** the developer changed the language: LUCK closed and reopened in the new language. Debug log: first window initialized at 03:50:33, "Luck ended well" at 03:50:36 (closing tasks of LUCK-072), second start at 03:50:38 with the same user folder, window initialized at 03:50:39; the new `Luck.exe` process kept running. Automated tests as in the implementation entry (Windows 732 passed, 1 skipped; Linux 731 passed, 2 skipped).
+- **Pending issues:** none. Linux build not checked by hand (the fix does not depend on the operating system; covered by the tests).
+- **Final status:** LUCK-080 VERIFIED.
+- **Commit:** `fix(window): restart the packaged application without passing itself as an argument` (authorized by the developer on 2026-12-09).
