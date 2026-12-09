@@ -164,7 +164,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-099 | Legacy `.sqlfluff` settings file that nothing uses | Quality | Confirmed (code review) | 🔵 P3 | LUCK-098 ✅ | 🟩 VERIFIED |
 | LUCK-100 | The PyInstaller build is not in the repository and no longer matches the resources layout | Distribution | Confirmed (code review) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-101 | MSIX package and its local test installation built by hand and with an unsafe test certificate | Distribution | Confirmed (code review) | 🟡 P2 | LUCK-100 | ⬜ PENDING |
-| LUCK-102 | No development guide: environment, run, Qt Designer, tests, documentation and build | Distribution | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-102 | No development guide: environment, run, Qt Designer, tests, documentation and build | Distribution | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-103 | No distribution format for Linux | Distribution | Decision | 🔵 P3 | LUCK-100 | ⬜ PENDING |
 | LUCK-104 | No continuous integration: tests and packages are only built by hand | Distribution | Improvement | 🔵 P3 | LUCK-100 | ⬜ PENDING |
 | LUCK-105 | The Windows build is not code-signed: Smart App Control and corporate policies block it | Distribution | Confirmed (test) | 🟠 P1 | LUCK-100 | ⬜ PENDING |
@@ -178,8 +178,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 6 | 3 | 21 | 0 | 21/30 |
-| 🔵 P3 | 20 | 1 | 23 | 2 | 23/44 |
-| **Total** | **28** | **4** | **74** | **2** | **74/106** |
+| 🔵 P3 | 19 | 1 | 24 | 2 | 24/44 |
+| **Total** | **27** | **4** | **75** | **2** | **75/106** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1751,13 +1751,23 @@ Discarded tasks are not counted in "Verified / total".
   - The certification kit report, if it is run, recorded.
 
 #### LUCK-102 — No development guide: environment, run, Qt Designer, tests, documentation and build
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-09: guide followed from scratch on Windows and Linux (WSL); approved by the developer)
 - **Registered (2026-12-09):** at the developer's request, from the review of the packaging scripts.
 - **Problem:** how to prepare and use the development environment is only in `.bat` files of another repository, and only for Windows: `01-Luck.bat` (run), `02-Open Designer.bat` (Qt Designer of `qt6-applications`), `10-Install env.bat` (a fixed path to Python 3.13; it removes `.venv` without asking and installs `virtualenv` in the global Python, although `python -m venv` is built in), `20-Install requirements.bat` and `80-Build_documentation.bat` (it runs `sphinx-apidoc`, which overwrites the `.rst` files kept in this repository).
 - **Evidence:** the scripts cited. Source: review of the developer's packaging scripts (`C:\LucknoFunctional`, a separate private repository, read-only), 2026-12-09.
 - **Recommended solution:** a `docs/DEVELOPMENT.md` for Windows and Linux: create the environment (`py -3.13 -m venv .venv` or `python3.13 -m venv .venv`), install the dependencies, run LUCK, open Qt Designer, run the tests, build the documentation with `python -m sphinx -W -b html docs/source <folder>` (no `apidoc`), and build the packages (LUCK-100, LUCK-101). No scripts are brought for these steps.
 - **Dependencies:** none; it is updated when LUCK-051/LUCK-052 change the requirement files. Related to LUCK-100 and LUCK-101.
-- **Completion criteria:** the guide followed from scratch on Windows and on Linux (WSL), with the result recorded; reviewed by the developer.
+- **Implementation (2026-12-09, batch branch `feat/batch-LUCK-051-053-052-040-102`):** authorized by the developer ("Sí, empieza LUCK-102").
+  - New `docs/DEVELOPMENT.md`, for Windows and Linux: prerequisites (Python 3.13.12 with the `py` launcher, or `python3.13` from uv or another source; on Linux `unixodbc`, `libxcb-cursor0`, `libxkbcommon-x11-0` and `libegl1`); the virtual environment with `python -m venv` (no global `virtualenv`, an existing `.venv` is never deleted by the guide); the four requirement files of LUCK-051 and the pinned versions of LUCK-052; running LUCK and its options (`--debug`, `--silent`, `--path`, `--params`), the user folder and how to use an empty one; Qt Designer of `qt6-applications` (the `.ui` files are loaded at startup, no conversion step); the tests (details in `tests/README.md`); the documentation with `python -m sphinx -W -b html docs/source docs/build/html`, without `sphinx-apidoc`; the packages with `packaging/build.py` and its options, what is not available yet (LUCK-101, LUCK-103, LUCK-106); testing an unsigned Windows build in Windows Sandbox, with Smart App Control turned off only inside the sandbox (LUCK-105); the checks before committing.
+  - `README.md`: new "Development" section with a link to the guide.
+  - New `tests/unit/test_developmentGuide.py` (15 tests): the README links to the guide; every relative link of the guide exists; the guide names every requirement file and the paths it uses; the options documented for `packaging/build.py` and `src/Luck.py` are exactly the ones they declare; no command of the guide runs `sphinx-apidoc`.
+  - The `.bat` files of the separate repository are not brought or changed.
+- **Completion criteria:**
+  - The guide followed from scratch on Windows and on Linux (WSL), with the result recorded. ✅ (2026-12-09, downloads authorized by the developer; a new clone of the branch and a new environment on each system, removed afterwards; the developer's `.venv` and `~/Luck` were not used):
+    - Windows: `py -3.13 -m venv .venv` (Python 3.13.12); `requirements-dev.txt` installed; `python -m pytest` 760 passed, 1 skipped; `requirements-docs.txt` and `python -m sphinx -W -b html docs/source docs/build/html`: no warnings; `requirements-build.txt` and `python packaging/build.py --smoke-test`: build of 398.3 MiB, "The build is complete and the application starts" (Smart App Control let this build run); LUCK and Qt Designer (with `MainWindow.ui`) opened from the new environment and checked by the developer.
+    - Linux (WSL2 Ubuntu 24.04, system packages of the guide already installed): `python3.13` is not on the `PATH` of a non-login shell, so the guide's alternative `~/.local/bin/python3.13 -m venv .venv` was used; `requirements-dev.txt` installed; 759 passed, 2 skipped; Designer at the path of the guide; Sphinx with `-W`: no warnings (first Sphinx run on Linux); build of 590.5 MiB, starts; LUCK and Qt Designer (X11 through WSLg) opened and checked by the developer. Designer printed that it cannot create an OpenGL context under WSLg, with no effect on the form.
+    - Both LUCK windows closed with "Luck ended well". The Git status of the clones stayed clean (`docs/build`, `build` and `dist` are ignored).
+  - Reviewed by the developer. ✅ (2026-12-09: "Todo se ve bien, apruebo la guía")
 
 #### LUCK-103 — No distribution format for Linux
 - **Type:** Decision · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING

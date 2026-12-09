@@ -1,0 +1,209 @@
+# LUCK Development Guide
+
+How to prepare a development environment for LUCK on Windows and Linux, run the
+application, edit its windows, run the tests, build the documentation and build
+the packages. Run every command from the repository root.
+
+The project uses **Python 3.13.12** and **PyQt6 6.7.1**. Do not upgrade Python or
+any dependency without the maintainer's authorization (see `CLAUDE.md`).
+
+## 1. Prerequisites
+
+### Windows
+
+- Python 3.13.12 (64-bit) from [python.org](https://www.python.org/downloads/),
+  installed with the Python launcher (`py`). Check it with `py -0p`: a `-V:3.13`
+  line must appear.
+- To connect to databases: an ODBC driver and a DSN (see
+  [ODBC requirements](ODBC_REQUIREMENTS.md)). The application and the tests start
+  without them.
+
+### Linux
+
+- Python 3.13.12. Distributions often ship another version (Ubuntu 24.04 ships
+  3.12). One way to get it without changing the system Python is
+  [uv](https://docs.astral.sh/uv/): `uv python install 3.13.12`, which places a
+  `python3.13` executable in `~/.local/bin`. Any other source of Python 3.13.12
+  works too.
+- System packages (names for Debian and Ubuntu; installing them needs `sudo`):
+  - `unixodbc`: without it `pyodbc` cannot be imported and LUCK does not start.
+  - `libxcb-cursor0`, `libxkbcommon-x11-0` and `libegl1`: Qt libraries for the
+    windows (X11) and for the `offscreen` platform used by the tests.
+- To connect to databases: an ODBC driver and a DSN (see
+  [ODBC requirements](ODBC_REQUIREMENTS.md)).
+
+## 2. Virtual environment
+
+Create the environment in `.venv`, at the repository root (Git ignores it).
+
+| Windows | Linux |
+|---|---|
+| `py -3.13 -m venv .venv` | `python3.13 -m venv .venv` (or `~/.local/bin/python3.13 -m venv .venv`) |
+
+`python -m venv` is part of Python: nothing has to be installed in the global
+Python. If a `.venv` already exists, `venv` keeps it; delete it yourself first only
+when you want a new one.
+
+The commands below call the interpreter of the environment directly, so the
+environment does not need to be activated:
+
+| Windows | Linux |
+|---|---|
+| `.venv\Scripts\python.exe` | `.venv/bin/python` |
+
+In the rest of this guide, `python` means that interpreter.
+
+## 3. Dependencies
+
+The dependencies are split by purpose. Each tool file includes the runtime file.
+
+| File | Content | Install it to |
+|---|---|---|
+| `requirements.txt` | What LUCK needs to run | Run LUCK only |
+| `requirements-dev.txt` | Tests (pytest, pytest-qt, coverage, openpyxl) and Qt Designer | Develop LUCK (the usual choice) |
+| `requirements-docs.txt` | Sphinx and its extensions | Build the documentation |
+| `requirements-build.txt` | PyInstaller | Build the packages |
+
+```
+python -m pip install -r requirements-dev.txt
+```
+
+Every version is pinned with `==` to the one tested on Windows and Linux. Change a
+version only on purpose, with the maintainer's authorization, and then run the
+tests and a build. The indirect dependencies are not pinned yet (LUCK-107).
+
+## 4. Running LUCK
+
+```
+python src/Luck.py
+```
+
+Options (`python src/Luck.py --help`):
+
+| Option | Effect |
+|---|---|
+| `-d`, `--debug` | Detailed log |
+| `-s`, `--silent` | Run without the window |
+| `-p`, `--path <file.sql>` | SQL file to run (with `--silent`) |
+| `-j`, `--params <json>` | Query parameters in JSON format (with `--silent`) |
+
+LUCK keeps its settings, sessions and logs in the user folder:
+
+| Windows | Linux |
+|---|---|
+| `%LOCALAPPDATA%\Luck` | `$XDG_DATA_HOME/Luck` (by default `~/.local/share/Luck`) |
+
+The debug log is `Luck\Logs\Luck-Debug.log` inside that folder.
+
+To try a change without touching your own settings, point the variable to an
+empty folder:
+
+| Windows (PowerShell) | Linux |
+|---|---|
+| `$env:LOCALAPPDATA = "$env:TEMP\luck-try"; python src/Luck.py` | `XDG_DATA_HOME=/tmp/luck-try python src/Luck.py` |
+
+In PowerShell the variable stays set until that window is closed; on Linux it only
+applies to that command.
+
+## 5. Editing the windows (Qt Designer)
+
+The windows are described in the `.ui` files of `src/resources/ui` and loaded when
+LUCK starts (`uic.loadUi`), so there is no step to convert them to Python: save the
+file in Designer and start LUCK again.
+
+Qt Designer comes with `requirements-dev.txt` (package `qt6-applications`):
+
+| Windows | Linux |
+|---|---|
+| `.venv\Lib\site-packages\qt6_applications\Qt\bin\designer.exe` | `.venv/lib/python3.13/site-packages/qt6_applications/Qt/bin/designer` |
+
+Pass the `.ui` file as an argument, or open it from Designer.
+
+## 6. Tests
+
+```
+python -m pytest
+```
+
+The tests use the `offscreen` Qt platform and an isolated temporary user folder;
+they need no database, network or display. Groups, coverage and the rules for
+writing tests are in [tests/README.md](../tests/README.md). Run the suite on Windows
+and on Linux before committing.
+
+## 7. Documentation (Sphinx)
+
+```
+python -m pip install -r requirements-docs.txt
+python -m sphinx -W -b html docs/source docs/build/html
+```
+
+Open `docs/build/html/index.html`. `-W` turns warnings into errors, so the build
+stops on a broken reference. Git ignores `docs/build`.
+
+The `.rst` files of `docs/source` are kept in the repository and edited by hand.
+Do not run `sphinx-apidoc`: it overwrites them.
+
+## 8. Packages (PyInstaller)
+
+```
+python -m pip install -r requirements-build.txt
+python packaging/build.py
+```
+
+| Option | Effect |
+|---|---|
+| `--optimize {0,1,2}` | Bytecode optimization level (default 2) |
+| `--smoke-test` | After the build, start LUCK with a temporary user folder and without a window, and check its log |
+
+The build cleans and writes `dist/Luck` (`Luck.exe` on Windows, `Luck` on Linux,
+with its libraries and resources in `_internal`) and uses `build/` as its work
+folder; Git ignores both. The specification is
+`packaging/pyinstaller/luck.spec`. Build on each system for that system: a
+Windows build cannot be made on Linux, or the other way round.
+
+Not available yet: the MSIX package (LUCK-101), the portable zip for Windows
+(LUCK-106) and a Linux distribution format (LUCK-103).
+
+### Testing an unsigned Windows build
+
+The build is not code-signed yet (LUCK-105). Where Smart App Control is enforced,
+Windows may block `Luck.exe` ("An Application Control policy has blocked this
+file"); the decision changes from one build to another. A blocked build can be
+tested in [Windows Sandbox](https://learn.microsoft.com/windows/security/application-security/application-isolation/windows-sandbox/),
+a disposable copy of Windows that is erased when it is closed:
+
+1. Create a `.wsb` file that maps the build folder read-only, for example:
+
+   ```xml
+   <Configuration>
+     <MappedFolders>
+       <MappedFolder>
+         <HostFolder>C:\path\to\Luck\dist\Luck</HostFolder>
+         <SandboxFolder>C:\Luck</SandboxFolder>
+         <ReadOnly>true</ReadOnly>
+       </MappedFolder>
+     </MappedFolders>
+   </Configuration>
+   ```
+
+   Add `<Networking>Disable</Networking>` when the test needs no network.
+2. Open the `.wsb` file. The sandbox inherits Smart App Control from the host. To
+   turn it off **inside the sandbox only**, run in an administrator command
+   prompt of the sandbox:
+
+   ```
+   reg add HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy /v VerifiedAndReputablePolicyState /t REG_DWORD /d 0 /f
+   CiTool.exe --refresh
+   ```
+
+   Never run these commands on your own computer.
+3. Start `C:\Luck\Luck.exe` in the sandbox and test it. Close the sandbox when you
+   finish.
+
+## 9. Before committing
+
+- Run the tests on Windows and Linux (section 6) and, when the change affects
+  them, the documentation (section 7) and a build (section 8).
+- Follow `CLAUDE.md`: English for files, code and commit messages, the project's
+  camelCase names, Conventional Commits, and the task's entry in
+  `docs/DEVELOPMENT_ROADMAP.md` and `docs/DEVELOPMENT_LOG.md`.

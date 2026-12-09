@@ -3116,3 +3116,29 @@
 - **Pending issues:** none for this task. The update check still writes nothing to the debug log (part of LUCK-073).
 - **Final status:** LUCK-040 VERIFIED.
 - **Commit:** `docs(roadmap): verify LUCK-040 by checking the update flow` (batch of five tasks; commits per task authorized for batches).
+
+## 2026-12-09 — LUCK-102 — Implemented: development guide for Windows and Linux
+
+- **Task:** LUCK-102 (P3), fifth task of the batch LUCK-051, LUCK-053, LUCK-052, LUCK-040 and LUCK-102.
+- **Branch:** `feat/batch-LUCK-051-053-052-040-102`.
+- **Developer authorization:** 2026-12-09: "Sí, empieza LUCK-102".
+- **Work description:** new `docs/DEVELOPMENT.md` with the steps the `.bat` files of the separate repository covered only for Windows (environment, dependencies, run, Qt Designer, documentation), plus tests, packages and testing an unsigned build in Windows Sandbox, for Windows and Linux. The documentation command uses `-W` and no `sphinx-apidoc`; the environment uses the built-in `venv` and never deletes an existing `.venv`. `README.md` links to it. New `tests/unit/test_developmentGuide.py` (15 tests) checks that the files, links and options named by the guide exist.
+- **Behavior changes:** none for the application.
+- **Files modified:** `docs/DEVELOPMENT.md` (new); `README.md`; `tests/unit/test_developmentGuide.py` (new); the roadmap and this log.
+- **Tests run:** `tests/unit/test_developmentGuide.py`, 15 passed. Full suite: Windows 760 passed, 1 skipped; Linux (WSL, the changes applied as a git patch) 759 passed, 2 skipped. `python -m sphinx -W -b html docs/source <scratch folder>` on Windows: no warnings.
+- **Pending issues:** following the guide from scratch on Windows and Linux (it downloads packages; needs the developer's authorization) and the developer's review.
+- **Final status:** LUCK-102 IMPLEMENTED.
+- **Commit:** `docs(dev): add the development guide for Windows and Linux` (batch of five tasks; commits per task authorized for batches).
+
+## 2026-12-09 — LUCK-102 — Verified: the development guide followed from scratch on Windows and Linux
+
+- **Task:** LUCK-102 (P3).
+- **Branch:** `feat/batch-LUCK-051-053-052-040-102`.
+- **Developer authorization:** 2026-12-09: "Sí, autorizo las descargas y el plan"; review: "Todo se ve bien, apruebo la guía".
+- **Work description:** on each system, a new clone of the branch and a new environment, following `docs/DEVELOPMENT.md` step by step: environment, the four requirement files, tests, documentation, build with the smoke test, and LUCK and Qt Designer opened for the developer. Clones and environments removed afterwards.
+- **Behavior changes:** none.
+- **Files modified:** the roadmap and this log.
+- **Tests run:** Windows: 760 passed, 1 skipped; Sphinx `-W` without warnings; build 398.3 MiB, starts. Linux (WSL): 759 passed, 2 skipped; Sphinx `-W` without warnings; build 590.5 MiB, starts. LUCK and Designer checked by the developer on both systems; both LUCK windows closed with "Luck ended well".
+- **Pending issues:** none. On WSL `python3.13` is not on the `PATH` of a non-login shell; the guide already gives `~/.local/bin/python3.13`.
+- **Final status:** LUCK-102 VERIFIED.
+- **Commit:** `docs(dev): add the development guide for Windows and Linux` (batch of five tasks; commits per task authorized for batches).
