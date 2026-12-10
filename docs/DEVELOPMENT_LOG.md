@@ -4087,3 +4087,11 @@
 - **Tests:** new test in `tests/gui/test_placeholders.py`. Full suite: Windows 1034 passed, 1 skipped; Linux (WSL) 1033 passed, 2 skipped.
 - **Integration with `dev_1.2.0` (2026-12-10):** the branch was rebased on `dev_1.2.0`, which had added a docstring to `UploadDBWidget.py` (LUCK-132) and its page to the code reference (LUCK-130). The page `docs/source/reference/MyPackages.UploadDBWidget.rst` and its line in `reference/index.rst` were removed, and the limit of `tests/unit/test_docstrings.py` lowered from 260 to 244 (the classes and functions of the removed module).
 - **Final status:** LUCK-019 IMPLEMENTED (manual check pending).
+
+## 2026-12-10 — LUCK-103 — Linux package: .tar.gz with a menu entry
+
+- **Task:** LUCK-103, batch LUCK-011, LUCK-019, LUCK-103 and LUCK-104 (branch `feat/batch-LUCK-011-019-103-104`).
+- **Decision of the developer:** the PyInstaller folder in a `.tar.gz`, with a `.desktop` file, the icon and an optional script that installs the menu entry for the user; system ODBC drivers.
+- **Change:** new `packaging/linux/luck.desktop.in` and `packaging/linux/install-desktop-entry.sh`; `packaging/build.py`: `--package` (Linux only), `linuxPackagePath`, `addLinuxDesktopFiles`, `packageLinux`, `checkLinuxPackage`; `docs/DEVELOPMENT.md`: the option and the "Linux package" section.
+- **Tests:** `tests/unit/test_packaging.py`, 11 new tests (4 of them only on Linux). Full suite: Windows 1041 passed, 5 skipped; Linux (WSL) 1044 passed, 2 skipped. Package built in WSL (`Luck-1.1.0-linux-x86_64.tar.gz`, 197 MiB), extracted, menu entry installed in a temporary folder, and the extracted LUCK started with an empty user folder without errors in its log. The test DSN `dsn_impala` did not answer that day (Cloudera error 1110 on Windows and WSL); the startup check used a temporary `ODBCINI` mapping it to the SQLite test database.
+- **Final status:** LUCK-103 IMPLEMENTED (manual check of the menu entry and of a query in the GUI pending).

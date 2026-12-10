@@ -2,7 +2,7 @@
 
 Usage, from the repository root and with the development environment active::
 
-    python packaging/build.py [--optimize {0,1,2}] [--smoke-test]
+    python packaging/build.py [--optimize {0,1,2}] [--smoke-test] [--package]
 
 The build is defined by ``packaging/pyinstaller/luck.spec``. This script cleans the
 previous build, runs PyInstaller with that file, copies the license and the documents
@@ -10,13 +10,19 @@ that are distributed with the program, and checks the result. The application is
 in ``dist/Luck``: the executable, its ``_internal`` folder (Python, the libraries and
 ``resources``) and the documents. The same script works on Windows and Linux.
 
+On Linux, ``--package`` also builds the distributed package (LUCK-103): ``dist/Luck``,
+with a menu entry template, the icon and the script that installs the entry, in
+``dist/Luck-<version>-linux-<machine>.tar.gz``.
+
 The functions are also used by ``luck.spec``, which loads this file by its path.
 """
 import argparse
 import os
+import platform
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 from pathlib import Path
@@ -41,6 +47,13 @@ contentsFolder = '_internal'
 distributedDocuments = ('LICENSE', 'README.md', 'TRADEMARK.md', 'PRIVACY-POLICY.md')
 #Optimization level of the Python bytecode of the build (see the LUCK-100 log entry)
 defaultOptimize = 2
+#Files of the Linux package added next to the executable (LUCK-103): the menu entry
+##template, the script that installs it for the user and the icon it shows
+linuxFilesDir        = repoDir / 'packaging' / 'linux'
+desktopTemplateName  = 'luck.desktop.in'
+installScriptName    = 'install-desktop-entry.sh'
+linuxIconName        = 'luck.png'
+appIconFile          = resourcesDir / 'icons' / 'app' / 'icon.png'
 
 
 def readVersion(path: Path = versionFile) -> str:
@@ -183,6 +196,76 @@ def smokeTest(appDir: Path, seconds: int = 20) -> list[str]:
     return problems
 
 
+def linuxPackagePath(version: str, machine: str | None = None) -> Path:
+    """Return the path of the Linux package of ``version``: ``dist/Luck-<version>-linux-<machine>.tar.gz``."""
+    return distDir / f'{appName}-{version}-linux-{machine or platform.machine()}.tar.gz'
+
+
+def addLinuxDesktopFiles(appDir: Path) -> None:
+    """
+    Copy next to the executable of ``appDir`` the menu entry template, the script that
+    installs it and the icon (LUCK-103). The text files are written with Unix line ends,
+    whatever the checkout of the repository uses, and the script is made executable.
+    """
+    for name in (desktopTemplateName, installScriptName):
+        text = (linuxFilesDir / name).read_text(encoding='utf-8').replace('\r\n', '\n')
+        (appDir / name).write_bytes(text.encode('utf-8'))
+    (appDir / installScriptName).chmod(0o755)
+    shutil.copy2(appIconFile, appDir / linuxIconName)
+
+
+def packageLinux(appDir: Path, archive: Path) -> Path:
+    """
+    Add the desktop files to the build folder ``appDir`` and compress it into
+    ``archive``, a ``.tar.gz`` whose only top folder is ``Luck``. The owner of every
+    file is left empty and the executable and the script are executable whatever the
+    system that builds the archive; symbolic links are kept as links.
+
+    Returns:
+        Path: ``archive``.
+    """
+    addLinuxDesktopFiles(appDir)
+    #The executable of the Linux build has no extension
+    executables = {f'{appName}/{appName}', f'{appName}/{installScriptName}'}
+
+    def normalize(member: tarfile.TarInfo) -> tarfile.TarInfo:
+        member.uid = member.gid = 0
+        member.uname = member.gname = ''
+        if member.name in executables:
+            member.mode = 0o755
+        return member
+
+    archive.parent.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(archive, 'w:gz') as tar:
+        tar.add(appDir, arcname=appName, filter=normalize)
+    return archive
+
+
+def checkLinuxPackage(archive: Path) -> list[str]:
+    """
+    Check the Linux package ``archive``: every entry inside the ``Luck`` folder, and
+    the executable, the menu entry files, the icon and the documents present, with the
+    executable and the script executable.
+
+    Returns:
+        list[str]: The problems found; empty when the package is complete.
+    """
+    problems = []
+    with tarfile.open(archive, 'r:gz') as tar:
+        members = {member.name: member for member in tar.getmembers()}
+    for name in members:
+        parts = Path(name).parts
+        if name.startswith('/') or '..' in parts or parts[0] != appName:
+            problems.append(f'Entry outside the {appName} folder: {name}')
+    for name in (appName, installScriptName, desktopTemplateName, linuxIconName, *distributedDocuments):
+        member = members.get(f'{appName}/{name}')
+        if member is None or not member.isfile():
+            problems.append(f'Missing in the package: {name}')
+        elif name in (appName, installScriptName) and not member.mode & 0o111:
+            problems.append(f'Not executable in the package: {name}')
+    return problems
+
+
 def build(optimize: int) -> Path:
     """Clean the previous build, run PyInstaller and copy the documents. Return the build folder."""
     appDir = distDir / appName
@@ -204,7 +287,11 @@ def main() -> int:
                         help=f'Optimization level of the Python bytecode (default {defaultOptimize}).')
     parser.add_argument('--smoke-test', action='store_true',
                         help='Start the built application with a temporary user folder and check it runs.')
+    parser.add_argument('--package', action='store_true',
+                        help='Linux only: also build the .tar.gz package with the menu entry (LUCK-103).')
     args = parser.parse_args()
+    if args.package and not sys.platform.startswith('linux'):
+        parser.error('--package builds the Linux package; the Windows package is not available yet (LUCK-106).')
 
     start = time.perf_counter()
     appDir = build(args.optimize)
@@ -214,6 +301,11 @@ def main() -> int:
     problems = checkBuild(appDir)
     if args.smoke_test and not problems:
         problems = smokeTest(appDir)
+    if args.package and not problems:
+        archive = packageLinux(appDir, linuxPackagePath(readVersion()))
+        problems = checkLinuxPackage(archive)
+        if not problems:
+            print(f'Package: {archive} ({archive.stat().st_size / 2**20:.1f} MiB)')
     for problem in problems:
         print(f'ERROR: {problem}', file=sys.stderr)
     if problems:

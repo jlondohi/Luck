@@ -170,3 +170,152 @@ def testTheRealResourcesAreCheckedFileByFile(luckBuild):
 
     assert len([problem for problem in problems if problem.startswith('Missing resource:')]) == len(resourceFiles)
     assert 'Missing resource: settings/version.yaml' in problems
+
+
+#Linux package (LUCK-103)
+
+def desktopEntry(text):
+    """Keys of the [Desktop Entry] group of a .desktop file."""
+    lines = text.splitlines()
+    assert lines[0] == '[Desktop Entry]'
+    return dict(line.split('=', 1) for line in lines[1:] if line and not line.startswith('#'))
+
+
+def testTheMenuEntryTemplateStartsTheExecutableOfTheFolder(luckBuild):
+    entry = desktopEntry((luckBuild.linuxFilesDir / luckBuild.desktopTemplateName).read_text(encoding='utf-8'))
+
+    assert entry['Type'] == 'Application'
+    assert entry['Exec'] == f'"@APPDIR@/{luckBuild.appName}"'
+    assert entry['Icon'] == f'@APPDIR@/{luckBuild.linuxIconName}'
+    assert entry['Terminal'] == 'false'
+    assert entry['Name'] == luckBuild.productName
+    assert entry['StartupWMClass'] == luckBuild.appName
+    assert 'Database' in entry['Categories'].split(';')
+
+
+def testTheIconOfThePackageIsTheIconOfTheApplication(luckBuild):
+    assert luckBuild.appIconFile.read_bytes()[:8] == b'\x89PNG\r\n\x1a\n'
+
+
+def testTheLinuxPackageIsNamedByVersionAndMachine(luckBuild):
+    path = luckBuild.linuxPackagePath('1.2.0', 'x86_64')
+
+    assert path == luckBuild.distDir / 'Luck-1.2.0-linux-x86_64.tar.gz'
+
+
+@pytest.fixture
+def linuxPackage(luckBuild, tmp_path, sourceResources):
+    """A Linux package built from a fake build folder."""
+    appDir = tmp_path / 'dist' / 'Luck'
+    makeBuildFolder(luckBuild, appDir, sourceResources)
+    #The executable of the Linux build has no extension, whatever system runs the test
+    (appDir / luckBuild.appName).write_bytes(b'')
+    return luckBuild.packageLinux(appDir, tmp_path / 'dist' / 'Luck-1.2.0-linux-x86_64.tar.gz')
+
+
+def testTheLinuxPackageIsComplete(luckBuild, linuxPackage):
+    assert luckBuild.checkLinuxPackage(linuxPackage) == []
+
+
+def testTheLinuxPackageHasOneFolderWithTheDesktopFiles(luckBuild, linuxPackage):
+    import tarfile
+    with tarfile.open(linuxPackage, 'r:gz') as tar:
+        members = {member.name: member for member in tar.getmembers()}
+
+    assert {Path(name).parts[0] for name in members} == {'Luck'}
+    assert members['Luck/install-desktop-entry.sh'].mode == 0o755
+    assert members['Luck/Luck'].mode == 0o755
+    assert all(member.uid == 0 and member.uname == '' for member in members.values())
+    assert 'Luck/_internal/resources/settings/version.yaml' in members
+
+
+def testTheTextFilesOfThePackageHaveUnixLineEnds(luckBuild, linuxPackage):
+    import tarfile
+    with tarfile.open(linuxPackage, 'r:gz') as tar:
+        for name in (luckBuild.installScriptName, luckBuild.desktopTemplateName):
+            content = tar.extractfile(f'Luck/{name}').read()
+            assert b'\r' not in content
+    assert content.startswith(b'[Desktop Entry]\n')
+
+
+def testTheCheckReportsWhatThePackageMisses(luckBuild, tmp_path):
+    import tarfile
+    archive = tmp_path / 'broken.tar.gz'
+    script = tmp_path / 'script'
+    script.write_bytes(b'')
+    with tarfile.open(archive, 'w:gz') as tar:
+        info = tar.gettarinfo(script, arcname='Luck/install-desktop-entry.sh')
+        info.mode = 0o644
+        with open(script, 'rb') as file:
+            tar.addfile(info, file)
+        tar.add(script, arcname='other/file')
+
+    problems = luckBuild.checkLinuxPackage(archive)
+
+    assert 'Entry outside the Luck folder: other/file' in problems
+    assert 'Missing in the package: Luck' in problems
+    assert 'Not executable in the package: install-desktop-entry.sh' in problems
+    assert 'Missing in the package: luck.png' in problems
+    assert 'Missing in the package: LICENSE' in problems
+
+
+linuxOnly = pytest.mark.skipif(not sys.platform.startswith('linux'), reason='The menu entry script runs on Linux')
+
+
+def runInstallScript(appDir, dataHome, *args):
+    import os
+    import subprocess
+    env = dict(os.environ, XDG_DATA_HOME=str(dataHome))
+    return subprocess.run([str(appDir / 'install-desktop-entry.sh'), *args], env=env,
+                          capture_output=True, text=True)
+
+
+@pytest.fixture
+def extractedPackage(linuxPackage, tmp_path):
+    import tarfile
+    target = tmp_path / 'my apps & tools'
+    target.mkdir()
+    with tarfile.open(linuxPackage, 'r:gz') as tar:
+        tar.extractall(target, filter='data')
+    return target / 'Luck'
+
+
+@linuxOnly
+def testTheScriptInstallsTheMenuEntryOfTheExtractedFolder(luckBuild, extractedPackage, tmp_path):
+    dataHome = tmp_path / 'data'
+
+    result = runInstallScript(extractedPackage, dataHome)
+
+    assert result.returncode == 0, result.stderr
+    entry = desktopEntry((dataHome / 'applications' / 'luck.desktop').read_text(encoding='utf-8'))
+    assert entry['Exec'] == f'"{extractedPackage.resolve()}/Luck"'
+    assert entry['Icon'] == f'{extractedPackage.resolve()}/luck.png'
+
+
+@linuxOnly
+def testTheScriptRemovesTheMenuEntry(luckBuild, extractedPackage, tmp_path):
+    dataHome = tmp_path / 'data'
+    runInstallScript(extractedPackage, dataHome)
+
+    result = runInstallScript(extractedPackage, dataHome, '--uninstall')
+
+    assert result.returncode == 0, result.stderr
+    assert not (dataHome / 'applications' / 'luck.desktop').exists()
+
+
+@linuxOnly
+def testTheScriptRejectsAnUnknownOption(luckBuild, extractedPackage, tmp_path):
+    result = runInstallScript(extractedPackage, tmp_path / 'data', '--other')
+
+    assert result.returncode == 2
+    assert not (tmp_path / 'data').exists()
+
+
+@linuxOnly
+def testTheScriptRejectsAFolderThatTheMenuEntryCannotQuote(luckBuild, extractedPackage, tmp_path):
+    moved = extractedPackage.rename(extractedPackage.parent / 'cost$1')
+
+    result = runInstallScript(moved, tmp_path / 'data')
+
+    assert result.returncode == 1
+    assert 'cannot contain' in result.stderr

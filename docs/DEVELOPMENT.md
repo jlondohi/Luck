@@ -226,6 +226,7 @@ python packaging/build.py
 |---|---|
 | `--optimize {0,1,2}` | Bytecode optimization level (default 2) |
 | `--smoke-test` | After the build, start LUCK with a temporary user folder and without a window, and check its log |
+| `--package` | Linux only: also build the `.tar.gz` package (see below) |
 
 The build cleans and writes `dist/Luck` (`Luck.exe` on Windows, `Luck` on Linux,
 with its libraries and resources in `_internal`) and uses `build/` as its work
@@ -233,8 +234,29 @@ folder; Git ignores both. The specification is
 `packaging/pyinstaller/luck.spec`. Build on each system for that system: a
 Windows build cannot be made on Linux, or the other way round.
 
-Not available yet: the MSIX package (LUCK-101), the portable zip for Windows
-(LUCK-106) and a Linux distribution format (LUCK-103).
+Not available yet: the MSIX package (LUCK-101) and the portable zip for Windows
+(LUCK-106).
+
+### Linux package
+
+On Linux, `python packaging/build.py --smoke-test --package` also writes
+`dist/Luck-<version>-linux-<machine>.tar.gz` (LUCK-103). It holds one folder,
+`Luck`, with the build, the icon `luck.png`, the menu entry template
+`luck.desktop.in` and the script `install-desktop-entry.sh`; their sources are in
+`packaging/linux`. To use it:
+
+```
+tar -xzf Luck-<version>-linux-x86_64.tar.gz
+Luck/Luck                          # run it without installing
+Luck/install-desktop-entry.sh      # optional: add LUCK to the applications menu
+```
+
+The script writes only `~/.local/share/applications/luck.desktop` (or the
+`applications` folder of `XDG_DATA_HOME`), pointing to the extracted folder: run it
+again after moving the folder, and `./install-desktop-entry.sh --uninstall` removes
+the entry. No administrator rights are needed. The package uses the ODBC driver
+manager and drivers of the system (`unixodbc` and the driver of each database),
+and the Qt libraries listed in the prerequisites.
 
 ### Testing an unsigned Windows build
 

@@ -165,7 +165,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-100 | The PyInstaller build is not in the repository and no longer matches the resources layout | Distribution | Confirmed (code review) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-101 | MSIX package and its local test installation built by hand and with an unsafe test certificate | Distribution | Confirmed (code review) | 🟡 P2 | LUCK-100 | ⬜ PENDING |
 | LUCK-102 | No development guide: environment, run, Qt Designer, tests, documentation and build | Distribution | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-103 | No distribution format for Linux | Distribution | Decision | 🔵 P3 | LUCK-100 | ⬜ PENDING |
+| LUCK-103 | No distribution format for Linux | Distribution | Decision | 🔵 P3 | LUCK-100 | 🟨 IMPLEMENTED |
 | LUCK-104 | No continuous integration: tests and packages are only built by hand | Distribution | Improvement | 🔵 P3 | LUCK-100 | ⬜ PENDING |
 | LUCK-105 | The Windows build is not code-signed: Smart App Control and corporate policies block it | Distribution | Confirmed (test) | 🟠 P1 | LUCK-100 | ⬜ PENDING |
 | LUCK-106 | No portable zip package for Windows, the main distribution channel | Distribution | Improvement | 🟠 P1 | LUCK-100, LUCK-105 | ⬜ PENDING |
@@ -205,8 +205,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 2 | 0 | 30 | 0 | 30/32 |
-| 🔵 P3 | 4 | 4 | 60 | 3 | 60/68 |
-| **Total** | **8** | **4** | **120** | **3** | **120/132** |
+| 🔵 P3 | 3 | 5 | 60 | 3 | 60/68 |
+| **Total** | **7** | **5** | **120** | **3** | **120/132** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2221,12 +2221,22 @@ Discarded tasks are not counted in "Verified / total".
   - Reviewed by the developer. ✅ (2026-12-09: "Todo se ve bien, apruebo la guía")
 
 #### LUCK-103 — No distribution format for Linux
-- **Type:** Decision · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Decision · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10; manual check of the menu entry and of a query in the GUI pending)
 - **Registered (2026-12-09):** at the developer's request. LUCK supports Linux, but the packaging scripts only build for Windows.
 - **Problem:** a Linux user can only run LUCK from the source code.
 - **Recommended solution:** choose a format: the PyInstaller folder of LUCK-100 in a `.tar.gz` with a `.desktop` file and the icon (simplest), an AppImage (one file, no installation), or a Flatpak (sandboxed, store; the ODBC drivers of the system must be reachable). The ODBC requirements of LUCK-054 apply to all of them.
 - **Dependencies:** depends on LUCK-100. Related to LUCK-054.
-- **Completion criteria:** format chosen by the developer; the package starts on Linux (WSL) from an empty user folder and connects through ODBC (manual check recorded).
+- **Decision of the developer (2026-12-10):** the PyInstaller folder of LUCK-100 in a `.tar.gz`, with a `.desktop` file, the icon and an optional script that adds the menu entry for the user; the ODBC driver manager and drivers of the system are used.
+- **Implementation (2026-12-10, branch `feat/batch-LUCK-011-019-103-104`):**
+  - New `packaging/linux/luck.desktop.in`: menu entry template (`Name=Luck - SQL Studio`, categories `Development;Database;`, `StartupWMClass=Luck`); `Exec` and `Icon` hold `@APPDIR@`, replaced by the script.
+  - New `packaging/linux/install-desktop-entry.sh` (POSIX `sh`): writes `luck.desktop` in the `applications` folder of `XDG_DATA_HOME` (default `~/.local/share`) with the absolute path of the extracted folder; `--uninstall` removes it; it rejects unknown options and folder paths with characters that a `.desktop` `Exec` key cannot hold unescaped (`"`, `` ` ``, `$`, `\`); it runs `update-desktop-database` only when it exists. No administrator rights.
+  - `packaging/build.py`: new `--package` option, Linux only (on Windows it is an argument error: the Windows package is LUCK-106). After the build and its checks, `packageLinux` copies the template, the script (Unix line ends, mode 755) and the icon (`icons/app/icon.png` as `luck.png`) next to the executable and writes `dist/Luck-<version>-linux-<machine>.tar.gz`, with one top folder `Luck`, empty owners, symbolic links kept, and the executable and the script with mode 755 whatever system builds it. `checkLinuxPackage` checks the archive: no entry outside `Luck`, the executable, the desktop files, the icon and the documents present, the executable and the script executable.
+  - `docs/DEVELOPMENT.md`: the option and a "Linux package" section (extract, run, menu entry, removal, system ODBC).
+  - Tests: `tests/unit/test_packaging.py`, 11 new tests: the template, the icon, the package name, a package built from a fake build folder (layout, modes, owners, line ends), the check of a broken archive; on Linux only, the script run on an extracted package in a folder with spaces and `&` (entry written with the absolute path, removal, unknown option, rejected path).
+- **Completion criteria:**
+  - Format chosen by the developer. ✅ (2026-12-10: `.tar.gz` + `.desktop`)
+  - The package starts on Linux (WSL) from an empty user folder and connects through ODBC. Automated part ✅ (2026-12-10: `build.py --package` in WSL, 197 MiB archive, check without problems; the archive extracted in a temporary folder, the script installed the entry in a temporary `XDG_DATA_HOME`, and `smokeTest` of the extracted folder passed: started with an empty user folder and the `offscreen` platform, still running after 20 s, no error in its log, including its startup connection through the unixODBC of the system). The default DSN `dsn_impala` did not answer on Windows or WSL that day (Cloudera error 1110, the test VM), so the check ran with a temporary `ODBCINI` where `dsn_impala` pointed to the SQLite test database of `LUCK_TEST`; nothing of the developer's ODBC settings was changed. Manual check pending: the menu entry on a Linux desktop and a query in the GUI of the packaged LUCK.
+  - Full suite on Windows and Linux. ✅ (2026-12-10: Windows 1041 passed, 5 skipped; Linux 1044 passed, 2 skipped)
 
 #### LUCK-104 — No continuous integration: tests and packages are only built by hand
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
