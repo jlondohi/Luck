@@ -1,0 +1,72 @@
+# Architecture
+
+[Español](ES-Arquitectura)
+
+LUCK is a PyQt6 application written in Python. This page is a map of the code for a developer who starts working on it. The reference of every module, built with Sphinx, is described in [Development setup and tests](EN-Development-setup-and-tests).
+
+## Layout of the repository
+
+| Path | Content |
+|---|---|
+| `src/Luck.py` | Entry point: command-line options, logging, the user folder, the splash screen, the main window and silent mode |
+| `src/MyPackages/` | The application: windows, widgets and workers |
+| `src/MyPackages/utils/` | Functions that become methods of the main window (see below) |
+| `src/resources/` | Files that are not code: windows (`ui`), icons, fonts, styles, languages (`i18n`), default settings and examples |
+| `tests/` | The test suite (see [Development setup and tests](EN-Development-setup-and-tests)) |
+| `packaging/` | The PyInstaller build |
+| `docs/` | Development guide, ODBC requirements, roadmap, log, audits, Sphinx sources and this wiki (`docs/wiki`) |
+
+## Start
+
+`src/Luck.py` reads the options, sets up the debug log and prepares the user folder: it copies the default settings of `src/resources/settings` there on the first start, merges the new keys into them when the version changes, and restores a settings file that cannot be read. Then it shows the splash screen and opens `MainWindow`. With `--silent` it runs a file through `SilentRun` instead, without creating any window.
+
+The user folder is `%LOCALAPPDATA%\Luck` on Windows and `$XDG_DATA_HOME/Luck` (by default `~/.local/share/Luck`) on Linux, with the folders `Settings`, `Sessions` and `Logs`. LUCK never writes to its installation folder. Every file distributed with LUCK is found through `AppPaths`, which works the same from the source code and from the PyInstaller build.
+
+## The main window
+
+`MainWindow` (`src/MyPackages/MainWindow.py`) builds the interface from the Qt Designer files of `src/resources/ui` and holds the state of the session: the tabs (`tabInfo`), the connection, the settings and the workers.
+
+Most of its methods are written as functions in `src/MyPackages/utils/*_methods.py` and bound to the class at the end of `MainWindow.py` (for example `MainWindow.runQueries = execute_methods.runQueries`). Each module groups one area:
+
+| Module | Area |
+|---|---|
+| `execute_methods.py` | Connection, running queries, block execution, history, exports, log recording |
+| `plain_text_edit_methods.py` | The editor: parameters, search, navigation, fonts |
+| `results_table_methods.py` | Font and fetch limit of the results tables (the table itself is `MyResultTable`) |
+| `tabs_methods.py` | Tabs and saving files |
+| `window_methods.py` | The window, styles and profiles, languages, files, updates |
+| `ecosystem_methods.py` | The Ecosystem tab and the database tree |
+| `create_menus.py`, `set_shortcuts.py` | Menus and their shortcuts |
+
+The functions take the window as `self`, so a test can call them with a fake window (see `tests/README.md`).
+
+## Threads
+
+The interface never waits for the database or the network. Each slow task runs in a worker that reports back with signals, and only the interface thread touches widgets.
+
+| Worker | Kind | Task |
+|---|---|---|
+| `AsyncExecute` | `QThread` | Runs the queries of a tab, one after another, and reports the status of each one |
+| `AsyncConnectionManager` | `QThread` | Opens the connection to the DSN |
+| `AsyncMetadata` | `QObject` in its own `QThread` | Quick metadata queries (`DESCRIBE`, `SHOW TABLES`) with a connection of its own |
+| `AsynTree` | `QThread` | Reads the databases and tables of the tree |
+| `AsyncEditor` | `QObject` in its own `QThread` | Matches the parentheses of the editor |
+| `Updater` | `QObject` | Asks GitHub for the latest version |
+
+`AsyncExecute` keeps the tasks of a block in a queue guarded by a lock, so the menu of the status table can add queries while the block runs. Cancelling a query runs in a short-lived Python thread, because the ODBC call blocks until the server answers.
+
+## Settings, languages and styles
+
+- `YamlHandler` reads and writes the YAML settings of the user folder: `config_app.yaml`, `config_session.yaml`, `config_shortcut.yaml`, the templates and the assistants. `AdminPolicy` applies the policy file of an administrator over them.
+- The texts of the interface come from `src/resources/i18n/<language>.yaml`, read with `self.i18nNes(section, key)`. Shortcuts are read with `self.shc(section, key)`.
+- Styles combine a theme (`src/resources/styles/themes`, CSS variables), the style sheets of the widgets (`styles/widgets`), rendered by `CssHandler`, and the colors of a style profile (`styles/profiles`).
+
+See [Adding a language or a style profile](EN-Adding-a-language-or-a-style-profile).
+
+## Sessions and history
+
+`SessionHandler` saves the tabs, the tree and the history in the `Sessions` folder: JSON for the data and Arrow IPC for the polars tables of the results and the history. Each file is written to a temporary file and then moved over the previous one, and nothing that is read runs code.
+
+## Silent mode
+
+`SilentRun` (`src/MyPackages/SilentRun.py`) runs a `.sql` file without Qt objects. It shares with the window the preparation of the queries (`cleanQ`, `splitSqlStatements`, `applyParams`), the conversion of rows (`rowsToFrame`) and the format of the log (`formatLogEntry`), so both write the same results and the same log entries.

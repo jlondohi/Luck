@@ -15,6 +15,10 @@
 - [Troubleshooting and privacy](EN-Troubleshooting-and-privacy)
 
 *For developers*
+- [Architecture](EN-Architecture)
+- [Development setup and tests](EN-Development-setup-and-tests)
+- [Contributing](EN-Contributing)
+- [Adding a language or a style profile](EN-Adding-a-language-or-a-style-profile)
 - [About this wiki](EN-About-this-wiki)
 
 **Español**
@@ -32,4 +36,8 @@
 - [Solución de problemas y privacidad](ES-Solucion-de-problemas-y-privacidad)
 
 *Para desarrolladores*
+- [Arquitectura](ES-Arquitectura)
+- [Entorno de desarrollo y pruebas](ES-Entorno-de-desarrollo-y-pruebas)
+- [Contribuir](ES-Contribuir)
+- [Agregar un idioma o un perfil de estilo](ES-Agregar-un-idioma-o-un-perfil-de-estilo)
 - [Acerca de esta wiki](ES-Acerca-de-esta-wiki)

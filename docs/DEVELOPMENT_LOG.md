@@ -3944,3 +3944,10 @@
 - **Tests:** `tests/unit/test_wiki.py` extended (162 test cases): the bold names of the interface against the language files, the keys against `config_shortcut.yaml` and the reserved editor keys, the shortcut of each menu path against `create_menus.py` and `set_shortcuts.py`, the command-line options against `Luck.py`, and the anchors of the links. Each check was shown to fail on an injected error. Full suite: Windows 1269 passed, 1 skipped; Linux (WSL) 1268 passed, 2 skipped.
 - **New tasks:** LUCK-127 ("Open in block" writes its headings in Spanish) and LUCK-128 ("Go to line, block" calls the column a block), found while writing the guide.
 - **Final status:** LUCK-124 IMPLEMENTED (review by the developer pending).
+
+## 2026-12-10 — LUCK-125 — Developer guide in the wiki
+
+- **Task:** LUCK-125, batch LUCK-123, LUCK-124, LUCK-125 and LUCK-126 (branch `feat/batch-LUCK-123-126`).
+- **Change:** four developer pages in English and Spanish in `docs/wiki` (architecture, development setup and tests, contributing, adding a language or a style profile), added to `pages.yaml`, `Home.md` and `_Sidebar.md`. They link to `docs/DEVELOPMENT.md`, `tests/README.md` and `CLAUDE.md` instead of repeating them. CI is not described (LUCK-104 is not merged yet).
+- **Tests:** `tests/unit/test_wiki.py` extended (226 test cases): the paths of the repository named by the pages exist, and the classes and modules named by the developer pages exist in `src`. Each check was shown to fail on an injected error. Full suite: Windows 1333 passed, 1 skipped; Linux (WSL) 1332 passed, 2 skipped.
+- **Final status:** LUCK-125 IMPLEMENTED (review by the developer pending).

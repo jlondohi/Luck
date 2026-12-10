@@ -1,0 +1,72 @@
+# Arquitectura
+
+[English](EN-Architecture)
+
+LUCK es una aplicación PyQt6 escrita en Python. Esta página es un mapa del código para quien empieza a trabajar en él. La referencia de cada módulo, generada con Sphinx, se describe en [Entorno de desarrollo y pruebas](ES-Entorno-de-desarrollo-y-pruebas).
+
+## Estructura del repositorio
+
+| Ruta | Contenido |
+|---|---|
+| `src/Luck.py` | Punto de entrada: opciones de línea de comandos, logging, la carpeta de usuario, la pantalla de inicio, la ventana principal y el modo silencioso |
+| `src/MyPackages/` | La aplicación: ventanas, widgets y workers |
+| `src/MyPackages/utils/` | Funciones que se convierten en métodos de la ventana principal (ver abajo) |
+| `src/resources/` | Archivos que no son código: ventanas (`ui`), íconos, fuentes, estilos, idiomas (`i18n`), configuración por defecto y ejemplos |
+| `tests/` | La suite de pruebas (ver [Entorno de desarrollo y pruebas](ES-Entorno-de-desarrollo-y-pruebas)) |
+| `packaging/` | La compilación con PyInstaller |
+| `docs/` | Guía de desarrollo, requisitos ODBC, roadmap, log, auditorías, fuentes de Sphinx y esta wiki (`docs/wiki`) |
+
+## Inicio
+
+`src/Luck.py` lee las opciones, configura el log de depuración y prepara la carpeta de usuario: copia ahí la configuración por defecto de `src/resources/settings` en el primer inicio, le agrega las claves nuevas cuando cambia la versión y restaura un archivo de configuración que no se puede leer. Luego muestra la pantalla de inicio y abre `MainWindow`. Con `--silent` ejecuta un archivo mediante `SilentRun`, sin crear ninguna ventana.
+
+La carpeta de usuario es `%LOCALAPPDATA%\Luck` en Windows y `$XDG_DATA_HOME/Luck` (por defecto `~/.local/share/Luck`) en Linux, con las carpetas `Settings`, `Sessions` y `Logs`. LUCK nunca escribe en su carpeta de instalación. Cada archivo distribuido con LUCK se encuentra mediante `AppPaths`, que funciona igual desde el código fuente y desde la compilación de PyInstaller.
+
+## La ventana principal
+
+`MainWindow` (`src/MyPackages/MainWindow.py`) construye la interfaz a partir de los archivos de Qt Designer de `src/resources/ui` y guarda el estado de la sesión: las pestañas (`tabInfo`), la conexión, la configuración y los workers.
+
+La mayoría de sus métodos se escriben como funciones en `src/MyPackages/utils/*_methods.py` y se asignan a la clase al final de `MainWindow.py` (por ejemplo `MainWindow.runQueries = execute_methods.runQueries`). Cada módulo agrupa un área:
+
+| Módulo | Área |
+|---|---|
+| `execute_methods.py` | Conexión, ejecución de consultas, ejecución en bloque, historial, exportaciones, grabación del log |
+| `plain_text_edit_methods.py` | El editor: parámetros, búsqueda, navegación, fuentes |
+| `results_table_methods.py` | Fuente y limitador de las tablas de resultados (la tabla en sí es `MyResultTable`) |
+| `tabs_methods.py` | Pestañas y guardado de archivos |
+| `window_methods.py` | La ventana, estilos y perfiles, idiomas, archivos, actualizaciones |
+| `ecosystem_methods.py` | La pestaña Ecosistema y el árbol de bases de datos |
+| `create_menus.py`, `set_shortcuts.py` | Menús y sus atajos |
+
+Las funciones reciben la ventana como `self`, así que una prueba puede llamarlas con una ventana falsa (ver `tests/README.md`).
+
+## Hilos
+
+La interfaz nunca espera a la base de datos ni a la red. Cada tarea lenta se ejecuta en un worker que informa con señales, y solo el hilo de la interfaz toca los widgets.
+
+| Worker | Tipo | Tarea |
+|---|---|---|
+| `AsyncExecute` | `QThread` | Ejecuta las consultas de una pestaña, una tras otra, e informa el estado de cada una |
+| `AsyncConnectionManager` | `QThread` | Abre la conexión al DSN |
+| `AsyncMetadata` | `QObject` en su propio `QThread` | Consultas rápidas de metadatos (`DESCRIBE`, `SHOW TABLES`) con su propia conexión |
+| `AsynTree` | `QThread` | Lee las bases de datos y las tablas del árbol |
+| `AsyncEditor` | `QObject` en su propio `QThread` | Empareja los paréntesis del editor |
+| `Updater` | `QObject` | Pregunta a GitHub por la versión más reciente |
+
+`AsyncExecute` guarda las tareas de un bloque en una cola protegida por un lock, así que el menú de la tabla de estatus puede agregar consultas mientras el bloque se ejecuta. Cancelar una consulta se hace en un hilo de Python de corta vida, porque la llamada ODBC se bloquea hasta que el servidor responde.
+
+## Configuración, idiomas y estilos
+
+- `YamlHandler` lee y escribe la configuración YAML de la carpeta de usuario: `config_app.yaml`, `config_session.yaml`, `config_shortcut.yaml`, las plantillas y los asistentes. `AdminPolicy` aplica sobre ella el archivo de políticas de un administrador.
+- Los textos de la interfaz vienen de `src/resources/i18n/<idioma>.yaml` y se leen con `self.i18nNes(section, key)`. Los atajos se leen con `self.shc(section, key)`.
+- Los estilos combinan un tema (`src/resources/styles/themes`, variables CSS), las hojas de estilo de los widgets (`styles/widgets`), procesadas por `CssHandler`, y los colores de un perfil de estilo (`styles/profiles`).
+
+Ver [Agregar un idioma o un perfil de estilo](ES-Agregar-un-idioma-o-un-perfil-de-estilo).
+
+## Sesiones e historial
+
+`SessionHandler` guarda las pestañas, el árbol y el historial en la carpeta `Sessions`: JSON para los datos y Arrow IPC para las tablas polars de los resultados y del historial. Cada archivo se escribe en un archivo temporal y luego reemplaza al anterior, y nada de lo que se lee ejecuta código.
+
+## Modo silencioso
+
+`SilentRun` (`src/MyPackages/SilentRun.py`) ejecuta un archivo `.sql` sin objetos de Qt. Comparte con la ventana la preparación de las consultas (`cleanQ`, `splitSqlStatements`, `applyParams`), la conversión de las filas (`rowsToFrame`) y el formato del log (`formatLogEntry`), así que ambos escriben los mismos resultados y las mismas entradas de log.

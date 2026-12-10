@@ -187,7 +187,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-122 | Sorting a status table by a column raises an error | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-123 | No wiki: structure, languages and publishing of the GitHub wiki | Documentation | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-124 | No user guide | Documentation | Improvement | 🔵 P3 | LUCK-123 | 🟨 IMPLEMENTED |
-| LUCK-125 | No guide for other developers beyond the setup guide | Documentation | Improvement | 🔵 P3 | LUCK-123 | ⬜ PENDING |
+| LUCK-125 | No guide for other developers beyond the setup guide | Documentation | Improvement | 🔵 P3 | LUCK-123 | 🟨 IMPLEMENTED |
 | LUCK-126 | The user guide has no screenshots | Documentation | Improvement | 🔵 P3 | LUCK-124 | ⬜ PENDING |
 | LUCK-127 | "Open in block" writes the heading of each file in Spanish | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-128 | "Go to line, block" calls the column a block | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
@@ -199,8 +199,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 2 | 0 | 30 | 0 | 30/32 |
-| 🔵 P3 | 8 | 3 | 51 | 3 | 51/63 |
-| **Total** | **12** | **3** | **111** | **3** | **111/127** |
+| 🔵 P3 | 7 | 4 | 51 | 3 | 51/63 |
+| **Total** | **11** | **4** | **111** | **3** | **111/127** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2281,12 +2281,17 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria status:** every page in both languages, with the tests passing ✅ (2026-12-10: full suite Windows 1269 passed, 1 skipped; Linux 1268 passed, 2 skipped). Review by the developer: pending.
 
 #### LUCK-125 — No guide for other developers beyond the setup guide
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10; review by the developer pending)
 - **Registered (2026-12-10):** at the developer's request (see LUCK-123).
 - **Problem:** `docs/DEVELOPMENT.md` explains how to set up, run, test and build LUCK, but not how it is organized (modules, threads, signals, settings, paths), its conventions, or how to contribute.
 - **Recommended solution:** wiki pages in English and Spanish: architecture, development environment (linking to `docs/DEVELOPMENT.md` instead of repeating it), conventions (names, languages), tests, packaging and CI, contributing (roadmap and log, branches, Conventional Commits), adding a language or a theme.
 - **Dependencies:** depends on LUCK-123.
 - **Completion criteria:** every page in both languages, with the tests of LUCK-123 passing; review by the developer.
+- **Implementation (2026-12-10, branch `feat/batch-LUCK-123-126`):**
+  - Four pages in English and Spanish in `docs/wiki`, audience `developers` in `pages.yaml`, listed in `Home.md` and `_Sidebar.md` before "About this wiki": `EN-Architecture` / `ES-Arquitectura` (layout of the repository, start and the user folder, `AppPaths`, `MainWindow` and the `utils/*_methods.py` functions bound to it, the workers and their threads, settings, languages and styles, sessions, silent mode), `EN-Development-setup-and-tests` / `ES-Entorno-de-desarrollo-y-pruebas` (a summary of `docs/DEVELOPMENT.md` and `tests/README.md` that links to them: environment, tests, Sphinx, packages, the wiki), `EN-Contributing` / `ES-Contribuir` (languages, code conventions, the roadmap and the log, branches and Conventional Commits, reporting a problem) and `EN-Adding-a-language-or-a-style-profile` / `ES-Agregar-un-idioma-o-un-perfil-de-estilo` (a language, a style profile, the default shortcuts and templates and how they reach existing users).
+  - The pages were checked against the code. CI is not described: the CI workflow (LUCK-104) is in another branch, not merged yet. Found on the way: `testBothLanguagesHaveTheSameKeys` (`tests/unit/test_i18nKeys.py`) compares exactly two languages; the page on adding a language says to extend it.
+  - New tests in `tests/unit/test_wiki.py` (226 test cases in all): every path of the repository named in a code span of a page (`src/...`, `tests/...`, `docs/...`, `packaging/...`, `.github/...`, and the `.txt` files of the root) exists; every class or module named in PascalCase by a developer page exists in `src`. Each check was shown to fail on a wrong path, a wrong class name and a wrong root file.
+- **Completion criteria status:** every page in both languages, with the tests passing ✅ (2026-12-10: full suite Windows 1333 passed, 1 skipped; Linux 1332 passed, 2 skipped). Review by the developer: pending.
 
 #### LUCK-126 — The user guide has no screenshots
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING

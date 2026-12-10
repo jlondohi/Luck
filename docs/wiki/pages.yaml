@@ -33,6 +33,18 @@ pages:
   - en: EN-Troubleshooting-and-privacy
     es: ES-Solucion-de-problemas-y-privacidad
     audience: users
+  - en: EN-Architecture
+    es: ES-Arquitectura
+    audience: developers
+  - en: EN-Development-setup-and-tests
+    es: ES-Entorno-de-desarrollo-y-pruebas
+    audience: developers
+  - en: EN-Contributing
+    es: ES-Contribuir
+    audience: developers
+  - en: EN-Adding-a-language-or-a-style-profile
+    es: ES-Agregar-un-idioma-o-un-perfil-de-estilo
+    audience: developers
   - en: EN-About-this-wiki
     es: ES-Acerca-de-esta-wiki
     audience: developers

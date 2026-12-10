@@ -338,3 +338,41 @@ def testTheActionsArePinnedToACommit(workflowText):
 
     assert actions
     assert all(re.fullmatch(r'[\w.-]+/[\w.-]+@[0-9a-f]{40}', action) for action in actions)
+
+
+# --- Developer guide (LUCK-125) ------------------------------------------------------------
+#The pages name files of the repository in code spans; a file that is moved or renamed
+##must take its pages with it. Spans with a pattern (* or <...>) name no single file.
+
+repositoryFolders = ('src/', 'tests/', 'docs/', 'packaging/', '.github/')
+
+
+@pytest.mark.parametrize('name', sorted(pageNames))
+def testEveryRepositoryPathOfAPageExists(name):
+    for span in codeSpans(pageText(name)):
+        if not span.startswith(repositoryFolders) or re.search(r'[*<>{} ]', span):
+            continue
+        assert (repoDir / span).exists(), f'{name}: `{span}`'
+    for span in codeSpans(pageText(name)):
+        #A text file without a folder is one of the root, such as requirements.txt
+        if re.fullmatch(r'[\w-]+\.txt', span):
+            assert (repoDir / span).is_file(), f'{name}: `{span}`'
+
+
+@pytest.fixture(scope='module')
+def codeNames():
+    """Modules, classes and functions of src."""
+    names = set()
+    for path in srcDir.rglob('*.py'):
+        names.add(path.stem)
+        names |= set(re.findall(r'^\s*(?:class|def) (\w+)', path.read_text(encoding='utf-8'), re.M))
+    return names
+
+
+@pytest.mark.parametrize('name', sorted(page[language] for page in pages if page['audience'] == 'developers'
+                                         for language in ('en', 'es')))
+def testEveryClassNamedByTheDeveloperGuideExists(name, codeNames):
+    #A code span in PascalCase, such as `AsyncExecute`, names a class or a module of the code
+    classes = {span for span in codeSpans(pageText(name)) if re.fullmatch(r'(?:[A-Z][a-z]+){2,}\w*', span)}
+
+    assert classes <= codeNames, f'{name}: {sorted(classes - codeNames)}'

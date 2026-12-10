@@ -18,6 +18,10 @@ LUCK es un cliente SQL de escritorio para orígenes de datos ODBC, para Windows 
 | [Silent mode](EN-Silent-mode) | [Modo silencioso](ES-Modo-silencioso) |
 | [Troubleshooting and privacy](EN-Troubleshooting-and-privacy) | [Solución de problemas y privacidad](ES-Solucion-de-problemas-y-privacidad) |
 | **For developers** | **Para desarrolladores** |
+| [Architecture](EN-Architecture) | [Arquitectura](ES-Arquitectura) |
+| [Development setup and tests](EN-Development-setup-and-tests) | [Entorno de desarrollo y pruebas](ES-Entorno-de-desarrollo-y-pruebas) |
+| [Contributing](EN-Contributing) | [Contribuir](ES-Contribuir) |
+| [Adding a language or a style profile](EN-Adding-a-language-or-a-style-profile) | [Agregar un idioma o un perfil de estilo](ES-Agregar-un-idioma-o-un-perfil-de-estilo) |
 | [About this wiki](EN-About-this-wiki) | [Acerca de esta wiki](ES-Acerca-de-esta-wiki) |
 
 Source code / Código fuente: [github.com/jlondohi/Luck](https://github.com/jlondohi/Luck)
