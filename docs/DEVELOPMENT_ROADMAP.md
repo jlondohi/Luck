@@ -166,7 +166,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-101 | MSIX package and its local test installation built by hand and with an unsafe test certificate | Distribution | Confirmed (code review) | 🟡 P2 | LUCK-100 | ⬜ PENDING |
 | LUCK-102 | No development guide: environment, run, Qt Designer, tests, documentation and build | Distribution | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-103 | No distribution format for Linux | Distribution | Decision | 🔵 P3 | LUCK-100 | 🟨 IMPLEMENTED |
-| LUCK-104 | No continuous integration: tests and packages are only built by hand | Distribution | Improvement | 🔵 P3 | LUCK-100 | ⬜ PENDING |
+| LUCK-104 | No continuous integration: tests and packages are only built by hand | Distribution | Improvement | 🔵 P3 | LUCK-100 | 🟨 IMPLEMENTED |
 | LUCK-105 | The Windows build is not code-signed: Smart App Control and corporate policies block it | Distribution | Confirmed (test) | 🟠 P1 | LUCK-100 | ⬜ PENDING |
 | LUCK-106 | No portable zip package for Windows, the main distribution channel | Distribution | Improvement | 🟠 P1 | LUCK-100, LUCK-105 | ⬜ PENDING |
 | LUCK-107 | Indirect dependency versions are not pinned | Dependencies | Confirmed (test) | 🔵 P3 | LUCK-052 | 🟩 VERIFIED |
@@ -205,8 +205,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 2 | 0 | 30 | 0 | 30/32 |
-| 🔵 P3 | 3 | 5 | 60 | 3 | 60/68 |
-| **Total** | **7** | **5** | **120** | **3** | **120/132** |
+| 🔵 P3 | 2 | 6 | 60 | 3 | 60/68 |
+| **Total** | **6** | **6** | **120** | **3** | **120/132** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2239,13 +2239,22 @@ Discarded tasks are not counted in "Verified / total".
   - Full suite on Windows and Linux. ✅ (2026-12-10: Windows 1041 passed, 5 skipped; Linux 1044 passed, 2 skipped)
 
 #### LUCK-104 — No continuous integration: tests and packages are only built by hand
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10; a run on GitHub pending)
 - **Registered (2026-12-09):** at the developer's request, from the review of the packaging scripts.
 - **Problem:** the tests and the packages only run on the developer's machine; a change that breaks the build (as LUCK-098 did for the packaging scripts) is not noticed.
 - **Recommended solution:** GitHub Actions: the test suite on Windows and Linux for every push and pull request, and the build of the packages (LUCK-100, LUCK-101, and LUCK-103 when it exists) as artifacts when a version tag is created. No secrets are needed for this: the Store signs the published package.
 - **Dependencies:** depends on LUCK-100; works best with pinned versions (LUCK-052).
 - **Update (2026-12-09):** the main package is now the signed portable zip (LUCK-105, LUCK-106), so the workflow builds it first and the MSIX (LUCK-101) when it exists; it no longer depends on LUCK-101. With SignPath (LUCK-105), the signing itself runs in this workflow.
 - **Completion criteria:** a workflow run recorded with the suite passing on both systems and the packages built.
+- **Decision of the developer (2026-12-10):** the suite on Windows and Linux for every push and pull request; on a version tag (`v*`), the unsigned packages (the Windows folder and the Linux package of LUCK-103) as artifacts. Signing is added when LUCK-105 resumes (on hold until the developer has the certificate).
+- **Implementation (2026-12-10, branch `feat/batch-LUCK-011-019-103-104`):**
+  - New `.github/workflows/ci.yml`. Job `tests`: `windows-latest` and `ubuntu-24.04`, Python 3.13.12 (`actions/setup-python`, pip cache keyed by the requirement files), on Linux unixODBC and the Qt libraries of the `offscreen` platform (`tests/README.md`), `pip install -r requirements-dev.txt` and `python -m pytest -q`. Job `packages`: only for a `v*` tag or a manual run (`workflow_dispatch`, available once the workflow is on the default branch), after `tests`, on both systems with `requirements-build.txt`; Linux: `build.py --smoke-test --package` with a temporary `ODBCINI` where the default DSN `dsn_impala` is an empty SQLite database (`libsqliteodbc`), so the start check also covers the ODBC connection; Windows: `build.py` with its file-by-file check only (the runner has no ODBC driver for a test database, and LUCK logs an error when its default DSN fails). Artifacts: `Luck-linux-x86_64` (the `.tar.gz`) and `Luck-windows-x64-unsigned` (`dist/Luck`); nothing is published.
+  - Security: `permissions: contents: read`, no secret, the actions pinned to the commit of their release (`checkout` v7.0.1, `setup-python` v7.1.0, `upload-artifact` v7.0.2), `concurrency` cancels older runs of the same ref.
+  - `docs/DEVELOPMENT.md`: "Continuous integration (GitHub Actions)" section, and the check of the workflow after a push in "Before committing".
+  - Tests: new `tests/unit/test_ciWorkflow.py` (10 tests): triggers, both systems, the Python version of the guide, the packages only for tags or by hand and after the tests, the build options and requirement files it names exist, no secret, read-only permissions, actions pinned to a commit.
+  - Checked in WSL: the start check of the Linux build passes with the default DSN mapped to an empty SQLite database, as the workflow does (LUCK connected and created the database file).
+  - The workflow was not run on GitHub: it needs a push of the branch, and a `v*` tag or the default branch for the packages. Not checked with `actionlint` (not installed; no new dependency).
+- **Completion criteria status:** a workflow run with the suite passing on both systems: pending (push of the branch). The packages built by the workflow: pending (a `v*` tag, or a manual run once the workflow is on `main`). Full local suite: ✅ (2026-12-10: Windows 1051 passed, 5 skipped; Linux 1054 passed, 2 skipped).
 
 #### LUCK-105 — The Windows build is not code-signed: Smart App Control and corporate policies block it
 - **Type:** Confirmed (test) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING

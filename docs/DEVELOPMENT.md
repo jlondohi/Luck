@@ -294,10 +294,30 @@ a disposable copy of Windows that is erased when it is closed:
 3. Start `C:\Luck\Luck.exe` in the sandbox and test it. Close the sandbox when you
    finish.
 
+### Continuous integration (GitHub Actions)
+
+`.github/workflows/ci.yml` (LUCK-104) runs the test suite on Windows and Linux
+for every push and pull request. For a version tag (`v*`), or when the workflow is
+started by hand from the Actions tab (only for workflows of the default branch),
+it also builds the packages and keeps them as artifacts of the run:
+`Luck-windows-x64-unsigned` (the `dist/Luck` folder) and `Luck-linux-x86_64`
+(the `.tar.gz`). They are not signed (LUCK-105) and nothing is published. The
+Linux build runs the start check with its default DSN mapped to an empty SQLite
+database:
+
+```
+python packaging/build.py --smoke-test --package
+```
+
+The Windows runner has no ODBC driver for such a database, so the Windows build is
+only checked file by file. The workflow uses no secret, and its actions are pinned
+to the commit of their release.
+
 ## 9. Before committing
 
 - Run the tests on Windows and Linux (section 6) and, when the change affects
-  them, the documentation (section 7) and a build (section 8).
+  them, the documentation (section 7) and a build (section 8). After a push,
+  check that the CI workflow passed.
 - Follow `CLAUDE.md`: English for files, code and commit messages, the project's
   camelCase names, Conventional Commits, and the task's entry in
   `docs/DEVELOPMENT_ROADMAP.md` and `docs/DEVELOPMENT_LOG.md`.

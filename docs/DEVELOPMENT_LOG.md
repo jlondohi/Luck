@@ -4095,3 +4095,11 @@
 - **Change:** new `packaging/linux/luck.desktop.in` and `packaging/linux/install-desktop-entry.sh`; `packaging/build.py`: `--package` (Linux only), `linuxPackagePath`, `addLinuxDesktopFiles`, `packageLinux`, `checkLinuxPackage`; `docs/DEVELOPMENT.md`: the option and the "Linux package" section.
 - **Tests:** `tests/unit/test_packaging.py`, 11 new tests (4 of them only on Linux). Full suite: Windows 1041 passed, 5 skipped; Linux (WSL) 1044 passed, 2 skipped. Package built in WSL (`Luck-1.1.0-linux-x86_64.tar.gz`, 197 MiB), extracted, menu entry installed in a temporary folder, and the extracted LUCK started with an empty user folder without errors in its log. The test DSN `dsn_impala` did not answer that day (Cloudera error 1110 on Windows and WSL); the startup check used a temporary `ODBCINI` mapping it to the SQLite test database.
 - **Final status:** LUCK-103 IMPLEMENTED (manual check of the menu entry and of a query in the GUI pending).
+
+## 2026-12-10 — LUCK-104 — Continuous integration with GitHub Actions
+
+- **Task:** LUCK-104, batch LUCK-011, LUCK-019, LUCK-103 and LUCK-104 (branch `feat/batch-LUCK-011-019-103-104`).
+- **Decision of the developer:** the suite on Windows and Linux for every push and pull request; unsigned packages as artifacts for `v*` tags; signing when LUCK-105 resumes.
+- **Change:** new `.github/workflows/ci.yml` (jobs `tests` and `packages`, read-only permissions, no secret, actions pinned to commits); the Linux package build runs the start check with the default DSN mapped to an empty SQLite database; `docs/DEVELOPMENT.md`: CI section.
+- **Tests:** new `tests/unit/test_ciWorkflow.py`, 10 tests. Full suite: Windows 1051 passed, 5 skipped; Linux (WSL) 1054 passed, 2 skipped. The start check with an empty SQLite DSN passed in WSL. The workflow has not run on GitHub yet.
+- **Final status:** LUCK-104 IMPLEMENTED (a workflow run on GitHub pending).
