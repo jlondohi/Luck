@@ -752,10 +752,12 @@ class MyResultTable(QTableView):
             rows, cols = self.model.ResultDF.shape
             rows = f'>{rows:,}' if self.parent.current_fetched else f'{rows:,}'
             rowsCols = f'{_rows}: {rows}, {_cols}: {cols:,}'
-            self.parent.bt_rowsCols.setText(rowsCols)
         else:
             _cells = self.i18nNes('status-bar', 'cells')
-            self.parent.bt_rowsCols.setText(f'{_cells}: {count:,}')
+            rowsCols = f'{_cells}: {count:,}'
+        self.parent.bt_rowsCols.setText(rowsCols)
+        #Also shown in the window of the unlinked results (LUCK-112)
+        self.parent.rowsColsChanged.emit(rowsCols)
     
     #Function to show a window with the cell information
     def showCellInfo(self, row, column, *args):

@@ -174,6 +174,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-109 | The export and unlink buttons of the title bar have no feature | Interface | Incomplete feature | 🔵 P3 | LUCK-003 | ⬜ PENDING |
 | LUCK-110 | The windows with the content of a cell stay in memory after they close | Performance | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-111 | Copy the results of a tab to an independent window with a note | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
+| LUCK-112 | Unlink the results: code in the main window, results in a second window | Interface | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
 
 **Totals**
 
@@ -182,8 +183,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 3 | 0 | 28 | 0 | 28/31 |
-| 🔵 P3 | 5 | 1 | 40 | 3 | 40/47 |
-| **Total** | **10** | **1** | **98** | **3** | **98/110** |
+| 🔵 P3 | 5 | 2 | 40 | 3 | 40/48 |
+| **Total** | **10** | **2** | **98** | **3** | **98/111** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -909,6 +910,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Dependencies:** depends on LUCK-003.
 - **Completion criteria:** the behavior of each button decided with the developer; tests of each feature; the buttons shown and connected; manual check on Windows and Linux.
 - **Note (2026-12-10):** the export button got its feature in LUCK-111 (copy of the results in an independent window); it is shown and connected. The unlink button is still pending.
+- **Note (2026-12-10):** the unlink button got its feature in LUCK-112 (results in a second window); it is shown and connected. Both buttons now have a feature: this task can be closed when LUCK-112 is verified.
 
 #### LUCK-111 — Copy the results of a tab to an independent window with a note
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10, Windows and Linux)
@@ -926,6 +928,25 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:**
   - Tests: the button is shown and connected; the copy holds the shown data (filtered) and keeps it after another query in the tab; the note is the window title; a status table, an empty tab and the ecosystem tab open nothing and show the message; a closed copy is destroyed; releasing the mouse does not change the saved geometry; closing LUCK closes the copies. ✅ (2026-12-10, new `tests/gui/test_resultCopyWindow.py`, 7 tests; `tests/gui/test_placeholders.py` updated. Full suite: Windows 988 passed, 1 skipped; Linux 987 passed, 2 skipped)
   - Manual check on Windows and Linux: copy the results of a query, write a note, run another query in the tab, move, resize and maximize the copy, sort and filter in it, and close LUCK with copies open. ✅ (2026-12-10, Windows (local run) and Linux (WSLg, Ubuntu 24.04, the change applied as a git patch to the clone and removed afterwards), isolated user folders, test data only (`dsn_impala`): confirmed by the developer; LUCK ended with exit code 0 and no error in the log on both systems)
+
+#### LUCK-112 — Unlink the results: code in the main window, results in a second window
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10; manual check on Windows and Linux pending)
+- **Registered (2026-12-10):** at the developer's request, for the unlink button of LUCK-109 ("Al presionar el boton se abre una ventana similar a la principal solo que en esta aparecera los resultados expandidos, mientras la principal mostrara solo el codigo").
+- **Problem:** the code and the results of a tab share the main window; to see both large, the user has to move the splitter or expand the results and lose the code.
+- **Decisions of the developer:** the second window has a copy of the tab bar, and choosing a tab in either window chooses it in both (new, closed, renamed and moved tabs are followed); the ecosystem tab stays in the main window and the second window shows a message for it; while unlinked, the main window shows the expand button and the second window the collapse button, and either of them, the close button of the second window and closing LUCK link the results again and bring back the original presentation; the second window has the LUCK style (frameless, LUCK title bar, moved, resized and maximized by hand) and shows the rows and columns of the results.
+- **Implementation (2026-12-10, branch `dev_1.2.0`, not committed):**
+  - New `src/MyPackages/UnlinkedResultsWindow.py`: `UnlinkedResultsWindow(QMainWindow)`, a child of the central widget of the main window with the `Window` and `FramelessWindowHint` flags, destroyed when it closes. The theme of the main window applies to it, and the functions that go through the result tables of the central widget (fonts, profiles, light and dark) still find the tables it holds. It has `MyTitleBar(self, menus=False)` with the collapse button (`bt_collapse`), a `QTabBar` copied from the main window (`syncTabs`, `chooseTab`), a `QStackedWidget` with the result tables and the message page, and a label with the rows and columns. Closing it links the results again.
+  - `window_methods.py`: `unlinkResults` moves the result table of every tab to the second window, keeping the splitter it leaves; `syncUnlinkedWindow` moves the tables of new tabs, gives back those of closed tabs and syncs the tab bar (called from `updateTabIcons`, which runs on every change of the current tab, name or state, and on `tabCloseRequested` and `tabMoved` while unlinked); `relinkResults` puts every table back in its splitter, restores the splitter sizes and buttons with `panelizeFrame` and closes the second window. `panelizeFrame` and `expandFrame` link the results again while they are unlinked. `closeEvent` links them again before closing.
+  - The result tables are moved, not copied: queries, filters, the session and the copy window of LUCK-111 keep working on them.
+  - `MainWindow.py`: `unlinkedWindow`, `unlinkedResults`, signal `rowsColsChanged` (emitted with the text of the rows and columns of the status bar), method bindings and the resize functions bound to `UnlinkedResultsWindow`.
+  - `MyResultTable.py`: `onSelectionChanged` also emits `rowsColsChanged`.
+  - `MyTitleBar.py`: `bt_unlink` shown and connected to `unlinkResults`.
+  - `i18n` (en-US and es-CO): new `tab-result.unlinked` (`title`, `no-results`); `tooltips.tb12` says what the button does.
+- **Known limitations:** the second window belongs to the main window: on Windows it stays above it, minimizes with it and has no taskbar button of its own; on Linux it is a transient window of the main one. The status bar of the second window shows only the rows and columns.
+- **Dependencies:** none. Gives the unlink button of LUCK-109 its feature.
+- **Completion criteria:**
+  - Tests: the button is shown and connected and moves the results to the second window (the main window keeps only the code and shows the expand button); both windows show the same tabs and choosing one in either window chooses it in both, also for a tab created while unlinked; the ecosystem tab shows the message; queries still show their results and the rows and columns; a closed tab gives its result back; the expand, collapse and close buttons link the results again; closing LUCK links them and closes the second window. ✅ (2026-12-10, new `tests/gui/test_unlinkedResults.py`, 8 tests; `tests/gui/test_placeholders.py` updated. Full suite: Windows 996 passed, 1 skipped; Linux 995 passed, 2 skipped)
+  - Manual check on Windows and Linux: unlink, run queries in several tabs, choose tabs in both windows, create, rename, move and close tabs, choose the ecosystem tab, move, resize and maximize the second window, link again with each button, and close LUCK while unlinked. ⬜
 
 ### 3.5 Databases and SQL execution
 

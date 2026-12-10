@@ -15,6 +15,7 @@ from PyQt6.QtCore import (Qt , QPoint, QTimer, pyqtSignal
 #Importing custom classes and methods
 from MyPackages.AppPaths import AppPaths
 from MyPackages.ResultCopyWindow import ResultCopyWindow
+from MyPackages.UnlinkedResultsWindow import UnlinkedResultsWindow
 from MyPackages import (YamlHandler, SessionHandler, AsyncExecute
     , AsyncConnectionManager, MyTitleBar, CssHandler
     , AsynTree, AsyncEditor, AsyncMetadata)
@@ -146,6 +147,8 @@ class MainWindow(QMainWindow):
     queryCancelFailed = pyqtSignal(str)
     #Result of the automatic update check, sent from its helper thread (LUCK-075)
     updateCheckFinished = pyqtSignal(object, object)
+    #Text of the rows and columns of the status bar, also shown in the unlinked results (LUCK-112)
+    rowsColsChanged = pyqtSignal(str)
 
     #Flags
     #--------------------------
@@ -255,6 +258,7 @@ class MainWindow(QMainWindow):
         rows = f'>{rows:,}' if self.current_fetched else f'{rows:,}'
         rowsCols = f'{_rows}: {rows}, {_cols}: {cols:,}'
         self.bt_rowsCols.setText(rowsCols)
+        self.rowsColsChanged.emit(rowsCols)
         #Spaces
         label = f"{self.i18nNes('status-bar', 'spaces')}: {int(self.cfg_session.index.get('tab-spaces')):,}"
         self.bt_spaces.setText(label)
@@ -289,6 +293,9 @@ class MainWindow(QMainWindow):
         self.tabInfo             = {}
         #Independent windows with copies of results (LUCK-111)
         self.resultCopyWindows   = []
+        #Second window with the results of the tabs, and the splitter of each result (LUCK-112)
+        self.unlinkedWindow      = None
+        self.unlinkedResults     = {}
         self.current_paramsEtl   = {}
         self.current_result      = {}
         self.dict_MySearchWidget = {}
@@ -773,6 +780,9 @@ MainWindow.saveFileAs = window_methods.saveFileAs
 MainWindow.saveFilePAs = window_methods.saveFilePAs
 MainWindow.showAcercaDe = window_methods.showAcercaDe
 MainWindow.copyResultsToWindow = window_methods.copyResultsToWindow
+MainWindow.unlinkResults = window_methods.unlinkResults
+MainWindow.syncUnlinkedWindow = window_methods.syncUnlinkedWindow
+MainWindow.relinkResults = window_methods.relinkResults
 MainWindow.startUpdate = window_methods.startUpdate
 MainWindow.startAutomaticUpdateCheck = window_methods.startAutomaticUpdateCheck
 MainWindow.endAutomaticUpdateCheck = window_methods.endAutomaticUpdateCheck
@@ -790,6 +800,12 @@ ResultCopyWindow.leaveEvent = window_methods.leaveEvent
 ResultCopyWindow.getResizingEdge = window_methods.getResizingEdge
 ResultCopyWindow.changeSizeWindow = window_methods.changeSizeWindow
 ResultCopyWindow.mouseMoveEvent_fmPrincipal = window_methods.mouseMoveEvent_fmPrincipal
+#The same for the window of the unlinked results (LUCK-112)
+UnlinkedResultsWindow.mousePressEvent = window_methods.mousePressEvent
+UnlinkedResultsWindow.leaveEvent = window_methods.leaveEvent
+UnlinkedResultsWindow.getResizingEdge = window_methods.getResizingEdge
+UnlinkedResultsWindow.changeSizeWindow = window_methods.changeSizeWindow
+UnlinkedResultsWindow.mouseMoveEvent_fmPrincipal = window_methods.mouseMoveEvent_fmPrincipal
 
 #==================================================================
 #Binding functions related to the database structure

@@ -3706,3 +3706,12 @@
 - **Environment:** LUCK run with `.venv` from `dev_1.2.0` with the uncommitted change, and an isolated user folder (`LOCALAPPDATA` on Windows, `XDG_DATA_HOME` on WSLg, Ubuntu 24.04, where the change was applied as a git patch to the clone and removed afterwards); test data only (`dsn_impala`, test-only VM).
 - **Check:** copy the results of a query, write a note (window title), run another query in the tab (the copy keeps its results), copy a filtered or sorted tab, move, resize and maximize the copy, sort, filter, copy and double-click in it, the message for a status table, and close LUCK with copies open. Confirmed by the developer on both systems; LUCK ended with exit code 0 and no error in the log.
 - **Final status:** LUCK-111 VERIFIED.
+
+## 2026-12-10 — LUCK-112 — Unlinked results in a second window
+
+- **Task:** LUCK-112 (new, registered at the developer's request). Single task: not committed.
+- **Change:** the unlink button of the title bar (hidden since LUCK-003) moves the result table of every tab to a second window with the LUCK style, a copy of the tab bar and the rows and columns of the results; the main window keeps only the code. Choosing a tab in either window chooses it in both; new, closed, renamed and moved tabs are followed; the ecosystem tab shows a message. The expand button of the main window, the collapse and close buttons of the second window and closing LUCK put the tables back in their tabs.
+- **Files:** new `src/MyPackages/UnlinkedResultsWindow.py`; `src/MyPackages/MainWindow.py`, `src/MyPackages/MyResultTable.py`, `src/MyPackages/MyTitleBar.py`, `src/MyPackages/utils/window_methods.py`, `src/resources/i18n/en-US.yaml`, `src/resources/i18n/es-CO.yaml`; tests: new `tests/gui/test_unlinkedResults.py`, `tests/gui/test_placeholders.py` (the unlink button is now shown and connected), and the fake windows of `tests/gui/test_closeThreads.py`, `tests/gui/test_restartApp.py` and `tests/sql/test_connectionLifecycle.py` (`relinkResults`).
+- **Tests:** `tests/gui/test_unlinkedResults.py` 8 passed. Full suite: Windows 996 passed, 1 skipped; Linux (WSL, Ubuntu 24.04) 995 passed, 2 skipped.
+- **Roadmap:** LUCK-112 added as IMPLEMENTED (manual check on Windows and Linux pending); LUCK-109 notes that both buttons now have a feature and can be closed when LUCK-112 is verified.
+- **Final status:** LUCK-112 IMPLEMENTED.

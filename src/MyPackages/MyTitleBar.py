@@ -440,8 +440,8 @@ class MyTitleBar(QFrame):
             self.bt_unlink = TitleWindowButton('', str(_ResourcesPath / 'unlink.png'))
             self.bt_unlink.setObjectName('bt_unlink')
             self.layout.addWidget(self.bt_unlink)
-            #Hidden and not connected until its feature exists (LUCK-003, LUCK-109)
-            self.bt_unlink.hide()
+            #Shows the results of the tabs in a second window (LUCK-112)
+            self.bt_unlink.clicked.connect(self.parent.unlinkResults)
             #Tooltip
             tootip = self.i18nNes('tooltips', 'tb12')
             sc = self.shc('buttons', 'unlink')

@@ -20,6 +20,7 @@ from MyPackages import (AboutWidget, Updater, YamlHandler
 from MyPackages.MyTitleBar import startSystemResize
 from MyPackages.AdminPolicy import AdminPolicy
 from MyPackages.ResultCopyWindow import ResultCopyWindow
+from MyPackages.UnlinkedResultsWindow import UnlinkedResultsWindow
 
 #==================================================================
 #Creating functions related to the main window
@@ -95,6 +96,10 @@ def updateTabIcons(self):
         btn.setProperty('type', newType)
         btn.style().unpolish(btn)
         btn.style().polish(btn)
+
+    #The tabs changed (current tab, new tab, name or state): the second window follows (LUCK-112)
+    if self.unlinkedWindow is not None:
+        self.syncUnlinkedWindow()
 
 #Function to build the toolTips
 def buildTabTooltip(self, tab_data: dict) -> str:
@@ -570,6 +575,10 @@ def syncSplitterV(self, pos, *args):
 
 #Function to restore etl and result panels
 def panelizeFrame(self, event, *args):
+    #With the results unlinked, it links them again (LUCK-112)
+    if self.unlinkedWindow is not None:
+        self.relinkResults()
+        return
     self.fm_title.bt_panelize.hide()
     self.fm_title.bt_expand.show()
     #Returning to default values
@@ -580,6 +589,10 @@ def panelizeFrame(self, event, *args):
 
 #Function to expand results to 100% of the window
 def expandFrame(self, event, *args):
+    #With the results unlinked, it links them again (LUCK-112)
+    if self.unlinkedWindow is not None:
+        self.relinkResults()
+        return
     self.fm_title.bt_panelize.show()
     self.fm_title.bt_expand.hide()
     self.syncSplitterH(0)
@@ -696,6 +709,8 @@ def closeEvent(self, event, *args):
             event.ignore()
             return
 
+    #The unlinked results go back to their tabs before the second window closes (LUCK-112)
+    self.relinkResults()
     #The copies of results are independent windows: they close with LUCK (LUCK-111)
     for copyWindow in list(self.resultCopyWindows):
         copyWindow.close()
@@ -1060,6 +1075,59 @@ def copyResultsToWindow(self, *args):
     copyWindow.destroyed.connect(partial(forgetResultCopyWindow, self, copyWindow))
     copyWindow.show()
     return copyWindow
+
+#Showing the results of the tabs in a second window, and only the code here (LUCK-112)
+def unlinkResults(self, *args):
+    if self.unlinkedWindow is not None:
+        self.unlinkedWindow.raise_()
+        self.unlinkedWindow.activateWindow()
+        return self.unlinkedWindow
+    self.unlinkedWindow = UnlinkedResultsWindow(self)
+    #New, closed and moved tabs are followed while the results are unlinked
+    self.tabWidget.tabCloseRequested.connect(self.syncUnlinkedWindow)
+    self.tabWidget.tabBar().tabMoved.connect(self.syncUnlinkedWindow)
+    self.syncUnlinkedWindow()
+    #The expand button of this window links the results again
+    self.fm_title.bt_unlink.hide()
+    self.fm_title.bt_panelize.hide()
+    self.fm_title.bt_expand.show()
+    self.unlinkedWindow.show()
+    return self.unlinkedWindow
+
+#Moving the results of new tabs to the second window, and back those of closed tabs (LUCK-112)
+def syncUnlinkedWindow(self, *args):
+    window = self.unlinkedWindow
+    if window is None:
+        return None
+    results = {key: tabData['result'] for key, tabData in self.tabInfo.items() if tabData.get('result') is not None}
+    #Results of closed tabs: back to their splitter, as they were before unlinking
+    for key in [key for key in self.unlinkedResults if results.get(key) is not self.unlinkedResults[key][0]]:
+        result, splitter = self.unlinkedResults.pop(key)
+        window.releaseResult(result)
+        splitter.addWidget(result)
+    #Results of the tabs: to the second window, keeping the splitter they leave
+    for key, result in results.items():
+        if key not in self.unlinkedResults:
+            self.unlinkedResults[key] = (result, result.parentWidget())
+            window.holdResult(result)
+    window.syncTabs()
+
+#Showing the results of the tabs again next to their code (LUCK-112)
+def relinkResults(self, *args):
+    window = self.unlinkedWindow
+    if window is None:
+        return None
+    self.unlinkedWindow = None
+    self.tabWidget.tabCloseRequested.disconnect(self.syncUnlinkedWindow)
+    self.tabWidget.tabBar().tabMoved.disconnect(self.syncUnlinkedWindow)
+    for result, splitter in self.unlinkedResults.values():
+        window.releaseResult(result)
+        splitter.addWidget(result)
+    self.unlinkedResults.clear()
+    #The original presentation: code and results side by side
+    self.fm_title.bt_unlink.show()
+    self.panelizeFrame(None)
+    window.close()
 
 #Forgetting a copy of results that was closed (LUCK-111)
 def forgetResultCopyWindow(self, copyWindow, *args):

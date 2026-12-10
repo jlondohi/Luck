@@ -61,7 +61,7 @@ def window(qapp):
         cfg_session=FakeConfig(), actualSession=MagicMock(), recordingLog=False,
         asyncExecute=BlockingQuery(), asyncConnMan=ShortTask(), asynTree=ShortTask(),
         editorThread=editorThread, metadataThread=MagicMock(isRunning=MagicMock(return_value=False)),
-        cursorIsWorking=False, retiredConnections=[], abandonedExecutions=[], resultCopyWindows=[], conn=FakeConnection(),
+        cursorIsWorking=False, retiredConnections=[], abandonedExecutions=[], resultCopyWindows=[], relinkResults=MagicMock(), conn=FakeConnection(),
         askCloseWithRunningQuery=MagicMock(return_value='cancel'), trayIcon=MagicMock())
     window.cfg_session.save = MagicMock()
     window.retireConnection = partial(execute_methods.retireConnection, window)

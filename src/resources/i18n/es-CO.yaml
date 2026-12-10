@@ -143,7 +143,7 @@ tooltips:
   tb9: Abrir carpeta de descargas
   tb10: Luck
   tb11: Copiar los resultados a una ventana aparte
-  tb12: Desvincular
+  tb12: Mostrar los resultados en una ventana aparte
   sb1: Conectar/Reconectar
   sb2: Detener ejecución
   sb3: Iniciar grabación del log
@@ -227,6 +227,9 @@ tab-eco:
     collapse-all: Contraer todo
     no-ingestion: La tabla no tiene las columnas ingestion_year, ingestion_month ni ingestion_day.
 tab-result:
+  unlinked:
+    title: Resultados
+    no-results: Esta pestaña no tiene resultados para mostrar aquí. Elige una pestaña de script para ver sus resultados.
   copy-window:
     title: Copia de resultados
     note: Escribe una nota para recordar qué son estos resultados
