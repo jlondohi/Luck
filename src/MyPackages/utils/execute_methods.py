@@ -21,6 +21,7 @@ from PyQt6.QtGui import QTextCursor
 #Importing custom classes and methods
 from MyPackages import (UploadDBWidget, MyPlainTextEdit)
 from MyPackages.utils.window_methods import askSaveFileName
+from MyPackages.MyTreeView import ingestionCountQuery
 
 #============================================================
 #SQL text scanning (aware of quoted text and comments)
@@ -767,16 +768,9 @@ def finishAssist(self, actionText, table, query, requestId, describe, error, *ar
 
     #Performing a check if it is count by ingestion and modifying query
     if actionText == 'Count by ingestion':
-        #Getting the ingestions names
-        allowed_elements = ['ingestion_year', 'ingestion_month', 'ingestion_day']
-        filtered_list = [element for element in describe['name'].to_list() if element in allowed_elements]
-        #Modifying the final list
-        ingestions = sorted(filtered_list, reverse=True)
-        if len(ingestions)>0:
-            nums1 = [str(var+1) for var in range(len(ingestions))]
-            nums2 = [str(var+1)+' DESC' for var in range(len(ingestions))]
-            query = f'SELECT {', '.join(ingestions)}, COUNT(1) FROM {table} GROUP BY {', '.join(nums1)} ORDER BY {', '.join(nums2)}'
-        else:
+        #Built from the ingestion columns, as the tree assistant does (LUCK-071)
+        query = ingestionCountQuery(describe, table)
+        if query is None:
             return None
     elif actionText == 'Copy columns':
         _executed  = self.i18nNes('execution', 'status', 'executed')

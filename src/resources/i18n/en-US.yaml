@@ -221,6 +221,7 @@ tab-eco:
     expand-all: Expand all
     collapse: Collapse
     collapse-all: Collapse all
+    no-ingestion: The table has no ingestion_year, ingestion_month or ingestion_day column.
 tab-result:
   cell:
     truncated: ' (...)'

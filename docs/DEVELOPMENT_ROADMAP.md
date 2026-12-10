@@ -133,7 +133,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-068 | A name completed with the filter extension overwrites an existing file without warning | Linux | Confirmed (test) | 🟠 P1 | LUCK-065 | 🟩 VERIFIED |
 | LUCK-069 | Parenthesis colors remain on a line after its parentheses are deleted | Interface | Confirmed (test) | 🟡 P2 | LUCK-012 | 🟩 VERIFIED |
 | LUCK-070 | Text typed while the parentheses are being computed is not processed | Interface | Confirmed (test) | 🟡 P2 | LUCK-012 | 🟩 VERIFIED |
-| LUCK-071 | Table assistants are not available in the tree context menu | Interface | Improvement | 🔵 P3 | LUCK-031 | ⬜ PENDING |
+| LUCK-071 | Table assistants are not available in the tree context menu | Interface | Improvement | 🔵 P3 | LUCK-031 | 🟨 IMPLEMENTED |
 | LUCK-072 | Restarting LUCK after a language change skips the closing tasks | Interface | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-073 | The update check fails when HTTPS is inspected by an antivirus or a proxy | Security | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-074 | No message when the release page cannot be opened | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
@@ -179,8 +179,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 3 | 2 | 25 | 0 | 25/30 |
-| 🔵 P3 | 10 | 0 | 34 | 3 | 34/45 |
-| **Total** | **15** | **2** | **89** | **3** | **89/107** |
+| 🔵 P3 | 9 | 1 | 34 | 3 | 34/45 |
+| **Total** | **14** | **3** | **89** | **3** | **89/107** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -808,7 +808,7 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check with fast typing on Windows and Linux. ✅ (2026-12-07, by the developer: fast typing on a 2,000-line script, restored session with several tabs, closing a tab right after typing, emptying the editor. On Linux (WSL2) the restored tabs got their colors a few seconds after the window opened, on Windows almost at once; the computation of a 2,000-line text takes about 23 ms, so the delay comes from the slower start of LUCK under WSL2 (software rendering), not from the queue)
 
 #### LUCK-071 — Table assistants are not available in the tree context menu
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10; the manual check with `dsn_impala` is pending)
 - **Problem:** the table assistants (`config_assistant.yaml`) are only in the editor **Assistant** menu, and they take the table from the editor text (`identifyTable`). The context menu of a table in the tree only offers copy name, collapse and collapse all, so the developer has to write or select the table name in a script before using an assistant.
 - **Evidence:** `src/MyPackages/utils/create_menus.py` (assistant menu built from `list_assist`, `triggered → runAssist`); `src/MyPackages/MyTreeView.py` (table context menu `menu2`); `src/Settings/config_assistant.yaml`. Requested by the developer on 2026-12-05 while checking LUCK-031.
 - **Decisions of the developer (2026-12-05):**
@@ -818,7 +818,15 @@ Discarded tasks are not counted in "Verified / total".
   - If a query is already running in the active tab, the developer is warned and the assistant is not run (not queued).
 - **Recommended solution:** add an assistants submenu to `menu2`, built from the allowed entries of `list_assist`, and run them for the table of the clicked tree item (database and table name) through the existing assistant flow (`runAssist` / `finishAssist`, metadata worker of LUCK-031 for the `DESCRIBE`), so that the query goes through `runQueries` and `AsyncExecute` (which already applies the fetch limit). No change to the editor assistants.
 - **Dependencies:** depends on LUCK-031 (same assistant flow and metadata worker).
-- **Completion criteria:** tests that the submenu contains only the allowed assistants, that the query uses the table of the tree item and goes to the active tab, that the rows are limited to the fetch limit, and that a warning is shown and nothing is run while a query is running in the active tab; manual check with `dsn_impala` on Windows and Linux.
+- **Decisions of the developer (2026-12-10):** the proposed list is confirmed ("Confirmo la lista").
+- **Change of requirement (developer, 2026-12-10, during the manual check on Windows):** the results must be shown in the result table of the ecosystem tab, where the DESCRIBE of a clicked table is shown, not in the last active script tab ("deberia mostrarse en la tabla de resultados de ecosystem"). As a consequence the assistants run in the metadata worker (own connection), so the warning while a query is running is removed ("Quitar el aviso"), and the rows are cut to the fetch limit ("Recortar al límite"). This replaces the decisions of 2026-12-05 on the active tab and on the warning, and the first implementation of 2026-12-10 that followed them (assistant queries sent to `runQueries`, warning `tab-eco.tree.assist-busy`); that code was removed before the commit.
+- **Implementation (2026-12-10, batch branch `feat/batch-LUCK-046-045-017-025-071`):**
+  - `MyTreeView`: new `treeAssistants` (Count, Count by ingestion, Count by f_analisis, Copy columns, Describe, Show create table); the table menu (`menu2`) has an "Assistant" submenu (existing text `sql.assistant`), filled by the new `fillAssistMenu` for the clicked table (`database.table`) and hidden if the settings have none of them.
+  - New `MyTreeView.runAssistOnTable` / `endAssistOnTable`: same flow as the DESCRIBE of a clicked table (running status, connection check, label of the ecosystem tab with the assistant and the table, `requestMetadata('describe', …)`, only the last request is shown) and the answer emitted with `describeReady` to the ecosystem result table, cut to the fetch limit (`fetch`). "Count by ingestion" first asks for the DESCRIBE and then for the count (a table without ingestion columns shows the new text `tab-eco.tree.no-ingestion`, English and Spanish); "Copy columns" copies the names, as in the editor, and shows the DESCRIBE.
+  - New module function `MyTreeView.ingestionCountQuery`, the query of "Count by ingestion", now also used by `execute_methods.finishAssist` (same query as before). The editor assistants are otherwise unchanged.
+  - New `tests/gui/test_treeAssistants.py` (20 tests, real `MyTreeView`, answers of the worker given by hand): the chosen list exists in the bundled settings; the submenu offers exactly those assistants, runs them for the clicked table, skips the ones missing from the settings, is hidden without any and is not repeated; the result goes to the ecosystem table cut to the fetch limit and nothing goes to the editor execution; a running query does not block them; "Count by ingestion" in two steps and without ingestion columns; "Copy columns"; a failure, an older answer and a missing connection; other assistants run nothing; `ingestionCountQuery` without ingestion columns; the new text in both languages.
+- **Completion criteria:** tests that the submenu contains only the allowed assistants, that the query uses the table of the tree item and goes to the active tab, that the rows are limited to the fetch limit, and that a warning is shown and nothing is run while a query is running in the active tab; manual check with `dsn_impala` on Windows and Linux. The parts on the active tab and on the warning were replaced by the change of requirement above.
+  - Automated part ✅ (2026-12-10: `test_treeAssistants.py` 20 passed; full suite Windows 910 passed, 1 skipped; Linux (WSL) 909 passed, 2 skipped). Manual check with `dsn_impala` on Windows and Linux: pending.
 
 #### LUCK-072 — Restarting LUCK after a language change skips the closing tasks
 - **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-06, Windows and Linux)

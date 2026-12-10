@@ -8,6 +8,34 @@ from PyQt6.QtCore import (Qt, QSortFilterProxyModel, pyqtSignal)
 from PyQt6.QtGui import (QIcon, QAction, QStandardItemModel, QStandardItem)
 #Importing local packages
 from MyPackages.utils import polars_methods as pm
+
+#Assistants offered in the context menu of a table of the tree: the ones whose results
+##have few columns and that do not change the table (developer's decision, LUCK-071)
+treeAssistants = ('Count', 'Count by ingestion', 'Count by f_analisis', 'Copy columns'
+    , 'Describe', 'Show create table')
+
+def ingestionCountQuery(describe, table):
+    """
+    Build the query of the "Count by ingestion" assistant from the DESCRIBE of `table`.
+
+    Args:
+        describe (pl.DataFrame): DESCRIBE of the table, with a 'name' column.
+        table (str): Target table ('database.table').
+
+    Returns:
+        str | None: The query, or None if the table has no ingestion columns.
+    """
+    #Getting the ingestions names
+    allowed_elements = ['ingestion_year', 'ingestion_month', 'ingestion_day']
+    filtered_list = [element for element in describe['name'].to_list() if element in allowed_elements]
+    #Modifying the final list
+    ingestions = sorted(filtered_list, reverse=True)
+    if not ingestions:
+        return None
+    nums1 = [str(var+1) for var in range(len(ingestions))]
+    nums2 = [str(var+1)+' DESC' for var in range(len(ingestions))]
+    return f'SELECT {', '.join(ingestions)}, COUNT(1) FROM {table} GROUP BY {', '.join(nums1)} ORDER BY {', '.join(nums2)}'
+
 #=================================================
 #Creating database tree and exploratory functions
 #=================================================
@@ -51,6 +79,9 @@ class MyTreeView(QTreeView):
         createMenus(self, *args): Creates context menus for parent and child items.
         showMenu(self, position, *args): Shows the appropriate context menu at the given position.
         isDatabaseItem(item) -> bool: Tells a database (first level) from a table.
+        fillAssistMenu(self, table, *args): Fills the assistants submenu for a table.
+        runAssistOnTable(self, name, table, *args): Runs a table assistant in the metadata worker.
+        endAssistOnTable(self, name, table, temp, requestId, result, error, *args): Shows its answer.
         updateTables(self, databaseName, *args): Updates the tables for a given database.
         updateAllTree(self, *args): Updates all databases in the tree.
         copyTableName(self, item, *args): Copies the full table name to the clipboard.
@@ -375,6 +406,9 @@ class MyTreeView(QTreeView):
         self.actionCollapse = QAction(self._collapse, self)
 
         self.menu2.addAction(self.actionCopy)
+        #Table assistants, filled for the clicked table when the menu opens (LUCK-071)
+        self.menuAssist = QMenu(self.i18nNes('sql', 'assistant'), self)
+        self.menu2.addMenu(self.menuAssist)
         self.menu2.addSeparator()
         self.menu2.addAction(self.actionCollapse)
         self.menu2.addAction(actionCollapseAll)
@@ -422,10 +456,100 @@ class MyTreeView(QTreeView):
                 pass
             #Connect the action with the current item
             self.actionCopy.triggered.connect(partial(self.copyTableName, item))
+            self.fillAssistMenu(f'{item.parent().text()}.{item.text()}')
             parent_proxy_index = proxy_index.parent()
             self.actionCollapse.triggered.connect(partial(self.collapse, parent_proxy_index))
             self.menu2.exec(self.mapToGlobal(position))
     
+    #Function to fill the assistants submenu of a table
+    def fillAssistMenu(self, table, *args):
+        """
+        Fills the assistants submenu with the tree assistants of config_assistant.yaml,
+        run for `table` (LUCK-071). The submenu is hidden if none is available.
+
+        Args:
+            table (str): The clicked table ('database.table').
+            *args: Additional arguments (unused).
+        """
+        self.menuAssist.clear()
+        available = self.parent.list_assist.index
+        for name in treeAssistants:
+            if name in available:
+                action = self.menuAssist.addAction(name)
+                action.triggered.connect(partial(self.runAssistOnTable, name, table))
+        self.menuAssist.menuAction().setVisible(not self.menuAssist.isEmpty())
+
+    #Running a table assistant from the tree
+    def runAssistOnTable(self, name, table, *args):
+        """
+        Runs the assistant `name` for `table` in the metadata worker and shows its result
+        in the result table of the ecosystem tab, like the DESCRIBE of a clicked table
+        (LUCK-071). It has its own connection, so a running query does not block it.
+
+        Args:
+            name (str): Assistant (key of config_assistant.yaml, one of treeAssistants).
+            table (str): Target table ('database.table').
+            *args: Additional arguments (unused).
+        """
+        query = self.parent.list_assist.index.get(name)
+        if name not in treeAssistants or query is None:
+            return None
+        temp = pl.DataFrame({
+            self._status: [self._running],
+            self._table: [table],
+            self._error: ['']
+        })
+        self.describeReady.emit(temp)
+        #Verifying connection
+        if not self.parent.verifyConn():
+            temp = pm.replace_row(temp, 0, {self._status:self._failed, self._error:self._msg6})
+            self.describeReady.emit(temp)
+            return None
+        self.parent.tableDescribed.setText(f'{name} | {self._table}: {table}')
+        #The assistants that need the columns start with the DESCRIBE of the table
+        if name in ('Count by ingestion', 'Copy columns'):
+            query = f'DESCRIBE {table};'
+        else:
+            query = query.replace('{table}', table)
+        self.describeRequestId = self.parent.requestMetadata(
+            'describe', query, partial(self.endAssistOnTable, name, table, temp))
+
+    #Receiving the answer of a table assistant
+    def endAssistOnTable(self, name, table, temp, requestId, result, error, *args):
+        """
+        Shows the answer of a table assistant in the ecosystem tab, limited to the fetch
+        limit, unless a newer request was made (LUCK-071).
+
+        Args:
+            name (str): Assistant that was run.
+            table (str): Target table ('database.table').
+            temp (pl.DataFrame): Running status of the request.
+            requestId (int): Identifier of the request.
+            result (pl.DataFrame): Answer of the worker, or None on failure.
+            error (str): Error message ('' if none).
+            *args: Additional arguments (unused).
+        """
+        if requestId != self.describeRequestId:
+            return None
+        if error or result is None:
+            temp = pm.replace_row(temp, 0, {self._status:self._failed, self._error:error})
+            self.describeReady.emit(temp)
+            return None
+        if name == 'Count by ingestion':
+            query = ingestionCountQuery(result, table)
+            if query is None:
+                temp = pm.replace_row(temp, 0, {self._status:self._failed
+                    , self._error:self.i18nNes('tab-eco', 'tree', 'no-ingestion')})
+                self.describeReady.emit(temp)
+                return None
+            #Second step: the count itself
+            self.describeRequestId = self.parent.requestMetadata(
+                'describe', query, partial(self.endAssistOnTable, 'Count', table, temp))
+            return None
+        if name == 'Copy columns':
+            QApplication.clipboard().setText('\n, '.join(result['name'].to_list()))
+        self.describeReady.emit(result.head(int(self.parent.fetch)))
+
     #Function to tell databases from tables
     @staticmethod
     def isDatabaseItem(item) -> bool:

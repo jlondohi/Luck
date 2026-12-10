@@ -221,6 +221,7 @@ tab-eco:
     expand-all: Expandir todo
     collapse: Contraer
     collapse-all: Contraer todo
+    no-ingestion: La tabla no tiene las columnas ingestion_year, ingestion_month ni ingestion_day.
 tab-result:
   cell:
     truncated: ' (...)'

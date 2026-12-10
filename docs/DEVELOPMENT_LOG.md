@@ -3447,3 +3447,20 @@
 - **Tests run:** `test_treeViewDatabases.py` 12 passed (7 fail with the previous code); full suite Windows 890 passed, 1 skipped; Linux (WSL, the changes applied as a git patch) 889 passed, 2 skipped.
 - **Final status:** LUCK-025 VERIFIED (its completion criteria are tests, run).
 - **Commit:** `fix(tree): tell databases by level, replace refreshed tables and clear the search filter` (batch of five tasks).
+
+## 2026-12-10 — LUCK-071 — Implemented: table assistants in the context menu of the tree
+
+- **Task:** LUCK-071 (P3), fifth task of the batch LUCK-046, LUCK-045, LUCK-017, LUCK-025 and LUCK-071.
+- **Branch:** `feat/batch-LUCK-046-045-017-025-071`.
+- **Developer authorization:** 2026-12-09, the batch; 2026-12-10: the list of assistants is confirmed. Change of requirement found in the manual check on Windows: the results go to the result table of the ecosystem tab ("deberia mostrarse en la tabla de resultados de ecosystem"); then: remove the warning while a query runs and cut the rows to the fetch limit.
+- **Work description:**
+  - `MyTreeView`: `treeAssistants`, "Assistant" submenu of the table menu (`fillAssistMenu`), and `runAssistOnTable` / `endAssistOnTable`, which run the assistant in the metadata worker like the DESCRIBE of a clicked table and show the answer in the ecosystem result table, cut to the fetch limit. "Count by ingestion" runs in two steps (DESCRIBE, then count); "Copy columns" copies the names and shows the DESCRIBE.
+  - `MyTreeView.ingestionCountQuery` (new module function): the query of "Count by ingestion", shared with `execute_methods.finishAssist`.
+  - i18n: new `tab-eco.tree.no-ingestion` in `en-US` and `es-CO`.
+  - First implementation replaced before the commit: the assistant queries went to `runQueries` (the last active script tab) and a warning was shown while a query was running; the developer saw the results in the script tab during the manual check and asked for the ecosystem table. `runTreeAssist`, `startAssist` and the text `tab-eco.tree.assist-busy` were removed and `runAssist`, `MainWindow` and `tests/gui/test_asyncMetadata.py` are as before the task.
+- **Technical decision:** `treeAssistants` and `ingestionCountQuery` live in `MyTreeView.py` and `execute_methods` imports them; the other way round would import `execute_methods` (which imports the package widgets) from a widget module.
+- **Files modified:** `src/MyPackages/MyTreeView.py`; `src/MyPackages/utils/execute_methods.py`; `src/resources/i18n/en-US.yaml`, `es-CO.yaml`; `tests/gui/test_treeAssistants.py` (new); the roadmap and this log.
+- **Tests run:** `test_treeAssistants.py` 20 passed; full suite Windows 910 passed, 1 skipped; Linux (WSL, the changes applied as a git patch) 909 passed, 2 skipped.
+- **Pending issues:** manual check with `dsn_impala` on Windows and Linux.
+- **Final status:** LUCK-071 IMPLEMENTED.
+- **Commit:** `feat(tree): offer the table assistants in the context menu of a table` (batch of five tasks).
