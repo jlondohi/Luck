@@ -107,8 +107,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-042 | Unconditional `import winreg` prevents startup on Linux | Linux | Confirmed (code reading) | 🔴 P0 | — | 🟩 VERIFIED |
 | LUCK-043 | `import ctypes.wintypes` on Linux | Linux | To verify | 🔴 P0 | — | 🟩 VERIFIED |
 | LUCK-044 | Validate full startup on Linux | Linux | To verify | 🔴 P0 | LUCK-036, LUCK-042, LUCK-043 | 🟩 VERIFIED |
-| LUCK-045 | Moving and resizing the frameless window on Wayland | Linux | To verify | 🟡 P2 | LUCK-044 | 🟨 IMPLEMENTED |
-| LUCK-046 | System tray not available on some desktops | Linux | Improvement | 🟡 P2 | LUCK-044 | 🟨 IMPLEMENTED |
+| LUCK-045 | Moving and resizing the frameless window on Wayland | Linux | To verify | 🟡 P2 | LUCK-044 | 🟩 VERIFIED |
+| LUCK-046 | System tray not available on some desktops | Linux | Improvement | 🟡 P2 | LUCK-044 | 🟩 VERIFIED |
 | LUCK-047 | Default fonts depend on the operating system: bundle the fonts with LUCK | Linux | Improvement | 🔵 P3 | LUCK-098 ✅ | 🟩 VERIFIED |
 | LUCK-048 | Dragging `file:///` text loses the leading `/` on Linux | Linux | Confirmed (code reading) | 🔵 P3 | — | ⬛ DISCARDED |
 | LUCK-049 | `time.sleep(0.5)` on the interface thread (`reportLog`) | Performance | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
@@ -133,7 +133,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-068 | A name completed with the filter extension overwrites an existing file without warning | Linux | Confirmed (test) | 🟠 P1 | LUCK-065 | 🟩 VERIFIED |
 | LUCK-069 | Parenthesis colors remain on a line after its parentheses are deleted | Interface | Confirmed (test) | 🟡 P2 | LUCK-012 | 🟩 VERIFIED |
 | LUCK-070 | Text typed while the parentheses are being computed is not processed | Interface | Confirmed (test) | 🟡 P2 | LUCK-012 | 🟩 VERIFIED |
-| LUCK-071 | Table assistants are not available in the tree context menu | Interface | Improvement | 🔵 P3 | LUCK-031 | 🟨 IMPLEMENTED |
+| LUCK-071 | Table assistants are not available in the tree context menu | Interface | Improvement | 🔵 P3 | LUCK-031 | 🟩 VERIFIED |
 | LUCK-072 | Restarting LUCK after a language change skips the closing tasks | Interface | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-073 | The update check fails when HTTPS is inspected by an antivirus or a proxy | Security | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-074 | No message when the release page cannot be opened | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
@@ -178,9 +178,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
-| 🟡 P2 | 3 | 2 | 25 | 0 | 25/30 |
-| 🔵 P3 | 9 | 1 | 34 | 3 | 34/45 |
-| **Total** | **14** | **3** | **89** | **3** | **89/107** |
+| 🟡 P2 | 3 | 0 | 27 | 0 | 27/30 |
+| 🔵 P3 | 9 | 0 | 35 | 3 | 35/45 |
+| **Total** | **14** | **0** | **92** | **3** | **92/107** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -808,7 +808,7 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check with fast typing on Windows and Linux. ✅ (2026-12-07, by the developer: fast typing on a 2,000-line script, restored session with several tabs, closing a tab right after typing, emptying the editor. On Linux (WSL2) the restored tabs got their colors a few seconds after the window opened, on Windows almost at once; the computation of a 2,000-line text takes about 23 ms, so the delay comes from the slower start of LUCK under WSL2 (software rendering), not from the queue)
 
 #### LUCK-071 — Table assistants are not available in the tree context menu
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10; the manual check with `dsn_impala` is pending)
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10, Windows and Linux)
 - **Problem:** the table assistants (`config_assistant.yaml`) are only in the editor **Assistant** menu, and they take the table from the editor text (`identifyTable`). The context menu of a table in the tree only offers copy name, collapse and collapse all, so the developer has to write or select the table name in a script before using an assistant.
 - **Evidence:** `src/MyPackages/utils/create_menus.py` (assistant menu built from `list_assist`, `triggered → runAssist`); `src/MyPackages/MyTreeView.py` (table context menu `menu2`); `src/Settings/config_assistant.yaml`. Requested by the developer on 2026-12-05 while checking LUCK-031.
 - **Decisions of the developer (2026-12-05):**
@@ -826,7 +826,7 @@ Discarded tasks are not counted in "Verified / total".
   - New module function `MyTreeView.ingestionCountQuery`, the query of "Count by ingestion", now also used by `execute_methods.finishAssist` (same query as before). The editor assistants are otherwise unchanged.
   - New `tests/gui/test_treeAssistants.py` (20 tests, real `MyTreeView`, answers of the worker given by hand): the chosen list exists in the bundled settings; the submenu offers exactly those assistants, runs them for the clicked table, skips the ones missing from the settings, is hidden without any and is not repeated; the result goes to the ecosystem table cut to the fetch limit and nothing goes to the editor execution; a running query does not block them; "Count by ingestion" in two steps and without ingestion columns; "Copy columns"; a failure, an older answer and a missing connection; other assistants run nothing; `ingestionCountQuery` without ingestion columns; the new text in both languages.
 - **Completion criteria:** tests that the submenu contains only the allowed assistants, that the query uses the table of the tree item and goes to the active tab, that the rows are limited to the fetch limit, and that a warning is shown and nothing is run while a query is running in the active tab; manual check with `dsn_impala` on Windows and Linux. The parts on the active tab and on the warning were replaced by the change of requirement above.
-  - Automated part ✅ (2026-12-10: `test_treeAssistants.py` 20 passed; full suite Windows 910 passed, 1 skipped; Linux (WSL) 909 passed, 2 skipped). Manual check with `dsn_impala` on Windows and Linux: pending.
+  - Automated part ✅ (2026-12-10: `test_treeAssistants.py` 20 passed; full suite Windows 910 passed, 1 skipped; Linux (WSL) 909 passed, 2 skipped). Manual check with `dsn_impala` ✅ (2026-12-10: on Windows, after the change of requirement, and on Linux (WSLg, Wayland) the submenu shows the six assistants and their results appear in the result table of the ecosystem tab, also while a query runs in the editor; confirmed by the developer).
 
 #### LUCK-072 — Restarting LUCK after a language change skips the closing tasks
 - **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-06, Windows and Linux)
@@ -1540,7 +1540,7 @@ Discarded tasks are not counted in "Verified / total".
   - New failures recorded as new tasks. ✅ (LUCK-062, LUCK-064, LUCK-065, LUCK-066)
 
 #### LUCK-045 — Moving and resizing the frameless window on Wayland
-- **Type:** To verify · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-09; the manual checks per environment are pending)
+- **Type:** To verify · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-10, Windows, Linux Wayland and Linux X11 on WSLg)
 - **Problem:** dragging and resizing the frameless window use manual `move()` and `setGeometry()`, which Wayland does not allow applications to do. The system menu uses `windll` (guarded; on Linux it does nothing). Note: `MySearchWidget` does **not** have this problem (it is a child widget of the editor; correction in A2 §3).
 - **Evidence:** `src/MyPackages/MyTitleBar.py` → `mousePressEvent`, `mouseMoveEvent`, `showSystemMenu`; `src/MyPackages/utils/window_methods.py` → `changeSizeWindow`, `mouseMoveEvent_fmBarra`, `mouseMoveEvent_fmPrincipal`; `src/MyPackages/MyTooltip.py` → `mouseMoveEvent_fm`. Source: A1 §5 and §8 point 9; A2 §3.
 - **Recommended solution:** use `windowHandle().startSystemMove()` and `startSystemResize(edges)` when available, keeping the current behavior as a fallback.
@@ -1552,10 +1552,14 @@ Discarded tasks are not counted in "Verified / total".
   - Not changed: `MySearchWidget` (a child widget, see the problem); the position saved on release is meaningless on Wayland, where an application does not know where its window is.
   - Observation (2026-12-09): on WSLg the default Qt platform is already `wayland` (`WAYLAND_DISPLAY` is set); X11 is used with `QT_QPA_PLATFORM=xcb` (XWayland).
   - New `tests/gui/test_systemWindowMoves.py` (21 tests, platform and window handle mocked): only Wayland asks the system; a refusal or a missing handle lets LUCK move the window; dragging the title bar or the tooltip and pressing each edge use the system on Wayland and the previous code otherwise; every edge and corner has its system edges.
-- **Completion criteria:** moving and resizing verified on Windows, Linux X11 and Linux Wayland (results per environment in the log).
+- **Completion criteria:** moving and resizing verified on Windows, Linux X11 and Linux Wayland (results per environment in the log). ✅ (2026-12-10, LUCK run from the batch branch with an isolated user folder; confirmed by the developer:
+  - Windows: moving, resizing from the edges and the corner, double-click, restoring by dragging a maximized window, the system menu and the cell content window work as before.
+  - Linux Wayland (WSLg, default platform): the window and the cell content window can now be moved, and resized from every edge and the corner.
+  - Linux X11 (WSLg with `QT_QPA_PLATFORM=xcb`): moving and resizing work as before.
+  - A full GNOME or KDE desktop was not available; WSLg is the Linux environment checked.)
 
 #### LUCK-046 — System tray not available on some desktops
-- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-09; Linux checked; the manual check on Windows is pending)
+- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-10, Windows and Linux)
 - **Problem:** `MainWindow.__init__` creates and shows `QSystemTrayIcon` without checking `QSystemTrayIcon.isSystemTrayAvailable()`. On desktops without a tray (GNOME without an extension) the icon and its menu (stop execution, close) do not appear; the execution status is also reflected in the window icon.
 - **Evidence:** `src/MyPackages/MainWindow.py` ("system tray icon" block); `window_methods.updateTrayIcon`. Source: A1 §5 and §8 point 10.
 - **Recommended solution:** check availability and create the tray only if it exists, without affecting anything else.
@@ -1566,7 +1570,7 @@ Discarded tasks are not counted in "Verified / total".
   - New `tests/gui/test_systemTray.py` (3 tests, real `MainWindow`, availability patched): with a tray the icon and its two actions are shown; without one the icon is not shown and that is logged; without one the execution status still changes the window icon. 2 of them fail with the previous code.
 - **Completion criteria:** test on a Linux desktop without a tray (no errors) and on Windows (tray as before).
   - Linux ✅ (2026-12-09, WSLg Ubuntu 24.04, LUCK run for 15 s from the WSL clone with the change: no `QDBusTrayIcon` error in the output; the debug log has the INFO line. The remaining output are WSLg graphics driver warnings (`libEGL`, `MESA`), unrelated).
-  - Windows: pending (manual check of the tray icon and its menu).
+  - Windows ✅ (2026-12-10: the tray icon and its menu are shown as before; no "no system tray" line in the debug log; confirmed by the developer).
 
 #### LUCK-047 — Default fonts depend on the operating system: bundle the fonts with LUCK
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-07, Windows and Linux)

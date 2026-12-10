@@ -3464,3 +3464,27 @@
 - **Pending issues:** manual check with `dsn_impala` on Windows and Linux.
 - **Final status:** LUCK-071 IMPLEMENTED.
 - **Commit:** `feat(tree): offer the table assistants in the context menu of a table` (batch of five tasks).
+
+## 2026-12-10 — LUCK-046 — Verified: tray icon on Windows and no tray on Linux
+
+- **Task:** LUCK-046 (P2), batch LUCK-046, LUCK-045, LUCK-017, LUCK-025 and LUCK-071.
+- **Environment:** LUCK run with `.venv` from the branch `feat/batch-LUCK-046-045-017-025-071` and an isolated user folder (`LOCALAPPDATA` on Windows, `XDG_DATA_HOME` on WSLg, where the batch changes were applied as a git patch to the clone and removed afterwards); test data only.
+- **Check:** Windows: the tray icon and its menu are shown as before. Linux (WSLg, Wayland and X11): no icon and no `QDBusTrayIcon` error; the debug log has "The desktop has no system tray". Confirmed by the developer ("El caso 1 funcionó").
+- **Final status:** LUCK-046 VERIFIED.
+- **Commit:** `docs(roadmap): verify LUCK-046, LUCK-045 and LUCK-071 after the manual checks`.
+
+## 2026-12-10 — LUCK-045 — Verified: moving and resizing on Windows, Wayland and X11
+
+- **Task:** LUCK-045 (P2), batch LUCK-046, LUCK-045, LUCK-017, LUCK-025 and LUCK-071.
+- **Environment:** LUCK run with `.venv` from the branch `feat/batch-LUCK-046-045-017-025-071` and an isolated user folder (`LOCALAPPDATA` on Windows, `XDG_DATA_HOME` on WSLg, where the batch changes were applied as a git patch to the clone and removed afterwards); test data only.
+- **Check:** Windows: unchanged (move, resize, double-click, system menu, cell content window). Linux Wayland (WSLg): the window and the cell content window can now be moved, and resized from every edge. Linux X11 (WSLg, `QT_QPA_PLATFORM=xcb`): unchanged. Results per environment in the roadmap entry. Confirmed by the developer ("El caso 1 funcionó", "El caso 2 funcionó", "El caso 3 funcionó"). On Wayland Qt printed "Creating a popup with a parent … which does not match the current topmost grabbing popup" when a submenu was opened; it is a Qt Wayland warning about nested menus and nothing failed.
+- **Final status:** LUCK-045 VERIFIED (a full GNOME or KDE desktop was not available).
+- **Commit:** `docs(roadmap): verify LUCK-046, LUCK-045 and LUCK-071 after the manual checks`.
+
+## 2026-12-10 — LUCK-071 — Verified: table assistants of the tree with `dsn_impala`
+
+- **Task:** LUCK-071 (P3), batch LUCK-046, LUCK-045, LUCK-017, LUCK-025 and LUCK-071.
+- **Environment:** LUCK run with `.venv` from the branch `feat/batch-LUCK-046-045-017-025-071` and an isolated user folder (`LOCALAPPDATA` on Windows, `XDG_DATA_HOME` on WSLg, where the batch changes were applied as a git patch to the clone and removed afterwards); test data only.
+- **Check:** with `dsn_impala` (test-only VM), on Windows and on Linux (WSLg): the table menu of the tree shows the six assistants; their results appear in the result table of the ecosystem tab, also while a query runs in the editor. The first manual check on Windows found that the results went to the last active script tab; after the change of requirement recorded in the roadmap the check was repeated and passed. Confirmed by the developer ("El caso 1 funcionó", "El caso 2 funcionó").
+- **Final status:** LUCK-071 VERIFIED.
+- **Commit:** `docs(roadmap): verify LUCK-046, LUCK-045 and LUCK-071 after the manual checks`.
