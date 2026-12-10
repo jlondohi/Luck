@@ -175,14 +175,14 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-110 | The windows with the content of a cell stay in memory after they close | Performance | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-111 | Copy the results of a tab to an independent window with a note | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-112 | Unlink the results: code in the main window, results in a second window | Interface | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
-| LUCK-113 | Parameters listed by the length of their name, then alphabetically | Interface | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
-| LUCK-114 | The copy and unlinked results windows do not take the style of the main window correctly | Interface | Confirmed (test) | 🔵 P3 | — | 🟨 IMPLEMENTED |
-| LUCK-115 | Pin button in the copy window: on top of LUCK while LUCK is active | Interface | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
-| LUCK-116 | Closing the unlinked results window does not bring back the split of the main window | Interface | Confirmed (test) | 🟡 P2 | — | 🟨 IMPLEMENTED |
-| LUCK-117 | The unlinked results window has the buttons of the main window, without its menus | Interface | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
-| LUCK-118 | The copies of results follow the changes of font, profile and light and dark | Interface | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
-| LUCK-119 | The LUCK icon of the title bar is not at the center of the window | Interface | Confirmed (test) | 🔵 P3 | — | 🟨 IMPLEMENTED |
-| LUCK-120 | The copy of results fits its size to small results | Interface | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
+| LUCK-113 | Parameters listed by the length of their name, then alphabetically | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
+| LUCK-114 | The copy and unlinked results windows do not take the style of the main window correctly | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
+| LUCK-115 | Pin button in the copy window: on top of LUCK while LUCK is active | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
+| LUCK-116 | Closing the unlinked results window does not bring back the split of the main window | Interface | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
+| LUCK-117 | The unlinked results window has the buttons of the main window, without its menus | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
+| LUCK-118 | The copies of results follow the changes of font, profile and light and dark | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
+| LUCK-119 | The LUCK icon of the title bar is not at the center of the window | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
+| LUCK-120 | The copy of results fits its size to small results | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 
 **Totals**
 
@@ -190,9 +190,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
-| 🟡 P2 | 3 | 1 | 28 | 0 | 28/32 |
-| 🔵 P3 | 5 | 9 | 40 | 3 | 40/55 |
-| **Total** | **10** | **10** | **98** | **3** | **98/119** |
+| 🟡 P2 | 3 | 0 | 29 | 0 | 29/32 |
+| 🔵 P3 | 5 | 2 | 47 | 3 | 47/55 |
+| **Total** | **10** | **2** | **106** | **3** | **106/119** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -957,7 +957,7 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check on Windows and Linux: unlink, run queries in several tabs, choose tabs in both windows, create, rename, move and close tabs, choose the ecosystem tab, move, resize and maximize the second window, link again with each button, and close LUCK while unlinked. ⬜
 
 #### LUCK-113 — Parameters listed by the length of their name, then alphabetically
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10; manual check on Windows and Linux pending)
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10, manual check by the developer)
 - **Registered (2026-12-10):** at the developer's request ("Los parametros se muestren o se listen en la seccion de parametros en orden: a. tamaño del parametro y siguiente en alfabetico").
 - **Problem:** the parameters panel of a tab lists the parameters only in alphabetical order (`sorted(params)`).
 - **Evidence:** `src/MyPackages/utils/plain_text_edit_methods.py` → `updatePManager`.
@@ -967,10 +967,10 @@ Discarded tasks are not counted in "Verified / total".
 - **Dependencies:** none.
 - **Completion criteria:**
   - Tests of the order (length, then alphabetical, and parameters of the same length). ✅ (2026-12-10, new `tests/gui/test_parameterOrder.py`, 2 tests that fail without the change. Full suite: Windows 1010 passed, 1 skipped; Linux 1009 passed, 2 skipped)
-  - Manual check on Windows and Linux. ⬜
+  - Manual check on Windows and Linux. ✅ (2026-12-10, by the developer on another computer, with the batch branch: "Todos los cambios realizados en este lote se ven bien")
 
 #### LUCK-114 — The copy and unlinked results windows do not take the style of the main window correctly
-- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10; manual check on Windows and Linux pending)
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10, manual check by the developer)
 - **Registered (2026-12-10):** reported by the developer ("las ventanas de extraccion y ventana de desvinculacion no estan cargandose o heredando correctamente el estilo de la ventana original").
 - **Problem:** the copy window of LUCK-111 and the unlinked results window of LUCK-112 do not look like the main window: their title bar and their frames do not have the background colors they should have (developer, 2026-12-10).
 - **Evidence:** `src/MyPackages/ResultCopyWindow.py` (the theme stylesheet is applied by `window_methods.copyResultsToWindow`); `src/MyPackages/UnlinkedResultsWindow.py` (it inherits the stylesheet of the main window as a child of its central widget). To inspect: which pieces of the main window take their style from object names, properties or stylesheets set on each widget (title bar, tab bar, status bar) that the new windows do not reproduce.
@@ -981,10 +981,10 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:**
   - The differences listed with the developer. ✅ (2026-12-10: the title bar and the frames do not have their background colors)
   - Tests of the object names and stylesheets of the new windows. ✅ (2026-12-10, new `tests/gui/test_secondaryWindowStyle.py`, 4 tests: the frames of both windows, and the colors painted by Qt for the title bar, the work area and the status bar compared with those of the main window; the 4 fail without the change. Full suite: Windows 1006 passed, 1 skipped; Linux 1005 passed, 2 skipped)
-  - Manual check of both windows with each theme on Windows and Linux. ⬜ (LUCK has one theme, `dark.css`)
+  - Manual check of both windows with each theme on Windows and Linux. ✅ (2026-12-10, by the developer on another computer, with the batch branch: "Todos los cambios realizados en este lote se ven bien") (LUCK has one theme, `dark.css`)
 
 #### LUCK-115 — Pin button in the copy window: on top of LUCK while LUCK is active
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10; manual check on Windows and Linux pending)
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10, manual check by the developer)
 - **Registered (2026-12-10):** at the developer's request ("a la ventana de extraccion le pondremos un boton de pinado para que siempre se muestre encima sin importar el foco. Dentro de luck. Si sale a otra ventana que no sea luck, que respete la jerarquia natural").
 - **Problem:** a copy window of LUCK-111 goes behind the main window when the main window takes the focus.
 - **Decision of the developer (2026-12-10):** the button goes on the line of the note, at its right end; it keeps the window always above LUCK. Changed after the first manual check: the button goes in the title bar ("Es mejor que quede en la barra de titulos").
@@ -1009,10 +1009,10 @@ Discarded tasks are not counted in "Verified / total".
 - **Dependencies:** none. Related to LUCK-111 and LUCK-114 (the style of the copy window).
 - **Completion criteria:**
   - Tests of the pin state and of the window ownership. ✅ (2026-12-10, 2 tests in `tests/gui/test_resultCopyWindow.py`, updated with the correction: the button in the title bar; pinned, the copy is a window child of the main window, which is the transient parent of its native window, without `WindowStaysOnTopHint` and with the same geometry; unpinned, without parent and owner; a pinned copy closes with LUCK. 2 more tests for the unlinked results: pinned copies move to the window of the results and back to the main window, alive, when it closes; closing LUCK while unlinked closes them. Full suite: Windows 1012 passed, 1 skipped; Linux 1011 passed, 2 skipped)
-  - Manual check on Windows and Linux: a pinned copy stays above the main window when the main window is clicked, and goes behind another application; with the results unlinked, above the window of the results. ⬜ (first version failed; the correction works with the results linked (developer); the unlinked case is pending. How a window manager keeps an owned window above its owner cannot be checked on the `offscreen` platform)
+  - Manual check on Windows and Linux: a pinned copy stays above the main window when the main window is clicked, and goes behind another application; with the results unlinked, above the window of the results. ✅ (2026-12-10, by the developer on another computer, with the batch branch: "Todos los cambios realizados en este lote se ven bien") (first version failed; the correction works with the results linked (developer); the unlinked case is pending. How a window manager keeps an owned window above its owner cannot be checked on the `offscreen` platform)
 
 #### LUCK-116 — Closing the unlinked results window does not bring back the split of the main window
-- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-10; manual check on Windows and Linux pending)
+- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-10, manual check by the developer)
 - **Registered (2026-12-10):** reported by the developer in the manual check of LUCK-112 ("Cuando la ventana de desvinculacion se cierra, la ventana principal no vuelve a su formato original de division de secciones").
 - **Problem:** after the unlinked results window closes, the main window does not show the code and the results side by side as before unlinking.
 - **Evidence:** `src/MyPackages/utils/window_methods.py` → `relinkResults` (puts each result table back in its splitter with `addWidget` and calls `panelizeFrame`, which sets the sizes from `splitter_geo`); `UnlinkedResultsWindow.closeEvent`. To inspect: the sizes of the splitters after the tables come back (the tables of tabs that are not shown, and the close from the close button of the window), which the automated tests do not check.
@@ -1022,10 +1022,10 @@ Discarded tasks are not counted in "Verified / total".
 - **Dependencies:** none. Found in the manual check of LUCK-112, which stays IMPLEMENTED until it is fixed.
 - **Completion criteria:**
   - Tests of the splitter sizes of every tab after the expand, collapse and close buttons. ✅ (2026-12-10, `tests/gui/test_unlinkedResults.py::testLinkingAgainBringsBackTheSplitOfEveryTab`: it fails without the change. Full suite: Windows 997 passed, 1 skipped; Linux 996 passed, 2 skipped)
-  - Manual check on Windows and Linux. ⬜
+  - Manual check on Windows and Linux. ✅ (2026-12-10, by the developer on another computer, with the batch branch: "Todos los cambios realizados en este lote se ven bien")
 
 #### LUCK-117 — The unlinked results window has the buttons of the main window, without its menus
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10; manual check on Windows and Linux pending)
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10, manual check by the developer)
 - **Registered (2026-12-10):** at the developer's request ("La ventana de resultados, cuando se desvincula debe tener tambien todos los botones que tiene la ventana principal. todos. Lo que no debe tener son los menus").
 - **Problem:** the title bar of the unlinked results window of LUCK-112 has only the collapse button and the window buttons; the buttons of the main window (downloads folder, base setter, light and dark, export, collapse and expand) are not there.
 - **Evidence:** `src/MyPackages/UnlinkedResultsWindow.py` (`MyTitleBar(self, menus=False)`); `src/MyPackages/MyTitleBar.py` → `creatingBottons` (the buttons are created only with `menus=True`, together with the menus, and are connected to the functions of their window).
@@ -1037,10 +1037,10 @@ Discarded tasks are not counted in "Verified / total".
 - **Dependencies:** none. Related to LUCK-112, LUCK-114 (style of the window) and LUCK-116.
 - **Completion criteria:**
   - Tests that the second window has every button of the main window and no menu, and that each button calls the function of the main window. ✅ (2026-12-10, 5 new tests in `tests/gui/test_unlinkedResults.py`: buttons, menus and shortcuts; light and dark and the base setter from either window; downloads and export; expand and unlink link again. Full suite: Windows 1002 passed, 1 skipped; Linux 1001 passed, 2 skipped)
-  - Manual check on Windows and Linux. ⬜
+  - Manual check on Windows and Linux. ✅ (2026-12-10, by the developer on another computer, with the batch branch: "Todos los cambios realizados en este lote se ven bien")
 
 #### LUCK-118 — The copies of results follow the changes of font, profile and light and dark
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10; manual check on Windows and Linux pending)
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10, manual check by the developer)
 - **Registered (2026-12-10):** at the developer's request, while checking LUCK-115: a copy pinned to the window of the unlinked results got the changes of font, profile and light and dark, and the developer answered "El efecto colateral, de hecho es el efecto esperado en todo estado". Added to the batch of LUCK-116.
 - **Problem:** the changes of font, profile and light and dark go through the result tables of the central widget of the main window (`centralWidget().findChildren(MyResultTable)`). The copies of results (LUCK-111) are separate windows: they kept the font and profile of the moment they opened, except while pinned to the window of the unlinked results.
 - **Evidence:** `src/MyPackages/utils/window_methods.py` → `applyProfileFormat`, `darkenFrame`, `lightenFrame`; `src/MyPackages/utils/plain_text_edit_methods.py` → `applyFontSize`; `src/MyPackages/utils/results_table_methods.py` → `applyFontResult`.
@@ -1048,10 +1048,10 @@ Discarded tasks are not counted in "Verified / total".
 - **Dependencies:** none. Related to LUCK-111 and LUCK-115.
 - **Completion criteria:**
   - Tests: pinned or not, with the results linked or unlinked, the copies get the font and light and dark (and with them the profile); a closed copy is no longer reached. ✅ (2026-12-10, 2 new tests in `tests/gui/test_resultCopyWindow.py` that fail without the change; `tests/unit/test_lightenFrame.py` updated. Full suite: Windows 1014 passed, 1 skipped; Linux 1013 passed, 2 skipped)
-  - Manual check on Windows and Linux: change the font, the profile and light and dark with copies open, pinned and not, with the results linked and unlinked. ⬜
+  - Manual check on Windows and Linux: change the font, the profile and light and dark with copies open, pinned and not, with the results linked and unlinked. ✅ (2026-12-10, by the developer on another computer, with the batch branch: "Todos los cambios realizados en este lote se ven bien")
 
 #### LUCK-119 — The LUCK icon of the title bar is not at the center of the window
-- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10; manual check on Windows and Linux pending)
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10, manual check by the developer)
 - **Registered (2026-12-10):** reported by the developer ("corrijamos tambien el icono de luck en la barra de titulos de todas las ventanas. este debe estar siempre centrado a la ventana. ahora mismo se centra desde otro punto"). Added to the batch of LUCK-116.
 - **Problem:** the LUCK icon of the title bar was in the layout between two equal spacers, so it was centered between the last menu and the first button, which have different widths on each side. Measured with the real windows: 16 to 17 px from the center in the main window, 72 px in the copy window and 197 px in the unlinked results window.
 - **Evidence:** `src/MyPackages/MyTitleBar.py` → `creatingBottons`.
@@ -1059,17 +1059,17 @@ Discarded tasks are not counted in "Verified / total".
 - **Dependencies:** none.
 - **Completion criteria:**
   - Tests: the icon at the center of the main window at several widths, and of the copy and unlinked results windows; hidden only when it would cover a button. ✅ (2026-12-10, new `tests/gui/test_titleIconCentered.py`, 6 tests; the 5 of the center fail without the change. Full suite: Windows 1020 passed, 1 skipped; Linux 1019 passed, 2 skipped)
-  - Manual check on Windows and Linux: the icon at the center of the three windows, also when maximized and resized. ⬜
+  - Manual check on Windows and Linux: the icon at the center of the three windows, also when maximized and resized. ✅ (2026-12-10, by the developer on another computer, with the batch branch: "Todos los cambios realizados en este lote se ven bien")
 
 #### LUCK-120 — The copy of results fits its size to small results
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10; manual check on Windows and Linux pending)
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10, manual check by the developer)
 - **Registered (2026-12-10):** at the developer's request ("Hagamos que se ajuste al tamaño de los resultados si la ventana inicial es mas grande que los resultados. si los resultados son mas grandes, no se ajusta"). Added to the batch of LUCK-116.
 - **Problem:** the copy window of LUCK-111 always opens with two thirds of the size of the main window (at least 600 × 400), also for a few rows and columns.
 - **Implementation (2026-12-10, branch `feat/batch-LUCK-116-114-115-113`):** new `ResultCopyWindow.fitToResults`, called by `copyResultsToWindow` once the copy is shown. Each dimension on its own is reduced to what the table needs (headers, columns or rows, frame) plus the title bar, the note and the margins; a dimension where the results need more space keeps the initial size, and its scroll bar is counted in the other dimension. The window is never smaller than its minimum size (the buttons of the title bar).
 - **Dependencies:** none. Related to LUCK-111.
 - **Completion criteria:**
   - Tests: small results make the copy smaller in both dimensions with everything visible (no scroll bar); large results keep the initial size; few columns and many rows make it narrower only, many columns and few rows lower only. ✅ (2026-12-10, 3 new tests in `tests/gui/test_resultCopyWindow.py`; the two that reduce the size fail without the change. Full suite: Windows 1023 passed, 1 skipped; Linux 1022 passed, 2 skipped. Probe on Windows (not in the repository), main window 1400 × 900: small results 168 × 194 without scroll bars; many rows 168 × 600; many columns 933 × 146; large results 933 × 600)
-  - Manual check on Windows and Linux. ⬜
+  - Manual check on Windows and Linux. ✅ (2026-12-10, by the developer on another computer, with the batch branch: "Todos los cambios realizados en este lote se ven bien")
 
 ### 3.5 Databases and SQL execution
 

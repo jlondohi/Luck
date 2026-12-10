@@ -3815,3 +3815,59 @@
 - **Change:** `ResultCopyWindow.fitToResults`, called by `copyResultsToWindow` after showing the copy: each dimension is reduced to what the results need when they need less than the initial size; larger results keep it; the window keeps its minimum size.
 - **Tests:** 3 new tests in `tests/gui/test_resultCopyWindow.py`. Probe on Windows (not in the repository): the sizes and scroll bars are the expected ones for small, tall, wide and large results. Full suite: Windows 1023 passed, 1 skipped; Linux (WSL) 1022 passed, 2 skipped.
 - **Final status:** LUCK-120 IMPLEMENTED (manual check pending).
+
+## 2026-12-10 — LUCK-116 — Verified: The split of the main window after linking the results again
+
+- **Task:** LUCK-116, batch LUCK-116, LUCK-117, LUCK-114, LUCK-115, LUCK-113, LUCK-118, LUCK-119 and LUCK-120 (branch `feat/batch-LUCK-116-114-115-113`).
+- **Check:** manual check by the developer on another computer, with the batch branch: "Todos los cambios realizados en este lote se ven bien". The operating system of that check was not stated.
+- **Final status:** LUCK-116 VERIFIED.
+- **Commit:** `docs(roadmap): verify LUCK-116, LUCK-117, LUCK-114, LUCK-115, LUCK-113, LUCK-118, LUCK-119 and LUCK-120 after the manual checks`.
+
+## 2026-12-10 — LUCK-117 — Verified: The buttons of the main window in the unlinked results window
+
+- **Task:** LUCK-117, batch LUCK-116, LUCK-117, LUCK-114, LUCK-115, LUCK-113, LUCK-118, LUCK-119 and LUCK-120 (branch `feat/batch-LUCK-116-114-115-113`).
+- **Check:** manual check by the developer on another computer, with the batch branch: "Todos los cambios realizados en este lote se ven bien". The operating system of that check was not stated.
+- **Final status:** LUCK-117 VERIFIED.
+- **Commit:** `docs(roadmap): verify LUCK-116, LUCK-117, LUCK-114, LUCK-115, LUCK-113, LUCK-118, LUCK-119 and LUCK-120 after the manual checks`.
+
+## 2026-12-10 — LUCK-114 — Verified: The style of the main window in the secondary windows
+
+- **Task:** LUCK-114, batch LUCK-116, LUCK-117, LUCK-114, LUCK-115, LUCK-113, LUCK-118, LUCK-119 and LUCK-120 (branch `feat/batch-LUCK-116-114-115-113`).
+- **Check:** manual check by the developer on another computer, with the batch branch: "Todos los cambios realizados en este lote se ven bien". The operating system of that check was not stated.
+- **Final status:** LUCK-114 VERIFIED.
+- **Commit:** `docs(roadmap): verify LUCK-116, LUCK-117, LUCK-114, LUCK-115, LUCK-113, LUCK-118, LUCK-119 and LUCK-120 after the manual checks`.
+
+## 2026-12-10 — LUCK-115 — Verified: The pin button of the copy of results
+
+- **Task:** LUCK-115, batch LUCK-116, LUCK-117, LUCK-114, LUCK-115, LUCK-113, LUCK-118, LUCK-119 and LUCK-120 (branch `feat/batch-LUCK-116-114-115-113`).
+- **Check:** manual check by the developer on another computer, with the batch branch: "Todos los cambios realizados en este lote se ven bien". The operating system of that check was not stated.
+- **Final status:** LUCK-115 VERIFIED.
+- **Commit:** `docs(roadmap): verify LUCK-116, LUCK-117, LUCK-114, LUCK-115, LUCK-113, LUCK-118, LUCK-119 and LUCK-120 after the manual checks`.
+
+## 2026-12-10 — LUCK-113 — Verified: The order of the parameters
+
+- **Task:** LUCK-113, batch LUCK-116, LUCK-117, LUCK-114, LUCK-115, LUCK-113, LUCK-118, LUCK-119 and LUCK-120 (branch `feat/batch-LUCK-116-114-115-113`).
+- **Check:** manual check by the developer on another computer, with the batch branch: "Todos los cambios realizados en este lote se ven bien". The operating system of that check was not stated.
+- **Final status:** LUCK-113 VERIFIED.
+- **Commit:** `docs(roadmap): verify LUCK-116, LUCK-117, LUCK-114, LUCK-115, LUCK-113, LUCK-118, LUCK-119 and LUCK-120 after the manual checks`.
+
+## 2026-12-10 — LUCK-118 — Verified: The copies of results follow the font, profile and light changes
+
+- **Task:** LUCK-118, batch LUCK-116, LUCK-117, LUCK-114, LUCK-115, LUCK-113, LUCK-118, LUCK-119 and LUCK-120 (branch `feat/batch-LUCK-116-114-115-113`).
+- **Check:** manual check by the developer on another computer, with the batch branch: "Todos los cambios realizados en este lote se ven bien". The operating system of that check was not stated.
+- **Final status:** LUCK-118 VERIFIED.
+- **Commit:** `docs(roadmap): verify LUCK-116, LUCK-117, LUCK-114, LUCK-115, LUCK-113, LUCK-118, LUCK-119 and LUCK-120 after the manual checks`.
+
+## 2026-12-10 — LUCK-119 — Verified: The LUCK icon at the center of the title bar
+
+- **Task:** LUCK-119, batch LUCK-116, LUCK-117, LUCK-114, LUCK-115, LUCK-113, LUCK-118, LUCK-119 and LUCK-120 (branch `feat/batch-LUCK-116-114-115-113`).
+- **Check:** manual check by the developer on another computer, with the batch branch: "Todos los cambios realizados en este lote se ven bien". The operating system of that check was not stated.
+- **Final status:** LUCK-119 VERIFIED.
+- **Commit:** `docs(roadmap): verify LUCK-116, LUCK-117, LUCK-114, LUCK-115, LUCK-113, LUCK-118, LUCK-119 and LUCK-120 after the manual checks`.
+
+## 2026-12-10 — LUCK-120 — Verified: The copy of results fits small results
+
+- **Task:** LUCK-120, batch LUCK-116, LUCK-117, LUCK-114, LUCK-115, LUCK-113, LUCK-118, LUCK-119 and LUCK-120 (branch `feat/batch-LUCK-116-114-115-113`).
+- **Check:** manual check by the developer on another computer, with the batch branch: "Todos los cambios realizados en este lote se ven bien". The operating system of that check was not stated.
+- **Final status:** LUCK-120 VERIFIED.
+- **Commit:** `docs(roadmap): verify LUCK-116, LUCK-117, LUCK-114, LUCK-115, LUCK-113, LUCK-118, LUCK-119 and LUCK-120 after the manual checks`.
