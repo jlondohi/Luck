@@ -64,7 +64,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|---|---|
 | LUCK-000 | Automated test infrastructure | Quality | Improvement | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-001 | Mutable class-level state shared in MainWindow | Architecture | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-002 | `objectName` used without calling it as the tab key | Architecture | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-002 | `objectName` used without calling it as the tab key | Architecture | Confirmed (code reading) | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-003 | Incomplete features and placeholders | Architecture | Incomplete feature | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-004 | `--silent` mode not implemented | Architecture | Incomplete feature | 🟡 P2 | LUCK-028 | ⬜ PENDING |
 | LUCK-005 | Silenced exceptions without logging | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
@@ -179,8 +179,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 3 | 0 | 27 | 0 | 27/30 |
-| 🔵 P3 | 6 | 3 | 35 | 3 | 35/45 |
-| **Total** | **11** | **3** | **92** | **3** | **92/107** |
+| 🔵 P3 | 5 | 4 | 35 | 3 | 35/45 |
+| **Total** | **10** | **4** | **92** | **3** | **92/107** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -207,15 +207,19 @@ Discarded tasks are not counted in "Verified / total".
   - Opening, editing, saving and restoring a session still work (manual test recorded). ✅ (2026-12-07, LUCK started from the branch with a temporary user folder and the test DSN `dsn_impala`; confirmed by the developer. On Windows and on Linux (WSL2, X11), three tabs were created: one query on `default.luck_dogs`, run; one on `default.luck_owners` with the parameter `{p1} = 1`, run; and one on `default.luck_visits`, not run. After closing, `session.json` held each tab with its own text, parameters and result file; after opening LUCK again, each tab showed its own text, parameters and result, and a new tab started empty. Every run ended with exit code 0 and without errors in the debug log.)
 
 #### LUCK-002 — `objectName` used without calling it as the tab key
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10)
 - **Problem:** `widget.objectName` (the method, without parentheses) is used as the key of `tabInfo` and `dict_MySearchWidget`. It works by accident, because the bound method identifies each widget, but it is confusing and fragile.
 - **Evidence:** `MainWindow.bindCurrentTab`; `SessionHandler.saveSession`; `tabs_methods.closeTab`, `savingChanges`, `savingChangesP`; `plain_text_edit_methods.newScriptTab`, `searchText`, `findSearched`, `replaceOne`, `replaceAll`, `closeMySearchWidget`; `window_methods.createCustomCloseButton`, `onTabCloseClicked`, `updateTabTooltips`, `updateTabIcons`; `execute_methods.runTemplate`; `MyParamsManager.actionPaste`, `actionDelAll`; `MyPlainTextEdit.onTextChanged`. Source: A1 §6 point 15.
 - **Recommended solution:** assign an explicit, stable identifier to each tab (for example, `setObjectName` with a counter) and use `objectName()` everywhere, consistently and in a single intervention.
 - **Dependencies:** related to LUCK-001 and LUCK-020.
+- **Implementation (2026-12-10, branch `feat/batch-LUCK-082-088-075-002-003`):**
+  - `plain_text_edit_methods.newScriptTab` names each script tab `scriptTab<n>` and its editor `scriptEditor<n>`, with `num_Stab`, which only grows, so a name is never reused after a close. `ecosystem_methods.ecosystemTab` names its tab `ecosystemTab` (it has no entry in `tabInfo`).
+  - Every key of `tabInfo` and `dict_MySearchWidget` is `objectName()` (25 places): `MainWindow.bindCurrentTab`, `SessionHandler.saveSession`, `MyParamsManager.actionPaste` and `actionDelAll`, `tabs_methods`, `plain_text_edit_methods`, `window_methods` and `execute_methods.runTemplate`. `MyPlainTextEdit.onTextChanged`, listed in the evidence, no longer uses it.
+  - Tests that used the uncalled method as a key now call it (`test_instanceState`, `test_newScriptTab`, `test_paramsManagerMenu`, `test_replaceAll`, `test_unsavedTabMark`, `test_SessionHandler`). In `test_instanceState`, two windows may now have the same key (each counts its own tabs): the test checks that they do not share tab data.
 - **Completion criteria:**
-  - No reference to an uncalled `.objectName` used as a key.
-  - Tabs, search, close with warning, saving and session restore verified manually.
-  - Automated test that creates, closes and looks up tabs by key.
+  - No reference to an uncalled `.objectName` used as a key. ✅ (2026-12-10, search of `src`)
+  - Tabs, search, close with warning, saving and session restore verified manually: pending.
+  - Automated test that creates, closes and looks up tabs by key. ✅ (2026-12-10, `tests/gui/test_tabKeys.py` with the real MainWindow, Windows and Linux)
 
 #### LUCK-003 — Incomplete features and placeholders
 - **Type:** Incomplete feature · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING

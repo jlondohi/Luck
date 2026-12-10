@@ -7,7 +7,7 @@ from test_MainWindow import connectCalls, mainWindow, userDataDir  # noqa: F401 
 
 
 def currentTabData(window):
-    return window.tabInfo[window.tabWidget.currentWidget().objectName]
+    return window.tabInfo[window.tabWidget.currentWidget().objectName()]
 
 
 def testNewTabIsBoundAsTheCurrentTab(mainWindow):
@@ -20,7 +20,7 @@ def testNewTabIsBoundAsTheCurrentTab(mainWindow):
     assert mainWindow.current_etlEditor is not previousEditor
     assert mainWindow.current_result is tabData['result']
     assert mainWindow.current_pManager is tabData['params_manager']
-    assert mainWindow.current_tabName == mainWindow.tabWidget.currentWidget().objectName
+    assert mainWindow.current_tabName == mainWindow.tabWidget.currentWidget().objectName()
 
 
 def testQueryOfANewTabRunsItsOwnText(mainWindow):

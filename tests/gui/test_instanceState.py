@@ -27,7 +27,9 @@ def testTheMutableDictionariesAreInstanceAttributes(name):
 
 def testTwoWindowsDoNotShareTheirState(qtbot, srcPath, userDataDir, connectCalls):
     first = buildWindow(qtbot, srcPath, userDataDir, connectCalls)
-    firstTabs = set(first.tabInfo)
+    #The tab keys are names that each window counts on its own (LUCK-002): the same
+    ##key may exist in both windows, but not the same tab data
+    firstTabs = list(first.tabInfo.values())
     first.close()
 
     second = buildWindow(qtbot, srcPath, userDataDir, connectCalls)
@@ -35,15 +37,15 @@ def testTwoWindowsDoNotShareTheirState(qtbot, srcPath, userDataDir, connectCalls
     for name in instanceDictionaries:
         assert getattr(first, name) is not getattr(second, name), name
     #The tabs of the first window are not in the second one
-    assert not firstTabs & set(second.tabInfo)
+    assert not any(data is tabData for data in second.tabInfo.values() for tabData in firstTabs)
     second.close()
 
 
 def testTwoNewTabsDoNotShareTheValuesOfTheTemplate(mainWindow):
     mainWindow.newScriptTab()
-    first = mainWindow.tabInfo[mainWindow.tabWidget.currentWidget().objectName]
+    first = mainWindow.tabInfo[mainWindow.tabWidget.currentWidget().objectName()]
     mainWindow.newScriptTab()
-    second = mainWindow.tabInfo[mainWindow.tabWidget.currentWidget().objectName]
+    second = mainWindow.tabInfo[mainWindow.tabWidget.currentWidget().objectName()]
 
     assert first is not second
     for key, value in MainWindow.tabInfoTemplate.items():
@@ -57,7 +59,7 @@ def testTheTemplateIsNotChangedByANewTab(mainWindow):
               for key, value in MainWindow.tabInfoTemplate.items()}
 
     mainWindow.newScriptTab()
-    tabData = mainWindow.tabInfo[mainWindow.tabWidget.currentWidget().objectName]
+    tabData = mainWindow.tabInfo[mainWindow.tabWidget.currentWidget().objectName()]
     tabData['result_data']['changed'] = True
     tabData['dict_paramsEtl']['{p}'] = 'x'
 

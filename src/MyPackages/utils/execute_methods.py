@@ -1053,7 +1053,7 @@ def runTemplate(self, *args):
     action = self.sender()
     if action is not None:
         #Get the name of the active tab
-        tab_name = self.tabWidget.currentWidget().objectName
+        tab_name = self.tabWidget.currentWidget().objectName()
         #Get the QPlainTextEdit object corresponding to the active tab
         textEditor = self.tabInfo[tab_name]['text_editor']
         #Adding the info

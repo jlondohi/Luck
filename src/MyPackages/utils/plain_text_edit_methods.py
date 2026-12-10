@@ -25,6 +25,9 @@ def newScriptTab(self, origin = '', *args):
 
     self.num_Stab += 1
     tab_new = QWidget()
+    #Stable key of the tab in tabInfo (LUCK-002): num_Stab only grows, so a name is
+    ##never reused, also after a tab is closed
+    tab_new.setObjectName(f'scriptTab{self.num_Stab}')
     layoutTab = QVBoxLayout()
     layoutTab.setContentsMargins(0, 0, 0, 0)
     tab_new.setLayout(layoutTab)
@@ -45,6 +48,8 @@ def newScriptTab(self, origin = '', *args):
 
     #Text Widget Editor
     textEditor = MyPlainTextEdit(self.syntaxList, self.autoCompleteList, self)
+    #Stable key of the editor in dict_MySearchWidget (LUCK-002)
+    textEditor.setObjectName(f'scriptEditor{self.num_Stab}')
     textEditor.changeWrapMode( self.cfg_session.index.get('worldWrap') )
     textEditor.setAcceptDrops(True)
     textEditor.dragEnterEvent = self.dragEnterEvent
@@ -135,7 +140,7 @@ def newScriptTab(self, origin = '', *args):
                     dict_params = ''
 
     #Store tab information in the tabInfo dictionary
-    tab_name = self.tabWidget.currentWidget().objectName
+    tab_name = self.tabWidget.currentWidget().objectName()
     #A deep copy: the dictionaries of the template are not shared between tabs (LUCK-001)
     self.tabInfo[tab_name] = self.newTabInfo()
     tab_data = self.tabInfo[tab_name]
@@ -186,7 +191,7 @@ def addParmScriptTab(self, origin, *args):
     
     params = YamlHandler(origin)
     #Saving the origin of the parameters
-    tab_name = self.tabWidget.currentWidget().objectName
+    tab_name = self.tabWidget.currentWidget().objectName()
     tab_data = self.tabInfo.get(tab_name)
     tab_data['origin_param']   = origin
     tab_data['dict_paramsEtl'] = params.index
@@ -610,7 +615,7 @@ def addParamToManager(self, key, value, params_manager=None, params=None, *args)
 
 #Function to search the text
 def findSearched(self, textEditor, cls='n', *args):
-    searchWidget = self.dict_MySearchWidget.get(textEditor.objectName, None)
+    searchWidget = self.dict_MySearchWidget.get(textEditor.objectName(), None)
     if searchWidget:
         textF = searchWidget.qle_textSearch.text()
         if cls == 'n':
@@ -627,7 +632,7 @@ def findSearched(self, textEditor, cls='n', *args):
     
 #Function to replace one of the elements as determined by the user
 def replaceOne(self, textEditor, *args):
-    searchWidget = self.dict_MySearchWidget.get(textEditor.objectName, None)
+    searchWidget = self.dict_MySearchWidget.get(textEditor.objectName(), None)
     if searchWidget:
         textR = searchWidget.qle_textReplace.text()
         cursor = textEditor.textCursor()
@@ -642,7 +647,7 @@ def replaceOne(self, textEditor, *args):
 
 #Function to replace all elements as determined by the user
 def replaceAll(self, textEditor, *args):
-    searchWidget = self.dict_MySearchWidget.get(textEditor.objectName, None)
+    searchWidget = self.dict_MySearchWidget.get(textEditor.objectName(), None)
     if searchWidget:
         textF = searchWidget.qle_textSearch.text()
         textR = searchWidget.qle_textReplace.text()
@@ -678,12 +683,12 @@ def searchText(self, *args):
     selectedText = cursor.selectedText()
     selectedText = '' if '\n' in selectedText else selectedText
     #Checking if self.MySearchWidget already exists
-    if not self.dict_MySearchWidget.get(textEditor.objectName, None):
+    if not self.dict_MySearchWidget.get(textEditor.objectName(), None):
         #Instantiating Search
         self.MySearchWidget = MySearchWidget(self, textEditor)
         self.MySearchWidget.setStyleSheet( self.dict_styledSheets['MySearchWidget'] )
         #Adding instance to search engine dictionary
-        self.dict_MySearchWidget[textEditor.objectName] = self.MySearchWidget
+        self.dict_MySearchWidget[textEditor.objectName()] = self.MySearchWidget
         #Making connections
         self.MySearchWidget.endSearching.connect(partial(self.closeMySearchWidget, textEditor))
         self.MySearchWidget.returnKeyF.connect(partial(self.findSearched, textEditor, 'n'))
@@ -701,8 +706,8 @@ def searchText(self, *args):
         self.MySearchWidget.qle_textSearch.setText(selectedText)
         self.MySearchWidget.qle_textSearch.setFocus()
     else:
-        self.dict_MySearchWidget[textEditor.objectName].qle_textSearch.setText(selectedText)
-        self.dict_MySearchWidget[textEditor.objectName].qle_textSearch.setFocus()
+        self.dict_MySearchWidget[textEditor.objectName()].qle_textSearch.setText(selectedText)
+        self.dict_MySearchWidget[textEditor.objectName()].qle_textSearch.setFocus()
 
 
 #Function to move the search window as the parent spliter moves
@@ -714,9 +719,9 @@ def moveMySearchWidget(self, textEditor, *args):
 
 #Function to close dependencies created with the search engine
 def closeMySearchWidget(self, textEditor, *args):
-    searchWidget = self.dict_MySearchWidget.get(textEditor.objectName, None)
+    searchWidget = self.dict_MySearchWidget.get(textEditor.objectName(), None)
     if searchWidget:
-        self.dict_MySearchWidget.pop(textEditor.objectName, None)
+        self.dict_MySearchWidget.pop(textEditor.objectName(), None)
 
 #Functions replace the replace text button
 def replaceText(self, *args):
@@ -725,7 +730,7 @@ def replaceText(self, *args):
         return None
     textEditor = self.current_etlEditor
     self.searchText()
-    searchWidget = self.dict_MySearchWidget.get(textEditor.objectName, None)
+    searchWidget = self.dict_MySearchWidget.get(textEditor.objectName(), None)
     
     self.MySearchWidget.fm_replace.show()
     self.MySearchWidget.bt_showReplace.setEnabled(False)

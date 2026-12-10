@@ -197,7 +197,7 @@ class MyParamsManager(QWidget):
 
         params = {**self.parent.current_paramsEtl, **params}
         #Getting the name of the current tab
-        tab_name = self.parent.tabWidget.currentWidget().objectName
+        tab_name = self.parent.tabWidget.currentWidget().objectName()
         tab_data = self.parent.tabInfo.get(tab_name)
         if tab_data:
             tab_data['dict_paramsEtl'] = params
@@ -217,7 +217,7 @@ class MyParamsManager(QWidget):
             self.parent.current_paramsEtl[key] = ''
 
         #Getting the name of the current tab
-        tab_name = self.parent.tabWidget.currentWidget().objectName
+        tab_name = self.parent.tabWidget.currentWidget().objectName()
         tab_data = self.parent.tabInfo.get(tab_name)
         if tab_data:
             tab_data['dict_paramsEtl'] = self.parent.current_paramsEtl

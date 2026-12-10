@@ -61,6 +61,8 @@ def ecosystemTab(self, *args):
 
     self.num_Stab += 1
     tab_new = QWidget()
+    #Explicit name, distinct from the script tabs (LUCK-002); it has no entry in tabInfo
+    tab_new.setObjectName('ecosystemTab')
     layoutTab = QVBoxLayout()
     layoutTab.setContentsMargins(0, 0, 0, 0)
     tab_new.setLayout(layoutTab)

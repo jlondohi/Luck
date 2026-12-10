@@ -295,7 +295,7 @@ class SessionHandler:
         count = 0
         session = {'version': self.version}
         for tab_index in range(self.parent.tabWidget.count()):
-            tab_name = self.parent.tabWidget.widget(tab_index).objectName
+            tab_name = self.parent.tabWidget.widget(tab_index).objectName()
             #Verifying that the information of the log or ecosystem will not be saved
             tab_text = self.parent.tabWidget.tabText(tab_index)
             if ( tab_text.startswith('Log') or

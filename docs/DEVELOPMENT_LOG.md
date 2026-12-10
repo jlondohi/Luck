@@ -3561,3 +3561,29 @@
 - **Pending issues:** manual check on Windows and Linux.
 - **Final status:** LUCK-075 IMPLEMENTED.
 - **Commit:** `feat(update): add an optional automatic update check at start` (batch of five tasks).
+
+## 2026-12-10 — LUCK-002 — Implemented: explicit tab keys with `objectName()`
+
+- **Task:** LUCK-002 (P3), fourth task of the batch LUCK-082, LUCK-088, LUCK-075, LUCK-002 and LUCK-003.
+- **Branch:** `feat/batch-LUCK-082-088-075-002-003`.
+- **Developer authorization:** 2026-12-10, the batch.
+- **Work description:**
+  - Each script tab and its editor get an object name of their own (`scriptTab<n>`, `scriptEditor<n>`), and the ecosystem tab is named `ecosystemTab`.
+  - The 25 places that used the uncalled `objectName` method as the key of `tabInfo` or `dict_MySearchWidget` now call `objectName()`.
+  - The tests that used the method as a key were updated.
+- **Technical decision:** the counter `num_Stab`, which only grows, gives the names, so the key of a closed tab is never given to a new one.
+- **Files modified:**
+  - `src/MyPackages/MainWindow.py`, `MyParamsManager.py`, `SessionHandler.py`;
+  - `src/MyPackages/utils/ecosystem_methods.py`, `execute_methods.py`, `plain_text_edit_methods.py`, `tabs_methods.py`, `window_methods.py`;
+  - `tests/gui/test_tabKeys.py` (new);
+  - `tests/gui/test_instanceState.py`, `test_newScriptTab.py`, `test_paramsManagerMenu.py`, `test_replaceAll.py`, `test_unsavedTabMark.py`;
+  - `tests/unit/test_SessionHandler.py`;
+  - the roadmap and this log.
+- **Tests run:**
+  - `test_tabKeys.py`: 5 passed.
+  - The updated tests: 76 passed.
+  - Full suite, Windows: 972 passed, 1 skipped.
+  - Full suite, Linux (WSL, the changes applied as a git patch): 971 passed, 2 skipped.
+- **Pending issues:** manual check of the tabs, search, close with warning, saving and session restore.
+- **Final status:** LUCK-002 IMPLEMENTED.
+- **Commit:** `refactor(tabs): give each tab an explicit key and call objectName()` (batch of five tasks).

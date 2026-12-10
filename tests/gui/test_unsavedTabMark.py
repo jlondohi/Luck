@@ -24,7 +24,7 @@ def window():
     firstWidget, firstEditor, firstData = makeTab()
     secondWidget, secondEditor, secondData = makeTab()
     parent = MagicMock(name='MainWindow')
-    parent.tabInfo = {firstWidget.objectName: firstData, secondWidget.objectName: secondData}
+    parent.tabInfo = {firstWidget.objectName(): firstData, secondWidget.objectName(): secondData}
     parent.tabWidget.currentWidget.return_value = secondWidget
     for editor in (firstEditor, secondEditor):
         editor.parent = parent

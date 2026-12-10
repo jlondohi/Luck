@@ -36,7 +36,7 @@ def window(qtbot):
     window.updatePManager = MagicMock(name='updatePManager')
     window.current_paramsEtl = {'{year}': '2024'}
     tab = MagicMock(name='tab')
-    tab.objectName = 'tab1'
+    tab.objectName.return_value = 'tab1'
     window.tabWidget = MagicMock(name='tabWidget')
     window.tabWidget.currentWidget.return_value = tab
     window.tabInfo = {'tab1': {'dict_paramsEtl': window.current_paramsEtl}}

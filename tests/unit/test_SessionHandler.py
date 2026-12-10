@@ -49,7 +49,8 @@ class FakeTabWidget:
         return len(self.tabs)
 
     def widget(self, index):
-        return SimpleNamespace(objectName=self.tabs[index][0])
+        name = self.tabs[index][0]
+        return SimpleNamespace(objectName=lambda: name)
 
     def tabText(self, index):
         return self.tabs[index][1]

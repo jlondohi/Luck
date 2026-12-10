@@ -27,7 +27,7 @@ from MyPackages.AdminPolicy import AdminPolicy
 def createCustomCloseButton(self, tabIndex):
     tabWidget = self.tabWidget
     tabBar = tabWidget.tabBar()
-    tab_name = tabWidget.widget(tabIndex).objectName
+    tab_name = tabWidget.widget(tabIndex).objectName()
     btn = QToolButton(tabBar)
     btn.setObjectName("tabCloser")
     btn.setAutoRaise(True)
@@ -47,14 +47,14 @@ def onTabCloseClicked(self, tab_name):
     #Searching among all the tabs which index corresponds to the name
     for i in range(self.tabWidget.count()):
         w = self.tabWidget.widget(i)
-        if w and w.objectName == tab_name:
+        if w and w.objectName() == tab_name:
             self.closeTab(i)
 
 #Function to update the tabBar toolTips
 def updateTabTooltips(self):
     tabBar = self.tabWidget.tabBar()
     for tab_index in range(self.tabWidget.count()):
-        tab_name = self.tabWidget.widget(tab_index).objectName
+        tab_name = self.tabWidget.widget(tab_index).objectName()
         tab_data = self.tabInfo.get(tab_name)
         if not tab_data:
             tabBar.setTabToolTip(tab_index, '')
@@ -69,7 +69,7 @@ def updateTabIcons(self):
     currentIndex = self.tabWidget.currentIndex()
     #Going through each of the tabs
     for tab_index in range(self.tabWidget.count()):
-        tab_name = self.tabWidget.widget(tab_index).objectName
+        tab_name = self.tabWidget.widget(tab_index).objectName()
         tab_data = self.tabInfo.get(tab_name)
         #Early release condition
         if not tab_data:
@@ -949,7 +949,7 @@ def reloadETL(self, *args):
         return None
     
     #Getting the name of the tab
-    tab_name = self.tabWidget.currentWidget().objectName
+    tab_name = self.tabWidget.currentWidget().objectName()
     tab_data = self.tabInfo.get(tab_name)
     if tab_data['origin'] != '':
         #Loading the ETL again

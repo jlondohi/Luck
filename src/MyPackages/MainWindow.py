@@ -211,7 +211,7 @@ class MainWindow(QMainWindow):
 
     #Binding Current Tab
     def bindCurrentTab(self):
-        tab_name = self.tabWidget.currentWidget().objectName
+        tab_name = self.tabWidget.currentWidget().objectName()
         tab_data = self.tabInfo.get(tab_name)
         if not tab_data:
             return

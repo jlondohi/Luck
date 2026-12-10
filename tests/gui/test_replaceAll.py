@@ -26,7 +26,7 @@ def replaceAll(editor, textF, textR):
     searchWidget = MagicMock(name='MySearchWidget')
     searchWidget.qle_textSearch.text.return_value = textF
     searchWidget.qle_textReplace.text.return_value = textR
-    window = makeFakeMain(dict_MySearchWidget={editor.objectName: searchWidget})
+    window = makeFakeMain(dict_MySearchWidget={editor.objectName(): searchWidget})
     plain_text_edit_methods.replaceAll(window, editor)
 
 

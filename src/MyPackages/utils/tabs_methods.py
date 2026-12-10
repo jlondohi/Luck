@@ -7,7 +7,7 @@ from MyPackages import YamlHandler
 #=============================================
 def closeTab(self, tab_index, *args):
     #Getting the name of the tab
-    tab_name = self.tabWidget.widget(tab_index).objectName 
+    tab_name = self.tabWidget.widget(tab_index).objectName() 
     #The tab is not closable if it is 'Log' or 'Ecosystem'
     tab_text = self.tabWidget.tabText(tab_index)
     if ( tab_text.startswith('Log') or
@@ -112,7 +112,7 @@ def savingChanges(self, tab_name = '', cls = 'save', *args):
 
     #Asking where to get the tab_data
     if tab_name == '':
-        tab_name = self.tabWidget.currentWidget().objectName
+        tab_name = self.tabWidget.currentWidget().objectName()
 
     tab_data = self.tabInfo.get(tab_name)
     #Asking the save type
@@ -171,7 +171,7 @@ def savingChangesP(self, tab_name = '', cls = 'save', *args):
     
     #Asking where to get the tab_data
     if tab_name == '':
-        tab_name = self.tabWidget.currentWidget().objectName
+        tab_name = self.tabWidget.currentWidget().objectName()
 
     tab_data = self.tabInfo.get(tab_name)
     #Asking the save type
