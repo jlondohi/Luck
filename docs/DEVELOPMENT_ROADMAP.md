@@ -87,7 +87,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-022 | Hidden numeric filters (between, top 10, average) | Interface | Confirmed (code reading) | 🟡 P2 | LUCK-032 | 🟩 VERIFIED |
 | LUCK-023 | Minor syntax highlighting defects | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-024 | Minor `MyParamsManager` defects | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-025 | Minor `MyTreeView` defects | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-025 | Minor `MyTreeView` defects | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-026 | Copy as filter and non-rectangular selection | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-027 | `replaceAll` does not group undo | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-028 | `cleanQ` and `split(';')` alter SQL | SQL | Confirmed (code reading) | 🔴 P0 | — | 🟩 VERIFIED |
@@ -179,8 +179,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 3 | 2 | 25 | 0 | 25/30 |
-| 🔵 P3 | 11 | 0 | 33 | 3 | 33/45 |
-| **Total** | **16** | **2** | **88** | **3** | **88/107** |
+| 🔵 P3 | 10 | 0 | 34 | 3 | 34/45 |
+| **Total** | **15** | **2** | **89** | **3** | **89/107** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -726,7 +726,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** pasting `[1,2]` does not raise an exception; the menu shows the agreed actions. ✅ (2026-12-09: `test_paramsManagerMenu.py` 10 passed; full suite Windows 845 passed, 1 skipped; Linux (WSL) 844 passed, 2 skipped)
 
 #### LUCK-025 — Minor `MyTreeView` defects
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10)
 - **Problem:**
   1. A database with no tables has no children, so `showMenu` treats it as a table and does not offer "Refresh".
   2. `updateTables` only adds tables; it never removes the ones deleted on the server.
@@ -734,7 +734,13 @@ Discarded tasks are not counted in "Verified / total".
 - **Evidence:** `src/MyPackages/MyTreeView.py` → `showMenu`, `updateTables`, `saveState`, `restoreState`. Source: A2 §2 point 12.
 - **Recommended solution:** distinguish database and table by tree level (not by having children), replace the table list of the refreshed database, and store the state by name (or with `QPersistentModelIndex` of the source model).
 - **Dependencies:** related to LUCK-031 (`updateTables` runs SQL on the interface thread).
-- **Completion criteria:** tests with an empty database, a deleted table, and a search that filters and restores.
+- **Found while implementing (2026-12-10):** clearing the search did not remove the filter: `filterTree('')` restored the expansion but never reset the filter of the proxy model, so the tree kept showing only the items that matched the last text (confirmed by a test that fails with the previous code). It is fixed here, since the completion criteria include a search that filters and restores.
+- **Implementation (2026-12-10, batch branch `feat/batch-LUCK-046-045-017-025-071`):**
+  1. New `isDatabaseItem(item)` (first level of the tree), used by `showMenu` and by Ctrl+C instead of `hasChildren()`: a database without tables opens the database menu, with "Refresh".
+  2. `endUpdateTables` replaces the table list of the refreshed database with the tables of the server, so deleted tables disappear and a database whose tables were all deleted becomes empty. A failure (an error, or no answer) keeps the tables as they were.
+  3. `saveState` stores the expansion by database name and `restoreState` applies it to the rows of the model after the filter is removed; `filterTree('')` now resets the filter first.
+  - New `tests/gui/test_treeViewDatabases.py` (12 tests, real `MyTreeView`, fake MainWindow): an empty database is a database and offers "Refresh" (`SHOW TABLES IN empty;`); a table still opens the table menu; a refresh removes deleted tables, adds new ones and leaves the other databases; a database whose tables were all deleted becomes empty; three kinds of failed refresh keep the tables; a search filters and clearing it shows every database again; clearing it restores the expanded databases; the state is saved by name; a click outside the items opens no menu. 7 of them fail with the previous code.
+- **Completion criteria:** tests with an empty database, a deleted table, and a search that filters and restores. ✅ (2026-12-10: `test_treeViewDatabases.py` 12 passed; full suite Windows 890 passed, 1 skipped; Linux (WSL) 889 passed, 2 skipped)
 
 #### LUCK-026 — Copy as filter and non-rectangular selection
 - **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-09, Windows; manual check confirmed by the developer)

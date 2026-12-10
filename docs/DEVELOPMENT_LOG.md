@@ -3432,3 +3432,18 @@
 - **Tests run:** `test_titleBarActions.py` 5 passed; full suite Windows 878 passed, 1 skipped; Linux (WSL, the changes applied as a git patch) 877 passed, 2 skipped.
 - **Final status:** LUCK-017 VERIFIED (decision recorded; the manual test only applied if the code were completed).
 - **Commit:** `refactor(titlebar): remove the native event handlers that could never run` (batch of five tasks).
+
+## 2026-12-10 — LUCK-025 — Verified: databases without tables, refreshed table lists and the tree search
+
+- **Task:** LUCK-025 (P3), fourth task of the batch LUCK-046, LUCK-045, LUCK-017, LUCK-025 and LUCK-071.
+- **Branch:** `feat/batch-LUCK-046-045-017-025-071`.
+- **Developer authorization:** 2026-12-09 ("Sí, empieza el lote en una rama propia").
+- **Work description:**
+  - `MyTreeView.isDatabaseItem` (new): a database is an item of the first level. `showMenu` and Ctrl+C use it, so a database without tables offers "Refresh".
+  - `endUpdateTables`: the table list of the refreshed database is replaced (deleted tables disappear); a failure keeps the previous list.
+  - `saveState` / `restoreState`: the expansion is stored by database name, not by indexes of the filtered model.
+  - `filterTree('')`: the filter is now removed when the search is cleared. Found while implementing: before, the tree kept showing only the items that matched the last text; recorded in the roadmap entry.
+- **Files modified:** `src/MyPackages/MyTreeView.py`; `tests/gui/test_treeViewDatabases.py` (new); the roadmap and this log.
+- **Tests run:** `test_treeViewDatabases.py` 12 passed (7 fail with the previous code); full suite Windows 890 passed, 1 skipped; Linux (WSL, the changes applied as a git patch) 889 passed, 2 skipped.
+- **Final status:** LUCK-025 VERIFIED (its completion criteria are tests, run).
+- **Commit:** `fix(tree): tell databases by level, replace refreshed tables and clear the search filter` (batch of five tasks).
