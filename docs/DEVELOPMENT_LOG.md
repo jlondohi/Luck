@@ -3341,3 +3341,18 @@
 - **Pending issues:** the manual test of the completion criteria (profiles with and without bold, a word with special characters, a multi-line comment).
 - **Final status:** LUCK-023 IMPLEMENTED.
 - **Commit:** `fix(editor): correct parenthesis bold, escape list words and color multi-line comments` (batch of five tasks).
+
+## 2026-12-09 — LUCK-024 — Verified: parameter paste ignores non-objects and the menu shows "Save"
+
+- **Task:** LUCK-024 (P3), fourth task of the batch LUCK-026, LUCK-005, LUCK-023, LUCK-024 and LUCK-108.
+- **Branch:** `feat/batch-LUCK-026-005-023-024-108`.
+- **Developer authorization:** 2026-12-09, the batch ("Sí, empieza el lote en una rama propia"); decision on "Save": show it in the menu.
+- **Work description:**
+  - `MyParamsManager.actionPaste`: JSON that is not an object is ignored, as text that is not JSON already was; before, `[1,2]` raised `TypeError`.
+  - `MyParamsManager.createMenu`: "Save" (already created and connected) is added before "Save as".
+  - i18n: `tab-paramsManager.save-ass` had the same text as `save`; it is now "Save parameters as" (`en-US`) and "Guardar parámetros como" (`es-CO`).
+- **Behavior changes:** the parameter menu has a "Save" entry; the existing entry reads "Save parameters as".
+- **Files modified:** `src/MyPackages/MyParamsManager.py`; `src/resources/i18n/en-US.yaml`, `es-CO.yaml`; `tests/gui/test_paramsManagerMenu.py` (new); the roadmap and this log.
+- **Tests run:** `test_paramsManagerMenu.py` 10 passed (8 fail with the previous code); full suite Windows 845 passed, 1 skipped; Linux (WSL, the changes applied as a git patch) 844 passed, 2 skipped.
+- **Final status:** LUCK-024 VERIFIED (its two completion criteria are covered by the tests run).
+- **Commit:** `fix(params): ignore pasted JSON that is not an object and show Save in the menu` (batch of five tasks).

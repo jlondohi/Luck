@@ -86,7 +86,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-021 | `MyTooltip` does not escape HTML | Interface | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-022 | Hidden numeric filters (between, top 10, average) | Interface | Confirmed (code reading) | 🟡 P2 | LUCK-032 | 🟩 VERIFIED |
 | LUCK-023 | Minor syntax highlighting defects | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟨 IMPLEMENTED |
-| LUCK-024 | Minor `MyParamsManager` defects | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-024 | Minor `MyParamsManager` defects | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-025 | Minor `MyTreeView` defects | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-026 | Copy as filter and non-rectangular selection | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-027 | `replaceAll` does not group undo | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
@@ -179,8 +179,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 5 | 0 | 25 | 0 | 25/30 |
-| 🔵 P3 | 14 | 3 | 27 | 3 | 27/45 |
-| **Total** | **21** | **3** | **82** | **3** | **82/107** |
+| 🔵 P3 | 13 | 3 | 28 | 3 | 28/45 |
+| **Total** | **20** | **3** | **83** | **3** | **83/107** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -708,14 +708,19 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** manual test with profiles with and without bold, a word with special characters in the list, and a multi-line comment.
 
 #### LUCK-024 — Minor `MyParamsManager` defects
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-09)
 - **Problem:**
   1. `actionPaste`: if the clipboard contains JSON that is not an object (a list, for example), it raises `TypeError`.
   2. `createMenu`: the "Save" action (`actionSave`) is created and connected, but not added to the menu.
 - **Evidence:** `src/MyPackages/MyParamsManager.py` → `actionPaste`, `createMenu`. Source: A2 §2 point 11.
 - **Recommended solution:** validate that the JSON is a `dict`; decide whether "Save" is added to the menu.
 - **Dependencies:** none.
-- **Completion criteria:** pasting `[1,2]` does not raise an exception; the menu shows the agreed actions.
+- **Decision (developer, 2026-12-09):** show "Save" in the menu ("Mostrar \"Guardar\"").
+- **Implementation (2026-12-09, batch branch `feat/batch-LUCK-026-005-023-024-108`):**
+  1. `actionPaste` ignores JSON that is not an object (a list, a number, a text, `null`), as it already ignored text that is not JSON.
+  2. `createMenu` adds "Save" before "Save as". "Save" writes to the parameter file of the tab and asks for a path when the tab has none (`savingChangesP`). Both actions had the same text ("Save parameters" / "Guardar parámetros"), so `tab-paramsManager.save-ass` is now "Save parameters as" / "Guardar parámetros como".
+  - New `tests/gui/test_paramsManagerMenu.py` (10 tests; 8 fail with the previous code): pasting `[1, 2]`, `5`, `"text"`, `null`, `true` or text that is not JSON changes nothing; pasting an object adds its parameters; the menu shows the actions in order and "Save" and "Save as" call `savingChangesP` with `save` and `saveAs`; the two texts differ in both languages.
+- **Completion criteria:** pasting `[1,2]` does not raise an exception; the menu shows the agreed actions. ✅ (2026-12-09: `test_paramsManagerMenu.py` 10 passed; full suite Windows 845 passed, 1 skipped; Linux (WSL) 844 passed, 2 skipped)
 
 #### LUCK-025 — Minor `MyTreeView` defects
 - **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING

@@ -199,7 +199,7 @@ tab-paramsManager:
   del-bag: Clear memory
   open: Open parameters
   save: Save parameters
-  save-ass: Save parameters
+  save-ass: Save parameters as
 tab-eco:
   eco: Ecosystem
   db: Databases

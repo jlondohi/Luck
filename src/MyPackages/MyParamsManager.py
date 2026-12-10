@@ -150,6 +150,7 @@ class MyParamsManager(QWidget):
         menu.addAction(actionDelBag)
         menu.addSeparator()
         menu.addAction(actionOpen)
+        menu.addAction(actionSave)
         menu.addAction(actionSaveAss)
         return menu
             
@@ -188,6 +189,10 @@ class MyParamsManager(QWidget):
         try:
             params = json.loads(txt_json)
         except json.JSONDecodeError:
+            return
+        #Only a JSON object holds parameters (a list, a number or a text is ignored, as
+        ##text that is not JSON) (LUCK-024)
+        if not isinstance(params, dict):
             return
 
         params = {**self.parent.current_paramsEtl, **params}

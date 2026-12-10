@@ -199,7 +199,7 @@ tab-paramsManager:
   del-bag: Borrar memoria
   open: Abrir parámetros
   save: Guardar parámetros
-  save-ass: Guardar parámetros
+  save-ass: Guardar parámetros como
 tab-eco:
   eco: Ecosistema
   db: Bases de datos
