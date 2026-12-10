@@ -1,9 +1,9 @@
 from datetime import datetime
 
 import polars as pl
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QFont
-from PyQt6.QtWidgets import QLineEdit, QMainWindow
+from PyQt6.QtCore import QSize, Qt
+from PyQt6.QtGui import QFont, QIcon
+from PyQt6.QtWidgets import QHBoxLayout, QLineEdit, QMainWindow, QPushButton
 
 from MyPackages.MyResultTable import MyResultTable
 from MyPackages.MyTitleBar import MyTitleBar
@@ -31,6 +31,7 @@ class ResultCopyWindow(QMainWindow):
         baseTitle (str): Window title used while the note is empty.
         fm_title (MyTitleBar): Title bar.
         qle_note (QLineEdit): The note of the user.
+        bt_pin (QPushButton): Keeps the copy above the windows of LUCK (LUCK-115).
         result (MyResultTable): Table with the copied results.
     """
 
@@ -79,7 +80,19 @@ class ResultCopyWindow(QMainWindow):
         self.qle_note.setPlaceholderText(self.i18nNes('tab-result', 'copy-window', 'note'))
         self.qle_note.setClearButtonEnabled(True)
         self.qle_note.textChanged.connect(self.updateTitle)
-        layout.addWidget(self.qle_note)
+        #Pin button, at the right end of the line of the note (LUCK-115)
+        self.bt_pin = QPushButton('')
+        self.bt_pin.setObjectName('bt_pinCopy')
+        self.bt_pin.setIcon(QIcon(str(self.paths.iconsDir / 'pin.png')))
+        self.bt_pin.setIconSize(QSize(22, 22))
+        self.bt_pin.setCheckable(True)
+        self.bt_pin.toggled.connect(self.pinOverLuck)
+        self.bt_pin.setToolTip(self.i18nNes('tab-result', 'copy-window', 'pin'))
+        noteLayout = QHBoxLayout()
+        noteLayout.setContentsMargins(0, 0, 0, 0)
+        noteLayout.addWidget(self.qle_note, 1)
+        noteLayout.addWidget(self.bt_pin)
+        layout.addLayout(noteLayout)
 
         #Result table, with the features of the tabs
         self.result = MyResultTable(parent)
@@ -93,6 +106,25 @@ class ResultCopyWindow(QMainWindow):
         geometry = parent.geometry()
         self.resize(max(600, geometry.width() * 2 // 3), max(400, geometry.height() * 2 // 3))
         self.move(geometry.x() + 40, geometry.y() + 40)
+
+    def pinOverLuck(self, pinned, *args):
+        """
+        Keeps the copy above the windows of LUCK while it is pinned (LUCK-115).
+
+        The main window becomes the owner of the copy (its transient parent): the system
+        keeps an owned window above its owner, but not above the windows of other
+        applications, as ``WindowStaysOnTopHint`` would. Unpinned, it has no owner again.
+
+        Args:
+            pinned (bool): Whether the button is pinned.
+        """
+        #The native window must exist to change its owner
+        self.winId()
+        owner = self.parent.windowHandle() if pinned else None
+        self.windowHandle().setTransientParent(owner)
+        self.bt_pin.setToolTip(self.i18nNes('tab-result', 'copy-window', 'unpin' if pinned else 'pin'))
+        if pinned:
+            self.raise_()
 
     def updateTitle(self, text, *args):
         """Uses the note as the window title; the default title while it is empty."""

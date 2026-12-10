@@ -234,6 +234,8 @@ tab-result:
     title: Copy of results
     note: Write a note to remember what these results are
     no-results: The current tab has no results to copy. Run a query that returns results and try again.
+    pin: Keep this window above LUCK
+    unpin: Stop keeping this window above LUCK
   cell:
     truncated: ' (...)'
   cell-menu:

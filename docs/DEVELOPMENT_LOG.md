@@ -3761,3 +3761,11 @@
 - **Change:** new `src/MyPackages/utils/window_frames.py` (`buildWindowFrames`) builds the frames of the main window; `ResultCopyWindow.py` and `UnlinkedResultsWindow.py` use it (the unlinked window with the status bar); `MainWindow.py` binds `mouseMoveEvent_fmBarra` to `UnlinkedResultsWindow`.
 - **Tests:** new `tests/gui/test_secondaryWindowStyle.py`, 4 tests that fail without the change. Full suite: Windows 1006 passed, 1 skipped; Linux (WSL) 1005 passed, 2 skipped.
 - **Final status:** LUCK-114 IMPLEMENTED (manual check pending, at the end of the batch).
+
+## 2026-12-10 — LUCK-115 — Pin button in the copy of results
+
+- **Task:** LUCK-115, batch LUCK-116, LUCK-117, LUCK-114, LUCK-115 and LUCK-113 (branch `feat/batch-LUCK-116-114-115-113`).
+- **Change:** a checkable pin button at the right end of the line of the note. While it is pinned, the main window is the owner (transient parent) of the copy: the copy stays above the windows of LUCK and other applications can cover both. Unpinned, it has no owner again.
+- **Files:** `src/MyPackages/ResultCopyWindow.py`, `src/resources/styles/themes/dark.css`, `src/resources/i18n/en-US.yaml`, `src/resources/i18n/es-CO.yaml`; tests: `tests/gui/test_resultCopyWindow.py`.
+- **Tests:** 2 new tests. Full suite: Windows 1008 passed, 1 skipped; Linux (WSL) 1007 passed, 2 skipped. The behavior of the window manager is left to the manual check.
+- **Final status:** LUCK-115 IMPLEMENTED (manual check pending, at the end of the batch).

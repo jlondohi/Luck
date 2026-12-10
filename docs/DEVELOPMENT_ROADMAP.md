@@ -177,7 +177,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-112 | Unlink the results: code in the main window, results in a second window | Interface | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-113 | Parameters listed by the length of their name, then alphabetically | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-114 | The copy and unlinked results windows do not take the style of the main window correctly | Interface | Confirmed (test) | 🔵 P3 | — | 🟨 IMPLEMENTED |
-| LUCK-115 | Pin button in the copy window: on top of LUCK while LUCK is active | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-115 | Pin button in the copy window: on top of LUCK while LUCK is active | Interface | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-116 | Closing the unlinked results window does not bring back the split of the main window | Interface | Confirmed (test) | 🟡 P2 | — | 🟨 IMPLEMENTED |
 | LUCK-117 | The unlinked results window has the buttons of the main window, without its menus | Interface | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
 
@@ -188,8 +188,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 3 | 1 | 28 | 0 | 28/32 |
-| 🔵 P3 | 7 | 4 | 40 | 3 | 40/52 |
-| **Total** | **12** | **5** | **98** | **3** | **98/116** |
+| 🔵 P3 | 6 | 5 | 40 | 3 | 40/52 |
+| **Total** | **11** | **6** | **98** | **3** | **98/116** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -978,14 +978,20 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check of both windows with each theme on Windows and Linux. ⬜ (LUCK has one theme, `dark.css`)
 
 #### LUCK-115 — Pin button in the copy window: on top of LUCK while LUCK is active
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10; manual check on Windows and Linux pending)
 - **Registered (2026-12-10):** at the developer's request ("a la ventana de extraccion le pondremos un boton de pinado para que siempre se muestre encima sin importar el foco. Dentro de luck. Si sale a otra ventana que no sea luck, que respete la jerarquia natural").
 - **Problem:** a copy window of LUCK-111 goes behind the main window when the main window takes the focus.
 - **Decision of the developer (2026-12-10):** the button goes on the line of the note, at its right end; it keeps the window always above LUCK.
 - **Recommended solution:** a pin button on the line of the note, at its right end. While it is pinned, the window stays above the windows of LUCK, but not above the windows of other applications: not `WindowStaysOnTopHint`, which puts it above every application. To evaluate: making the pinned window owned by the main window (its transient parent) and raising it when LUCK is activated. Unpinned, it behaves as now.
 - **Evidence:** `src/MyPackages/ResultCopyWindow.py`.
+- **Implementation (2026-12-10, branch `feat/batch-LUCK-116-114-115-113`):**
+  - `ResultCopyWindow.py`: checkable button `bt_pinCopy` (icon `pin.png`) at the right end of the line of the note. `pinOverLuck` makes the window of the main window the transient parent (owner) of the copy while it is pinned, and removes it when it is unpinned: the system keeps an owned window above its owner and lets the windows of other applications cover both. `WindowStaysOnTopHint` is not used.
+  - `dark.css`: style of the button, with the background of the status bar when it is pinned or under the mouse.
+  - `i18n` (en-US and es-CO): `tab-result.copy-window.pin` and `unpin` (tooltips).
 - **Dependencies:** none. Related to LUCK-111 and LUCK-114 (the style of the copy window).
-- **Completion criteria:** tests of the pin state and of the window ownership; manual check on Windows and Linux: a pinned copy stays above the main window when the main window is clicked, and goes behind another application.
+- **Completion criteria:**
+  - Tests of the pin state and of the window ownership. ✅ (2026-12-10, 2 new tests in `tests/gui/test_resultCopyWindow.py`: place of the button, owner and tooltip when it is pinned and unpinned, no `WindowStaysOnTopHint`, and a pinned copy closes with LUCK. Full suite: Windows 1008 passed, 1 skipped; Linux 1007 passed, 2 skipped)
+  - Manual check on Windows and Linux: a pinned copy stays above the main window when the main window is clicked, and goes behind another application. ⬜ (how a window manager keeps an owned window above its owner cannot be checked on the `offscreen` platform)
 
 #### LUCK-116 — Closing the unlinked results window does not bring back the split of the main window
 - **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-10; manual check on Windows and Linux pending)

@@ -336,6 +336,19 @@ TitleButton:hover,
     background-color: var(--1st-bg-color);
 }
 
+/*Pin button of the copy of results (LUCK-115)*/
+#fm_principal #bt_pinCopy {
+    border: none;
+    background-color: transparent;
+    padding: 2px;
+}
+
+#fm_principal #bt_pinCopy:hover,
+#fm_principal #bt_pinCopy:checked {
+    background-color: var(--4th-bg-color);
+    border-radius: 5px;
+}
+
 #fm_principal #qtb_description {
     color: var(--2nd-txt-color);
     background-color: var(--1st-bg-color);

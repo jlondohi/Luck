@@ -234,6 +234,8 @@ tab-result:
     title: Copia de resultados
     note: Escribe una nota para recordar qué son estos resultados
     no-results: La pestaña actual no tiene resultados para copiar. Ejecuta una consulta que devuelva resultados e inténtalo de nuevo.
+    pin: Mantener esta ventana encima de LUCK
+    unpin: Dejar de mantener esta ventana encima de LUCK
   cell:
     truncated: ' (...)'
   cell-menu:

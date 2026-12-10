@@ -134,3 +134,41 @@ def testClosingLuckClosesTheCopies(mainWindow):
 
     assert all(sip.isdeleted(copyWindow) for copyWindow in copies)
     assert mainWindow.resultCopyWindows == []
+
+
+def testThePinButtonKeepsTheCopyAboveLuckOnly(mainWindow):
+    """The main window owns a pinned copy: above LUCK, not above other applications (LUCK-115)."""
+    showResults(mainWindow, pl.DataFrame({'id': [1]}))
+    copyWindow = mainWindow.copyResultsToWindow()
+    button = copyWindow.bt_pin
+
+    #At the right end of the line of the note
+    noteLine = copyWindow.qle_note.parentWidget().layout().itemAt(0).layout()
+    assert noteLine.itemAt(0).widget() is copyWindow.qle_note
+    assert noteLine.itemAt(noteLine.count() - 1).widget() is button
+    assert button.isCheckable() and not button.isChecked()
+    assert copyWindow.windowHandle().transientParent() is None
+    assert button.toolTip() == mainWindow.i18nNes('tab-result', 'copy-window', 'pin')
+
+    button.click()
+    assert button.isChecked()
+    assert copyWindow.windowHandle().transientParent() is mainWindow.windowHandle()
+    #Not above every application
+    assert not copyWindow.windowFlags() & Qt.WindowType.WindowStaysOnTopHint
+    assert button.toolTip() == mainWindow.i18nNes('tab-result', 'copy-window', 'unpin')
+
+    button.click()
+    assert not button.isChecked()
+    assert copyWindow.windowHandle().transientParent() is None
+    assert button.toolTip() == mainWindow.i18nNes('tab-result', 'copy-window', 'pin')
+
+
+def testAPinnedCopyStillClosesWithLuck(mainWindow):
+    showResults(mainWindow, pl.DataFrame({'id': [1]}))
+    copyWindow = mainWindow.copyResultsToWindow()
+    copyWindow.bt_pin.click()
+
+    assert mainWindow.close()
+    destroyClosedWindows()
+
+    assert sip.isdeleted(copyWindow)
