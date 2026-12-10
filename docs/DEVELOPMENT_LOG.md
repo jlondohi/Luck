@@ -3737,3 +3737,11 @@
 
 - **Task:** LUCK-117 (🔵 P3, improvement), registered at the developer's request: the unlinked results window (LUCK-112) has every button of the main window, without the menus. Nothing implemented.
 - **Roadmap:** the task added as PENDING; totals updated.
+
+## 2026-12-10 — LUCK-116 — The split of the main window comes back after unlinking
+
+- **Task:** LUCK-116, batch LUCK-116, LUCK-117, LUCK-114, LUCK-115 and LUCK-113 (branch `feat/batch-LUCK-116-114-115-113`).
+- **Cause:** the stack of the unlinked results window hides the tables it does not show, and they came back hidden to their splitters, so they took no space (sizes `[1243, 0]` in every tab, with the three ways of linking again).
+- **Change:** `window_methods.py`: new `returnResultToSplitter`, which shows the table after putting it back; used by `relinkResults` and `syncUnlinkedWindow`.
+- **Tests:** new `testLinkingAgainBringsBackTheSplitOfEveryTab` in `tests/gui/test_unlinkedResults.py` (fails without the change). Full suite: Windows 997 passed, 1 skipped; Linux (WSL) 996 passed, 2 skipped.
+- **Final status:** LUCK-116 IMPLEMENTED (manual check pending, at the end of the batch).

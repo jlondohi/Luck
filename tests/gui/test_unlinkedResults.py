@@ -137,6 +137,31 @@ def testTheCollapseAndCloseButtonsOfTheSecondWindowLinkTheResultsAgain(mainWindo
         assert all(isLinked(result) for result in scriptResults(mainWindow)), buttonName
 
 
+def testLinkingAgainBringsBackTheSplitOfEveryTab(mainWindow):
+    """The results came back hidden, with width 0, in the three ways (LUCK-116)."""
+    mainWindow.resize(1200, 800)
+    mainWindow.newScriptTab()
+    mainWindow.newScriptTab()
+    mainWindow.tabWidget.setCurrentIndex(1)
+    destroyClosedWindows()
+
+    for way in ('expand', 'collapse', 'close'):
+        window = mainWindow.unlinkResults()
+        destroyClosedWindows()
+        {'expand': mainWindow.fm_title.bt_expand, 'collapse': window.bt_collapse,
+         'close': window.fm_title.bt_close}[way].click()
+        destroyClosedWindows()
+
+        for index in range(1, mainWindow.tabWidget.count()):
+            mainWindow.tabWidget.setCurrentIndex(index)
+            destroyClosedWindows()
+            result = mainWindow.current_result
+            codeWidth, resultWidth = result.parentWidget().sizes()
+            assert not result.isHidden(), (way, index)
+            assert resultWidth > 0 and codeWidth > 0, (way, index)
+            assert abs(codeWidth / (codeWidth + resultWidth) - 0.6) < 0.05, (way, index)
+
+
 def testClosingLuckLinksTheResultsAndClosesTheSecondWindow(mainWindow, userDataDir):
     window = mainWindow.unlinkResults()
     results = scriptResults(mainWindow)

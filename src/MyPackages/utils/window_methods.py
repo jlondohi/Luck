@@ -1103,14 +1103,21 @@ def syncUnlinkedWindow(self, *args):
     #Results of closed tabs: back to their splitter, as they were before unlinking
     for key in [key for key in self.unlinkedResults if results.get(key) is not self.unlinkedResults[key][0]]:
         result, splitter = self.unlinkedResults.pop(key)
-        window.releaseResult(result)
-        splitter.addWidget(result)
+        returnResultToSplitter(window, result, splitter)
     #Results of the tabs: to the second window, keeping the splitter they leave
     for key, result in results.items():
         if key not in self.unlinkedResults:
             self.unlinkedResults[key] = (result, result.parentWidget())
             window.holdResult(result)
     window.syncTabs()
+
+#Putting a result table back next to the code of its tab (LUCK-112)
+def returnResultToSplitter(window, result, splitter):
+    window.releaseResult(result)
+    splitter.addWidget(result)
+    #The stack of the second window hides the tables it does not show, and a hidden
+    ##widget takes no space in the splitter: the results stayed at width 0 (LUCK-116)
+    result.show()
 
 #Showing the results of the tabs again next to their code (LUCK-112)
 def relinkResults(self, *args):
@@ -1121,8 +1128,7 @@ def relinkResults(self, *args):
     self.tabWidget.tabCloseRequested.disconnect(self.syncUnlinkedWindow)
     self.tabWidget.tabBar().tabMoved.disconnect(self.syncUnlinkedWindow)
     for result, splitter in self.unlinkedResults.values():
-        window.releaseResult(result)
-        splitter.addWidget(result)
+        returnResultToSplitter(window, result, splitter)
     self.unlinkedResults.clear()
     #The original presentation: code and results side by side
     self.fm_title.bt_unlink.show()

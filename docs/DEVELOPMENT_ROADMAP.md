@@ -178,7 +178,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-113 | Parameters listed by the length of their name, then alphabetically | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-114 | The copy and unlinked results windows do not take the style of the main window correctly | Interface | Confirmed (developer report) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-115 | Pin button in the copy window: on top of LUCK while LUCK is active | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
-| LUCK-116 | Closing the unlinked results window does not bring back the split of the main window | Interface | Confirmed (developer report) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-116 | Closing the unlinked results window does not bring back the split of the main window | Interface | Confirmed (test) | 🟡 P2 | — | 🟨 IMPLEMENTED |
 | LUCK-117 | The unlinked results window has the buttons of the main window, without its menus | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
 
 **Totals**
@@ -187,9 +187,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
-| 🟡 P2 | 4 | 0 | 28 | 0 | 28/32 |
+| 🟡 P2 | 3 | 1 | 28 | 0 | 28/32 |
 | 🔵 P3 | 9 | 2 | 40 | 3 | 40/52 |
-| **Total** | **15** | **2** | **98** | **3** | **98/116** |
+| **Total** | **14** | **3** | **98** | **3** | **98/116** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -983,13 +983,17 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** tests of the pin state and of the window ownership; manual check on Windows and Linux: a pinned copy stays above the main window when the main window is clicked, and goes behind another application.
 
 #### LUCK-116 — Closing the unlinked results window does not bring back the split of the main window
-- **Type:** Confirmed (developer report) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-10; manual check on Windows and Linux pending)
 - **Registered (2026-12-10):** reported by the developer in the manual check of LUCK-112 ("Cuando la ventana de desvinculacion se cierra, la ventana principal no vuelve a su formato original de division de secciones").
 - **Problem:** after the unlinked results window closes, the main window does not show the code and the results side by side as before unlinking.
 - **Evidence:** `src/MyPackages/utils/window_methods.py` → `relinkResults` (puts each result table back in its splitter with `addWidget` and calls `panelizeFrame`, which sets the sizes from `splitter_geo`); `UnlinkedResultsWindow.closeEvent`. To inspect: the sizes of the splitters after the tables come back (the tables of tabs that are not shown, and the close from the close button of the window), which the automated tests do not check.
+- **Cause (2026-12-10, reproduced with the real MainWindow):** the `QStackedWidget` of the second window hides the tables it does not show, and `removeWidget` and `QSplitter.addWidget` keep them hidden. A hidden widget takes no space in a splitter: after the expand, collapse and close buttons, the splitter of every tab was `[1243, 0]` (all for the code), also after choosing each tab.
 - **Recommended solution:** reproduce it with a test that checks the splitter sizes after each way of linking again, then fix `relinkResults`.
+- **Implementation (2026-12-10, branch `feat/batch-LUCK-116-114-115-113`):** new `returnResultToSplitter` in `window_methods.py` gives the table back to its splitter and shows it; `relinkResults` and `syncUnlinkedWindow` (results of closed tabs) use it. `panelizeFrame` then sets the sizes from `splitter_geo`, as before.
 - **Dependencies:** none. Found in the manual check of LUCK-112, which stays IMPLEMENTED until it is fixed.
-- **Completion criteria:** tests of the splitter sizes of every tab after the expand, collapse and close buttons; manual check on Windows and Linux.
+- **Completion criteria:**
+  - Tests of the splitter sizes of every tab after the expand, collapse and close buttons. ✅ (2026-12-10, `tests/gui/test_unlinkedResults.py::testLinkingAgainBringsBackTheSplitOfEveryTab`: it fails without the change. Full suite: Windows 997 passed, 1 skipped; Linux 996 passed, 2 skipped)
+  - Manual check on Windows and Linux. ⬜
 
 #### LUCK-117 — The unlinked results window has the buttons of the main window, without its menus
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
