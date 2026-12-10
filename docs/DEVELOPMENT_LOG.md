@@ -3421,3 +3421,14 @@
 - **Pending issues:** manual checks of moving and resizing on Windows, Linux X11 and Linux Wayland (WSLg; a full GNOME or KDE desktop is not available).
 - **Final status:** LUCK-045 IMPLEMENTED.
 - **Commit:** `fix(window): let the system move and resize the frameless windows on Wayland` (batch of five tasks).
+
+## 2026-12-10 — LUCK-017 — Verified: the dead native event code of the title bar is removed
+
+- **Task:** LUCK-017 (P3), third task of the batch LUCK-046, LUCK-045, LUCK-017, LUCK-025 and LUCK-071.
+- **Branch:** `feat/batch-LUCK-046-045-017-025-071`.
+- **Developer authorization:** 2026-12-09, the batch; decision on 2026-12-10: remove the dead code.
+- **Work description:** `MyTitleBar.nativeEvent` (could never run: Qt does not call it for a child widget without a native window, and it compared `bytes` with a `str`) and `MyTitleBar.event` (only called the base class) removed, with their docstring lines and the unused `QEvent` import. Nothing visible changes: dragging, double-click and the system menu are done by the Qt handlers of the bar.
+- **Files modified:** `src/MyPackages/MyTitleBar.py`; `tests/gui/test_titleBarActions.py` (new); the roadmap and this log.
+- **Tests run:** `test_titleBarActions.py` 5 passed; full suite Windows 878 passed, 1 skipped; Linux (WSL, the changes applied as a git patch) 877 passed, 2 skipped.
+- **Final status:** LUCK-017 VERIFIED (decision recorded; the manual test only applied if the code were completed).
+- **Commit:** `refactor(titlebar): remove the native event handlers that could never run` (batch of five tasks).

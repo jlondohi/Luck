@@ -3,7 +3,7 @@ from functools import partial
 from pathlib import Path
 from PyQt6.QtWidgets import (QFrame, QHBoxLayout
     , QPushButton, QSpacerItem, QSizePolicy, QLabel)
-from PyQt6.QtCore import Qt, QSize, QEvent
+from PyQt6.QtCore import Qt, QSize
 from PyQt6.QtGui import (QGuiApplication, QIcon
     , QPixmap)
 
@@ -155,8 +155,6 @@ class MyTitleBar(QFrame):
         minimizeWindow(self, *args): Minimizes the window.
         restoreWindow(self, *args): Restores the window from maximized state.
         maximizeWindow(self, *args): Maximizes the window.
-        event(self, event, *args): Handles native gesture and mouse events for native bar behavior.
-        nativeEvent(self, eventType, message, *args): Handles native Windows events for the title bar.
         creatingBottons(self, menus, *args): Creates and arranges the title bar buttons and menus.
     """
     def __init__(self, parent=None, menus=True):
@@ -297,54 +295,6 @@ class MyTitleBar(QFrame):
         """
         self.parentWindow.showMaximized()
         self.updateMaximizeRestoreButtons()
-    
-    #PENDING - It is sought that the bar behaves like the native
-    def event(self, event, *args):
-        """
-        Handles native gesture and mouse events for native bar behavior.
-
-        Args:
-            event (QEvent): The event to handle.
-            *args: Additional arguments (unused).
-
-        Returns:
-            bool: True if handled, otherwise calls the superclass event.
-        """
-        # Esto permite que Windows reconozca la barra como la barra de título
-        if event.type() == QEvent.Type.NativeGesture:
-            return super().event(event)
-        if event.type() == QEvent.Type.MouseButtonDblClick:
-            return super().event(event)
-        if event.type() == QEvent.Type.MouseButtonPress:
-            return super().event(event)
-        if event.type() == QEvent.Type.MouseMove:
-            return super().event(event)
-        if event.type() == QEvent.Type.HoverMove:
-            return super().event(event)
-        return super().event(event)
-
-    #PENDING - It is sought that the bar behaves like the native
-    def nativeEvent(self, eventType, message, *args):
-        """
-        Handles native Windows events for the title bar.
-
-        Args:
-            eventType (str): The type of the native event.
-            message: The native message object.
-            *args: Additional arguments (unused).
-
-        Returns:
-            tuple: (bool, int) indicating if the event was handled and the result code.
-        """
-        # Solo funciona en Windows
-        if eventType == 'windows_generic_MSG':
-            from ctypes import windll, byref, c_long
-            msg = message.__int__()
-            # 0x84 = WM_NCHITTEST
-            if msg.message == 0x84:
-                # 0x2 = HTCAPTION
-                return True, 0x2
-        return False, 0    
     
     #Function to create taskbar menus and buttons
     def creatingBottons(self, menus, *args):

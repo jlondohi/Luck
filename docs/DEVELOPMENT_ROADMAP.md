@@ -79,7 +79,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-014 | Incorrect thread shutdown in `closeEvent` | PyQt6 | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-015 | `AsyncExecute` hides the `QThread.finished` signal | PyQt6 | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-016 | `MyLineNumberArea.sizeHint` uses a nonexistent attribute | PyQt6 | Confirmed (code reading), latent | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-017 | `MyTitleBar.nativeEvent` never runs (str vs bytes) | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-017 | `MyTitleBar.nativeEvent` never runs (str vs bytes) | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-018 | `MyResultTable.cellMenu` replaces the method of the same name | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-019 | `UploadDBWidget` broken (feature disabled) | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-020 | Parameters restored in the wrong tab | Interface | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
@@ -179,8 +179,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 3 | 2 | 25 | 0 | 25/30 |
-| 🔵 P3 | 12 | 0 | 32 | 3 | 32/45 |
-| **Total** | **17** | **2** | **87** | **3** | **87/107** |
+| 🔵 P3 | 11 | 0 | 33 | 3 | 33/45 |
+| **Total** | **16** | **2** | **88** | **3** | **88/107** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -577,12 +577,15 @@ Discarded tasks are not counted in "Verified / total".
   - Line numbers still look the same (manual check). ✅ (2026-12-07, Windows: confirmed by the developer in the batch review)
 
 #### LUCK-017 — `MyTitleBar.nativeEvent` never runs (str vs bytes)
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10)
 - **Problem:** `nativeEvent` compares `eventType == 'windows_generic_MSG'`, but PyQt6 delivers `bytes`, so the branch never runs. If it were simply "fixed", `message.__int__()` returns an integer and `msg.message` would fail. It is marked `#PENDING`.
 - **Evidence:** `src/MyPackages/MyTitleBar.py` → `nativeEvent` (and `event`, also `#PENDING`). Source: A1 §6 point 19.
 - **Recommended solution:** decide whether to complete it (with `ctypes.wintypes.MSG.from_address`, guarded for Windows) or remove the dead code with authorization. Related to LUCK-045, because `startSystemMove` would cover dragging on all platforms.
 - **Dependencies:** related to LUCK-045.
-- **Completion criteria:** decision recorded; if completed, manual test on Windows of dragging, double-click and system menu.
+- **Finding (2026-12-10):** besides the `str`/`bytes` comparison, Qt only calls `nativeEvent` for widgets that have a native window handle, and the title bar is a child widget without one, so the method could not run even with the comparison fixed. Completing it would mean handling `WM_NCHITTEST` in the main window with `ctypes`, which can interfere with the bar buttons, the menus and the edge resizing. The actions it aimed at already work through Qt handlers: dragging (`mouseMoveEvent`), double-click (`mouseDoubleClickEvent`) and the system menu (`showSystemMenu`). The `event` override, also `#PENDING`, only called the base class in every case.
+- **Decision (developer, 2026-12-10):** remove the dead code ("Borrar el código muerto").
+- **Implementation (2026-12-10, batch branch `feat/batch-LUCK-046-045-017-025-071`):** `MyTitleBar.nativeEvent` and `MyTitleBar.event` removed, with their lines of the class docstring and the unused `QEvent` import. New `tests/gui/test_titleBarActions.py` (5 tests, fake bar): the two methods are gone; a left press prepares the drag; a right press shows the system menu; a double-click maximizes or restores.
+- **Completion criteria:** decision recorded; if completed, manual test on Windows of dragging, double-click and system menu. ✅ (2026-12-10: decision recorded; the code was removed, not completed, so the manual test does not apply. Dragging, double-click and the system menu are also part of the manual checks of LUCK-045)
 
 #### LUCK-018 — `MyResultTable.cellMenu` replaces the method of the same name
 - **Type:** Confirmed (code reading), fragile · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-07, Windows)
