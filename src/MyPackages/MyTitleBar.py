@@ -406,8 +406,8 @@ class MyTitleBar(QFrame):
             self.bt_export = TitleWindowButton('', str(_ResourcesPath / 'export.png'))
             self.bt_export.setObjectName('bt_export')
             self.layout.addWidget(self.bt_export)
-            #Hidden and not connected until its feature exists (LUCK-003, LUCK-109)
-            self.bt_export.hide()
+            #Copies the results of the current tab to an independent window (LUCK-111)
+            self.bt_export.clicked.connect(self.parent.copyResultsToWindow)
             #Tooltip
             tootip = self.i18nNes('tooltips', 'tb11')
             sc = self.shc('buttons', 'export')

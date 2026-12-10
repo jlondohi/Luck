@@ -3690,3 +3690,19 @@
 - **Check:** case 2 (Linux) and case 4 (Windows): repeated errors show a single window, a pinned window stays and closes with its second click, and the window of a double-clicked cell opens and closes as before. Confirmed by the developer.
 - **Final status:** LUCK-110 VERIFIED.
 - **Commit:** `docs(roadmap): verify LUCK-082, LUCK-075, LUCK-002, LUCK-003 and LUCK-110 after the manual checks`.
+
+## 2026-12-10 — LUCK-111 — Copy of the results in an independent window
+
+- **Task:** LUCK-111 (new, registered at the developer's request). Single task: not committed.
+- **Change:** the export button of the title bar (hidden since LUCK-003) opens a frameless window with the LUCK title bar, a one-line note (also the window title) and a result table with a copy of what the current tab shows. Later queries do not change it. A status table or a tab without results opens nothing and shows a message. The copies are destroyed when they close and close with LUCK.
+- **Files:** new `src/MyPackages/ResultCopyWindow.py`; `src/MyPackages/MainWindow.py`, `src/MyPackages/MyTitleBar.py`, `src/MyPackages/utils/window_methods.py`, `src/resources/i18n/en-US.yaml`, `src/resources/i18n/es-CO.yaml`; tests: new `tests/gui/test_resultCopyWindow.py`, `tests/gui/test_placeholders.py` (the export button is now shown and connected), and the fake windows of `tests/gui/test_closeThreads.py`, `tests/gui/test_restartApp.py` and `tests/sql/test_connectionLifecycle.py` (new `resultCopyWindows` attribute).
+- **Tests:** `tests/gui/test_resultCopyWindow.py` 7 passed. Full suite: Windows 988 passed, 1 skipped; Linux (WSL, Ubuntu 24.04) 987 passed, 2 skipped.
+- **Roadmap:** LUCK-111 added as IMPLEMENTED (manual check on Windows and Linux pending); LUCK-109 notes that the export button is covered by LUCK-111 and the unlink button is still pending.
+- **Final status:** LUCK-111 IMPLEMENTED.
+
+## 2026-12-10 — LUCK-111 — Verified: copy of the results on Windows and Linux
+
+- **Task:** LUCK-111. Single task: not committed.
+- **Environment:** LUCK run with `.venv` from `dev_1.2.0` with the uncommitted change, and an isolated user folder (`LOCALAPPDATA` on Windows, `XDG_DATA_HOME` on WSLg, Ubuntu 24.04, where the change was applied as a git patch to the clone and removed afterwards); test data only (`dsn_impala`, test-only VM).
+- **Check:** copy the results of a query, write a note (window title), run another query in the tab (the copy keeps its results), copy a filtered or sorted tab, move, resize and maximize the copy, sort, filter, copy and double-click in it, the message for a status table, and close LUCK with copies open. Confirmed by the developer on both systems; LUCK ended with exit code 0 and no error in the log.
+- **Final status:** LUCK-111 VERIFIED.

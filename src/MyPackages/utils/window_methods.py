@@ -19,6 +19,7 @@ from MyPackages import (AboutWidget, Updater, YamlHandler
     , MyTooltip, MySearchWidget)
 from MyPackages.MyTitleBar import startSystemResize
 from MyPackages.AdminPolicy import AdminPolicy
+from MyPackages.ResultCopyWindow import ResultCopyWindow
 
 #==================================================================
 #Creating functions related to the main window
@@ -695,6 +696,10 @@ def closeEvent(self, event, *args):
             event.ignore()
             return
 
+    #The copies of results are independent windows: they close with LUCK (LUCK-111)
+    for copyWindow in list(self.resultCopyWindows):
+        copyWindow.close()
+
     #Saving settings when closing the window
     self.cfg_session.save()
     #Saving session
@@ -1029,6 +1034,37 @@ def showAcercaDe(self, *args):
     self.aboutOfWindow = AboutWidget(self)
     self.aboutOfWindow.setStyleSheet( self.dict_themeSheets[self.globalTheme].rendered )
     self.aboutOfWindow.show()
+
+#Copying the results of the current tab to an independent window (LUCK-111)
+def copyResultsToWindow(self, *args):
+    tabWidget = self.tabWidget.currentWidget()
+    tabData = self.tabInfo.get(tabWidget.objectName()) if tabWidget is not None else None
+    result = tabData.get('result') if tabData else None
+    #Only results are copied: not the status table of an execution nor an empty tab
+    if result is None or result.rType not in ('result', 'base') or result.model.ResultDF.width == 0:
+        msg = QMessageBox(self)
+        msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
+        msg.setWindowIcon(self.icon)
+        msg.setIcon(QMessageBox.Icon.Information)
+        msg.setWindowTitle(self.i18nNes('tab-result', 'copy-window', 'title'))
+        msg.setText(self.i18nNes('tab-result', 'copy-window', 'no-results'))
+        msg.exec()
+        return None
+
+    #The copy shows the results as they are shown in the tab (filters and order)
+    tabName = self.tabWidget.tabText(self.tabWidget.currentIndex()).strip()
+    copyWindow = ResultCopyWindow(self, result.model.ResultDF, result.rType, tabName)
+    copyWindow.setStyleSheet( self.dict_themeSheets[self.globalTheme].rendered )
+    #Kept until it is destroyed, and closed with LUCK
+    self.resultCopyWindows.append(copyWindow)
+    copyWindow.destroyed.connect(partial(forgetResultCopyWindow, self, copyWindow))
+    copyWindow.show()
+    return copyWindow
+
+#Forgetting a copy of results that was closed (LUCK-111)
+def forgetResultCopyWindow(self, copyWindow, *args):
+    if copyWindow in self.resultCopyWindows:
+        self.resultCopyWindows.remove(copyWindow)
 
 #Decompose version
 def decomposeVersion(version:str, *args):

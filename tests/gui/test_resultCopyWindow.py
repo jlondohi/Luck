@@ -1,0 +1,136 @@
+"""The export button copies the results of the tab to an independent window (LUCK-111).
+
+The copy shows the results as they are shown in the tab (filters and order), keeps
+them when the tab runs other queries, and has a one-line note that is also the window
+title. A status table or a tab without results opens nothing and warns the user. The
+copies are destroyed when they close and close with LUCK. The real MainWindow of
+test_MainWindow is used (temporary user folder, mocked ODBC); the results are loaded
+in the result table of the script tab.
+"""
+from unittest.mock import MagicMock
+
+import polars as pl
+import pytest
+from PyQt6 import sip
+from PyQt6.QtCore import QEvent, QPointF, Qt
+from PyQt6.QtGui import QMouseEvent
+from PyQt6.QtWidgets import QApplication, QMessageBox
+
+from MyPackages.ResultCopyWindow import ResultCopyWindow
+from MyPackages.utils import window_methods
+from test_MainWindow import connectCalls, mainWindow, userDataDir  # noqa: F401  (fixtures)
+
+
+@pytest.fixture
+def messageBox(monkeypatch):
+    box = MagicMock(name='QMessageBox')
+    box.Icon = QMessageBox.Icon
+    monkeypatch.setattr(window_methods, 'QMessageBox', box)
+    return box
+
+
+def showResults(window, df):
+    window.tabWidget.setCurrentIndex(1)
+    result = window.tabInfo[window.tabWidget.currentWidget().objectName()]['result']
+    result.loadData(df, 'result', drop_bkp=True)
+    return result
+
+
+def destroyClosedWindows():
+    QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
+    QApplication.processEvents()
+
+
+def testTheExportButtonIsShownAndOpensTheCopy(mainWindow):
+    button = mainWindow.fm_title.bt_export
+    showResults(mainWindow, pl.DataFrame({'id': [1, 2]}))
+
+    assert not button.isHidden()
+    button.click()
+
+    assert len(mainWindow.resultCopyWindows) == 1
+    copyWindow = mainWindow.resultCopyWindows[0]
+    assert isinstance(copyWindow, ResultCopyWindow) and copyWindow.isVisible()
+    assert copyWindow.windowFlags() & Qt.WindowType.FramelessWindowHint
+    assert copyWindow.result.model.ResultDF.equals(pl.DataFrame({'id': [1, 2]}))
+
+
+def testTheCopyShowsWhatTheTabShowsAndKeepsItAfterANewQuery(mainWindow):
+    result = showResults(mainWindow, pl.DataFrame({'id': [3, 1, 2], 'name': ['c', 'a', 'b']}))
+    #The tab shows the results filtered
+    result.model.setDataFrame(result.model.ResultDF.filter(pl.col('id') > 1))
+
+    copyWindow = mainWindow.copyResultsToWindow()
+    showResults(mainWindow, pl.DataFrame({'other': ['new query']}))
+
+    assert copyWindow.result.model.ResultDF.equals(pl.DataFrame({'id': [3, 2], 'name': ['c', 'b']}))
+    assert copyWindow.result.rType == 'result'
+
+
+def testTheNoteIsTheWindowTitle(mainWindow):
+    showResults(mainWindow, pl.DataFrame({'id': [1]}))
+    copyWindow = mainWindow.copyResultsToWindow()
+    baseTitle = copyWindow.windowTitle()
+
+    assert mainWindow.i18nNes('tab-result', 'copy-window', 'title') in baseTitle
+    assert copyWindow.qle_note.placeholderText() == mainWindow.i18nNes('tab-result', 'copy-window', 'note')
+    copyWindow.qle_note.setText('  Sales of May  ')
+    assert copyWindow.windowTitle() == 'Sales of May'
+    copyWindow.qle_note.clear()
+    assert copyWindow.windowTitle() == baseTitle
+
+
+def testAStatusTableOrAnEmptyTabOpensNothing(mainWindow, messageBox):
+    result = showResults(mainWindow, pl.DataFrame())
+    assert mainWindow.copyResultsToWindow() is None
+
+    result.rType = 'status'
+    result.model.setDataFrame(pl.DataFrame({'status': ['ok']}))
+    assert mainWindow.copyResultsToWindow() is None
+
+    #The ecosystem tab has no results
+    mainWindow.tabWidget.setCurrentIndex(0)
+    assert mainWindow.copyResultsToWindow() is None
+
+    assert mainWindow.resultCopyWindows == []
+    assert messageBox.return_value.exec.call_count == 3
+    messageBox.return_value.setText.assert_called_with(mainWindow.i18nNes('tab-result', 'copy-window', 'no-results'))
+
+
+def testAClosedCopyIsDestroyed(mainWindow):
+    showResults(mainWindow, pl.DataFrame({'id': [1]}))
+    copyWindow = mainWindow.copyResultsToWindow()
+
+    copyWindow.close()
+    destroyClosedWindows()
+
+    assert sip.isdeleted(copyWindow)
+    assert mainWindow.resultCopyWindows == []
+
+
+def testClosingTheCopyDoesNotChangeTheSavedGeometry(mainWindow):
+    showResults(mainWindow, pl.DataFrame({'id': [1]}))
+    copyWindow = mainWindow.copyResultsToWindow()
+    geometry = list(mainWindow.cfg_session.index.get('prede_geo'))
+    copyWindow.onResizing = True
+    copyWindow.draggable = True
+    copyWindow.resize(copyWindow.width() + 50, copyWindow.height() + 50)
+
+    point = QPointF(10, 10)
+    copyWindow.mouseReleaseEvent(QMouseEvent(QEvent.Type.MouseButtonRelease, point, point,
+                                             Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton,
+                                             Qt.KeyboardModifier.NoModifier))
+
+    assert not copyWindow.onResizing and not copyWindow.draggable
+    assert mainWindow.cfg_session.index.get('prede_geo') == geometry
+
+
+def testClosingLuckClosesTheCopies(mainWindow):
+    showResults(mainWindow, pl.DataFrame({'id': [1]}))
+    copies = [mainWindow.copyResultsToWindow() for _ in range(2)]
+
+    assert mainWindow.close()
+    destroyClosedWindows()
+
+    assert all(sip.isdeleted(copyWindow) for copyWindow in copies)
+    assert mainWindow.resultCopyWindows == []

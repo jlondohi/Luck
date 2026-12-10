@@ -39,7 +39,7 @@ def makeWindow(dsn='DSN_A', **attributes):
     window = makeFakeMain(
         cfg_session=FakeConfig({'prede_dsn': dsn}), lbl_status=MagicMock(), bt_connect=MagicMock(),
         firstConexionSignal=MagicMock(), recordingLog=False, metadataDsn=None,
-        openMetadataConnection=MagicMock(), cursorIsWorking=False, retiredConnections=[], abandonedExecutions=[],
+        openMetadataConnection=MagicMock(), cursorIsWorking=False, retiredConnections=[], abandonedExecutions=[], resultCopyWindows=[],
         timerDsn=MagicMock(), animationTimer=MagicMock(), updateTrayIcon=MagicMock(),
         tabChanged=MagicMock(), setAbandonEnabled=MagicMock(), **attributes)
     for name in ('retireConnection', 'closeRetiredConnections', 'endAbandonedQueries'):

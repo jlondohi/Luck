@@ -142,7 +142,7 @@ tooltips:
   tb8: Modo estilizado
   tb9: Abrir carpeta de descargas
   tb10: Luck
-  tb11: Exportar resultados
+  tb11: Copiar los resultados a una ventana aparte
   tb12: Desvincular
   sb1: Conectar/Reconectar
   sb2: Detener ejecución
@@ -227,6 +227,10 @@ tab-eco:
     collapse-all: Contraer todo
     no-ingestion: La tabla no tiene las columnas ingestion_year, ingestion_month ni ingestion_day.
 tab-result:
+  copy-window:
+    title: Copia de resultados
+    note: Escribe una nota para recordar qué son estos resultados
+    no-results: La pestaña actual no tiene resultados para copiar. Ejecuta una consulta que devuelva resultados e inténtalo de nuevo.
   cell:
     truncated: ' (...)'
   cell-menu:

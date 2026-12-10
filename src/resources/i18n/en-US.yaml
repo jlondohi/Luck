@@ -142,7 +142,7 @@ tooltips:
   tb8: Styled mode
   tb9: Open downloads folder
   tb10: Luck
-  tb11: Export results
+  tb11: Copy the results to a separate window
   tb12: Unlink
   sb1: Connect/Reconnect
   sb2: Stop execution
@@ -227,6 +227,10 @@ tab-eco:
     collapse-all: Collapse all
     no-ingestion: The table has no ingestion_year, ingestion_month or ingestion_day column.
 tab-result:
+  copy-window:
+    title: Copy of results
+    note: Write a note to remember what these results are
+    no-results: The current tab has no results to copy. Run a query that returns results and try again.
   cell:
     truncated: ' (...)'
   cell-menu:

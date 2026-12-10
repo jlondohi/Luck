@@ -14,6 +14,7 @@ from PyQt6.QtCore import (Qt , QPoint, QTimer, pyqtSignal
                           , QEvent, QThread)
 #Importing custom classes and methods
 from MyPackages.AppPaths import AppPaths
+from MyPackages.ResultCopyWindow import ResultCopyWindow
 from MyPackages import (YamlHandler, SessionHandler, AsyncExecute
     , AsyncConnectionManager, MyTitleBar, CssHandler
     , AsynTree, AsyncEditor, AsyncMetadata)
@@ -286,6 +287,8 @@ class MainWindow(QMainWindow):
         super().__init__()
         #Mutable state of this window (LUCK-001)
         self.tabInfo             = {}
+        #Independent windows with copies of results (LUCK-111)
+        self.resultCopyWindows   = []
         self.current_paramsEtl   = {}
         self.current_result      = {}
         self.dict_MySearchWidget = {}
@@ -769,12 +772,24 @@ MainWindow.reloadETL = window_methods.reloadETL
 MainWindow.saveFileAs = window_methods.saveFileAs
 MainWindow.saveFilePAs = window_methods.saveFilePAs
 MainWindow.showAcercaDe = window_methods.showAcercaDe
+MainWindow.copyResultsToWindow = window_methods.copyResultsToWindow
 MainWindow.startUpdate = window_methods.startUpdate
 MainWindow.startAutomaticUpdateCheck = window_methods.startAutomaticUpdateCheck
 MainWindow.endAutomaticUpdateCheck = window_methods.endAutomaticUpdateCheck
 MainWindow.labelTitleClicked = window_methods.labelTitleClicked
 MainWindow.createPMenu = create_menus.createPMenu
 MainWindow.setShortcuts = set_shortcuts.setShortcuts
+
+#==================================================================
+#Binding the resize functions of the main window to the copies of results (LUCK-111)
+#They are bound here, as for MainWindow: ResultCopyWindow does not import window_methods,
+##which imports ResultCopyWindow
+#==================================================================
+ResultCopyWindow.mousePressEvent = window_methods.mousePressEvent
+ResultCopyWindow.leaveEvent = window_methods.leaveEvent
+ResultCopyWindow.getResizingEdge = window_methods.getResizingEdge
+ResultCopyWindow.changeSizeWindow = window_methods.changeSizeWindow
+ResultCopyWindow.mouseMoveEvent_fmPrincipal = window_methods.mouseMoveEvent_fmPrincipal
 
 #==================================================================
 #Binding functions related to the database structure

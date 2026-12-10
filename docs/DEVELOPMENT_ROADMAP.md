@@ -173,6 +173,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-108 | The update check shows a connection error when the repository has no release | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-109 | The export and unlink buttons of the title bar have no feature | Interface | Incomplete feature | 🔵 P3 | LUCK-003 | ⬜ PENDING |
 | LUCK-110 | The windows with the content of a cell stay in memory after they close | Performance | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
+| LUCK-111 | Copy the results of a tab to an independent window with a note | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 
 **Totals**
 
@@ -181,8 +182,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 3 | 0 | 28 | 0 | 28/31 |
-| 🔵 P3 | 5 | 1 | 39 | 3 | 39/46 |
-| **Total** | **10** | **1** | **97** | **3** | **97/109** |
+| 🔵 P3 | 5 | 1 | 40 | 3 | 40/47 |
+| **Total** | **10** | **1** | **98** | **3** | **98/110** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -907,6 +908,24 @@ Discarded tasks are not counted in "Verified / total".
 - **Recommended solution:** define with the developer what each button does, implement it, connect the button and show it again. Until then they stay hidden.
 - **Dependencies:** depends on LUCK-003.
 - **Completion criteria:** the behavior of each button decided with the developer; tests of each feature; the buttons shown and connected; manual check on Windows and Linux.
+- **Note (2026-12-10):** the export button got its feature in LUCK-111 (copy of the results in an independent window); it is shown and connected. The unlink button is still pending.
+
+#### LUCK-111 — Copy the results of a tab to an independent window with a note
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10, Windows and Linux)
+- **Registered (2026-12-10):** at the developer's request ("registremos una terea e implementemoslas ... Usa uno de los botones ahora ocultos, el que se llama exportar").
+- **Problem:** the results of a tab are replaced by the next query run in it. To keep them, the user has to export them to a file or open a new tab and run the query again.
+- **Decisions of the developer:** a window with the LUCK style (frameless, LUCK title bar, moved and resized by hand); it copies what the tab shows (with its filters and order), and a status table or a tab without results opens nothing and shows a message; a one-line note at the top, also used as the window title; the table works like the one of the tabs (sort, filter, copy, cell content). It uses the hidden export button (`bt_export`, LUCK-109).
+- **Implementation (2026-12-10, branch `dev_1.2.0`, not committed):**
+  - New `src/MyPackages/ResultCopyWindow.py`: `ResultCopyWindow(QMainWindow)`, frameless and destroyed when it closes (`WA_DeleteOnClose`). It holds `MyTitleBar(self, menus=False)` (file menu hidden, maximize enabled), the note (`QLineEdit`, placeholder `tab-result.copy-window.note`, its text is the window title; empty, a default title with the tab name and the time) and a `MyResultTable` loaded with a clone of the shown DataFrame. Its `mouseReleaseEvent` does not save the geometry of the main window in the session.
+  - `MainWindow.py`: `resultCopyWindows`; the resize functions of `window_methods` bound to `ResultCopyWindow` (here, because `window_methods` imports it); `copyResultsToWindow` bound.
+  - `window_methods.py`: `copyResultsToWindow` (checks the current tab, opens the copy with the current theme, keeps it in `resultCopyWindows` until it is destroyed); `forgetResultCopyWindow`; `closeEvent` closes the copies when LUCK closes.
+  - `MyTitleBar.py`: `bt_export` shown and connected to `copyResultsToWindow`. `bt_unlink` stays hidden (LUCK-109).
+  - `i18n` (en-US and es-CO): new `tab-result.copy-window` (`title`, `note`, `no-results`); `tooltips.tb11` says what the button does now.
+- **Known limitations:** the copies keep the theme of the moment they open; selecting cells in a copy updates the rows and columns label of the main window, and the window with the content of a cell of a copy opens over the main window, because the table of the copy uses the main window as its parent, as the tables of the tabs do.
+- **Dependencies:** none. Gives the export button of LUCK-109 its feature.
+- **Completion criteria:**
+  - Tests: the button is shown and connected; the copy holds the shown data (filtered) and keeps it after another query in the tab; the note is the window title; a status table, an empty tab and the ecosystem tab open nothing and show the message; a closed copy is destroyed; releasing the mouse does not change the saved geometry; closing LUCK closes the copies. ✅ (2026-12-10, new `tests/gui/test_resultCopyWindow.py`, 7 tests; `tests/gui/test_placeholders.py` updated. Full suite: Windows 988 passed, 1 skipped; Linux 987 passed, 2 skipped)
+  - Manual check on Windows and Linux: copy the results of a query, write a note, run another query in the tab, move, resize and maximize the copy, sort and filter in it, and close LUCK with copies open. ✅ (2026-12-10, Windows (local run) and Linux (WSLg, Ubuntu 24.04, the change applied as a git patch to the clone and removed afterwards), isolated user folders, test data only (`dsn_impala`): confirmed by the developer; LUCK ended with exit code 0 and no error in the log on both systems)
 
 ### 3.5 Databases and SQL execution
 
