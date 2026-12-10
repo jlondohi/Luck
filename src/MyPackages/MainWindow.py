@@ -143,6 +143,8 @@ class MainWindow(QMainWindow):
     openMetadataConnection = pyqtSignal(str)
     #A cancel request of the running query failed (LUCK-083): (error)
     queryCancelFailed = pyqtSignal(str)
+    #Result of the automatic update check, sent from its helper thread (LUCK-075)
+    updateCheckFinished = pyqtSignal(object, object)
 
     #Flags
     #--------------------------
@@ -518,6 +520,7 @@ class MainWindow(QMainWindow):
         self.abandonedExecutions = []
         self.asyncExecute = self.newAsyncExecute()
         self.queryCancelFailed.connect(self.showQueryCancelFailed)
+        self.updateCheckFinished.connect(self.endAutomaticUpdateCheck)
     
         #Connection with data source
         self.asyncConnMan = AsyncConnectionManager(self)
@@ -770,6 +773,8 @@ MainWindow.saveFileAs = window_methods.saveFileAs
 MainWindow.saveFilePAs = window_methods.saveFilePAs
 MainWindow.showAcercaDe = window_methods.showAcercaDe
 MainWindow.startUpdate = window_methods.startUpdate
+MainWindow.startAutomaticUpdateCheck = window_methods.startAutomaticUpdateCheck
+MainWindow.endAutomaticUpdateCheck = window_methods.endAutomaticUpdateCheck
 MainWindow.labelTitleClicked = window_methods.labelTitleClicked
 MainWindow.createPMenu = create_menus.createPMenu
 MainWindow.setShortcuts = set_shortcuts.setShortcuts

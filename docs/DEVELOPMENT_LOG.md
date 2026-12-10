@@ -3533,3 +3533,31 @@
 - **Pending issues:** manual check on Windows and Linux. The MSIX check depends on a signed package, which is on hold with LUCK-105.
 - **Final status:** LUCK-088 IMPLEMENTED.
 - **Commit:** `feat(log): let the user and an administrator set the debug log limits` (batch of five tasks).
+
+## 2026-12-10 — LUCK-075 — Implemented: optional automatic update check at start
+
+- **Task:** LUCK-075 (P3), third task of the batch LUCK-082, LUCK-088, LUCK-075, LUCK-002 and LUCK-003.
+- **Branch:** `feat/batch-LUCK-082-088-075-002-003`.
+- **Developer authorization:** 2026-12-10, the batch. The administrator can set or lock the setting with the policy file of LUCK-088.
+- **Work description:**
+  - New setting `update-check-days`, 0 (disabled) by default.
+  - At start, outside the MSIX version, LUCK checks for a newer version at most once every that many days. The check runs in a helper thread and only tells the user when a newer version exists; a failure is only logged.
+  - The administrator's policy can lock the setting or give it a default.
+  - The "newer version" message of `startUpdate` moved to `askOpenReleasePage`, shared by both checks.
+- **Technical decision:**
+  - The date of the last check is stored before the request, so an unreachable server does not cause a request at every start.
+  - A daemon thread and a Qt signal are used instead of a `QThread`, so the close never waits for the request (as in LUCK-083).
+- **Files modified:**
+  - `src/MyPackages/utils/window_methods.py`, `MainWindow.py`, `MySplashScreen.py`;
+  - `src/resources/settings/config_app.yaml`;
+  - `docs/DEVELOPMENT.md`;
+  - `tests/unit/test_automaticUpdateCheck.py` (new);
+  - `tests/unit/test_silencedExceptions.py` (an unreadable date makes the check due);
+  - the roadmap and this log.
+- **Tests run:**
+  - `test_automaticUpdateCheck.py` together with the update, release page and restored settings tests: 73 passed.
+  - Full suite, Windows: 967 passed, 1 skipped.
+  - Full suite, Linux (WSL, the changes applied as a git patch): 966 passed, 2 skipped.
+- **Pending issues:** manual check on Windows and Linux.
+- **Final status:** LUCK-075 IMPLEMENTED.
+- **Commit:** `feat(update): add an optional automatic update check at start` (batch of five tasks).

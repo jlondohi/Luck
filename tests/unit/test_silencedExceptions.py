@@ -38,6 +38,7 @@ justifiedSilentBlocks = {
     ('plain_text_edit_methods.py', 'changeSpacePerTab', 'ValueError'): 'the user is told (warnInvalidNumber)',
     ('plain_text_edit_methods.py', 'goToLineBlock', 'ValueError'): 'the user is told (warnInvalidNumber)',
     ('results_table_methods.py', 'changeFetch', 'ValueError'): 'the user is told (warnInvalidNumber)',
+    ('window_methods.py', 'isUpdateCheckDue', 'ValueError'): 'no valid date of the last check: the check is due (LUCK-075)',
 }
 
 

@@ -120,3 +120,5 @@ class MySplashScreen(QMainWindow):
         #The user is told which damaged settings files were restored (LUCK-094)
         if self.restoredSettings:
             reportRestoredSettings(window, self.restoredSettings)
+        #Automatic update check, disabled by default (LUCK-075)
+        window.startAutomaticUpdateCheck()

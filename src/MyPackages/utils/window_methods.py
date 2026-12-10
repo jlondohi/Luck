@@ -3,7 +3,7 @@
 import os, sys, platform, subprocess, tempfile \
     , string, random, base64, getpass, socket \
     , logging, threading, time
-from datetime import datetime
+from datetime import datetime, date
 from Crypto.Cipher import AES
 from Crypto.Util.Padding import pad, unpad
 from functools import partial
@@ -18,6 +18,7 @@ from MyPackages import (AboutWidget, Updater, YamlHandler
     , MyResultTable, MyPlainTextEdit, MyParamsManager
     , MyTooltip, MySearchWidget)
 from MyPackages.MyTitleBar import startSystemResize
+from MyPackages.AdminPolicy import AdminPolicy
 
 #==================================================================
 #Creating functions related to the main window
@@ -1152,21 +1153,7 @@ def startUpdate(self, silent=False, *args):
 
     #Creating message according to the case
     if outdated:
-        msg = QMessageBox()
-        msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
-        msg.setWindowIcon(self.icon)
-        msg.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
-        msg.setIcon(QMessageBox.Icon.Information)
-        msg.setWindowTitle(self.i18nNes('update-app', 'title2'))
-        msg.setText(f'{web_version}')
-        msg.setText(f"{self.i18nNes('update-app', 'outdated')}: {web_version}")
-        answer = msg.exec()
-        #Opening the release page or discarding: the update is downloaded by the user
-        ##from the browser, LUCK does not download or extract files (LUCK-034)
-        if answer == QMessageBox.StandardButton.Yes:
-            openReleasePage(self, updater.releasePageUrl())
-        elif answer == QMessageBox.StandardButton.No:
-            return
+        askOpenReleasePage(self, updater, web_version)
     else:
         msg = QMessageBox()
         msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
@@ -1176,6 +1163,110 @@ def startUpdate(self, silent=False, *args):
         msg.setText(f'{web_version}')
         msg.setText(f"{self.i18nNes('update-app', 'update')}: {current_version}")
         msg.exec()
+
+#Function to offer the page of a newer version (shared with the automatic check, LUCK-075)
+def askOpenReleasePage(self, updater, webVersion, *args):
+    """
+    Tells the user that a newer version exists and opens its release page if the user
+    accepts. The update is downloaded by the user from the browser: LUCK does not
+    download or extract files (LUCK-034).
+
+    Args:
+        updater (Updater): The updater that found the version.
+        webVersion (str): The newer version.
+    """
+    msg = QMessageBox()
+    msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
+    msg.setWindowIcon(self.icon)
+    msg.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+    msg.setIcon(QMessageBox.Icon.Information)
+    msg.setWindowTitle(self.i18nNes('update-app', 'title2'))
+    msg.setText(f"{self.i18nNes('update-app', 'outdated')}: {webVersion}")
+    answer = msg.exec()
+    if answer == QMessageBox.StandardButton.Yes:
+        openReleasePage(self, updater.releasePageUrl())
+
+#==================================================================
+#Automatic update check at start (LUCK-075)
+#==================================================================
+#Setting of config_app.yaml: days between two checks; 0 or empty disables the check
+updateCheckSetting = 'update-check-days'
+updateCheckRange   = (0, 365)
+#Date of the last automatic check, in the session settings of the user
+lastUpdateCheckKey = 'last-update-check'
+
+def isUpdateCheckDue(lastCheck, days: int, today: date) -> bool:
+    """
+    Return True if an automatic check is due: it is enabled (days > 0) and `days` days
+    have passed since `lastCheck`. A missing or unreadable date, or a date in the future
+    (the clock was changed), means that the check is due.
+
+    Args:
+        lastCheck (str | None): Date of the last check, as YYYY-MM-DD.
+        days (int): Days between two checks.
+        today (date): The current date.
+    """
+    if days <= 0:
+        return False
+    try:
+        elapsed = (today - date.fromisoformat(str(lastCheck))).days
+    except ValueError:
+        return True
+    return elapsed >= days or elapsed < 0
+
+def startAutomaticUpdateCheck(self, policy: AdminPolicy | None = None, today: date | None = None, *args):
+    """
+    Checks for a newer version at start, at most once every `update-check-days` days.
+    Disabled by default; an administrator can set or lock the setting (LUCK-088). Not
+    run in the Microsoft Store version, which the Store updates. The request runs in a
+    helper thread, so the interface is never blocked; a failure is only logged, and the
+    user is only told when a newer version exists.
+
+    Args:
+        policy (AdminPolicy | None): The administrator's policy; read from the system
+            when None.
+        today (date | None): The current date; today when None.
+    """
+    if "APPX_PACKAGE_FAMILY_NAME" in os.environ:
+        return
+    if policy is None:
+        policy = AdminPolicy()
+    days, source = policy.resolveInt(updateCheckSetting, self.cfg_app.index, 0, *updateCheckRange)
+    for problem in policy.warnings:
+        logging.warning(problem)
+    today = today or date.today()
+    if not isUpdateCheckDue(self.cfg_session.index.get(lastUpdateCheckKey), days, today):
+        return
+    #The date is kept before the request, so a failing check is not repeated at every start
+    self.cfg_session.index[lastUpdateCheckKey] = today.isoformat()
+    self.cfg_session.save()
+    logging.info(f"Automatic update check (every {days} days, {source})")
+    updater = Updater(self)
+    updater.server_url = self.version.index.get('github_url')
+    threading.Thread(target=runAutomaticUpdateCheck, args=(self, updater), daemon=True).start()
+
+def runAutomaticUpdateCheck(self, updater, *args):
+    """Run in a helper thread: request the latest version and send it to the window."""
+    #checkForUpdate does not raise: a failure is logged and returned as 'error: ...'
+    webVersion = updater.checkForUpdate()
+    try:
+        self.updateCheckFinished.emit(updater, webVersion)
+    except RuntimeError as e:
+        #LUCK was closed during the request
+        logging.debug(f"The automatic update check ended after the window was closed: {e}")
+
+def endAutomaticUpdateCheck(self, updater, webVersion, *args):
+    """
+    Tells the user when the automatic check found a newer version. Nothing is shown
+    when the version is the latest or the check failed (already logged).
+    """
+    if webVersion is None or str(webVersion).startswith('error'):
+        return
+    if not compareVersion(webVersion, self.version.index.get('version')):
+        logging.info(f"The automatic update check found no newer version (latest: {webVersion})")
+        return
+    logging.info(f"The automatic update check found a newer version: {webVersion}")
+    askOpenReleasePage(self, updater, webVersion)
 
 def disguiseFrame(self, *args):
     info2    = 'KP5wSd9foRj+c9puxDUr8JKuH0l4hnDnRlMDceF7wybYLKOTsqHZBPcri94nHTup1Gns3mOx3jgHpiUXBdxtRqZOCpWFzFyTSUzrAJLkMvHE0eeA7c/MUCAoMtKTt/VP1qb3+zcidaYp4XsUkxwc1euqPPVavMpbfZX8HOgQSHislTG8dogfPnKnOLbeL6BzWqNypjo0KWywOYyCLgcbs8m6P6dWpPKoaewRfcDkmRPtE33XPnMjI5bXiG8hkiJTVXHStkesCcI2ftu8BmrQ54+JLlgtJ6QxA2en3r8OlgG13yHZIvOCKPCZkqVEbk+pA7weyiwP1UE3sY1zQumwvQOIyPvPYX4s4NLtyjOnJtTUs3Z7nhs5uisAB1PYAfEA/La8d6gUdZcGOYndpSaHARdkO9C8UkJ8sUoKJzZ2CII9SOYg7uwPegOT4w/KKNLwM4iPkDBKLLEpC+soXsPT+u2Td43fA/H3uvnofult/IaXgV6KCFa9lP3tuZ1mocCp9qAlAJEOeyES9vcwCANo1Z+fhFCcAowrL4/iDqprXfgBdqk58IdfLJstkzNJ/hQCkvy9DUbOhddTHNIYBhHGxugob08lyNH8CpMUWYDQ+QApK5oEwEWJ/vujY5GwAppJ//Ntqi3z+TLt943LyC0E762U877IVkRSx2FE3bZExhjfDEsFiTn5jO4X0Z4RPogFtFe7kPb0y66gbRK/0TPDUCYSV7wfcgUM8VQNkKyvcpCpJIGDoaLVQZsp03TF8PHaVVgurKbJJonyqraw2enzIozfB6kpdGlgfBGAnoBfHwQ='

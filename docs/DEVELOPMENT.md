@@ -102,7 +102,12 @@ it reaches `log-max-mb` (5 MB by default, 1–100) and `log-backup-count` older 
 kept (3 by default, 1–20), two settings of `Settings/config_app.yaml`. The values in
 effect are written to the log at start.
 
-An administrator can set them for every user of a machine in a policy file that users
+`update-check-days` (0 by default, up to 365) enables an automatic update check at
+start, at most once every that many days; 0 disables it. LUCK only tells the user when
+a newer version exists and never downloads it. The Microsoft Store version does not
+use it.
+
+An administrator can set these settings for every user of a machine in a policy file that users
 cannot write: `%ProgramData%\Luck\policy.yaml` on Windows, `/etc/luck/policy.yaml` on
 Linux. Values under `locked` always apply; values under `defaults` apply when the user
 has not set one. Invalid values are skipped with a warning in the log.

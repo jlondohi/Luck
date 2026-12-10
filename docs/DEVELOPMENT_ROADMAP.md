@@ -137,7 +137,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-072 | Restarting LUCK after a language change skips the closing tasks | Interface | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-073 | The update check fails when HTTPS is inspected by an antivirus or a proxy | Security | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-074 | No message when the release page cannot be opened | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-075 | Optional automatic update check, disabled by default | Interface | Improvement | 🔵 P3 | LUCK-073 ✅ | ⬜ PENDING |
+| LUCK-075 | Optional automatic update check, disabled by default | Interface | Improvement | 🔵 P3 | LUCK-073 ✅ | 🟨 IMPLEMENTED |
 | LUCK-076 | Connection errors never reach the recorded log | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-077 | LUCK closes when a query runs after a language change (history columns) | Interface | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-078 | An uncaught exception in a slot closes LUCK silently | PyQt6 | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
@@ -179,8 +179,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 3 | 0 | 27 | 0 | 27/30 |
-| 🔵 P3 | 7 | 2 | 35 | 3 | 35/45 |
-| **Total** | **12** | **2** | **92** | **3** | **92/107** |
+| 🔵 P3 | 6 | 3 | 35 | 3 | 35/45 |
+| **Total** | **11** | **3** | **92** | **3** | **92/107** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1307,7 +1307,7 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check on Linux without a browser and on Windows. ✅ (2026-12-07, with a script that calls `openReleasePage` with a real `QApplication`, because the local version is not older than the published one: on Linux (WSL2, X11, without `xdg-open`) Qt reported "Unable to detect a web browser", the warning was logged and the message showed the selectable address; on Windows the release page opened in the browser without a message. Confirmed by the developer)
 
 #### LUCK-075 — Optional automatic update check, disabled by default
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10)
 - **Problem:** LUCK only checks for updates when the user asks for it (Help → Update). `startUpdate` already has a `silent` mode (no message when the version is the latest), but nothing calls it. Some users may want to be told about new versions without checking by hand. In corporate environments, connections that the user did not request must not happen by default and must be controllable by the administrator.
 - **Evidence:** `src/MyPackages/utils/window_methods.py` → `startUpdate(silent)`; `src/MyPackages/utils/create_menus.py` (only caller, through `actionUpdate`). Requested by the developer on 2026-12-06.
 - **Recommended solution:**
@@ -1317,7 +1317,19 @@ Discarded tasks are not counted in "Verified / total".
   - Not in the MSIX version, which is updated by the Microsoft Store.
   - Optional, later: a setting that an administrator can lock (for example through a policy), for managed corporate environments.
 - **Dependencies:** depends on LUCK-073 (certificate store, otherwise the check fails behind HTTPS inspection). Related to LUCK-034, LUCK-041 (MSIX detection) and LUCK-074.
-- **Completion criteria:** tests that nothing is requested when the setting is disabled (default), that the check runs at most once every N days when enabled, that a failure is only logged, and that the interface is not blocked; manual check on Windows and Linux.
+- **Decision of the developer (2026-12-10):** the administrator can set or lock the setting in this task, with the policy file of LUCK-088.
+- **Implementation (2026-12-10, branch `feat/batch-LUCK-082-088-075-002-003`):**
+  - `src/resources/settings/config_app.yaml`: `update-check-days: 0` (0 = disabled, up to 365), added to the user's settings by the merge of LUCK-037.
+  - `window_methods.py`:
+    - `startAutomaticUpdateCheck` (called by `MySplashScreen` once the main window is shown) does nothing in the MSIX version (same detection as `startUpdate`, LUCK-041). It resolves `update-check-days` with `AdminPolicy` (locked, user, administrator default, 0) and logs invalid values.
+    - When `isUpdateCheckDue`, it stores the date in `last-update-check` of the session settings, before the request, so a failing check is not repeated at every start. It then runs `runAutomaticUpdateCheck` in a helper (daemon) thread, which sends the answer through the new `MainWindow.updateCheckFinished` signal.
+    - `endAutomaticUpdateCheck` only tells the user when a newer version exists. A failure or the latest version is only logged.
+    - `askOpenReleasePage` (new) holds the "newer version" message of `startUpdate`, now shared by both.
+  - The existing `startUpdate(silent=True)` was not used: it sends the request on the interface thread and shows a message when the check fails.
+  - `docs/DEVELOPMENT.md`: the setting.
+- **Completion criteria:**
+  - Tests: nothing is requested when the setting is disabled (default) or in the MSIX version; the check runs at most once every N days when enabled; the administrator can lock it off or enable it by default; a failure is only logged; the interface is not blocked; a newer version is offered. ✅ (2026-12-10, `tests/unit/test_automaticUpdateCheck.py`, Windows and Linux)
+  - Manual check on Windows and Linux: pending.
 
 #### LUCK-091 — The privacy policy only mentions the Windows Registry for the DSNs
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-09: wording approved by the developer)
