@@ -153,6 +153,11 @@ def statementStarts(text: str) -> list:
         starts.append(current)
     return starts
 
+def defaultCsvSeparator() -> str:
+    """Separator of the CSV files saved without asking: ';' where the decimal point is a comma."""
+    locale.setlocale(locale.LC_ALL, '')
+    return ',' if locale.localeconv()['decimal_point'] == '.' else ';'
+
 #============================================================   
 #Functions focused on the execution of one or several queries
 #============================================================
@@ -1431,9 +1436,7 @@ def toFile(self, data:pl.DataFrame, saveAs=False, *args):
             self.toFile_save(data, fileName, download_folder, file_type='csv', sep=dic_clss.get(cls) or ',')
     else:
         #Obtaining the separate system by system default
-        locale.setlocale(locale.LC_ALL, '')
-        conv = locale.localeconv()
-        _sep = ',' if conv['decimal_point'] == '.' else ';'
+        _sep = defaultCsvSeparator()
         #Saving to download path
         data.write_csv(file=download_folder, separator=_sep, include_header=True)
         try:

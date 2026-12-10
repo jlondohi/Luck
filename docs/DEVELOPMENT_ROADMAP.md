@@ -66,7 +66,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-001 | Mutable class-level state shared in MainWindow | Architecture | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-002 | `objectName` used without calling it as the tab key | Architecture | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-003 | Incomplete features and placeholders | Architecture | Incomplete feature | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-004 | `--silent` mode not implemented | Architecture | Incomplete feature | 🟡 P2 | LUCK-028 | ⬜ PENDING |
+| LUCK-004 | `--silent` mode not implemented | Architecture | Incomplete feature | 🟡 P2 | LUCK-028 | 🟩 VERIFIED |
 | LUCK-005 | Silenced exceptions without logging | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-006 | Debug `print` calls in production code | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-007 | Outdated and non-isolated tests | Quality | Confirmed (code reading) | 🟡 P2 | LUCK-000 | 🟩 VERIFIED |
@@ -192,9 +192,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
-| 🟡 P2 | 3 | 0 | 29 | 0 | 29/32 |
+| 🟡 P2 | 2 | 0 | 30 | 0 | 30/32 |
 | 🔵 P3 | 4 | 1 | 51 | 3 | 51/57 |
-| **Total** | **9** | **1** | **110** | **3** | **110/121** |
+| **Total** | **8** | **1** | **111** | **3** | **111/121** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -257,15 +257,31 @@ Discarded tasks are not counted in "Verified / total".
   - The interface still starts without errors. ✅ in the tests with the real MainWindow (2026-12-10, Windows and Linux); manual start ✅ (2026-12-10: LUCK started on Windows and Linux in every manual case of the batch; on Windows, case 4, the title bar shows neither the AI button nor the export and unlink buttons, and the other buttons work as before; confirmed by the developer).
 
 #### LUCK-004 — `--silent` mode not implemented
-- **Type:** Incomplete feature · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Incomplete feature · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-10: completion criteria run on Windows and Linux; confirmed by the developer)
 - **Problem:** `runSilent` reads the `.sql` file but does not run it (code commented out as `#PENDING`) and returns `None`. The CLI advertises a feature that does not exist.
 - **Evidence:** `src/Luck.py` → `parseArguments`, `main`, `runSilent`. Source: A1 §3 step 2 and §6 point 13.
 - **Recommended solution:** define the expected behavior (connection, `--params` parameters as JSON, output and return code) and reuse the SQL preprocessing fixed in LUCK-028, without depending on the graphical interface. Until it exists, state it clearly in the help or exit with a non-zero code.
 - **Dependencies:** depends on LUCK-028. Related to LUCK-029 and LUCK-054.
 - **Completion criteria:**
-  - Behavior agreed and documented.
-  - Real console run recorded (success, SQL error, nonexistent file) with its exit codes.
-  - Tested on Windows; on Linux after LUCK-044.
+  - Behavior agreed and documented. ✅ (2026-12-10: decisions below; `docs/DEVELOPMENT.md`, section 4, "Silent mode"; `--help`)
+  - Real console run recorded (success, SQL error, nonexistent file) with its exit codes. ✅ (2026-12-10, below)
+  - Tested on Windows; on Linux after LUCK-044. ✅ (2026-12-10, from the source code on both; LUCK-044 is verified)
+- **Developer decisions (2026-12-10):**
+  - `--dsn` is required: the file runs on the DSN of the command line, not on the default DSN of the session.
+  - The rows of the queries that return them are saved as CSV files with the new option `--output <folder>`; without it, they are discarded.
+  - The new option `--log <file>` appends the log of each query to that file; without it, the run is only in the debug log of LUCK.
+- **Implementation (2026-12-10, branch `feat/LUCK-004-silent-mode`):**
+  - New `src/MyPackages/SilentRun.py`, without Qt objects (no window or display needed): `parseParams` (`--params` as a JSON object; the key `year` or `{year}` replaces `{year}`), `readStatements` (`cleanQ` and `splitSqlStatements` of LUCK-028), `missingParams`, `readLabels` (labels of the query log in the language of the user's session, English when it cannot be read), `say` (console output, skipped when there is no console), `runSilent` and `runStatements`. The statements run in order on `pyodbc.connect('DSN=...', autocommit=True)` and the run stops at the first one that fails, as in the window. A parameter without a value is left as written, as in the window, with a warning. With `--output`, each query that returns rows is saved as `<file name>-<number>.csv` with the separator of the window's direct export (`;` where the decimal point is a comma); the folder is created when missing. With `--log`, each query gets the entry of the query log recorded from the window (type "Silent mode"), with its parameters replaced. Each query is also written to the debug log, without its text, and to the console. Ctrl+C cancels the running query.
+  - Exit codes: 0 executed; 1 a statement failed or its rows could not be saved; 2 invalid arguments, file, parameters, output folder or log file; 3 the DSN could not be connected; 130 stopped with Ctrl+C.
+  - `src/Luck.py`: new options `--dsn`, `-o`/`--output` and `-l`/`--log`; `--silent` requires `--path` and `--dsn`; `--params` must be a JSON object, `--output` a folder and `--log` a file; the silent options without `--silent` are an error. `runSilent(args)` prepares the debug log and the user's settings as a normal start does (a damaged settings file restored is logged) and returns the exit code, which `main` passes to `sys.exit`. The old `runSilent`, which read the file and did nothing, is replaced. `main` gives the Windows build, which has no console, empty streams, so the messages of the command line are discarded instead of failing.
+  - Shared with the window (no change of behavior): `applyParams`, `rowsToFrame` and `formatLogEntry` in `AsyncExecute.py`, used by `AsyncExecute`; `defaultCsvSeparator` in `execute_methods.py`, used by `toFile`.
+  - Text `execution.msgs.msgS` ("Silent mode" / "Modo silencioso"). `docs/DEVELOPMENT.md`: the options and a "Silent mode" section (example, behavior, exit codes, how to read the exit code of the Windows build).
+  - Tests: new `tests/unit/test_silentRun.py` (35 tests). `test_noDebugPrints.py` allows only the console output of the silent mode (`SilentRun.say`), with a test of that exception; `test_developmentGuide.py` reads options documented without a short form (`--dsn`).
+- **Console runs (2026-12-10, from the source code, each with an empty temporary user folder; only SELECT statements):**
+  - Windows, DSN `dsn_impala` (test VM): success with `--params`, `--output` and `--log` → code 0, two CSV files (`1;"a;b"` and `2026`), two log entries; SQL error (missing table, second of three statements) → code 1, the third did not run, the Impala error in the console, `--log` and the debug log; nonexistent file → code 2; nonexistent DSN → code 3.
+  - Linux (WSL), DSN `LUCK_TEST` (SQLite, fictitious data): the same four cases → codes 0, 1, 2 and 3; the CSV files with `,` as separator; the log with the query with its parameters replaced (`SELECT 2026 AS y`).
+  - The Windows build (LUCK-100) was not run: Smart App Control blocks it on the development machine (LUCK-105). Its exit code is read with `start /wait` or `Start-Process -Wait -PassThru`.
+- **Full suite:** Windows 1107 passed, 1 skipped; Linux 1106 passed, 2 skipped (2026-12-10).
 
 #### LUCK-098 — Distributed resources are not organized by type and their paths are built in many places
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-07, Windows and Linux)

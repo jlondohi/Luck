@@ -120,6 +120,7 @@ execution:
     msgBE: Block execution
     msgF: Download to local file
     msgT: Execution time
+    msgS: Silent mode
 log-messages:
   log-started: Log recording started. Time
   log-end: Log recording ended. Time

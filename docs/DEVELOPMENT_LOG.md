@@ -3914,3 +3914,17 @@
 - **Task:** LUCK-122 (branch `feat/LUCK-122-status-table-sort`), single task.
 - **Check:** manual check by the developer on Windows (LUCK started from the task branch): "Todo funcionó en Windows"; and on Linux (WSL, the changes applied to the WSL clone and LUCK started there): "Todo funcionó en Linux". Automated: full suite on Windows 1071 passed, 1 skipped; Linux 1070 passed, 2 skipped.
 - **Final status:** LUCK-122 VERIFIED. No commit: single task.
+
+## 2026-12-10 — LUCK-004 — Silent mode runs a .sql file without the window
+
+- **Task:** LUCK-004 (branch `feat/LUCK-004-silent-mode`), single task.
+- **Decisions of the developer:** `--dsn` required; rows saved as CSV with `--output <folder>`, discarded without it; `--log <file>` appends the log of each query, only the debug log without it.
+- **Change:** new `src/MyPackages/SilentRun.py`; `src/Luck.py`: options `--dsn`, `--output`, `--log`, their validation, `runSilent(args)` and the exit code; console streams for the Windows build; shared helpers `applyParams`, `rowsToFrame`, `formatLogEntry` (`AsyncExecute.py`) and `defaultCsvSeparator` (`execute_methods.py`); text `execution.msgs.msgS`; `docs/DEVELOPMENT.md`.
+- **Tests:** new `tests/unit/test_silentRun.py` (35); `test_noDebugPrints.py` and `test_developmentGuide.py` adapted. Full suite: Windows 1107 passed, 1 skipped; Linux (WSL) 1106 passed, 2 skipped. Console runs from the source code on Windows (`dsn_impala`) and Linux (`LUCK_TEST`): success 0, SQL error 1, nonexistent file 2, nonexistent DSN 3. The Windows build was not run (Smart App Control, LUCK-105).
+- **Final status:** LUCK-004 IMPLEMENTED (completion criteria run; confirmation of the developer pending). No commit: single task.
+
+## 2026-12-10 — LUCK-004 — Verified: Silent mode
+
+- **Task:** LUCK-004 (branch `feat/LUCK-004-silent-mode`), single task.
+- **Check:** the completion criteria were run on 2026-12-10 (console runs from the source code on Windows with `dsn_impala` and on Linux with `LUCK_TEST`: success 0, SQL error 1, nonexistent file 2, nonexistent DSN 3; full suite on Windows 1107 passed, 1 skipped, and Linux 1106 passed, 2 skipped). The developer confirmed the verification without a manual check of their own ("Márcala como verificada"). The Windows build was not run (Smart App Control, LUCK-105).
+- **Final status:** LUCK-004 VERIFIED. No commit: single task.

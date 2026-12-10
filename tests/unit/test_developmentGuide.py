@@ -55,7 +55,9 @@ def testTheDocumentedBuildOptionsExist(guideText):
 
 
 def testTheDocumentedRunOptionsExist(guideText):
-    documented = set(re.findall(r'`-\w`, `(--[a-z-]+)', guideText.split('## 4.')[1].split('## 5.')[0]))
+    #First column of the options table: `-x`, `--option` or only `--option`
+    section = guideText.split('## 4.')[1].split('## 5.')[0]
+    documented = set(re.findall(r'^\| (?:`-\w`, )?`(--[a-z-]+)', section, re.M))
 
     assert documented == optionsOf(repoDir / 'src' / 'Luck.py')
 

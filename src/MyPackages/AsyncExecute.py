@@ -4,6 +4,48 @@ from datetime import datetime
 from PyQt6.QtCore import pyqtSignal, QThread
 from MyPackages.utils import polars_methods as pm
 #==============================================================================
+### Query helpers shared with the silent mode (LUCK-004)
+#==============================================================================
+def applyParams(query: str, params: dict) -> str:
+    """
+    Return `query` with each parameter of `params` replaced by its value. The keys are
+    the parameters as written in the query ('{year}'); parameters without a value in
+    `params` are left as they are.
+    """
+    if not params:
+        return query
+    #Compile a regular expression that detects all params to replace
+    pattern = re.compile('|'.join(map(re.escape, params.keys())))
+    return pattern.sub(lambda match: str(params[match.group(0)]), query)
+
+def rowsToFrame(description, rows) -> pl.DataFrame:
+    """Return the rows fetched from a cursor as a DataFrame, respecting the type of each column."""
+    columnNames = [desc[0] for desc in description]
+    _dict = dict(zip(columnNames, zip(*rows)))
+    #Creating condition for empty zips states
+    if not _dict:
+        _dict = {col: [] for col in columnNames}
+    return pl.DataFrame(_dict)
+
+def formatLogEntry(labels: dict, timestamp: str, query: str, kind: str, status: str,
+                   error: str, delta: str, failed: str) -> str:
+    """
+    Return the entry of the query log for one query (the log recorded from the window,
+    and the one of the silent mode).
+
+    Args:
+        labels (dict): Translated labels: 'query', 'type', 'status', 'error' and 'time'.
+        failed (str): The translated status of a failed query; its entry includes the error.
+    """
+    query = '    ' + query.replace('\n', '\n    ')
+    error = '    ' + str(error).replace('\n', '\n    ')
+    entry = f'\n[{timestamp}]\n  [{labels["query"].upper()}]: \n{query}' + \
+            f'\n  [{labels["type"].upper()}]: {kind}\n  [{labels["status"].upper()}]: {status}'
+    if status == failed:
+        entry = entry + f'\n  [{labels["error"].upper()}]:\n{error}'
+    return entry + f'\n  [{labels["time"].upper()}]: {delta}'
+
+#==============================================================================
 ### Creating AsyncExecute (Execution in second thread)
 #==============================================================================
 #Creating the AsyncExecute class
@@ -175,11 +217,7 @@ class AsyncExecute(QThread):
             
             #Creating the final query to execute
             #-----------------------------------
-            final_query = _query
-            if len(_params.keys())>0:
-                #Compile a regular expression that detects all params to replace
-                pattern = re.compile('|'.join(map(re.escape, _params.keys())))
-                final_query = pattern.sub(lambda match: str(_params[match.group(0)]), _query)
+            final_query = applyParams(_query, _params)
             #Time marcs
             start = datetime.now()
             #Showing processing message
@@ -404,13 +442,7 @@ class AsyncExecute(QThread):
                 if not self.abandoned:
                     self.parent.tabInfo[self.tab_name]['fetched'] = True
             #Creating DataFrame, respecting the types of each column
-            columnNames = [desc[0] for desc in description]
-            columns = zip(*rows)
-            _dict = dict(zip(columnNames, columns))
-            #Creating condition for empty zips states
-            if not _dict:
-                _dict = {col: [] for col in columnNames}
-            _data = pl.DataFrame(_dict)
+            _data = rowsToFrame(description, rows)
             #Handling the NO error
             _state = True
             _status = self._executed
@@ -489,23 +521,18 @@ class AsyncExecute(QThread):
             recInLog (object): With the formatted log entry.
         """
         #Formatting
-        query = '    ' + tuple[2].replace('\n', '\n    ')
-        error = '    ' + tuple[5].replace('\n', '\n    ')
         if tuple[3] == 'file':
             _type = self._msgF
         elif tuple[3] == 'console':
             _type = self._msgI
         else:
             _type = tuple[3]
-        #Query info
-        cursor = tuple[1]
 
-        #Creating a log entry
-        log_entry = f'\n[{tuple[1]}]\n  [{self._query.upper()}]: \n{query}' + \
-                f'\n  [{self._type.upper()}]: {_type}\n  [{self._status.upper()}]: {tuple[4]}'
-        if tuple[4] == self._failed:
-            log_entry = log_entry + f'\n  [{self._error.upper()}]:\n{error}'
-        log_entry = log_entry + f'\n  [{self._msgT.upper()}]: {tuple[6]}'
+        #Creating a log entry, as the silent mode does (LUCK-004)
+        labels = {'query': self._query, 'type': self._type, 'status': self._status,
+                  'error': self._error, 'time': self._msgT}
+        log_entry = formatLogEntry(labels, tuple[1], tuple[2], _type, tuple[4], tuple[5],
+                                   tuple[6], self._failed)
         
         #Sending Message
         self.recInLog.emit(log_entry)

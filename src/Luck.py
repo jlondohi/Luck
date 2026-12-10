@@ -9,6 +9,7 @@
 
 import argparse
 import ctypes
+import json
 import logging
 import os
 import shutil
@@ -185,7 +186,8 @@ def parseArguments():
     parser.add_argument(
         '-s', '--silent', 
         action='store_true', 
-        help='Run in background mode without opening the GUI window.'
+        help='Run a .sql file without opening the window (requires --path and --dsn). '
+             'Exit code: 0 executed, 1 SQL error, 2 invalid arguments, 3 no connection.'
     )
     
     #Additional parameters
@@ -198,24 +200,54 @@ def parseArguments():
     parser.add_argument(
         '-j', '--params',
         type=str,
-        help='Query parameters in JSON format (Requires --silent).'
+        help='Query parameters as a JSON object, as {"year": 2026} (Requires --silent).'
+    )
+    parser.add_argument(
+        '--dsn',
+        type=str,
+        help='ODBC data source name to run the file on (Requires --silent).'
+    )
+    parser.add_argument(
+        '-o', '--output',
+        type=str,
+        help='Folder where each query that returns rows is saved as a CSV file; '
+             'without it, the rows are discarded (Requires --silent).'
+    )
+    parser.add_argument(
+        '-l', '--log',
+        type=str,
+        help='File where the log of each query is appended (Requires --silent).'
     )
     
     args = parser.parse_args()
     
     # Validation block for CLI constraints
+    silentOptions = ('path', 'params', 'dsn', 'output', 'log')
     if args.silent:
         if not args.path:
             parser.error("The --path argument is required when running in silent mode.")
+        if not args.dsn or not args.dsn.strip():
+            parser.error("The --dsn argument is required when running in silent mode.")
             
         file_path = Path(args.path)
-        if not file_path.exists():
+        if not file_path.is_file():
             parser.error(f"The specified path does not exist: '{args.path}'")
         if file_path.suffix.lower() != '.sql':
             parser.error(f"Invalid file format: '{args.path}'. Only .sql files are allowed. Encoding='utf-8'")
+        if args.params:
+            try:
+                params = json.loads(args.params)
+            except json.JSONDecodeError as exc:
+                parser.error(f"--params is not valid JSON: {exc}")
+            if not isinstance(params, dict):
+                parser.error('--params must be a JSON object, as {"year": 2026}')
+        if args.output and Path(args.output).exists() and not Path(args.output).is_dir():
+            parser.error(f"--output must be a folder: '{args.output}'")
+        if args.log and Path(args.log).is_dir():
+            parser.error(f"--log must be a file: '{args.log}'")
             
-    elif args.path or args.params:
-        parser.error("The arguments --path and --params require --silent to be enabled.")
+    elif any(getattr(args, name) for name in silentOptions):
+        parser.error("The arguments --path, --params, --dsn, --output and --log require --silent to be enabled.")
         
     return args
 
@@ -569,13 +601,17 @@ def handleUncaughtException(excType, excValue, excTraceback):
 #3. MAIN ENTRY POINT
 #==============================================================================
 def main():
+    #The Windows build has no console: without streams, the messages of the command
+    ##line (argparse, silent mode) would fail instead of being discarded (LUCK-004)
+    for name in ('stdout', 'stderr'):
+        if getattr(sys, name) is None:
+            setattr(sys, name, open(os.devnull, 'w', encoding='utf-8'))
     #1. Capturing console arguments
     args = parseArguments()
     
     #1.1 flow if application is activated with special parameters
     if (args.silent):
-        runing = runSilent(args.path, args.params)
-        return runing
+        sys.exit(runSilent(args))
     
     #2. Initialize environment and Logs before the interface
     setupLogging()
@@ -602,22 +638,26 @@ def main():
     #Linking system/app shutdown
     sys.exit(app.exec())
 
-def runSilent(path, param=None):
-    #Loading the complete CSS
+def runSilent(args) -> int:
+    """
+    Run the .sql file of the command line without the window (LUCK-004): prepare the
+    user's settings and the debug log as a normal start does, then run the file.
+
+    Returns:
+        int: The exit code of the silent mode (see MyPackages.SilentRun).
+    """
+    from MyPackages import SilentRun
+    setupLogging()
+    restoredSettings = prepareEnvironment()
+    for name, copy in restoredSettings:
+        logging.warning(f"Silent mode: the damaged settings file {name} was restored; its copy is {copy}")
     try:
-        with open(path, 'r', encoding='utf-8') as file:
-            queryFile = file.read()
-    except FileNotFoundError:
-        print(f'The file {path} was not found.')
-        return False
-    except Exception as e:
-        print(f'Error loading .sql: {e}')
-        return False
-    
-    # #Executing #PENDING
-    # queries = execute_methods.cleanQ(None, queryFile)
-    # execute_methods.runQueries(None, queries, cls='console', saveAs=False)
-    # return True
+        return SilentRun.runSilent(args.path, args.dsn, args.params, args.output, args.log,
+                                   settingsDir=settingsDir,
+                                   i18nDir=AppPaths(baseDir).i18nDir)
+    except KeyboardInterrupt:
+        logging.warning("Silent mode: stopped by the user")
+        return SilentRun.exitInterrupted
 
 if __name__ == '__main__':
     main()

@@ -1,0 +1,256 @@
+"""Silent mode of LUCK: run a .sql file without the window (LUCK-004).
+
+Usage::
+
+    Luck --silent --path script.sql --dsn MY_DSN [--params JSON] [--output FOLDER] [--log FILE]
+
+The statements of the file run in order on the DSN, as "Run all" does in the window:
+the comments are removed and the statements are split at the ';' outside quotes and
+comments (LUCK-028), the parameters are replaced, and the run stops at the first
+statement that fails. Each statement that returns rows is saved as a CSV file in
+``--output``; without it, its rows are discarded. ``--log`` appends to a file the
+entry of each statement, as the query log recorded from the window. Every statement
+is also written to the debug log of LUCK, without its text.
+
+The functions do not use Qt objects, so no window and no display are needed.
+"""
+import json
+import logging
+import re
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+import pyodbc
+
+from MyPackages.AsyncExecute import applyParams, formatLogEntry, rowsToFrame
+from MyPackages.utils.execute_methods import cleanQ, defaultCsvSeparator, splitSqlStatements
+
+#Exit codes of the silent mode
+exitOk          = 0  #Every statement ran
+exitSqlError    = 1  #A statement failed, or its rows could not be saved; the next ones did not run
+exitInvalid     = 2  #Invalid arguments, file or parameters (argparse uses 2 for its errors too)
+exitNoConnection = 3 #The DSN could not be connected
+exitInterrupted = 130 #Stopped by the user (Ctrl+C)
+
+#Parameters written in a query: {name} (same pattern as MainWindow.re_parameters)
+parameterPattern = r'\{([^\n{}]*)\}'
+
+#Labels of the query log when the language file of the user cannot be read
+defaultLabels = {'query': 'Query', 'type': 'Type', 'status': 'Status', 'error': 'Error',
+                 'time': 'Time', 'executed': 'Executed', 'failed': 'Failed', 'kind': 'Silent mode'}
+
+
+class SilentRunError(Exception):
+    """A problem of the arguments, the file or the parameters; the message is shown to the user."""
+
+
+def parseParams(text: str | None) -> dict:
+    """
+    Return the parameters of ``--params`` as LUCK writes them in a query: the JSON
+    object ``{"year": 2026}`` gives ``{'{year}': '2026'}``. Keys already written with
+    braces (``{"{year}": 2026}``) are accepted.
+
+    Raises:
+        SilentRunError: The text is not a JSON object.
+    """
+    if not text:
+        return {}
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise SilentRunError(f'--params is not valid JSON: {exc}') from exc
+    if not isinstance(data, dict):
+        raise SilentRunError('--params must be a JSON object, as {"year": 2026}')
+    params = {}
+    for key, value in data.items():
+        key = str(key).strip()
+        if not (key.startswith('{') and key.endswith('}')):
+            key = f'{{{key}}}'
+        params[key] = '' if value is None else str(value)
+    return params
+
+
+def readStatements(path: Path) -> list[str]:
+    """
+    Return the statements of the .sql file ``path``, without comments.
+
+    Raises:
+        SilentRunError: The file cannot be read or has nothing to run.
+    """
+    try:
+        text = path.read_text(encoding='utf-8')
+    except (OSError, UnicodeDecodeError) as exc:
+        raise SilentRunError(f'The file {path} cannot be read: {exc}') from exc
+    statements = splitSqlStatements(cleanQ(None, text))
+    if not statements:
+        raise SilentRunError(f'The file {path} has no statement to run')
+    return statements
+
+
+def missingParams(statements: list[str], params: dict) -> list[str]:
+    """Return the parameters written in the statements that ``params`` does not give, sorted."""
+    written = {f'{{{name}}}' for statement in statements for name in re.findall(parameterPattern, statement)}
+    return sorted(written - set(params))
+
+
+def readLabels(settingsDir: Path | None, i18nDir: Path | None) -> dict:
+    """
+    Return the labels of the query log in the language of the user's session, or in
+    English when the settings or the language file cannot be read.
+    """
+    labels = dict(defaultLabels)
+    if settingsDir is None or i18nDir is None:
+        return labels
+    try:
+        import yaml
+        with open(settingsDir / 'config_session.yaml', encoding='utf-8') as file:
+            language = (yaml.safe_load(file) or {}).get('language', 'en-US')
+        with open(i18nDir / f'{language}.yaml', encoding='utf-8') as file:
+            texts = yaml.safe_load(file) or {}
+        execution = texts['execution']
+        labels.update({'query': execution['header']['query'], 'status': execution['header']['status'],
+                       'error': execution['header']['error'], 'time': execution['msgs']['msgT'],
+                       'type': texts['tab-eco']['history']['type'],
+                       'executed': execution['status']['executed'], 'failed': execution['status']['failed'],
+                       'kind': execution['msgs']['msgS']})
+    except (OSError, KeyError, TypeError, AttributeError, ValueError) as exc:
+        logging.warning(f'Silent mode: the labels of the query log are in English: {type(exc).__name__}: {exc}')
+    return labels
+
+
+def say(text: str, error: bool = False) -> None:
+    """Write a line to the console when there is one (the Windows build has none)."""
+    stream = sys.stderr if error else sys.stdout
+    if stream is not None:
+        print(text, file=stream, flush=True)
+
+
+def driverError(exc: Exception) -> str:
+    """The message of a database error, without the SQLSTATE prefix of pyodbc."""
+    if isinstance(exc, pyodbc.Error) and len(exc.args) > 1:
+        return str(exc.args[1])
+    return str(exc)
+
+
+def runSilent(sqlPath, dsn: str, paramsText: str | None = None, outputDir=None, logPath=None,
+              settingsDir: Path | None = None, i18nDir: Path | None = None, connect=None) -> int:
+    """
+    Run the statements of the .sql file ``sqlPath`` on the DSN ``dsn``.
+
+    Args:
+        sqlPath: The .sql file, in UTF-8.
+        dsn (str): The ODBC data source name.
+        paramsText (str): The parameters as a JSON object (``--params``).
+        outputDir: Folder where each statement that returns rows is saved as
+            ``<file name>-<number>.csv``; created when missing. None discards the rows.
+        logPath: File where the entry of each statement is appended (``--log``).
+        settingsDir, i18nDir: Folders of the user's settings and of the language files,
+            for the labels of the query log.
+        connect: Function that opens the connection (``pyodbc.connect``; replaced in tests).
+
+    Returns:
+        int: The exit code (exitOk, exitSqlError, exitInvalid, exitNoConnection or exitInterrupted).
+    """
+    connect = connect or pyodbc.connect
+    sqlPath = Path(sqlPath)
+    logging.info(f'Silent mode: running {sqlPath.name} on the DSN {dsn}')
+    try:
+        if not dsn or not dsn.strip():
+            raise SilentRunError('--dsn is required in silent mode')
+        params = parseParams(paramsText)
+        statements = readStatements(sqlPath)
+        missing = missingParams(statements, params)
+        if missing:
+            #As in the window, a parameter without a value is left in the query as written
+            message = f'Parameters without a value, left as written: {", ".join(missing)}'
+            logging.warning(f'Silent mode: {message}')
+            say(f'Warning: {message}', error=True)
+        if outputDir is not None:
+            outputDir = Path(outputDir)
+            try:
+                outputDir.mkdir(parents=True, exist_ok=True)
+            except OSError as exc:
+                raise SilentRunError(f'The output folder {outputDir} cannot be created: {exc}') from exc
+        logFile = None
+        if logPath is not None:
+            try:
+                logFile = open(logPath, 'a', encoding='utf-8')
+            except OSError as exc:
+                raise SilentRunError(f'The log file {logPath} cannot be opened: {exc}') from exc
+    except SilentRunError as exc:
+        logging.error(f'Silent mode: {exc}')
+        say(f'Error: {exc}', error=True)
+        return exitInvalid
+
+    labels = readLabels(settingsDir, i18nDir)
+    try:
+        try:
+            conn = connect(f'DSN={dsn}', autocommit=True)
+        except Exception as exc:
+            logging.error(f'Silent mode: the DSN {dsn} could not be connected: {driverError(exc)}')
+            say(f'Error: the DSN {dsn} could not be connected: {driverError(exc)}', error=True)
+            return exitNoConnection
+        try:
+            return runStatements(conn, statements, params, sqlPath, outputDir, logFile, labels)
+        finally:
+            try:
+                conn.close()
+            except Exception as exc:
+                logging.warning(f'Silent mode: the connection could not be closed: {driverError(exc)}')
+    finally:
+        if logFile is not None:
+            logFile.close()
+
+
+def runStatements(conn, statements, params, sqlPath, outputDir, logFile, labels) -> int:
+    """Run the statements in order on ``conn``; stop at the first that fails. Return the exit code."""
+    total = len(statements)
+    cursor = conn.cursor()
+    try:
+        for number, statement in enumerate(statements, start=1):
+            timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+            start = time.perf_counter()
+            error = ''
+            saved = None
+            #The query that runs, with its parameters, as the log of the window records it
+            query = applyParams(statement, params)
+            try:
+                cursor.execute(query)
+                if cursor.description and outputDir is not None:
+                    frame = rowsToFrame(cursor.description, cursor.fetchall())
+                    saved = Path(outputDir) / f'{sqlPath.stem}-{number:02d}.csv'
+                    frame.write_csv(file=saved, separator=defaultCsvSeparator(), include_header=True)
+            except KeyboardInterrupt:
+                try:
+                    cursor.cancel()
+                except Exception as exc:
+                    logging.warning(f'Silent mode: the query could not be cancelled: {driverError(exc)}')
+                logging.warning(f'Silent mode: stopped by the user at statement {number} of {total}')
+                say(f'[{number}/{total}] Stopped by the user', error=True)
+                return exitInterrupted
+            except Exception as exc:
+                error = driverError(exc)
+            seconds = int(time.perf_counter() - start)
+            status = labels['failed'] if error else labels['executed']
+            if logFile is not None:
+                logFile.write(formatLogEntry(labels, timestamp, query, labels['kind'], status,
+                                             error, f'{seconds} s', labels['failed']))
+                logFile.flush()
+            if error:
+                logging.error(f'Silent mode: statement {number} of {total} failed ({seconds} s): {error}')
+                say(f'[{number}/{total}] Failed ({seconds} s): {error}', error=True)
+                if number < total:
+                    say(f'The {total - number} following statements did not run.', error=True)
+                return exitSqlError
+            detail = f', rows saved in {saved}' if saved else ''
+            logging.info(f'Silent mode: statement {number} of {total} executed ({seconds} s){detail}')
+            say(f'[{number}/{total}] Executed ({seconds} s){detail}')
+    finally:
+        try:
+            cursor.close()
+        except Exception as exc:
+            logging.warning(f'Silent mode: the cursor could not be closed: {driverError(exc)}')
+    logging.info(f'Silent mode: {total} statements executed')
+    return exitOk

@@ -87,9 +87,42 @@ Options (`python src/Luck.py --help`):
 | Option | Effect |
 |---|---|
 | `-d`, `--debug` | Detailed log |
-| `-s`, `--silent` | Run without the window |
+| `-s`, `--silent` | Run a `.sql` file without the window (see below) |
 | `-p`, `--path <file.sql>` | SQL file to run (with `--silent`) |
-| `-j`, `--params <json>` | Query parameters in JSON format (with `--silent`) |
+| `--dsn <name>` | ODBC data source to run it on (required with `--silent`) |
+| `-j`, `--params <json>` | Query parameters as a JSON object (with `--silent`) |
+| `-o`, `--output <folder>` | Save each query that returns rows as a CSV file there (with `--silent`) |
+| `-l`, `--log <file>` | Append the log of each query to this file (with `--silent`) |
+
+### Silent mode
+
+```
+python src/Luck.py --silent --path load.sql --dsn MY_DSN --params "{\"year\": 2026}" --output exports --log load.log
+```
+
+The statements of the file run in order, as "Run all" does in the window: comments
+are removed, the statements are split at the `;` outside quotes and comments, and
+the run stops at the first statement that fails. In `--params`, a key `year`
+replaces `{year}` in the queries; a parameter without a value is left as written,
+with a warning. With `--output`, each query that returns rows is saved as
+`<file name>-<number>.csv` (the folder is created when missing; the separator is
+`;` where the decimal point is a comma); without it, the rows are discarded. With
+`--log`, the entry of each query is appended to the file, in the format and the
+language of the query log recorded from the window. Each query is also written to
+the debug log, without its text, and to the console.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Every statement ran |
+| 1 | A statement failed (or its rows could not be saved); the following ones did not run |
+| 2 | Invalid arguments, file, parameters, output folder or log file |
+| 3 | The DSN could not be connected |
+| 130 | Stopped with Ctrl+C |
+
+The Windows build (LUCK-100) has no console: its messages are not shown. Read the
+exit code with `start /wait Luck.exe --silent ...` and `echo %ERRORLEVEL%` in
+`cmd`, or `(Start-Process Luck.exe -ArgumentList ... -Wait -PassThru).ExitCode` in
+PowerShell, and the details in `--log` or the debug log.
 
 LUCK keeps its settings, sessions and logs in the user folder:
 

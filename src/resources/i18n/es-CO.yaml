@@ -120,6 +120,7 @@ execution:
     msgBE: Ejecución en bloque
     msgF: Descarga a archivo local
     msgT: Tiempo de ejecución
+    msgS: Modo silencioso
 log-messages:
   log-started: Grabación del log iniciada. Hora 
   log-end: Grabación del log finalizada. Hora
