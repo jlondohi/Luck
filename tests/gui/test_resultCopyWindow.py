@@ -137,31 +137,44 @@ def testClosingLuckClosesTheCopies(mainWindow):
 
 
 def testThePinButtonKeepsTheCopyAboveLuckOnly(mainWindow):
-    """The main window owns a pinned copy: above LUCK, not above other applications (LUCK-115)."""
+    """The main window owns a pinned copy: above LUCK, not above other applications (LUCK-115).
+
+    The first version changed the transient parent of the shown window, which Windows
+    does not apply until the window is shown again: the button did nothing. Now the copy
+    becomes a window child of the main window, created again with it as owner.
+    """
     showResults(mainWindow, pl.DataFrame({'id': [1]}))
     copyWindow = mainWindow.copyResultsToWindow()
+    copyWindow.setGeometry(150, 120, 640, 480)
+    geometry = copyWindow.geometry()
     button = copyWindow.bt_pin
 
-    #At the right end of the line of the note
-    noteLine = copyWindow.qle_note.parentWidget().layout().itemAt(0).layout()
-    assert noteLine.itemAt(0).widget() is copyWindow.qle_note
-    assert noteLine.itemAt(noteLine.count() - 1).widget() is button
+    #In the title bar, before the window buttons
+    titleLayout = copyWindow.fm_title.layout
+    assert button.parentWidget() is copyWindow.fm_title
+    assert titleLayout.indexOf(button) < titleLayout.indexOf(copyWindow.fm_title.bt_minimize)
     assert button.isCheckable() and not button.isChecked()
-    assert copyWindow.windowHandle().transientParent() is None
+    assert copyWindow.parentWidget() is None
     assert button.toolTip() == mainWindow.i18nNes('tab-result', 'copy-window', 'pin')
 
     button.click()
     assert button.isChecked()
+    assert copyWindow.parentWidget() is mainWindow and copyWindow.isWindow() and copyWindow.isVisible()
     assert copyWindow.windowHandle().transientParent() is mainWindow.windowHandle()
+    assert copyWindow.windowFlags() & Qt.WindowType.FramelessWindowHint
     #Not above every application
     assert not copyWindow.windowFlags() & Qt.WindowType.WindowStaysOnTopHint
+    assert copyWindow.geometry() == geometry
     assert button.toolTip() == mainWindow.i18nNes('tab-result', 'copy-window', 'unpin')
 
     button.click()
     assert not button.isChecked()
+    assert copyWindow.parentWidget() is None and copyWindow.isVisible()
     assert copyWindow.windowHandle().transientParent() is None
+    assert copyWindow.geometry() == geometry
     assert button.toolTip() == mainWindow.i18nNes('tab-result', 'copy-window', 'pin')
-
+    #The copy still has its results
+    assert copyWindow.result.model.ResultDF.equals(pl.DataFrame({'id': [1]}))
 
 def testAPinnedCopyStillClosesWithLuck(mainWindow):
     showResults(mainWindow, pl.DataFrame({'id': [1]}))

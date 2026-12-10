@@ -984,17 +984,23 @@ Discarded tasks are not counted in "Verified / total".
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10; manual check on Windows and Linux pending)
 - **Registered (2026-12-10):** at the developer's request ("a la ventana de extraccion le pondremos un boton de pinado para que siempre se muestre encima sin importar el foco. Dentro de luck. Si sale a otra ventana que no sea luck, que respete la jerarquia natural").
 - **Problem:** a copy window of LUCK-111 goes behind the main window when the main window takes the focus.
-- **Decision of the developer (2026-12-10):** the button goes on the line of the note, at its right end; it keeps the window always above LUCK.
+- **Decision of the developer (2026-12-10):** the button goes on the line of the note, at its right end; it keeps the window always above LUCK. Changed after the first manual check: the button goes in the title bar ("Es mejor que quede en la barra de titulos").
 - **Recommended solution:** a pin button on the line of the note, at its right end. While it is pinned, the window stays above the windows of LUCK, but not above the windows of other applications: not `WindowStaysOnTopHint`, which puts it above every application. To evaluate: making the pinned window owned by the main window (its transient parent) and raising it when LUCK is activated. Unpinned, it behaves as now.
 - **Evidence:** `src/MyPackages/ResultCopyWindow.py`.
 - **Implementation (2026-12-10, branch `feat/batch-LUCK-116-114-115-113`):**
   - `ResultCopyWindow.py`: checkable button `bt_pinCopy` (icon `pin.png`) at the right end of the line of the note. `pinOverLuck` makes the window of the main window the transient parent (owner) of the copy while it is pinned, and removes it when it is unpinned: the system keeps an owned window above its owner and lets the windows of other applications cover both. `WindowStaysOnTopHint` is not used.
   - `dark.css`: style of the button, with the background of the status bar when it is pinned or under the mouse.
+- **Manual check, first version (2026-12-10, developer, on another computer):** ❌ the pin button did nothing.
+  - **Cause:** confirmed on Windows with `GetWindow(GW_OWNER)`. Qt applies the transient parent of a window on Windows only when the window is shown, so changing it on the shown copy left the native window without owner.
+- **Correction (2026-12-10, same branch):**
+  - `ResultCopyWindow.pinOverLuck`: pinned, the copy becomes a window child of the main window (`setParent` with the `Window` and `FramelessWindowHint` flags), which creates the native window again with the main window as owner; unpinned, it becomes a window without parent again. The geometry is kept and the window is shown again.
+  - The button is now a `TitleWindowButton` in the title bar, before the window buttons (decision of the developer); `dark.css` gives it the background of the status bar while it is pinned.
+  - With the probe on Windows, the owner of the native window is the main window when it is pinned and none when it is unpinned.
   - `i18n` (en-US and es-CO): `tab-result.copy-window.pin` and `unpin` (tooltips).
 - **Dependencies:** none. Related to LUCK-111 and LUCK-114 (the style of the copy window).
 - **Completion criteria:**
-  - Tests of the pin state and of the window ownership. ✅ (2026-12-10, 2 new tests in `tests/gui/test_resultCopyWindow.py`: place of the button, owner and tooltip when it is pinned and unpinned, no `WindowStaysOnTopHint`, and a pinned copy closes with LUCK. Full suite: Windows 1008 passed, 1 skipped; Linux 1007 passed, 2 skipped)
-  - Manual check on Windows and Linux: a pinned copy stays above the main window when the main window is clicked, and goes behind another application. ⬜ (how a window manager keeps an owned window above its owner cannot be checked on the `offscreen` platform)
+  - Tests of the pin state and of the window ownership. ✅ (2026-12-10, 2 tests in `tests/gui/test_resultCopyWindow.py`, updated with the correction: the button in the title bar; pinned, the copy is a window child of the main window, which is the transient parent of its native window, without `WindowStaysOnTopHint` and with the same geometry; unpinned, without parent and owner; a pinned copy closes with LUCK. Full suite: Windows 1010 passed, 1 skipped; Linux 1009 passed, 2 skipped)
+  - Manual check on Windows and Linux: a pinned copy stays above the main window when the main window is clicked, and goes behind another application. ⬜ (first version failed; correction pending. How a window manager keeps an owned window above its owner cannot be checked on the `offscreen` platform)
 
 #### LUCK-116 — Closing the unlinked results window does not bring back the split of the main window
 - **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-10; manual check on Windows and Linux pending)

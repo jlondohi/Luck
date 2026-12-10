@@ -3776,3 +3776,12 @@
 - **Change:** `plain_text_edit_methods.py`: new `parameterOrder` (length of the name, then alphabetical); `updatePManager` lists the parameters with it, the shortest names first.
 - **Tests:** new `tests/gui/test_parameterOrder.py`, 2 tests that fail without the change. Full suite: Windows 1010 passed, 1 skipped; Linux (WSL) 1009 passed, 2 skipped.
 - **Final status:** LUCK-113 IMPLEMENTED (manual check pending, at the end of the batch).
+
+## 2026-12-10 — LUCK-115 — Pin button corrected and moved to the title bar
+
+- **Task:** LUCK-115, batch LUCK-116, LUCK-117, LUCK-114, LUCK-115 and LUCK-113 (branch `feat/batch-LUCK-116-114-115-113`).
+- **Manual check (developer, on another computer):** the pin button did nothing; the developer asked to move it to the title bar.
+- **Cause:** Qt applies the transient parent of a window on Windows only when the window is shown; changing it on the shown copy left the native window without owner (checked with `GetWindow(GW_OWNER)`).
+- **Change:** `ResultCopyWindow.py`: pinned, the copy becomes a window child of the main window, created again with it as owner, with the same geometry; unpinned, a window without parent again. The button is a `TitleWindowButton` in the title bar, before the window buttons. `dark.css`: the style of the pinned button moved to the title bar.
+- **Tests:** the pin test of `tests/gui/test_resultCopyWindow.py` updated. Probe on Windows (not in the repository): owner of the native window is the main window when pinned, none when unpinned. Full suite: Windows 1010 passed, 1 skipped; Linux (WSL) 1009 passed, 2 skipped.
+- **Final status:** LUCK-115 IMPLEMENTED (manual check pending).
