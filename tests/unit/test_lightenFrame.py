@@ -17,6 +17,9 @@ def makeWindow(profiles):
                           fm_title=MagicMock(name='fm_title'),
                           applyProfileFormat=MagicMock(name='applyProfileFormat'))
     window.centralWidget = lambda: MagicMock(findChildren=lambda cls: [])
+    #The copies of results are reached too (LUCK-118); there are none here
+    window.resultCopyWindows = []
+    window.resultTables = lambda: window_methods.resultTables(window)
     return window
 
 

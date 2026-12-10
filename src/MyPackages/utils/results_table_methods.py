@@ -1,6 +1,5 @@
 #Importing native packages
 from PyQt6.QtGui import QFont
-from MyPackages import MyResultTable
 from PyQt6.QtWidgets import QInputDialog, QLineEdit
 from MyPackages.utils.plain_text_edit_methods import warnInvalidNumber
 #==================================================================
@@ -21,7 +20,7 @@ def applyFontResult(self, *args):
         font = self.cfg_session.index.get('prede_font')
         font['result-font'] = action.text()
         #Applying changes to each result widget
-        for result in self.centralWidget().findChildren(MyResultTable):
+        for result in self.resultTables():
             result.setFont( QFont(font['result-font'], font['result-size']) )
 
 #Function to change the fetch of the system

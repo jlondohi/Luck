@@ -780,6 +780,7 @@ MainWindow.saveFileAs = window_methods.saveFileAs
 MainWindow.saveFilePAs = window_methods.saveFilePAs
 MainWindow.showAcercaDe = window_methods.showAcercaDe
 MainWindow.copyResultsToWindow = window_methods.copyResultsToWindow
+MainWindow.resultTables = window_methods.resultTables
 MainWindow.unlinkResults = window_methods.unlinkResults
 MainWindow.syncUnlinkedWindow = window_methods.syncUnlinkedWindow
 MainWindow.relinkResults = window_methods.relinkResults

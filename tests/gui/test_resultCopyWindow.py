@@ -13,7 +13,7 @@ import polars as pl
 import pytest
 from PyQt6 import sip
 from PyQt6.QtCore import QEvent, QPointF, Qt
-from PyQt6.QtGui import QMouseEvent
+from PyQt6.QtGui import QFont, QMouseEvent
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
 from MyPackages.ResultCopyWindow import ResultCopyWindow
@@ -227,3 +227,40 @@ def testClosingLuckWhileUnlinkedClosesThePinnedCopies(mainWindow):
 
     assert sip.isdeleted(copyWindow)
     assert mainWindow.resultCopyWindows == []
+
+
+def testTheCopiesFollowTheChangesOfFontProfileAndLight(mainWindow):
+    """Pinned or not, linked or unlinked, the copies follow the main window (LUCK-118)."""
+    showResults(mainWindow, pl.DataFrame({'id': [1]}))
+    free = mainWindow.copyResultsToWindow()
+    pinned = mainWindow.copyResultsToWindow()
+    pinned.bt_pin.click()
+
+    for unlinked in (False, True):
+        if unlinked:
+            mainWindow.unlinkResults()
+        tables = mainWindow.resultTables()
+        assert free.result in tables and pinned.result in tables, unlinked
+        assert len(tables) == len(set(map(id, tables))), unlinked
+
+        #Font of the results
+        newFont = QFont(free.result.font())
+        newFont.setPointSize(newFont.pointSize() + 3 + int(unlinked))
+        mainWindow.applyFontSize(newFont, 'result')
+        assert free.result.font().pointSize() == pinned.result.font().pointSize() == newFont.pointSize()
+
+        #Light and dark
+        mainWindow.fm_title.bt_light.click()
+        assert free.result.delegate.rType == pinned.result.delegate.rType == 'base'
+        mainWindow.fm_title.bt_dark.click()
+        assert free.result.delegate.rType == pinned.result.delegate.rType == 'result'
+
+
+def testAClosedCopyIsNoLongerReached(mainWindow):
+    showResults(mainWindow, pl.DataFrame({'id': [1]}))
+    copyWindow = mainWindow.copyResultsToWindow()
+    copyWindow.close()
+    destroyClosedWindows()
+
+    assert all(not sip.isdeleted(table) for table in mainWindow.resultTables())
+    mainWindow.fm_title.bt_light.click()

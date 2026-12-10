@@ -315,7 +315,7 @@ def applyProfileFormat(self, profileName, cls = 'all', *args):
             manager.setStyleSheet( self.dict_styledSheets['MyParamsManager'] )
             
         #Applying change to each result widget
-        for result in self.centralWidget().findChildren(MyResultTable):
+        for result in self.resultTables():
             result.setStyleSheet( self.dict_styledSheets['MyResultTable'] )
             result.delegate.updatePaint(profileName)
         
@@ -338,7 +338,7 @@ def applyProfileFormat(self, profileName, cls = 'all', *args):
         #Applying format to the widget
         self.tabWidget.setStyleSheet( self.dict_styledSheets['QTabWidget'] )
         #Applying change to each result widget
-        for result in self.centralWidget().findChildren(MyResultTable):
+        for result in self.resultTables():
             result.setStyleSheet( self.dict_styledSheets['MyResultTable'] )
             result.delegate.updatePaint(profileName)
         
@@ -605,7 +605,7 @@ def darkenFrame(self, event, *args):
     profileName = self.cfg_session.index.get('internal_profile')
     self.applyProfileFormat(profileName, 'result')
     #Applying other changes to each result widget
-    for result in self.centralWidget().findChildren(MyResultTable):
+    for result in self.resultTables():
         result.delegate.rType = result.rType
     
 #Profile applied to the results while they are lit (bt_light)
@@ -624,7 +624,7 @@ def lightenFrame(self, event, *args):
         profileName = fallback
     self.applyProfileFormat(profileName, 'result')
     #Applying other changes to each result widget
-    for result in self.centralWidget().findChildren(MyResultTable):
+    for result in self.resultTables():
         result.delegate.rType = 'base'
 
 #Function to set the base setter
@@ -1139,6 +1139,16 @@ def relinkResults(self, *args):
     self.fm_title.bt_unlink.show()
     self.panelizeFrame(None)
     window.close()
+
+#Result tables that follow the changes of font, profile and light and dark: those of
+##the central widget (tabs, ecosystem and unlinked results) and those of the copies of
+##results, which are separate windows (LUCK-118)
+def resultTables(self) -> list:
+    tables = self.centralWidget().findChildren(MyResultTable)
+    for copyWindow in self.resultCopyWindows:
+        if copyWindow.result not in tables:
+            tables.append(copyWindow.result)
+    return tables
 
 #Giving the pinned copies of results the owner they must have now (LUCK-115)
 def followPinOwners(self):

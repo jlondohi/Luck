@@ -180,6 +180,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-115 | Pin button in the copy window: on top of LUCK while LUCK is active | Interface | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-116 | Closing the unlinked results window does not bring back the split of the main window | Interface | Confirmed (test) | 🟡 P2 | — | 🟨 IMPLEMENTED |
 | LUCK-117 | The unlinked results window has the buttons of the main window, without its menus | Interface | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
+| LUCK-118 | The copies of results follow the changes of font, profile and light and dark | Interface | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
 
 **Totals**
 
@@ -188,8 +189,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 3 | 1 | 28 | 0 | 28/32 |
-| 🔵 P3 | 5 | 6 | 40 | 3 | 40/52 |
-| **Total** | **10** | **7** | **98** | **3** | **98/116** |
+| 🔵 P3 | 5 | 7 | 40 | 3 | 40/53 |
+| **Total** | **10** | **8** | **98** | **3** | **98/117** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1035,6 +1036,17 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:**
   - Tests that the second window has every button of the main window and no menu, and that each button calls the function of the main window. ✅ (2026-12-10, 5 new tests in `tests/gui/test_unlinkedResults.py`: buttons, menus and shortcuts; light and dark and the base setter from either window; downloads and export; expand and unlink link again. Full suite: Windows 1002 passed, 1 skipped; Linux 1001 passed, 2 skipped)
   - Manual check on Windows and Linux. ⬜
+
+#### LUCK-118 — The copies of results follow the changes of font, profile and light and dark
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10; manual check on Windows and Linux pending)
+- **Registered (2026-12-10):** at the developer's request, while checking LUCK-115: a copy pinned to the window of the unlinked results got the changes of font, profile and light and dark, and the developer answered "El efecto colateral, de hecho es el efecto esperado en todo estado". Added to the batch of LUCK-116.
+- **Problem:** the changes of font, profile and light and dark go through the result tables of the central widget of the main window (`centralWidget().findChildren(MyResultTable)`). The copies of results (LUCK-111) are separate windows: they kept the font and profile of the moment they opened, except while pinned to the window of the unlinked results.
+- **Evidence:** `src/MyPackages/utils/window_methods.py` → `applyProfileFormat`, `darkenFrame`, `lightenFrame`; `src/MyPackages/utils/plain_text_edit_methods.py` → `applyFontSize`; `src/MyPackages/utils/results_table_methods.py` → `applyFontResult`.
+- **Implementation (2026-12-10, branch `feat/batch-LUCK-116-114-115-113`):** new `resultTables` in `window_methods.py` (bound to `MainWindow`): the tables of the central widget and those of the open copies, without repeating one. The six loops above use it. `results_table_methods.py` no longer imports `MyResultTable`.
+- **Dependencies:** none. Related to LUCK-111 and LUCK-115.
+- **Completion criteria:**
+  - Tests: pinned or not, with the results linked or unlinked, the copies get the font and light and dark (and with them the profile); a closed copy is no longer reached. ✅ (2026-12-10, 2 new tests in `tests/gui/test_resultCopyWindow.py` that fail without the change; `tests/unit/test_lightenFrame.py` updated. Full suite: Windows 1014 passed, 1 skipped; Linux 1013 passed, 2 skipped)
+  - Manual check on Windows and Linux: change the font, the profile and light and dark with copies open, pinned and not, with the results linked and unlinked. ⬜
 
 ### 3.5 Databases and SQL execution
 

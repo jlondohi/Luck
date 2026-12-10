@@ -220,7 +220,7 @@ def applyFontSize(self, new_font, cls, *args):
                 input.setFont(new_font)
     elif cls == 'result':
         #Applying changes to all QTableView
-        for result in self.centralWidget().findChildren(MyResultTable):
+        for result in self.resultTables():
             result.setFont(new_font)
 
 #Function to apply formatting according to source

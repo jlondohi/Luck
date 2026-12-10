@@ -3793,3 +3793,10 @@
 - **Change:** `ResultCopyWindow.py`: `pinOwner` (the window of the unlinked results when it exists, otherwise the main window) and `followPinOwner`; `window_methods.py`: `followPinOwners`, called by `unlinkResults` and `relinkResults` (before the window of the results closes, so that the copies are not destroyed with it).
 - **Tests:** 2 new tests in `tests/gui/test_resultCopyWindow.py`. Probe with the real MainWindow on Windows (not in the repository): the owners are the expected ones in every state. Full suite: Windows 1012 passed, 1 skipped; Linux (WSL) 1011 passed, 2 skipped.
 - **Final status:** LUCK-115 IMPLEMENTED (manual check with the results unlinked pending).
+
+## 2026-12-10 — LUCK-118 — The copies of results follow the changes of font, profile and light and dark
+
+- **Task:** LUCK-118 (new, registered at the developer's request and added to the batch LUCK-116, LUCK-117, LUCK-114, LUCK-115 and LUCK-113; branch `feat/batch-LUCK-116-114-115-113`).
+- **Change:** new `window_methods.resultTables` (tables of the central widget and of the open copies of results), used by `applyProfileFormat`, `darkenFrame`, `lightenFrame`, `applyFontSize` and `applyFontResult` instead of the tables of the central widget only. `results_table_methods.py` no longer imports `MyResultTable`.
+- **Tests:** 2 new tests in `tests/gui/test_resultCopyWindow.py` that fail without the change; the fake window of `tests/unit/test_lightenFrame.py` updated. Full suite: Windows 1014 passed, 1 skipped; Linux (WSL) 1013 passed, 2 skipped.
+- **Final status:** LUCK-118 IMPLEMENTED (manual check pending).
