@@ -11,7 +11,6 @@ from .AsyncEditor import AsyncEditor
 from .AsyncMetadata import AsyncMetadata
 from .AsyncExecute import AsyncExecute
 from .AsynTree import AsynTree
-# from .SQLAnalyzer import SQLAnalyzer
 from .MyPlainTextEdit import MyPlainTextEdit
 from .MyParamsManager import MyParamsManager
 from .MyParamsManager import MyFlowLayout

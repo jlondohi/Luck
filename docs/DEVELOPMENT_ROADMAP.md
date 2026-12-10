@@ -65,7 +65,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-000 | Automated test infrastructure | Quality | Improvement | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-001 | Mutable class-level state shared in MainWindow | Architecture | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-002 | `objectName` used without calling it as the tab key | Architecture | Confirmed (code reading) | 🔵 P3 | — | 🟨 IMPLEMENTED |
-| LUCK-003 | Incomplete features and placeholders | Architecture | Incomplete feature | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-003 | Incomplete features and placeholders | Architecture | Incomplete feature | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-004 | `--silent` mode not implemented | Architecture | Incomplete feature | 🟡 P2 | LUCK-028 | ⬜ PENDING |
 | LUCK-005 | Silenced exceptions without logging | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-006 | Debug `print` calls in production code | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
@@ -171,6 +171,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-106 | No portable zip package for Windows, the main distribution channel | Distribution | Improvement | 🟠 P1 | LUCK-100, LUCK-105 | ⬜ PENDING |
 | LUCK-107 | Indirect dependency versions are not pinned | Dependencies | Confirmed (test) | 🔵 P3 | LUCK-052 | 🟩 VERIFIED |
 | LUCK-108 | The update check shows a connection error when the repository has no release | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
+| LUCK-109 | The export and unlink buttons of the title bar have no feature | Interface | Incomplete feature | 🔵 P3 | LUCK-003 | ⬜ PENDING |
 
 **Totals**
 
@@ -179,8 +180,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 3 | 0 | 27 | 0 | 27/30 |
-| 🔵 P3 | 5 | 4 | 35 | 3 | 35/45 |
-| **Total** | **10** | **4** | **92** | **3** | **92/107** |
+| 🔵 P3 | 5 | 5 | 35 | 3 | 35/46 |
+| **Total** | **10** | **5** | **92** | **3** | **92/108** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -222,7 +223,7 @@ Discarded tasks are not counted in "Verified / total".
   - Automated test that creates, closes and looks up tabs by key. ✅ (2026-12-10, `tests/gui/test_tabKeys.py` with the real MainWindow, Windows and Linux)
 
 #### LUCK-003 — Incomplete features and placeholders
-- **Type:** Incomplete feature · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Incomplete feature · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10)
 - **Problem:** there are visible or importable pieces without functionality:
   - `src/MyPackages/SQLAnalyzer.py` is empty (its import is commented out).
   - `src/MyPackages/utils/ai_methods.py` is practically empty; the AI menu has actions created but not connected, and `bt_ai` is disabled.
@@ -231,10 +232,16 @@ Discarded tasks are not counted in "Verified / total".
 - **Evidence:** the files cited; `create_menus.createPMenu` ("AI Menu Actions" section); `MyTitleBar.creatingBottons`. Source: A1 §2, A2 §1.
 - **Recommended solution:** decide for each piece whether it is implemented (in its own new task) or hidden until ready. Do not remove code without authorization.
 - **Dependencies:** none.
+- **Decisions of the developer (2026-12-10), per piece:**
+  - `bt_export` and `bt_unlink`: hidden and no longer connected to `print`; their code, icons, tooltips and shortcuts are kept. Their features are a new task, LUCK-109.
+  - AI: the `bt_ai` button is hidden; the AI menu, its two actions and `ai_methods.py` are kept for the future.
+  - `SQLAnalyzer.py`: removed, together with its commented import in `MyPackages/__init__.py`, the comment in the imports of `MainWindow.py` and its entry in `docs/source/src.MyPackages.rst`.
+  - `disguisiFrame`: the empty function, its binding to `MainWindow` and its two calls are removed. `disguiseFrame`, which works, is not changed.
+- **Implementation (2026-12-10, branch `feat/batch-LUCK-082-088-075-002-003`):** `MyTitleBar.py`, `MainWindow.py`, `window_methods.py`, `MyPackages/__init__.py`, `docs/source/src.MyPackages.rst`; `SQLAnalyzer.py` removed.
 - **Completion criteria:**
-  - Decision per piece recorded in the log.
-  - No visible button connected to `print`.
-  - The interface still starts without errors.
+  - Decision per piece recorded in the log. ✅ (2026-12-10)
+  - No visible button connected to `print`. ✅ (2026-12-10, `tests/gui/test_placeholders.py`: both buttons hidden, with no receiver)
+  - The interface still starts without errors. ✅ in the tests with the real MainWindow (2026-12-10, Windows and Linux); manual start: pending, with the manual checks of the batch.
 
 #### LUCK-004 — `--silent` mode not implemented
 - **Type:** Incomplete feature · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
@@ -890,6 +897,15 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:**
   - Tests that a new tab is bound as the current tab, that a query run in it uses its own text (and nothing when it is empty), and that an opened file shows the parameters of its companion file. ✅ (2026-12-07: new `tests/gui/test_newScriptTab.py`, 4 tests with the real `MainWindow`; the 4 fail without the change. Full suite: Windows and Linux 524 passed, 2 skipped)
   - Manual check on Windows: run a query in a new tab (results and status in that tab), open a file with parameters, and restore a session with several tabs. ✅ (2026-12-07: confirmed by the developer; LUCK closed with exit code 0 and restarted without errors)
+
+#### LUCK-109 — The export and unlink buttons of the title bar have no feature
+- **Type:** Incomplete feature · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-10):** by the developer's decision in LUCK-003 ("Ocultar + tarea").
+- **Problem:** the title bar of the main window has two buttons, export (`bt_export`) and unlink (`bt_unlink`), planned for 1.2.0, that were only connected to `print`. Since LUCK-003 they are hidden and not connected; their icons, tooltips (`tooltips.tb11`, `tooltips.tb12`) and shortcuts (`buttons.export`, `buttons.unlink`) are kept.
+- **Evidence:** `src/MyPackages/MyTitleBar.py` → `creatingBottons`; `src/MyPackages/utils/set_shortcuts.py`.
+- **Recommended solution:** define with the developer what each button does, implement it, connect the button and show it again. Until then they stay hidden.
+- **Dependencies:** depends on LUCK-003.
+- **Completion criteria:** the behavior of each button decided with the developer; tests of each feature; the buttons shown and connected; manual check on Windows and Linux.
 
 ### 3.5 Databases and SQL execution
 

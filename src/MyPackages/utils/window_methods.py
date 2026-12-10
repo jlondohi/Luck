@@ -1385,10 +1385,6 @@ def getResizingEdge(self, pos, *args):
     else:
         return None, Qt.CursorShape.ArrowCursor
 
-def disguisiFrame(self, *args):
-    #PENDING
-    None
-
 #Function to change the size of the main window
 def changeSizeWindow(self, global_pos, *args):
     rect = self.geometry()

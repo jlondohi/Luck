@@ -156,14 +156,6 @@ src.MyPackages.MyTreeView module
    :show-inheritance:
    :undoc-members:
 
-src.MyPackages.SQLAnalyzer module
----------------------------------
-
-.. automodule:: src.MyPackages.SQLAnalyzer
-   :members:
-   :show-inheritance:
-   :undoc-members:
-
 src.MyPackages.SessionHandler module
 ------------------------------------
 

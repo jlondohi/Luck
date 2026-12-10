@@ -342,6 +342,8 @@ class MyTitleBar(QFrame):
             self.bt_ai = TitleMenuButton(self.i18nNes('header', 'ai'))
             self.bt_ai.setEnabled(False) #At some point, It'll be true.
             self.layout.addWidget(self.bt_ai)
+            #Hidden until the AI features exist; the AI menu is kept (LUCK-003)
+            self.bt_ai.hide()
             self.bt_help = TitleMenuButton(self.i18nNes('header', 'help'))
             self.layout.addWidget(self.bt_help)
         
@@ -403,8 +405,9 @@ class MyTitleBar(QFrame):
             self.layout.addWidget(Bar(self))
             self.bt_export = TitleWindowButton('', str(_ResourcesPath / 'export.png'))
             self.bt_export.setObjectName('bt_export')
-            self.bt_export.clicked.connect(print)
             self.layout.addWidget(self.bt_export)
+            #Hidden and not connected until its feature exists (LUCK-003, LUCK-109)
+            self.bt_export.hide()
             #Tooltip
             tootip = self.i18nNes('tooltips', 'tb11')
             sc = self.shc('buttons', 'export')
@@ -436,8 +439,9 @@ class MyTitleBar(QFrame):
             #Button
             self.bt_unlink = TitleWindowButton('', str(_ResourcesPath / 'unlink.png'))
             self.bt_unlink.setObjectName('bt_unlink')
-            self.bt_unlink.clicked.connect(print)
             self.layout.addWidget(self.bt_unlink)
+            #Hidden and not connected until its feature exists (LUCK-003, LUCK-109)
+            self.bt_unlink.hide()
             #Tooltip
             tootip = self.i18nNes('tooltips', 'tb12')
             sc = self.shc('buttons', 'unlink')

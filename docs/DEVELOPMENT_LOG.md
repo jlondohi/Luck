@@ -3587,3 +3587,29 @@
 - **Pending issues:** manual check of the tabs, search, close with warning, saving and session restore.
 - **Final status:** LUCK-002 IMPLEMENTED.
 - **Commit:** `refactor(tabs): give each tab an explicit key and call objectName()` (batch of five tasks).
+
+## 2026-12-10 — LUCK-003 — Implemented: pieces without a feature hidden or removed
+
+- **Task:** LUCK-003 (P3), fifth task of the batch LUCK-082, LUCK-088, LUCK-075, LUCK-002 and LUCK-003.
+- **Branch:** `feat/batch-LUCK-082-088-075-002-003`.
+- **Developer authorization:** 2026-12-10, the batch, and a decision per piece.
+- **Decision per piece:**
+  - `bt_export` and `bt_unlink` (title bar, connected to `print`): hidden and not connected; their code is kept and their features are the new task LUCK-109 ("Ocultar + tarea").
+  - AI (`ai_methods.py` empty, AI menu with two actions not connected, `bt_ai` disabled): the button is hidden; the menu and the module are kept ("Ocultar el botón").
+  - `SQLAnalyzer.py` (empty, import commented out): removed with its references ("Borrar el archivo").
+  - `disguisiFrame` (empty, called twice): removed with its binding and calls; `disguiseFrame` is not changed ("Borrar la función").
+- **New task:** LUCK-109 (P3, Incomplete feature), the features of the export and unlink buttons.
+- **Files modified:**
+  - `src/MyPackages/MyTitleBar.py`, `MainWindow.py`, `__init__.py`;
+  - `src/MyPackages/utils/window_methods.py`;
+  - `src/MyPackages/SQLAnalyzer.py` (removed);
+  - `docs/source/src.MyPackages.rst`;
+  - `tests/gui/test_placeholders.py` (new);
+  - the roadmap and this log.
+- **Tests run:**
+  - `test_placeholders.py`: 5 passed.
+  - Full suite, Windows: 977 passed, 1 skipped.
+  - Full suite, Linux (WSL, the changes applied as a git patch): 976 passed, 2 skipped.
+- **Pending issues:** manual start of LUCK to check the title bar.
+- **Final status:** LUCK-003 IMPLEMENTED.
+- **Commit:** `refactor(ui): hide or remove the pieces that have no feature` (batch of five tasks).

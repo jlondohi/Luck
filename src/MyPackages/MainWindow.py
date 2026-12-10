@@ -16,7 +16,7 @@ from PyQt6.QtCore import (Qt , QPoint, QTimer, pyqtSignal
 from MyPackages.AppPaths import AppPaths
 from MyPackages import (YamlHandler, SessionHandler, AsyncExecute
     , AsyncConnectionManager, MyTitleBar, CssHandler
-    , AsynTree, AsyncEditor, AsyncMetadata) #SQLAnalyzer
+    , AsynTree, AsyncEditor, AsyncMetadata)
 from MyPackages.utils import (ai_methods, create_menus, set_shortcuts
     , ecosystem_methods, execute_methods, font_methods, plain_text_edit_methods
     , results_table_methods, tabs_methods, window_methods)
@@ -491,7 +491,6 @@ class MainWindow(QMainWindow):
         #Indicating the version
         version = 'V' + str(self.version.index.get('version')) + ' '*2
         self.lbl_version.setText(version)
-        self.disguisiFrame()
         
         self.initWindow()
         #Opening GUI without the windows title bar
@@ -635,7 +634,6 @@ class MainWindow(QMainWindow):
         # Trying to restore the previous session or create a new one
         #-----------------------------------------------------------
         #Adding the ecosystem tab
-        self.disguisiFrame()
         self.ecosystemTab()
         lag = self.tabWidget.count()
         #Adding previous session
@@ -754,7 +752,6 @@ MainWindow.expandFrame = window_methods.expandFrame
 MainWindow.darkenFrame = window_methods.darkenFrame
 MainWindow.baseSetter = window_methods.baseSetter
 MainWindow.disguiseFrame = window_methods.disguiseFrame
-MainWindow.disguisiFrame = window_methods.disguisiFrame
 MainWindow.disguiseFrameOff = window_methods.disguiseFrameOff
 MainWindow.lightenFrame = window_methods.lightenFrame
 MainWindow.openDownloadsFolder = window_methods.openDownloadsFolder
