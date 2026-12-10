@@ -3732,3 +3732,8 @@
   - LUCK-114: the title bar and the frames of both windows do not have the background colors they should have.
   - LUCK-115: the pin button goes on the line of the note, at its right end, and keeps the window always above LUCK.
 - **Roadmap:** the three entries updated with these details.
+
+## 2026-12-10 — LUCK-117 — Registered
+
+- **Task:** LUCK-117 (🔵 P3, improvement), registered at the developer's request: the unlinked results window (LUCK-112) has every button of the main window, without the menus. Nothing implemented.
+- **Roadmap:** the task added as PENDING; totals updated.

@@ -179,6 +179,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-114 | The copy and unlinked results windows do not take the style of the main window correctly | Interface | Confirmed (developer report) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-115 | Pin button in the copy window: on top of LUCK while LUCK is active | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-116 | Closing the unlinked results window does not bring back the split of the main window | Interface | Confirmed (developer report) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-117 | The unlinked results window has the buttons of the main window, without its menus | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
 
 **Totals**
 
@@ -187,8 +188,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 4 | 0 | 28 | 0 | 28/32 |
-| 🔵 P3 | 8 | 2 | 40 | 3 | 40/51 |
-| **Total** | **14** | **2** | **98** | **3** | **98/115** |
+| 🔵 P3 | 9 | 2 | 40 | 3 | 40/52 |
+| **Total** | **15** | **2** | **98** | **3** | **98/116** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -989,6 +990,15 @@ Discarded tasks are not counted in "Verified / total".
 - **Recommended solution:** reproduce it with a test that checks the splitter sizes after each way of linking again, then fix `relinkResults`.
 - **Dependencies:** none. Found in the manual check of LUCK-112, which stays IMPLEMENTED until it is fixed.
 - **Completion criteria:** tests of the splitter sizes of every tab after the expand, collapse and close buttons; manual check on Windows and Linux.
+
+#### LUCK-117 — The unlinked results window has the buttons of the main window, without its menus
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-10):** at the developer's request ("La ventana de resultados, cuando se desvincula debe tener tambien todos los botones que tiene la ventana principal. todos. Lo que no debe tener son los menus").
+- **Problem:** the title bar of the unlinked results window of LUCK-112 has only the collapse button and the window buttons; the buttons of the main window (downloads folder, base setter, light and dark, export, collapse and expand) are not there.
+- **Evidence:** `src/MyPackages/UnlinkedResultsWindow.py` (`MyTitleBar(self, menus=False)`); `src/MyPackages/MyTitleBar.py` → `creatingBottons` (the buttons are created only with `menus=True`, together with the menus, and are connected to the functions of their window).
+- **Recommended solution:** let `MyTitleBar` create the buttons without the menus, and connect them in the unlinked window to the functions of the main window, so that each button does the same as in the main window and both windows show the same state (for example light and dark, or the base setter). To decide with the developer: what the unlink, collapse and expand buttons do in the second window.
+- **Dependencies:** none. Related to LUCK-112, LUCK-114 (style of the window) and LUCK-116.
+- **Completion criteria:** tests that the second window has every button of the main window and no menu, and that each button calls the function of the main window; manual check on Windows and Linux.
 
 ### 3.5 Databases and SQL execution
 
