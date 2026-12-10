@@ -3885,3 +3885,18 @@
 - **Check:** both buttons have their feature (LUCK-111, export; LUCK-112, unlink), with their tests, shown, connected and checked by the developer; the developer confirmed closing the task ("Sí, márcalas").
 - **Final status:** LUCK-109 VERIFIED.
 - **Commit:** `docs(roadmap): verify LUCK-112 and LUCK-109`.
+
+## 2026-12-10 — LUCK-121 — Context menu of the status table
+
+- **Task:** LUCK-121 (branch `feat/LUCK-121-status-table-menu`), single task, registered and implemented at the developer's request.
+- **Decisions of the developer:** rows run again in the same table, in place; a status table of one row shows the data of its query, one of several rows stays a status table. Internal anchors instead of visible identification columns.
+- **Change:** `AsyncExecute` runs a queue of rows, with a lock, and gets `requeueTasks`; `execute_methods.py`: `statementStarts`, the `origin` argument of `runQueries` passed by the run actions of the editor, the internal `anchor` column (a `QTextCursor` of the editor kept in `MainWindow.queryAnchors`), `startAsyncExecute`, the rerun, "go to query" and `statusMenu`; `MyResultTable.cellMenu` shows only the status menu for the status table of a tab, no menu for a status table that is not of a tab, and the copy menu for tables of results (the developer clarified that the copy actions are only for tables of results); texts in `en-US` and `es-CO`.
+- **Tests:** new `test_statementStarts.py` (15), `test_statusRerun.py` (8), `test_statusTableMenu.py` (15), 3 new tests in `test_ResultTableCellMenu.py`. Full suite: Windows 1064 passed, 1 skipped; Linux (WSL) 1063 passed, 2 skipped.
+- **Found:** sorting a status table raises `ColumnNotFoundError` (pre-existing); registered as LUCK-122, not changed.
+- **Final status:** LUCK-121 IMPLEMENTED (manual check on Windows and Linux pending). No commit: single task.
+
+## 2026-12-10 — LUCK-121 — Verified: Context menu of the status table
+
+- **Task:** LUCK-121 (branch `feat/LUCK-121-status-table-menu`), single task.
+- **Check:** manual check by the developer on Windows (LUCK started from the task branch, after the change that leaves the copy actions only for tables of results): "Todo funcionó en Windows"; and on Linux (WSL, the changes applied to the WSL clone and LUCK started there): "Todo funcionó en Linux". Automated: full suite on Windows 1064 passed, 1 skipped; Linux 1063 passed, 2 skipped.
+- **Final status:** LUCK-121 VERIFIED. No commit: single task.

@@ -1248,6 +1248,17 @@ class MyResultTable(QTableView):
     #--------------
     #Showing contextual menu
     def cellMenu(self, pos, *args):
+        #The copy actions are only for tables of results. A status table of a tab has
+        ##its own menu: go to the query, stop, abandon and run again (LUCK-121); a
+        ##status table that is not of a tab (a copy of results) has no menu
+        if self.rType == 'status':
+            statusMenu = None
+            if hasattr(self.parent, 'statusMenu'):
+                statusMenu = self.parent.statusMenu(self, self.indexAt(pos).row())
+            if statusMenu is not None:
+                statusMenu.exec(self.mapToGlobal(pos))
+                statusMenu.deleteLater()
+            return
         #Show menu at right click position
         self.cellContextMenu.exec(self.mapToGlobal(pos))
 

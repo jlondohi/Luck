@@ -42,6 +42,9 @@ class FakeWindow(QObject):
     """MainWindow with the execution methods of LUCK bound to it."""
 
     runQueries = execute_methods.runQueries
+    startAsyncExecute = execute_methods.startAsyncExecute
+    anchorQueries = execute_methods.anchorQueries
+    pruneQueryAnchors = execute_methods.pruneQueryAnchors
     verifyFilterParams = execute_methods.verifyFilterParams
     verifyConn = execute_methods.verifyConn
     newAsyncExecute = execute_methods.newAsyncExecute
@@ -72,6 +75,7 @@ class FakeWindow(QObject):
         self.stoppingQuery = False
         self.retiredConnections = []
         self.abandonedExecutions = []
+        self.queryAnchors = {}
         self.lbl_status = MagicMock()
         self.animationTimer = MagicMock()
         self.timerDsn = MagicMock()

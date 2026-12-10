@@ -1,7 +1,7 @@
 #Importing native packages
 import re, os, sys, yaml, platform \
     , subprocess , ctypes, locale \
-    , logging, threading
+    , logging, threading, uuid
 #Platform-specific modules: pwd only on Linux/macOS, ctypes.wintypes only on Windows
 if sys.platform != 'win32':
     import pwd
@@ -15,9 +15,9 @@ from functools import partial
 from typing import Literal
 
 #Importing PyQt6 packages
-from PyQt6.QtWidgets import QFileDialog, QMessageBox
+from PyQt6.QtWidgets import QFileDialog, QMessageBox, QMenu
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QTextCursor
+from PyQt6.QtGui import QTextCursor, QAction
 #Importing custom classes and methods
 from MyPackages import (UploadDBWidget, MyPlainTextEdit, AsyncExecute)
 from MyPackages.utils.window_methods import askSaveFileName
@@ -125,6 +125,33 @@ def splitSqlStatements(text: str) -> list:
     bounds = [-1] + sqlSeparatorPositions(text) + [len(text)]
     statements = (text[start + 1:end].strip() for start, end in zip(bounds, bounds[1:]))
     return [statement for statement in statements if statement]
+
+def statementStarts(text: str) -> list:
+    """Return the position in `text` where each statement starts (LUCK-121).
+
+    The position is the first character of the statement that is not a space or
+    part of a comment. Statements made only of spaces and comments are skipped, so
+    the positions match, one by one, the statements that splitSqlStatements returns
+    for the text without comments (cleanQ).
+    """
+    starts = []
+    current = None
+    offset = 0
+    for kind, chunk in iterSqlSegments(text):
+        if kind == 'code':
+            for index, char in enumerate(chunk):
+                if char == ';':
+                    if current is not None:
+                        starts.append(current)
+                    current = None
+                elif current is None and not char.isspace():
+                    current = offset + index
+        elif kind == 'quoted' and current is None:
+            current = offset
+        offset += len(chunk)
+    if current is not None:
+        starts.append(current)
+    return starts
 
 #============================================================   
 #Functions focused on the execution of one or several queries
@@ -272,7 +299,19 @@ def verifyConn(self, *args):
 #Function focused on executing the query(s). This is the last instance before executing in a second thread. 
 # Its purpose is to determine whether to execute it or add it to the current execution list. 
 # Use the asyncExecute to execute it.
-def runQueries(self, queries, cls: Literal['console', 'file']='console', saveAs=False, *args):
+def runQueries(self, queries, cls: Literal['console', 'file']='console', saveAs=False, origin=None, *args):
+    """
+    Runs the queries of `queries`, or adds them to the running block.
+
+    Args:
+        queries (str): The queries, without comments (cleanQ).
+        cls (str): 'console' (shown in LUCK) or 'file' (saved to a file).
+        saveAs (bool): Ask where to save the file.
+        origin (tuple): (editor, text, offset) when the queries come from an editor:
+            the editor, the text of it they were taken from, before cleanQ, and the
+            position of that text in the editor. Each row of the status table then
+            keeps the place where its query starts, for "Go to query" (LUCK-121).
+    """
     _wating  = self.i18nNes('execution', 'status', 'wating')
     _running = self.i18nNes('execution', 'status', 'running')
     
@@ -306,6 +345,8 @@ def runQueries(self, queries, cls: Literal['console', 'file']='console', saveAs=
         #Internal operation columns
         , 'cls':        ''
         , 'saveAs':     False
+        #Place of the query in its editor, for "Go to query" (LUCK-121)
+        , 'anchor':     ''
     }
     
     #Separating Queries and Parameters
@@ -330,6 +371,10 @@ def runQueries(self, queries, cls: Literal['console', 'file']='console', saveAs=
         new_row['cls']    = cls
         new_row['saveAs'] = saveAs
         tasks += [new_row.copy()]
+
+    #Places of the queries in their editor (LUCK-121)
+    for row, anchor in zip(tasks, self.anchorQueries(origin, statements)):
+        row['anchor'] = anchor
     
     #Creating the DataFrame with the status
     tasks = pl.DataFrame(tasks)
@@ -369,10 +414,20 @@ def runQueries(self, queries, cls: Literal['console', 'file']='console', saveAs=
 
     #Starting asyncExecute
     #----------------------------------------
+    self.pruneQueryAnchors(tasks)
     self.asyncExecute.tab_name = self.current_tabName
     self.asyncExecute.prepareTask(tasks)
+    self.startAsyncExecute()
+
+#Function to start the executor, with its tasks ready, and show that LUCK is working
+def startAsyncExecute(self, *args):
     self.asyncExecute.fetch = self.fetch
+    #Working from now on: queries sent before the thread starts are added to the queue
+    ##instead of replacing the block (LUCK-121)
+    with self.asyncExecute.lock:
+        self.asyncExecute.working = True
     self.asyncExecute.start()
+    _running = self.i18nNes('execution', 'status', 'running')
     
     #Marking the system as working
     self.cursorIsWorking = True
@@ -533,13 +588,14 @@ def runShortTask(self, *args):
     if not self.tabWidget:
         return None
     #Identifying the query on the cursor
-    query, _, _ = self.identifyQuery()
+    rawQuery, left_index, _ = self.identifyQuery()
     #Cleaning comments
-    query = self.cleanQ(query)
+    query = self.cleanQ(rawQuery)
     if query == '':
         return None
     #Sending to execution
-    self.runQueries(query, cls='console', saveAs=False)
+    self.runQueries(query, cls='console', saveAs=False,
+                    origin=(self.current_etlEditor, rawQuery, left_index))
     
 #Function linked directly to run all.
 def runLongTask(self, *args):
@@ -548,8 +604,8 @@ def runLongTask(self, *args):
         return None
 
     #Cleaning comments
-    queries = self.current_etlEditor.toPlainText()
-    queries = self.cleanQ(queries)
+    etl_text = self.current_etlEditor.toPlainText()
+    queries = self.cleanQ(etl_text)
     #Terminating process if there is no query
     if queries == '':
         return None
@@ -564,7 +620,8 @@ def runLongTask(self, *args):
     answer = msg.exec()
     if answer == QMessageBox.StandardButton.Yes:
         #Sending to execution
-        self.runQueries(queries, cls='console', saveAs=False)
+        self.runQueries(queries, cls='console', saveAs=False,
+                        origin=(self.current_etlEditor, etl_text, 0))
     else:
         return None
 
@@ -576,9 +633,9 @@ def runLongTaskSelected(self, *args):
 
     #Getting the selected text
     cursor = self.current_etlEditor.textCursor()
-    queries = cursor.selectedText()
+    selected = cursor.selectedText()
     #Cleaning comments
-    queries = self.cleanQ(queries)
+    queries = self.cleanQ(selected)
     
     #Terminating process if there is no query
     if not queries:
@@ -597,8 +654,9 @@ def runLongTaskSelected(self, *args):
         answer = msg.exec()
   
     if answer == QMessageBox.StandardButton.Yes:
-        #Sending to execution
-        self.runQueries(queries, cls='console', saveAs=False)
+        #Sending to execution. selectedText ends lines with U+2029, one character as '\n'
+        self.runQueries(queries, cls='console', saveAs=False,
+                        origin=(self.current_etlEditor, selected, cursor.selectionStart()))
     else:
         return None
 
@@ -628,7 +686,8 @@ def runLongTaskAbove(self, *args):
     answer = msg.exec()
     if answer == QMessageBox.StandardButton.Yes:
         #Sending to execution
-        self.runQueries(queries, cls='console', saveAs=False)
+        self.runQueries(queries, cls='console', saveAs=False,
+                        origin=(self.current_etlEditor, etl_text[0:left_index], 0))
     else:
         return None
     
@@ -660,8 +719,10 @@ def runLongTaskBelow(self, *args):
     msg.setDefaultButton(QMessageBox.StandardButton.Yes)
     answer = msg.exec()
     if answer == QMessageBox.StandardButton.Yes:
-        #Sending to execution
-        self.runQueries(queries, cls='console', saveAs=False)
+        #Sending to execution. The current query and the ones below it are the text
+        ##from the start of the current query to the end
+        self.runQueries(queries, cls='console', saveAs=False,
+                        origin=(self.current_etlEditor, etl_text[left_index:], left_index))
     else:
         return None
 
@@ -675,6 +736,203 @@ def stopExcWorker(self, *args):
     self.lbl_status.setText(self.i18nNes('status-bar', 'stopping'))
     logging.info("The user asked to stop the running query")
     threading.Thread(target=requestQueryCancel, args=(self,), daemon=True).start()
+
+#------------------------------------------------------------
+#Status table: places of the queries and their menu (LUCK-121)
+#------------------------------------------------------------
+#Function to keep the place of each query in its editor
+def anchorQueries(self, origin, statements, *args) -> list:
+    """
+    Keeps, for each statement, a cursor of its editor at the place where it starts.
+    Qt moves these cursors when the text before them is edited, so they keep pointing
+    to the start of their query.
+
+    Args:
+        origin (tuple or None): (editor, text, offset), as runQueries receives it.
+        statements (list[str]): The statements that will run, from the text without comments.
+
+    Returns:
+        list[str]: One identifier per statement ('' when its place is unknown).
+    """
+    if not origin:
+        return [''] * len(statements)
+    editor, text, offset = origin
+    starts = statementStarts(text)
+    #The places are only kept when they match the statements one by one
+    if editor is None or len(starts) != len(statements):
+        return [''] * len(statements)
+    document = editor.document()
+    anchors = []
+    for start in starts:
+        cursor = QTextCursor(document)
+        cursor.setPosition(min(offset + start, document.characterCount() - 1))
+        anchor = uuid.uuid4().hex
+        self.queryAnchors[anchor] = cursor
+        anchors.append(anchor)
+    return anchors
+
+#Function to forget the places of the queries that no status table shows
+def pruneQueryAnchors(self, *frames) -> None:
+    """
+    Removes the kept places that no status table of the tabs, nor the running block,
+    nor `frames` refers to, and the ones of editors that were closed.
+    """
+    frames = list(frames) + [data.get('result_data') for data in self.tabInfo.values()]
+    frames.append(getattr(self.asyncExecute, 'tasks', None))
+    used = set()
+    for frame in frames:
+        if isinstance(frame, pl.DataFrame) and 'anchor' in frame.columns:
+            used.update(frame['anchor'].to_list())
+    self.queryAnchors = {anchor: cursor for anchor, cursor in self.queryAnchors.items()
+                         if anchor in used and not cursor.isNull()}
+
+#Function to find the tab of a results table
+def resultTabName(self, table, *args):
+    """Return the name of the tab whose results table is `table`, or None (a copy of results)."""
+    return next((name for name, data in self.tabInfo.items() if data.get('result') is table), None)
+
+#Function to read the status table of a tab, with the columns needed to run it again
+def statusTasks(self, tabName, *args):
+    """
+    Return the status table of the tab `tabName` with its internal columns, or None
+    when the tab does not show a status table that can be run again.
+    """
+    data = self.tabInfo.get(tabName)
+    if not data or data.get('rType') != 'status':
+        return None
+    tasks = data.get('result_data')
+    table = data.get('result')
+    if not isinstance(tasks, pl.DataFrame) or not {'status', 'query', 'params', 'cls', 'saveAs'} <= set(tasks.columns):
+        return None
+    #The table shows these rows, in this order
+    if table is None or table.model.rowCount() != tasks.height:
+        return None
+    return tasks
+
+#Function to tell which rows of a status table can be run again
+def runnableStatusRows(self, tabName, rows, *args) -> list:
+    """
+    Return the rows of `rows` that can run again: queries sent from LUCK, not
+    running and not waiting in the running block. While a block of another tab runs,
+    none can.
+    """
+    tasks = self.statusTasks(tabName)
+    if tasks is None:
+        return []
+    busy = set()
+    if self.cursorIsWorking:
+        worker = self.asyncExecute
+        if worker.tab_name != tabName or self.stoppingQuery:
+            return []
+        with worker.lock:
+            busy = set(worker.queue)
+            if worker.working:
+                busy.add(worker.current_task)
+    kinds = tasks['cls'].to_list()
+    return [row for row in rows
+            if 0 <= row < tasks.height and kinds[row] in ('console', 'file') and row not in busy]
+
+#Function to run again rows of a status table, in the same table
+def rerunStatusRows(self, tabName, rows, *args):
+    """
+    Runs again `rows` of the status table of the tab `tabName`, with the query and
+    the parameters that the table keeps. The rows go back to waiting in the same
+    table; the others keep their result. While the block of that tab runs, they are
+    added to its queue.
+    """
+    rows = self.runnableStatusRows(tabName, rows)
+    if not rows:
+        return None
+    worker = self.asyncExecute
+    if self.cursorIsWorking:
+        queued = worker.requeueTasks(rows)
+        if queued:
+            self.reportData(worker.tasks, tabName, 'status')
+        return None
+    #Verifying connection
+    if not self.verifyConn():
+        return None
+    queued = worker.requeueTasks(rows, self.statusTasks(tabName))
+    if not queued:
+        return None
+    worker.tab_name = tabName
+    self.reportData(worker.tasks, tabName, 'status')
+    self.startAsyncExecute()
+
+#Function to find the kept place of a query
+def queryAnchor(self, anchor, *args):
+    """Return the cursor kept for `anchor`, or None if it is unknown or its editor was closed."""
+    cursor = self.queryAnchors.get(anchor) if anchor else None
+    if cursor is None or cursor.isNull():
+        return None
+    return cursor
+
+#Function to take the cursor of the editor to the start of a query
+def goToQuery(self, anchor, *args) -> bool:
+    """
+    Shows the tab of the query kept as `anchor` and puts its editor cursor at the
+    start of the query.
+
+    Returns:
+        bool: False when the place is unknown or its tab was closed.
+    """
+    cursor = self.queryAnchor(anchor)
+    if cursor is None:
+        return False
+    document = cursor.document()
+    for name, data in self.tabInfo.items():
+        editor = data.get('text_editor')
+        if editor is None or editor.document() is not document:
+            continue
+        for index in range(self.tabWidget.count()):
+            if self.tabWidget.widget(index).objectName() == name:
+                self.tabWidget.setCurrentIndex(index)
+                break
+        target = QTextCursor(document)
+        target.setPosition(cursor.position())
+        editor.setTextCursor(target)
+        editor.centerCursor()
+        #The status table may be in the unlinked results window (LUCK-112)
+        self.activateWindow()
+        self.raise_()
+        editor.setFocus()
+        return True
+    return False
+
+#Function to build the context menu of a status table
+def statusMenu(self, table, row, *args):
+    """
+    Return the context menu of the status table `table` for its row `row` (-1 when
+    the click is not on a row), or None when `table` is not the results table of a
+    tab (a copy of results).
+    """
+    tabName = self.resultTabName(table)
+    if tabName is None:
+        return None
+    tasks = self.statusTasks(tabName)
+    height = tasks.height if tasks is not None else 0
+    validRow = 0 <= row < height
+    menu = QMenu(table)
+
+    def addAction(key, slot, enabled):
+        action = QAction(self.i18nNes('tab-result', 'status-menu', key), menu)
+        action.setObjectName(key)
+        action.setEnabled(enabled)
+        action.triggered.connect(slot)
+        menu.addAction(action)
+
+    anchor = tasks['anchor'][row] if validRow and 'anchor' in tasks.columns else ''
+    addAction('go-to-query', partial(self.goToQuery, anchor), self.queryAnchor(anchor) is not None)
+    menu.addSeparator()
+    addAction('stop', self.stopExcWorker, self.cursorIsWorking and not self.stoppingQuery)
+    addAction('abandon', self.abandonQuery, self.cursorIsWorking)
+    menu.addSeparator()
+    for key, rows in (('rerun-previous', list(range(0, row)) if validRow else []),
+                      ('rerun-current', [row] if validRow else []),
+                      ('run-current-following', list(range(row, height)) if validRow else [])):
+        addAction(key, partial(self.rerunStatusRows, tabName, rows),
+                  bool(self.runnableStatusRows(tabName, rows)))
+    return menu
 
 #Function to create the query executor and connect it to the window (LUCK-082)
 def newAsyncExecute(self, *args):

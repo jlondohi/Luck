@@ -527,6 +527,8 @@ class MainWindow(QMainWindow):
         #Abandoned queries still running, with the connections to close when they end
         ##(LUCK-082)
         self.abandonedExecutions = []
+        #Places of the queries of the status tables in their editors (LUCK-121)
+        self.queryAnchors = {}
         self.asyncExecute = self.newAsyncExecute()
         self.queryCancelFailed.connect(self.showQueryCancelFailed)
         self.updateCheckFinished.connect(self.endAutomaticUpdateCheck)
@@ -894,6 +896,16 @@ MainWindow.runLongTaskSelected = execute_methods.runLongTaskSelected
 MainWindow.runLongTaskAbove = execute_methods.runLongTaskAbove
 MainWindow.runLongTaskBelow = execute_methods.runLongTaskBelow
 MainWindow.runQueries = execute_methods.runQueries
+MainWindow.startAsyncExecute = execute_methods.startAsyncExecute
+MainWindow.anchorQueries = execute_methods.anchorQueries
+MainWindow.pruneQueryAnchors = execute_methods.pruneQueryAnchors
+MainWindow.resultTabName = execute_methods.resultTabName
+MainWindow.statusTasks = execute_methods.statusTasks
+MainWindow.runnableStatusRows = execute_methods.runnableStatusRows
+MainWindow.rerunStatusRows = execute_methods.rerunStatusRows
+MainWindow.queryAnchor = execute_methods.queryAnchor
+MainWindow.goToQuery = execute_methods.goToQuery
+MainWindow.statusMenu = execute_methods.statusMenu
 MainWindow.stopExcWorker = execute_methods.stopExcWorker
 MainWindow.newAsyncExecute = execute_methods.newAsyncExecute
 MainWindow.setAbandonEnabled = execute_methods.setAbandonEnabled

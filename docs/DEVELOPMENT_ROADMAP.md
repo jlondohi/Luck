@@ -183,6 +183,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-118 | The copies of results follow the changes of font, profile and light and dark | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-119 | The LUCK icon of the title bar is not at the center of the window | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-120 | The copy of results fits its size to small results | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
+| LUCK-121 | Context menu of the status table: go to the query, stop, abandon and run rows again | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
+| LUCK-122 | Sorting a status table by a column raises an error | Interface | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
 
 **Totals**
 
@@ -191,8 +193,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 3 | 0 | 29 | 0 | 29/32 |
-| 🔵 P3 | 4 | 1 | 49 | 3 | 49/55 |
-| **Total** | **9** | **1** | **108** | **3** | **108/119** |
+| 🔵 P3 | 5 | 1 | 50 | 3 | 50/57 |
+| **Total** | **10** | **1** | **109** | **3** | **109/121** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1071,6 +1073,38 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:**
   - Tests: small results make the copy smaller in both dimensions with everything visible (no scroll bar); large results keep the initial size; few columns and many rows make it narrower only, many columns and few rows lower only. ✅ (2026-12-10, 3 new tests in `tests/gui/test_resultCopyWindow.py`; the two that reduce the size fail without the change. Full suite: Windows 1023 passed, 1 skipped; Linux 1022 passed, 2 skipped. Probe on Windows (not in the repository), main window 1400 × 900: small results 168 × 194 without scroll bars; many rows 168 × 600; many columns 933 × 146; large results 933 × 600)
   - Manual check on Windows and Linux. ✅ (2026-12-10, by the developer on another computer, with the batch branch: "Todos los cambios realizados en este lote se ven bien")
+
+#### LUCK-121 — Context menu of the status table: go to the query, stop, abandon and run rows again
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10, manual check by the developer on Windows and Linux)
+- **Registered (2026-12-10):** at the developer's request: while a block runs and its status table is shown, the context menu of the table offers "stop the execution", "abandon the execution", "run the previous ones again", "run this one again" and "run this one and the following ones", using the queries and parameters the table already keeps, and "go to query", which puts the editor cursor at the start of the query of the row.
+- **Problem:** the status table only had the copy actions; to run a query of a block again, the user had to find it in the editor, and the place of each query in the editor was not kept.
+- **Developer decisions (2026-12-10):**
+  - Rows run again in the same status table, in place: they go back to waiting and the other rows keep their result.
+  - A status table of one row shows the data of its query, as any single query; a table of several rows stays a status table.
+  - The status table does not have the copy actions: the menu with the copy actions is only for tables of results (clarification of the developer, after the first version kept them under the new actions).
+  - Instead of visible identification columns, each row keeps an internal identifier of a cursor of its editor (proposed by Claude, accepted with the implementation).
+- **Implementation (2026-12-10, branch `feat/LUCK-121-status-table-menu`):**
+  - `AsyncExecute`: the executor runs a queue of rows (`queue`) instead of counting from the first one, guarded by a lock (`lock`) because the window changes it while the executor runs. `prepareTask` queues the rows of a block or adds them to the running one. New `requeueTasks(rows, tasks)`: puts rows back to waiting and queues them, skipping the rows already queued or running. A failure or a stop leaves the queued rows waiting and empties the queue. The data of a query is shown when the status table has one row (it was when the block had one query, the same case for a new block).
+  - `execute_methods.py`: new `statementStarts(text)`, the place where each statement starts (first character that is not a space or a comment), one per statement that runs. `runQueries` gets the optional `origin` argument (editor, text, offset), passed by run query, run all, run selected, run above and run below; each row of the status table gets the internal `anchor` column, the identifier of a `QTextCursor` of the editor at the start of its query, which Qt moves when the text before it is edited. The anchors are kept in `MainWindow.queryAnchors`; the ones no table uses, or of closed editors, are removed when a new block starts (`pruneQueryAnchors`). Runs that do not come from an editor (assistants, templates, files) have no anchor. New `startAsyncExecute` (the start of `runQueries`, shared with the rerun; it marks the executor as working before its thread starts, so a query sent in that moment is queued instead of replacing the block), `resultTabName`, `statusTasks`, `runnableStatusRows`, `rerunStatusRows`, `queryAnchor`, `goToQuery` and `statusMenu`.
+  - Rerun: the rows run with the query and the parameters kept in the table. With nothing running, the executor takes the status table of the tab and runs only those rows; while the block of the same tab runs, they are added to its queue; while a block of another tab runs, or a stop is pending, the rerun actions are disabled. Only rows of queries sent from LUCK (`console` or `file`) can run again.
+  - Go to query: shows the tab of the editor, puts its cursor at the start of the query, centers it and gives it the focus; it also brings the main window forward when the table is in the unlinked results window (LUCK-112). Disabled when the row has no anchor or its editor was closed.
+  - `MyResultTable.cellMenu`: a status table of a tab shows only the new menu; a status table that is not of a tab (a copy of results) has no menu; tables of results keep the cell menu with the copy actions. Stop and abandon call the existing `stopExcWorker` and `abandonQuery`, enabled only while a query runs.
+  - Texts `tab-result.status-menu` in `en-US` and `es-CO`.
+  - Tests: new `tests/unit/test_statementStarts.py` (15), `tests/sql/test_statusRerun.py` (8) and `tests/gui/test_statusTableMenu.py` (15); 3 new tests in `tests/gui/test_ResultTableCellMenu.py` (status table: only its menu; status table not of a tab: no menu; table of results: the copy menu); `test_abandonQuery.py` and `test_executeMethods.py` bind the new window methods.
+- **Dependencies:** none. Related to LUCK-082 (abandon), LUCK-083 (stop), LUCK-112 (unlinked results) and LUCK-122 (sorting a status table changes the order of its rows: its fix must keep the link between the rows shown and the rows of the table).
+- **Completion criteria:**
+  - Tests of the place of each query, of the queue of the executor and of the menu. ✅ (2026-12-10)
+  - Full suite on Windows and Linux. ✅ (2026-12-10: Windows 1064 passed, 1 skipped; Linux 1063 passed, 2 skipped)
+  - Manual check on Windows and Linux: run a block with a failing query, use each action of the menu, edit the text above a query and go to it, and use the menu from the unlinked results window. ✅ (2026-12-10, by the developer: Windows, LUCK started from the task branch, "Todo funcionó en Windows"; Linux (WSL), the changes applied to the WSL clone and LUCK started there, "Todo funcionó en Linux")
+
+#### LUCK-122 — Sorting a status table by a column raises an error
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-10):** found while implementing LUCK-121.
+- **Problem:** "Sort ascending" or "Sort descending" in the column menu of a status table calls `loadData` with the frame shown, whose columns already have the translated names (`Status`, `Query`...); `loadData` selects the internal names of `status_frame` (`status`, `query`...) and raises `ColumnNotFoundError`. The table is not sorted, and the error reaches the exception handler of LUCK (LUCK-078). The filters of the column menu may have the same problem (to be verified).
+- **Evidence:** probe of 2026-12-10 with a real `MyResultTable` and the real `config_session.yaml`: `sortByColumn(1, AscendingOrder)` on a status table → `polars.exceptions.ColumnNotFoundError: unable to find column "status"; valid columns: ["Status", "Query", "Parameters", "Time", "Error"]`. `MyResultTable.sortByColumn` and `loadData`.
+- **Recommended solution:** to be decided with the developer: sort and filter the frame shown without loading it again as a status table, keeping the link of each row shown with its row of the status table (LUCK-121 reads the rows by position), or disable sorting and filters on status tables.
+- **Dependencies:** related to LUCK-121.
+- **Completion criteria:** a test that sorts a status table without error, and the actions of LUCK-121 acting on the right row after sorting (or the sort disabled, by decision of the developer).
 
 ### 3.5 Databases and SQL execution
 

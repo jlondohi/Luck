@@ -243,6 +243,13 @@ tab-result:
     copy-value-header: Copy value with header
     copy-vale-filter: Copy as filter
     copy-table: Copy full table
+  status-menu:
+    go-to-query: Go to query
+    stop: Stop the execution
+    abandon: Abandon the execution
+    rerun-previous: Run the previous ones again
+    rerun-current: Run this one again
+    run-current-following: Run this one and the following ones
   headerMenuH:
     copy-column: Copy column
     sort-asc: Sort ascending

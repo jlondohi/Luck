@@ -148,6 +148,8 @@ def testRunQueriesKeepsSeparatorsInsideQuotes():
     fake.current_paramsEtl = {}
     fake.re_parameters = reParameters
     fake.verifyFilterParams = MethodType(execute_methods.verifyFilterParams, fake)
+    #The executor is started by startAsyncExecute (LUCK-121)
+    fake.startAsyncExecute = MethodType(execute_methods.startAsyncExecute, fake)
 
     execute_methods.runQueries(fake, "SELECT 'a;b' AS x;\nSELECT  2;")
 

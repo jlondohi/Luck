@@ -66,3 +66,49 @@ def testCopyTableActionCopiesTheWholeTable(resultTable):
 
     copied = resultTable.app.clipboard.return_value.setText.call_args.args[0]
     assert copied.splitlines() == ['id\tname', '1\ta', '2\tb']
+
+
+#Status tables (LUCK-121)
+
+def testAStatusTableOfATabShowsOnlyTheStatusMenu(resultTable, monkeypatch):
+    statusMenu = QMenu()
+    statusMenu.addAction('Go to query')
+    resultTable.fakeParent.statusMenu = MagicMock(return_value=statusMenu)
+    shown = MagicMock(name='exec')
+    monkeypatch.setattr(statusMenu, 'exec', shown)
+    cellMenuShown = MagicMock(name='cellExec')
+    resultTable.cellContextMenu.exec = cellMenuShown
+    resultTable.rType = 'status'
+    position = QPoint(12, 7)
+
+    resultTable.customContextMenuRequested.emit(position)
+
+    resultTable.fakeParent.statusMenu.assert_called_once_with(resultTable, -1)
+    shown.assert_called_once_with(resultTable.mapToGlobal(position))
+    #The copy actions are only for tables of results
+    assert [action.text() for action in statusMenu.actions()] == ['Go to query']
+    cellMenuShown.assert_not_called()
+
+
+def testAStatusTableThatIsNotOfATabHasNoMenu(resultTable):
+    #A copy of a status table (LUCK-111)
+    resultTable.fakeParent.statusMenu = MagicMock(return_value=None)
+    resultTable.rType = 'status'
+    shown = MagicMock(name='exec')
+    resultTable.cellContextMenu.exec = shown
+
+    resultTable.customContextMenuRequested.emit(QPoint(3, 3))
+
+    shown.assert_not_called()
+
+
+def testATableOfResultsShowsTheCopyMenu(resultTable):
+    resultTable.fakeParent.statusMenu = MagicMock()
+    resultTable.rType = 'result'
+    shown = MagicMock(name='exec')
+    resultTable.cellContextMenu.exec = shown
+
+    resultTable.customContextMenuRequested.emit(QPoint(3, 3))
+
+    shown.assert_called_once()
+    resultTable.fakeParent.statusMenu.assert_not_called()
