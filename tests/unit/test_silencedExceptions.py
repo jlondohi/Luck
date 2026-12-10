@@ -35,7 +35,6 @@ justifiedSilentBlocks = {
     ('plain_text_edit_methods.py', 'changeSpacePerTab', 'ValueError'): 'the user is told (warnInvalidNumber)',
     ('plain_text_edit_methods.py', 'goToLineBlock', 'ValueError'): 'the user is told (warnInvalidNumber)',
     ('results_table_methods.py', 'changeFetch', 'ValueError'): 'the user is told (warnInvalidNumber)',
-    ('window_methods.py', 'startUpdate', 'bare'): 'to be replaced in LUCK-108',
 }
 
 

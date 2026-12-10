@@ -3356,3 +3356,18 @@
 - **Tests run:** `test_paramsManagerMenu.py` 10 passed (8 fail with the previous code); full suite Windows 845 passed, 1 skipped; Linux (WSL, the changes applied as a git patch) 844 passed, 2 skipped.
 - **Final status:** LUCK-024 VERIFIED (its two completion criteria are covered by the tests run).
 - **Commit:** `fix(params): ignore pasted JSON that is not an object and show Save in the menu` (batch of five tasks).
+
+## 2026-12-09 — LUCK-108 — Verified: a repository without releases is reported as the latest version
+
+- **Task:** LUCK-108 (P3), fifth task of the batch LUCK-026, LUCK-005, LUCK-023, LUCK-024 and LUCK-108.
+- **Branch:** `feat/batch-LUCK-026-005-023-024-108`.
+- **Developer authorization:** 2026-12-09, the batch ("Sí, empieza el lote en una rama propia"); decision: show "you use the latest version" and log the reason.
+- **Work description:**
+  - `Updater.checkForUpdate`: an empty list of releases returns `None` (before, `UnboundLocalError` in the `else` clause) and is logged at INFO level.
+  - `window_methods.startUpdate`: `except Exception` with a warning in the debug log instead of the bare `except:`; `None` is treated as "no newer version".
+  - `tests/unit/test_silencedExceptions.py`: the `startUpdate` entry of the inventory of justified silent blocks is removed.
+- **Behavior changes:** without published releases, "Check for updates" shows "You are using the latest version" instead of "Error connecting to Luck repository"; an unexpected error of the check now leaves its reason in the debug log.
+- **Files modified:** `src/MyPackages/Updater.py`; `src/MyPackages/utils/window_methods.py`; `tests/unit/test_Updater.py`; `tests/unit/test_silencedExceptions.py`; the roadmap and this log.
+- **Tests run:** `test_Updater.py` 18 passed (the 4 new tests fail with the previous code, the first with `UnboundLocalError`); full suite Windows 849 passed, 1 skipped; Linux (WSL, the changes applied as a git patch) 848 passed, 2 skipped.
+- **Final status:** LUCK-108 VERIFIED (its completion criteria are tests, run).
+- **Commit:** `fix(update): report a repository without releases as the latest version` (batch of five tasks).

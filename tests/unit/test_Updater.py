@@ -146,3 +146,66 @@ def testAcceptingTheUpdateOpensTheReleasePage(githubReleases, updateWindow, monk
 
 def testDecliningTheUpdateOpensNothing(githubReleases, updateWindow):
     assert updateWindow(QMessageBox.StandardButton.No) == []
+
+
+#A repository without published releases (LUCK-108)
+#--------------------------------------------------
+@pytest.fixture
+def noReleases(monkeypatch):
+    """The GitHub API answers with an empty list of releases."""
+    monkeypatch.setattr(requests.Session, 'get', lambda session, url, **kwargs: FakeResponse([]))
+
+
+@pytest.fixture
+def updateDialogs(monkeypatch):
+    """Run startUpdate on a fake MainWindow of version 1.1.0, outside MSIX; return the
+    mocked QMessageBox and browser."""
+    monkeypatch.delenv('APPX_PACKAGE_FAMILY_NAME', raising=False)
+    messageBox = MagicMock()
+    messageBox.StandardButton = QMessageBox.StandardButton
+    messageBox.Icon = QMessageBox.Icon
+    monkeypatch.setattr(window_methods, 'QMessageBox', messageBox)
+    browser = MagicMock()
+    monkeypatch.setattr(window_methods, 'QDesktopServices', browser)
+    window = makeFakeMain(version=FakeConfig({'version': '1.1.0', 'github_url': 'https://github.com/jlondohi/Luck/tags'}))
+
+    def run(silent=False):
+        window_methods.startUpdate(window, silent)
+        return messageBox, browser
+    return run
+
+
+def shownTexts(messageBox) -> list:
+    return [call.args[0] for call in messageBox.return_value.setText.call_args_list]
+
+
+def testARepositoryWithoutReleasesHasNoNewerVersion(noReleases, caplog):
+    updater = makeUpdater(latest={'tag_name': 'v0.0.1'})
+    with caplog.at_level(logging.INFO):
+        assert updater.checkForUpdate() is None
+    assert updater.latest is None
+    assert 'The repository has no published release' in caplog.text
+
+
+def testWithoutReleasesTheUserIsToldTheirVersionIsTheLatest(noReleases, updateDialogs):
+    messageBox, browser = updateDialogs()
+    texts = shownTexts(messageBox)
+    assert texts[-1] == 'update-app.update: 1.1.0'
+    assert 'update-app.connection-error' not in texts
+    browser.openUrl.assert_not_called()
+
+
+def testWithoutReleasesASilentCheckShowsNothing(noReleases, updateDialogs):
+    messageBox, browser = updateDialogs(silent=True)
+    messageBox.return_value.exec.assert_not_called()
+    browser.openUrl.assert_not_called()
+
+
+def testAnUnexpectedErrorOfTheCheckIsLoggedAndReported(monkeypatch, updateDialogs, caplog):
+    def failingCheck(self, *args):
+        raise KeyError('tag_name')
+    monkeypatch.setattr(updaterModule.Updater, 'checkForUpdate', failingCheck)
+    with caplog.at_level(logging.WARNING):
+        messageBox, browser = updateDialogs()
+    assert shownTexts(messageBox) == ['update-app.connection-error']
+    assert "Unable to check for updates: KeyError: 'tag_name'" in caplog.text

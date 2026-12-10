@@ -69,11 +69,21 @@ class Updater(QObject):
     
     #Function to know what is the last release (GITHUB)
     def checkForUpdate(self, *args):
+        """
+        Return the tag of the latest release of the repository.
+
+        Returns:
+            str | None: The tag of the latest release; None when the repository has no
+            published release, so there is no newer version (LUCK-108); 'error: ...' when
+            the check failed (the reason is logged).
+        """
         try:
             releases = self.getLatestRelease()
 
             if not releases:
                 self.latest = None
+                version = None
+                logging.info('The repository has no published release: the current version is the latest')
             else:
                 self.latest = releases[0] #Github returns the ordered releases (des)
                 version = self.latest['tag_name']

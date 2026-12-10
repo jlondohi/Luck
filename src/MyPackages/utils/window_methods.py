@@ -1116,10 +1116,12 @@ def startUpdate(self, silent=False, *args):
     #Requesting official version in repo (web)
     try:
         web_version = updater.checkForUpdate()
-    except:
+    except Exception as e:
+        logging.warning(f'Unable to check for updates: {type(e).__name__}: {e}')
         error = True
     else:
-        if web_version.startswith('error'):
+        #None: the repository has no published release, so no version is newer (LUCK-108)
+        if web_version is not None and web_version.startswith('error'):
             error = True
     
     if error:
@@ -1134,7 +1136,7 @@ def startUpdate(self, silent=False, *args):
         return
 
     #Comparing versions
-    outdated = compareVersion(web_version, current_version)
+    outdated = web_version is not None and compareVersion(web_version, current_version)
     #Ending early
     if silent and not outdated:
             return

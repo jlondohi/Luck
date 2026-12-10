@@ -170,7 +170,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-105 | The Windows build is not code-signed: Smart App Control and corporate policies block it | Distribution | Confirmed (test) | 🟠 P1 | LUCK-100 | ⬜ PENDING |
 | LUCK-106 | No portable zip package for Windows, the main distribution channel | Distribution | Improvement | 🟠 P1 | LUCK-100, LUCK-105 | ⬜ PENDING |
 | LUCK-107 | Indirect dependency versions are not pinned | Dependencies | Confirmed (test) | 🔵 P3 | LUCK-052 | 🟩 VERIFIED |
-| LUCK-108 | The update check shows a connection error when the repository has no release | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-108 | The update check shows a connection error when the repository has no release | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 
 **Totals**
 
@@ -179,8 +179,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 5 | 0 | 25 | 0 | 25/30 |
-| 🔵 P3 | 13 | 3 | 28 | 3 | 28/45 |
-| **Total** | **20** | **3** | **83** | **3** | **83/107** |
+| 🔵 P3 | 12 | 3 | 29 | 3 | 29/45 |
+| **Total** | **19** | **3** | **84** | **3** | **84/107** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1236,13 +1236,18 @@ Discarded tasks are not counted in "Verified / total".
   - Build: the Windows build of the branch packs `truststore` and its modules (`truststore._windows`, `truststore._openssl` and others, PyInstaller cross-reference). Its smoke test was blocked by Smart App Control (LUCK-105).
 
 #### LUCK-108 — The update check shows a connection error when the repository has no release
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-09)
 - **Registered (2026-12-09):** at the developer's request ("Si"), found while implementing LUCK-073.
 - **Problem:** when the GitHub API returns an empty list of releases, `Updater.checkForUpdate` sets `self.latest = None` but never assigns `version`; its `else` clause (`self.version = version`) then raises `UnboundLocalError` outside the `try` block. `startUpdate` catches it with a bare `except:` and shows "Error connecting to Luck repository", which is not true, and nothing is written to the debug log (the logging of LUCK-073 is inside the `except` of `checkForUpdate`). It does not happen today because the repository has releases (`v1.0.1`).
 - **Evidence:** `src/MyPackages/Updater.py` → `checkForUpdate`; `src/MyPackages/utils/window_methods.py` → `startUpdate` (bare `except:` around `updater.checkForUpdate()`).
 - **Recommended solution:** handle "no release" explicitly in `checkForUpdate` (for example, return a value that `startUpdate` shows as "no published version" or treats as "up to date", to be decided with the developer) and log it; replace the bare `except:` of `startUpdate` with `except Exception` that logs the reason.
 - **Dependencies:** related to LUCK-073 and LUCK-034.
-- **Completion criteria:** a test with an empty list of releases that fails today (`UnboundLocalError`, connection message) and passes after the change; the existing updater tests still pass.
+- **Decision (developer, 2026-12-09):** without a published release, the user is told that they use the latest version ("Versión más reciente"), and the reason is logged.
+- **Implementation (2026-12-09, batch branch `feat/batch-LUCK-026-005-023-024-108`):**
+  - `Updater.checkForUpdate` returns `None` when the list of releases is empty and logs at INFO level "The repository has no published release: the current version is the latest". It has a docstring with its three results.
+  - `startUpdate`: the bare `except:` is now `except Exception` and logs "Unable to check for updates: <type>: <message>" before the connection message; `None` is not an error and is never outdated, so the usual "you use the latest version" message is shown (nothing with a silent check). Its entry in the inventory of LUCK-005 (`test_silencedExceptions.py`) is removed, since the block is no longer silent.
+  - `tests/unit/test_Updater.py`, 4 new tests: an empty list returns `None`, clears `latest` and is logged; `startUpdate` then shows `update-app.update` and not the connection error, and opens nothing; a silent check shows nothing; an unexpected error of the check is logged and shows the connection message. With the previous code they fail with `UnboundLocalError`, the connection message, a dialog in the silent check and no log line.
+- **Completion criteria:** a test with an empty list of releases that fails today (`UnboundLocalError`, connection message) and passes after the change; the existing updater tests still pass. ✅ (2026-12-09: `test_Updater.py` 18 passed; full suite Windows 849 passed, 1 skipped; Linux (WSL) 848 passed, 2 skipped)
 
 #### LUCK-074 — No message when the release page cannot be opened
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-07, Windows and Linux)
