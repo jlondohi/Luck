@@ -1074,6 +1074,8 @@ def copyResultsToWindow(self, *args):
     self.resultCopyWindows.append(copyWindow)
     copyWindow.destroyed.connect(partial(forgetResultCopyWindow, self, copyWindow))
     copyWindow.show()
+    #Smaller when the results need less space (LUCK-120)
+    copyWindow.fitToResults()
     return copyWindow
 
 #Showing the results of the tabs in a second window, and only the code here (LUCK-112)

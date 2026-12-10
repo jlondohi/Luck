@@ -160,6 +160,37 @@ class ResultCopyWindow(QMainWindow):
             if activate:
                 self.activateWindow()
 
+    def fitToResults(self, *args):
+        """
+        Makes the window smaller when the results need less space than it has (LUCK-120).
+
+        Each dimension is reduced to what the table needs, plus the title bar, the note and
+        the margins; a dimension where the results need more space keeps its size, and
+        its scroll bar is counted in the other one. The window is never smaller than its
+        minimum size (the buttons of the title bar). Called once the window is shown,
+        when its layout has placed the table.
+        """
+        table = self.result
+        frame = 2 * table.frameWidth()
+        verticalHeader = table.verticalHeader()
+        horizontalHeader = table.horizontalHeader()
+        rowHeaderWidth = verticalHeader.width() if not verticalHeader.isHidden() else 0
+        columnHeaderHeight = horizontalHeader.height() if not horizontalHeader.isHidden() else 0
+        contentWidth = rowHeaderWidth + horizontalHeader.length() + frame
+        contentHeight = columnHeaderHeight + verticalHeader.length() + frame
+        #Space of the window that is not the table
+        chromeWidth = self.width() - table.width()
+        chromeHeight = self.height() - table.height()
+        #A dimension where the results do not fit shows a scroll bar in the other one
+        if contentWidth + chromeWidth > self.width():
+            contentHeight += table.horizontalScrollBar().sizeHint().height()
+        if contentHeight + chromeHeight > self.height():
+            contentWidth += table.verticalScrollBar().sizeHint().width()
+        minimum = self.minimumSizeHint()
+        width = max(minimum.width(), min(self.width(), contentWidth + chromeWidth))
+        height = max(minimum.height(), min(self.height(), contentHeight + chromeHeight))
+        self.resize(width, height)
+
     def updateTitle(self, text, *args):
         """Uses the note as the window title; the default title while it is empty."""
         note = text.strip()

@@ -182,6 +182,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-117 | The unlinked results window has the buttons of the main window, without its menus | Interface | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-118 | The copies of results follow the changes of font, profile and light and dark | Interface | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-119 | The LUCK icon of the title bar is not at the center of the window | Interface | Confirmed (test) | 🔵 P3 | — | 🟨 IMPLEMENTED |
+| LUCK-120 | The copy of results fits its size to small results | Interface | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
 
 **Totals**
 
@@ -190,8 +191,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 3 | 1 | 28 | 0 | 28/32 |
-| 🔵 P3 | 5 | 8 | 40 | 3 | 40/54 |
-| **Total** | **10** | **9** | **98** | **3** | **98/118** |
+| 🔵 P3 | 5 | 9 | 40 | 3 | 40/55 |
+| **Total** | **10** | **10** | **98** | **3** | **98/119** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1059,6 +1060,16 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:**
   - Tests: the icon at the center of the main window at several widths, and of the copy and unlinked results windows; hidden only when it would cover a button. ✅ (2026-12-10, new `tests/gui/test_titleIconCentered.py`, 6 tests; the 5 of the center fail without the change. Full suite: Windows 1020 passed, 1 skipped; Linux 1019 passed, 2 skipped)
   - Manual check on Windows and Linux: the icon at the center of the three windows, also when maximized and resized. ⬜
+
+#### LUCK-120 — The copy of results fits its size to small results
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10; manual check on Windows and Linux pending)
+- **Registered (2026-12-10):** at the developer's request ("Hagamos que se ajuste al tamaño de los resultados si la ventana inicial es mas grande que los resultados. si los resultados son mas grandes, no se ajusta"). Added to the batch of LUCK-116.
+- **Problem:** the copy window of LUCK-111 always opens with two thirds of the size of the main window (at least 600 × 400), also for a few rows and columns.
+- **Implementation (2026-12-10, branch `feat/batch-LUCK-116-114-115-113`):** new `ResultCopyWindow.fitToResults`, called by `copyResultsToWindow` once the copy is shown. Each dimension on its own is reduced to what the table needs (headers, columns or rows, frame) plus the title bar, the note and the margins; a dimension where the results need more space keeps the initial size, and its scroll bar is counted in the other dimension. The window is never smaller than its minimum size (the buttons of the title bar).
+- **Dependencies:** none. Related to LUCK-111.
+- **Completion criteria:**
+  - Tests: small results make the copy smaller in both dimensions with everything visible (no scroll bar); large results keep the initial size; few columns and many rows make it narrower only, many columns and few rows lower only. ✅ (2026-12-10, 3 new tests in `tests/gui/test_resultCopyWindow.py`; the two that reduce the size fail without the change. Full suite: Windows 1023 passed, 1 skipped; Linux 1022 passed, 2 skipped. Probe on Windows (not in the repository), main window 1400 × 900: small results 168 × 194 without scroll bars; many rows 168 × 600; many columns 933 × 146; large results 933 × 600)
+  - Manual check on Windows and Linux. ⬜
 
 ### 3.5 Databases and SQL execution
 

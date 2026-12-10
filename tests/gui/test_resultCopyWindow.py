@@ -264,3 +264,55 @@ def testAClosedCopyIsNoLongerReached(mainWindow):
 
     assert all(not sip.isdeleted(table) for table in mainWindow.resultTables())
     mainWindow.fm_title.bt_light.click()
+
+
+#The copy fits small results (LUCK-120)
+#--------------------------------------
+def initialSize(window):
+    geometry = window.geometry()
+    return max(600, geometry.width() * 2 // 3), max(400, geometry.height() * 2 // 3)
+
+
+def scrollBarsShown(copyWindow):
+    QApplication.processEvents()
+    table = copyWindow.result
+    return table.horizontalScrollBar().maximum() > 0, table.verticalScrollBar().maximum() > 0
+
+
+def testSmallResultsMakeTheCopySmallerAndAllVisible(mainWindow):
+    mainWindow.resize(1400, 900)
+    showResults(mainWindow, pl.DataFrame({'id': [1, 2, 3], 'name': ['a', 'b', 'c']}))
+    width, height = initialSize(mainWindow)
+
+    copyWindow = mainWindow.copyResultsToWindow()
+
+    assert copyWindow.width() < width and copyWindow.height() < height
+    assert scrollBarsShown(copyWindow) == (False, False)
+    #Not smaller than the title bar needs
+    assert copyWindow.width() >= copyWindow.minimumSizeHint().width()
+
+
+def testLargeResultsKeepTheInitialSize(mainWindow):
+    mainWindow.resize(1400, 900)
+    showResults(mainWindow, pl.DataFrame({f'column {n}': list(range(500)) for n in range(40)}))
+
+    copyWindow = mainWindow.copyResultsToWindow()
+
+    assert (copyWindow.width(), copyWindow.height()) == initialSize(mainWindow)
+
+
+def testEachDimensionFitsOnItsOwn(mainWindow):
+    mainWindow.resize(1400, 900)
+    width, height = initialSize(mainWindow)
+
+    #Few columns and many rows: narrower, same height, no horizontal scroll bar
+    showResults(mainWindow, pl.DataFrame({'id': list(range(500))}))
+    tall = mainWindow.copyResultsToWindow()
+    assert tall.width() < width and tall.height() == height
+    assert scrollBarsShown(tall) == (False, True)
+
+    #Many columns and few rows: lower, same width, no vertical scroll bar
+    showResults(mainWindow, pl.DataFrame({f'column {n}': [n] for n in range(40)}))
+    wide = mainWindow.copyResultsToWindow()
+    assert wide.width() == width and wide.height() < height
+    assert scrollBarsShown(wide) == (True, False)

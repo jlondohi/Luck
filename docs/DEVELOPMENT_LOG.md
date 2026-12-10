@@ -3808,3 +3808,10 @@
 - **Change:** `MyTitleBar.py`: the icon is out of the layout; `centerTitleIcon`, called from `resizeEvent`, places it at the center of the bar and hides it while it would cover a button.
 - **Tests:** new `tests/gui/test_titleIconCentered.py`, 6 tests. Full suite: Windows 1020 passed, 1 skipped; Linux (WSL) 1019 passed, 2 skipped.
 - **Final status:** LUCK-119 IMPLEMENTED (manual check pending).
+
+## 2026-12-10 — LUCK-120 — The copy of results fits small results
+
+- **Task:** LUCK-120 (new, at the developer's request, added to the batch LUCK-116, LUCK-117, LUCK-114, LUCK-115 and LUCK-113; branch `feat/batch-LUCK-116-114-115-113`).
+- **Change:** `ResultCopyWindow.fitToResults`, called by `copyResultsToWindow` after showing the copy: each dimension is reduced to what the results need when they need less than the initial size; larger results keep it; the window keeps its minimum size.
+- **Tests:** 3 new tests in `tests/gui/test_resultCopyWindow.py`. Probe on Windows (not in the repository): the sizes and scroll bars are the expected ones for small, tall, wide and large results. Full suite: Windows 1023 passed, 1 skipped; Linux (WSL) 1022 passed, 2 skipped.
+- **Final status:** LUCK-120 IMPLEMENTED (manual check pending).
