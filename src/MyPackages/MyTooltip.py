@@ -6,6 +6,8 @@ from PyQt6 import uic
 from PyQt6.QtWidgets import QMainWindow, QApplication
 from PyQt6.QtGui import QFont, QFontDatabase, QFontMetrics, QIcon
 from PyQt6.QtCore import Qt, pyqtSignal, QTimer
+#Importing custom classes and methods
+from MyPackages.MyTitleBar import startSystemMove
 
 #========================================================
 ### Creating the classes to handle ToolTips -For results
@@ -278,5 +280,9 @@ class MyTooltip(QMainWindow):
         """
         #Moving screen
         if self.clickPosition:
+            #On Wayland the system moves the window until the button is released (LUCK-045)
+            if event.buttons() & Qt.MouseButton.LeftButton and startSystemMove(self):
+                self.clickPosition = None
+                return
             self.move(self.pos() + event.globalPosition().toPoint() - self.clickPosition)
             self.clickPosition = event.globalPosition().toPoint()

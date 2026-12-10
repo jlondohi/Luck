@@ -3408,3 +3408,16 @@
 - **Pending issues:** manual check on Windows that the tray icon and its menu are shown as before.
 - **Final status:** LUCK-046 IMPLEMENTED.
 - **Commit:** `fix(tray): show the tray icon only on desktops that have a system tray` (batch of five tasks).
+
+## 2026-12-09 — LUCK-045 — Implemented: the system moves and resizes the frameless windows on Wayland
+
+- **Task:** LUCK-045 (P2), second task of the batch LUCK-046, LUCK-045, LUCK-017, LUCK-025 and LUCK-071.
+- **Branch:** `feat/batch-LUCK-046-045-017-025-071`.
+- **Developer authorization:** 2026-12-09 ("Sí, empieza el lote en una rama propia").
+- **Work description:** new `usesSystemWindowMoves`, `startSystemMove` and `startSystemResize` in `MyTitleBar.py`, used by the title bar drag, the edge press of the main window (`systemResizeEdges` in `window_methods.py`) and the tooltip drag. On Wayland they hand the move or resize to the compositor (`QWindow.startSystemMove` / `startSystemResize`); elsewhere, or when the system refuses, the previous manual `move()` / `setGeometry()` code runs.
+- **Technical decision:** the system move is limited to Wayland, where the manual code cannot work, so that the behavior on Windows and X11 stays exactly as it was (for example the geometry saved when the mouse is released, which a system move would not deliver).
+- **Files modified:** `src/MyPackages/MyTitleBar.py`, `MyTooltip.py`; `src/MyPackages/utils/window_methods.py`; `tests/gui/test_systemWindowMoves.py` (new); the roadmap and this log.
+- **Tests run:** `test_systemWindowMoves.py` 21 passed; full suite Windows 873 passed, 1 skipped; Linux (WSL, the changes applied as a git patch) 872 passed, 2 skipped.
+- **Pending issues:** manual checks of moving and resizing on Windows, Linux X11 and Linux Wayland (WSLg; a full GNOME or KDE desktop is not available).
+- **Final status:** LUCK-045 IMPLEMENTED.
+- **Commit:** `fix(window): let the system move and resize the frameless windows on Wayland` (batch of five tasks).

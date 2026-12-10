@@ -17,6 +17,7 @@ from PyQt6.QtCore import (Qt, QUrl, QMetaObject)
 from MyPackages import (AboutWidget, Updater, YamlHandler
     , MyResultTable, MyPlainTextEdit, MyParamsManager
     , MyTooltip, MySearchWidget)
+from MyPackages.MyTitleBar import startSystemResize
 
 #==================================================================
 #Creating functions related to the main window
@@ -1210,6 +1211,10 @@ def mousePressEvent(self, event, *args):
         #Wondering if we're on the edge
         edge, _ = self.getResizingEdge(event.pos())
         if edge:
+            #On Wayland the system resizes the window until the button is released (LUCK-045)
+            if startSystemResize(self, systemResizeEdges[edge]):
+                super(self.__class__, self).mousePressEvent(event)
+                return
             #activating window resizing
             self.onResizing = True
             self.resizing_edge = edge
@@ -1217,6 +1222,18 @@ def mousePressEvent(self, event, *args):
             self.draggable = True
             self.dragPosition = event.globalPosition().toPoint() - self.pos()
     super(self.__class__, self).mousePressEvent(event)
+
+#Edges that the system moves for each edge or corner of getResizingEdge (LUCK-045)
+systemResizeEdges = {
+    Qt.Edge.LeftEdge: Qt.Edge.LeftEdge,
+    Qt.Edge.RightEdge: Qt.Edge.RightEdge,
+    Qt.Edge.TopEdge: Qt.Edge.TopEdge,
+    Qt.Edge.BottomEdge: Qt.Edge.BottomEdge,
+    Qt.Corner.TopLeftCorner: Qt.Edge.TopEdge | Qt.Edge.LeftEdge,
+    Qt.Corner.TopRightCorner: Qt.Edge.TopEdge | Qt.Edge.RightEdge,
+    Qt.Corner.BottomLeftCorner: Qt.Edge.BottomEdge | Qt.Edge.LeftEdge,
+    Qt.Corner.BottomRightCorner: Qt.Edge.BottomEdge | Qt.Edge.RightEdge,
+}
 
 #Resetting variables when the click is released when changing size
 def mouseReleaseEvent(self, event, *args):

@@ -107,7 +107,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-042 | Unconditional `import winreg` prevents startup on Linux | Linux | Confirmed (code reading) | 🔴 P0 | — | 🟩 VERIFIED |
 | LUCK-043 | `import ctypes.wintypes` on Linux | Linux | To verify | 🔴 P0 | — | 🟩 VERIFIED |
 | LUCK-044 | Validate full startup on Linux | Linux | To verify | 🔴 P0 | LUCK-036, LUCK-042, LUCK-043 | 🟩 VERIFIED |
-| LUCK-045 | Moving and resizing the frameless window on Wayland | Linux | To verify | 🟡 P2 | LUCK-044 | ⬜ PENDING |
+| LUCK-045 | Moving and resizing the frameless window on Wayland | Linux | To verify | 🟡 P2 | LUCK-044 | 🟨 IMPLEMENTED |
 | LUCK-046 | System tray not available on some desktops | Linux | Improvement | 🟡 P2 | LUCK-044 | 🟨 IMPLEMENTED |
 | LUCK-047 | Default fonts depend on the operating system: bundle the fonts with LUCK | Linux | Improvement | 🔵 P3 | LUCK-098 ✅ | 🟩 VERIFIED |
 | LUCK-048 | Dragging `file:///` text loses the leading `/` on Linux | Linux | Confirmed (code reading) | 🔵 P3 | — | ⬛ DISCARDED |
@@ -178,9 +178,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
-| 🟡 P2 | 4 | 1 | 25 | 0 | 25/30 |
+| 🟡 P2 | 3 | 2 | 25 | 0 | 25/30 |
 | 🔵 P3 | 12 | 0 | 32 | 3 | 32/45 |
-| **Total** | **18** | **1** | **87** | **3** | **87/107** |
+| **Total** | **17** | **2** | **87** | **3** | **87/107** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1523,12 +1523,18 @@ Discarded tasks are not counted in "Verified / total".
   - New failures recorded as new tasks. ✅ (LUCK-062, LUCK-064, LUCK-065, LUCK-066)
 
 #### LUCK-045 — Moving and resizing the frameless window on Wayland
-- **Type:** To verify · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** To verify · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-09; the manual checks per environment are pending)
 - **Problem:** dragging and resizing the frameless window use manual `move()` and `setGeometry()`, which Wayland does not allow applications to do. The system menu uses `windll` (guarded; on Linux it does nothing). Note: `MySearchWidget` does **not** have this problem (it is a child widget of the editor; correction in A2 §3).
 - **Evidence:** `src/MyPackages/MyTitleBar.py` → `mousePressEvent`, `mouseMoveEvent`, `showSystemMenu`; `src/MyPackages/utils/window_methods.py` → `changeSizeWindow`, `mouseMoveEvent_fmBarra`, `mouseMoveEvent_fmPrincipal`; `src/MyPackages/MyTooltip.py` → `mouseMoveEvent_fm`. Source: A1 §5 and §8 point 9; A2 §3.
 - **Recommended solution:** use `windowHandle().startSystemMove()` and `startSystemResize(edges)` when available, keeping the current behavior as a fallback.
 - **Dependencies:** depends on LUCK-044 (VERIFIED). Related to LUCK-017.
 - **Observation (2026-12-05, LUCK-044):** on WSLg Wayland the developer could resize the window but not move it, as described above. Moving was not checked on X11. WSLg is not a full desktop, so the final check still needs GNOME or KDE.
+- **Implementation (2026-12-09, batch branch `feat/batch-LUCK-046-045-017-025-071`):** on Wayland the windows are moved and resized by the compositor; on Windows and X11 LUCK keeps moving and resizing them itself, as before.
+  - New module-level functions in `MyTitleBar.py`: `usesSystemWindowMoves()` (the Qt platform name starts with `wayland`), `startSystemMove(widget)` and `startSystemResize(widget, edges)`, which call `QWindow.startSystemMove()` / `startSystemResize()` on Wayland and return `False` when LUCK must do it (other platforms, no window handle, or the system refuses).
+  - `MyTitleBar.mouseMoveEvent` (main window, About and the disabled upload window): dragging asks the system first. `window_methods.mousePressEvent` (edges of the main window): pressing an edge or corner asks the system to resize from it (new table `systemResizeEdges`, corners as two edges). `MyTooltip.mouseMoveEvent_fm` (cell tooltip window): dragging asks the system first.
+  - Not changed: `MySearchWidget` (a child widget, see the problem); the position saved on release is meaningless on Wayland, where an application does not know where its window is.
+  - Observation (2026-12-09): on WSLg the default Qt platform is already `wayland` (`WAYLAND_DISPLAY` is set); X11 is used with `QT_QPA_PLATFORM=xcb` (XWayland).
+  - New `tests/gui/test_systemWindowMoves.py` (21 tests, platform and window handle mocked): only Wayland asks the system; a refusal or a missing handle lets LUCK move the window; dragging the title bar or the tooltip and pressing each edge use the system on Wayland and the previous code otherwise; every edge and corner has its system edges.
 - **Completion criteria:** moving and resizing verified on Windows, Linux X11 and Linux Wayland (results per environment in the log).
 
 #### LUCK-046 — System tray not available on some desktops

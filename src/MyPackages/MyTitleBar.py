@@ -8,6 +8,43 @@ from PyQt6.QtGui import (QGuiApplication, QIcon
     , QPixmap)
 
 #==================================================================
+### Moving and resizing frameless windows through the system
+#==================================================================
+#On Wayland an application cannot place its windows: move() is ignored and setGeometry()
+##can only change the size. The compositor moves or resizes the window when it is asked
+##to (LUCK-045). On Windows and X11 the windows keep being moved by LUCK itself.
+def usesSystemWindowMoves() -> bool:
+    """Return True when the windows must be moved and resized by the system (Wayland)."""
+    return QGuiApplication.platformName().startswith('wayland')
+
+def startSystemMove(widget) -> bool:
+    """
+    Ask the system to move the window of `widget` with the mouse (LUCK-045).
+
+    Args:
+        widget (QWidget): Any widget of the window to move.
+
+    Returns:
+        bool: True if the system moves the window; False if LUCK must move it.
+    """
+    handle = widget.window().windowHandle()
+    return usesSystemWindowMoves() and handle is not None and handle.startSystemMove()
+
+def startSystemResize(widget, edges) -> bool:
+    """
+    Ask the system to resize the window of `widget` from the given edges (LUCK-045).
+
+    Args:
+        widget (QWidget): Any widget of the window to resize.
+        edges (Qt.Edge): The edges to move, combined with | for a corner.
+
+    Returns:
+        bool: True if the system resizes the window; False if LUCK must resize it.
+    """
+    handle = widget.window().windowHandle()
+    return usesSystemWindowMoves() and handle is not None and handle.startSystemResize(edges)
+
+#==================================================================
 ### Creating a custom QFrame class to serve as a title bar
 #==================================================================
 #Directed class to create custom window manipulation buttons
@@ -207,7 +244,11 @@ class MyTitleBar(QFrame):
                 return
 
             if self.dragPosition:
-                self.parent.move(event.globalPosition().toPoint() - self.dragPosition)
+                #On Wayland the system moves the window until the button is released
+                if startSystemMove(self):
+                    self.dragPosition = None
+                else:
+                    self.parent.move(event.globalPosition().toPoint() - self.dragPosition)
                 event.accept()
 
     #Function to handle the bar buttons
