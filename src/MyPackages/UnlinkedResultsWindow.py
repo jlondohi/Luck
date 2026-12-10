@@ -1,8 +1,8 @@
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QMainWindow, QStackedWidget
-    , QTabBar, QVBoxLayout)
+from PyQt6.QtWidgets import QLabel, QMainWindow, QStackedWidget, QTabBar
 
 from MyPackages.MyTitleBar import MyTitleBar
+from MyPackages.utils.window_frames import buildWindowFrames
 
 #==============================================================================
 ### Creating UnlinkedResultsWindow (results of the tabs in a second window, LUCK-112)
@@ -39,7 +39,6 @@ class UnlinkedResultsWindow(QMainWindow):
         bt_collapse (TitleWindowButton): The collapse button (``fm_title.bt_panelize``); links the results again.
     """
 
-    #Space around the content where the window can be resized (getResizingEdge uses 5 px)
     #Buttons of the title bar (LUCK-117): those whose state comes from the main window,
     ##those that link the results again, and the shortcut of each one
     stateButtonNames = ('bt_downloads', 'bt_baseSetter', 'bt_light', 'bt_dark', 'bt_export')
@@ -47,7 +46,6 @@ class UnlinkedResultsWindow(QMainWindow):
     buttonShortcuts = {'bt_downloads': 'downloads', 'bt_baseSetter': 'styler', 'bt_light': 'lighter',
                        'bt_dark': 'darker', 'bt_export': 'export', 'bt_panelize': 'panelize',
                        'bt_expand': 'expand', 'bt_unlink': 'unlink'}
-    resizeMargin = 5
 
     def __init__(self, mainWindow):
         """
@@ -74,21 +72,9 @@ class UnlinkedResultsWindow(QMainWindow):
         self.setWindowIcon(mainWindow.icon)
         self.setWindowTitle(f"{mainWindow.windowTitle()} - {self.i18nNes('tab-result', 'unlinked', 'title')}")
 
-        #Content: the same frame name as the main window, so the theme styles it alike
-        frame = QFrame(self)
-        frame.setObjectName('fm_principal')
-        frame.setMouseTracking(True)
-        frame.mouseMoveEvent = self.mouseMoveEvent_fmPrincipal
-        layout = QVBoxLayout(frame)
-        margin = self.resizeMargin
-        layout.setContentsMargins(margin, margin, margin, margin)
-        layout.setSpacing(4)
-        self.setCentralWidget(frame)
-
         #Title bar of LUCK with the buttons of the main window, without menus (LUCK-117);
         ##the window can be maximized
         self.fm_title = MyTitleBar(self, menus=False, buttons=True)
-        self.fm_title.setObjectName('fm_title')
         self.fm_title.bt_file.hide()
         self.fm_title.bt_maximize.setEnabled(True)
         #Collapse, expand and unlink link the results again: the three are shown
@@ -102,7 +88,9 @@ class UnlinkedResultsWindow(QMainWindow):
         for name in self.stateButtonNames:
             getattr(mainWindow.fm_title, name).clicked.connect(self.syncTitleButtons)
         self.syncTitleButtons()
-        layout.addWidget(self.fm_title)
+        #The frames of the main window, with its status bar, so that the theme styles
+        ##them alike (LUCK-114)
+        layout, statusLayout = buildWindowFrames(self, self.fm_title, statusBar=True)
 
         #Copy of the tab bar of the main window
         self.tabBar = QTabBar()
@@ -122,14 +110,11 @@ class UnlinkedResultsWindow(QMainWindow):
         layout.addWidget(self.stack, 1)
 
         #Rows and columns of the results, as in the status bar of the main window
-        statusLayout = QHBoxLayout()
-        statusLayout.setContentsMargins(6, 0, 6, 0)
         statusLayout.addStretch(1)
         self.lbl_rowsCols = QLabel(mainWindow.bt_rowsCols.text())
         self.lbl_rowsCols.setObjectName('lbl_unlinkedRowsCols')
         mainWindow.rowsColsChanged.connect(self.lbl_rowsCols.setText)
         statusLayout.addWidget(self.lbl_rowsCols)
-        layout.addLayout(statusLayout)
 
         #Size and position: the size of the main window, a little below its corner
         geometry = mainWindow.geometry()

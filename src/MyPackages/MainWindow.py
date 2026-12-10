@@ -806,6 +806,7 @@ UnlinkedResultsWindow.leaveEvent = window_methods.leaveEvent
 UnlinkedResultsWindow.getResizingEdge = window_methods.getResizingEdge
 UnlinkedResultsWindow.changeSizeWindow = window_methods.changeSizeWindow
 UnlinkedResultsWindow.mouseMoveEvent_fmPrincipal = window_methods.mouseMoveEvent_fmPrincipal
+UnlinkedResultsWindow.mouseMoveEvent_fmBarra = window_methods.mouseMoveEvent_fmBarra
 
 #==================================================================
 #Binding functions related to the database structure

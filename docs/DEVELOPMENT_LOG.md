@@ -3753,3 +3753,11 @@
 - **Files:** `src/MyPackages/MyTitleBar.py` (new `buttons` argument, defaults to `menus`), `src/MyPackages/UnlinkedResultsWindow.py`; tests: `tests/gui/test_unlinkedResults.py`.
 - **Tests:** 5 new tests. Full suite: Windows 1002 passed, 1 skipped; Linux (WSL) 1001 passed, 2 skipped.
 - **Final status:** LUCK-117 IMPLEMENTED (manual check pending, at the end of the batch).
+
+## 2026-12-10 — LUCK-114 — The style of the main window in the copy and unlinked results windows
+
+- **Task:** LUCK-114, batch LUCK-116, LUCK-117, LUCK-114, LUCK-115 and LUCK-113 (branch `feat/batch-LUCK-116-114-115-113`).
+- **Cause:** the title bar of the new windows was inside the work area `fm_principal`, so the theme rule `#fm_principal QFrame` gave it the background of the work area; the windows had no `centralFrame` nor `fm_bar`.
+- **Change:** new `src/MyPackages/utils/window_frames.py` (`buildWindowFrames`) builds the frames of the main window; `ResultCopyWindow.py` and `UnlinkedResultsWindow.py` use it (the unlinked window with the status bar); `MainWindow.py` binds `mouseMoveEvent_fmBarra` to `UnlinkedResultsWindow`.
+- **Tests:** new `tests/gui/test_secondaryWindowStyle.py`, 4 tests that fail without the change. Full suite: Windows 1006 passed, 1 skipped; Linux (WSL) 1005 passed, 2 skipped.
+- **Final status:** LUCK-114 IMPLEMENTED (manual check pending, at the end of the batch).

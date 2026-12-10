@@ -3,10 +3,11 @@ from datetime import datetime
 import polars as pl
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont
-from PyQt6.QtWidgets import QFrame, QLineEdit, QMainWindow, QVBoxLayout
+from PyQt6.QtWidgets import QLineEdit, QMainWindow
 
 from MyPackages.MyResultTable import MyResultTable
 from MyPackages.MyTitleBar import MyTitleBar
+from MyPackages.utils.window_frames import buildWindowFrames
 
 #==============================================================================
 ### Creating ResultCopyWindow (independent copy of a result, LUCK-111)
@@ -32,9 +33,6 @@ class ResultCopyWindow(QMainWindow):
         qle_note (QLineEdit): The note of the user.
         result (MyResultTable): Table with the copied results.
     """
-
-    #Space around the content where the window can be resized (getResizingEdge uses 5 px)
-    resizeMargin = 5
 
     def __init__(self, parent, data: pl.DataFrame, rType: str, sourceName: str):
         """
@@ -68,23 +66,12 @@ class ResultCopyWindow(QMainWindow):
                           f"({datetime.now().strftime('%H:%M')})")
         self.setWindowTitle(self.baseTitle)
 
-        #Content: the same frame name as the main window, so the theme styles it alike
-        frame = QFrame(self)
-        frame.setObjectName('fm_principal')
-        frame.setMouseTracking(True)
-        frame.mouseMoveEvent = self.mouseMoveEvent_fmPrincipal
-        layout = QVBoxLayout(frame)
-        margin = self.resizeMargin
-        layout.setContentsMargins(margin, margin, margin, margin)
-        layout.setSpacing(4)
-        self.setCentralWidget(frame)
-
         #Title bar of LUCK, without menus; the copy can be maximized
         self.fm_title = MyTitleBar(self, menus=False)
-        self.fm_title.setObjectName('fm_title')
         self.fm_title.bt_file.hide()
         self.fm_title.bt_maximize.setEnabled(True)
-        layout.addWidget(self.fm_title)
+        #The frames of the main window, so that the theme styles them alike (LUCK-114)
+        layout, _ = buildWindowFrames(self, self.fm_title)
 
         #Note of the user
         self.qle_note = QLineEdit()

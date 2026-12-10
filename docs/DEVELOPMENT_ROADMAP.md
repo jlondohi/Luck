@@ -176,7 +176,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-111 | Copy the results of a tab to an independent window with a note | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-112 | Unlink the results: code in the main window, results in a second window | Interface | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-113 | Parameters listed by the length of their name, then alphabetically | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
-| LUCK-114 | The copy and unlinked results windows do not take the style of the main window correctly | Interface | Confirmed (developer report) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-114 | The copy and unlinked results windows do not take the style of the main window correctly | Interface | Confirmed (test) | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-115 | Pin button in the copy window: on top of LUCK while LUCK is active | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-116 | Closing the unlinked results window does not bring back the split of the main window | Interface | Confirmed (test) | 🟡 P2 | — | 🟨 IMPLEMENTED |
 | LUCK-117 | The unlinked results window has the buttons of the main window, without its menus | Interface | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
@@ -188,8 +188,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 3 | 1 | 28 | 0 | 28/32 |
-| 🔵 P3 | 8 | 3 | 40 | 3 | 40/52 |
-| **Total** | **13** | **4** | **98** | **3** | **98/116** |
+| 🔵 P3 | 7 | 4 | 40 | 3 | 40/52 |
+| **Total** | **12** | **5** | **98** | **3** | **98/116** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -964,13 +964,18 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** tests of the order (length, then alphabetical, and parameters of the same length); manual check on Windows and Linux.
 
 #### LUCK-114 — The copy and unlinked results windows do not take the style of the main window correctly
-- **Type:** Confirmed (developer report) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10; manual check on Windows and Linux pending)
 - **Registered (2026-12-10):** reported by the developer ("las ventanas de extraccion y ventana de desvinculacion no estan cargandose o heredando correctamente el estilo de la ventana original").
 - **Problem:** the copy window of LUCK-111 and the unlinked results window of LUCK-112 do not look like the main window: their title bar and their frames do not have the background colors they should have (developer, 2026-12-10).
 - **Evidence:** `src/MyPackages/ResultCopyWindow.py` (the theme stylesheet is applied by `window_methods.copyResultsToWindow`); `src/MyPackages/UnlinkedResultsWindow.py` (it inherits the stylesheet of the main window as a child of its central widget). To inspect: which pieces of the main window take their style from object names, properties or stylesheets set on each widget (title bar, tab bar, status bar) that the new windows do not reproduce.
 - **Recommended solution:** find the differences with the developer, then give the new windows the same object names, properties and stylesheets as the main window, reusing the code of the main window.
+- **Cause (2026-12-10, with the colors painted by Qt):** the theme styles the main window by the names of its frames: a bordered `centralFrame` holds the title bar `fm_title`, the work area `fm_principal` and the status bar `fm_bar`, as siblings. The new windows had the title bar inside `fm_principal`, and the rule `#fm_principal QFrame` (more specific than `#fm_title`) gave it the background of the work area (`#252526` instead of `#4b4b4b` with the dark theme); they had no `centralFrame` (border) nor `fm_bar`.
+- **Implementation (2026-12-10, branch `feat/batch-LUCK-116-114-115-113`):** new `src/MyPackages/utils/window_frames.py` with `buildWindowFrames`, which builds the frames of the main window (`centralFrame` with `fm_title`, `fm_principal` and optionally `fm_bar`, with the margins and the height of `MainWindow.ui`) and returns the layouts of the work area and the status bar. `ResultCopyWindow` uses it without status bar; `UnlinkedResultsWindow` with it, and the rows and columns go in `fm_bar`. `MainWindow.py` binds `mouseMoveEvent_fmBarra` to `UnlinkedResultsWindow`.
 - **Dependencies:** none. Related to LUCK-111 and LUCK-112.
-- **Completion criteria:** the differences listed with the developer; tests of the object names and stylesheets of the new windows; manual check of both windows with each theme on Windows and Linux.
+- **Completion criteria:**
+  - The differences listed with the developer. ✅ (2026-12-10: the title bar and the frames do not have their background colors)
+  - Tests of the object names and stylesheets of the new windows. ✅ (2026-12-10, new `tests/gui/test_secondaryWindowStyle.py`, 4 tests: the frames of both windows, and the colors painted by Qt for the title bar, the work area and the status bar compared with those of the main window; the 4 fail without the change. Full suite: Windows 1006 passed, 1 skipped; Linux 1005 passed, 2 skipped)
+  - Manual check of both windows with each theme on Windows and Linux. ⬜ (LUCK has one theme, `dark.css`)
 
 #### LUCK-115 — Pin button in the copy window: on top of LUCK while LUCK is active
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
