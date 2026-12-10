@@ -513,6 +513,7 @@ class MyResultTable(QTableView):
         copySelectedValue(self, *args): Copies selected cell values.
         copyWholeTable(self, *args): Copies the entire table.
         restoreTable(self, *args): Restores the table from backup.
+        sortsAndFilters(self, *args) -> bool: Whether the table can be sorted and filtered (not a status table).
         sortByColumn(self, logical_index, order, *args): Sorts the table by a column.
         copySelectedValueH(self, *args): Copies selected values with headers.
         copyWholeColumn(self, col_index, *args): Copies an entire column.
@@ -1030,11 +1031,23 @@ class MyResultTable(QTableView):
     #-------------------------------------------
     #Function to restore original after applying filters
     def restoreTable(self, *args):
-        if self.df_bkp is not None:
+        if self.df_bkp is not None and self.sortsAndFilters():
             self.loadData(self.df_bkp, drop_bkp=True)
       
+    #Function to tell whether the table can be sorted and filtered (LUCK-122)
+    def sortsAndFilters(self, *args) -> bool:
+        """
+        Tables of results are sorted and filtered. A status table is not: its rows are
+        in the order they run, which the status table menu uses (LUCK-121), and each
+        change of status loads it again. Loading a sorted or filtered status table
+        failed, because its columns already had their translated names.
+        """
+        return self.rType != 'status'
+
     #Sorting table according to column
     def sortByColumn(self, logical_index, order, *args):
+        if not self.sortsAndFilters():
+            return
         #Getting the name of the column to order
         column_name = self.model.ResultDF.columns[logical_index]
         #Ordering the dataframe with polars
@@ -1115,6 +1128,8 @@ class MyResultTable(QTableView):
       
     #Function to apply number filters
     def filterNumColumn(self, column_name, filter_type, value, *args):
+        if not self.sortsAndFilters():
+            return
         #Validating the value typed by the user before changing anything
         if filter_type in singleValueNumFilters:
             try:
@@ -1184,6 +1199,8 @@ class MyResultTable(QTableView):
 
     #Function to apply text filters
     def filterTextColumn(self, column_name, filter_type, value, *args):
+        if not self.sortsAndFilters():
+            return
         #Creating a backup of the original DataFrame
         if self.df_bkp is None:
             self.df_bkp = self.model.ResultDF.clone()
@@ -1296,6 +1313,11 @@ class MyResultTable(QTableView):
         
         #Adding general actions to the main menu
         self.headerMenu.addAction(self.copyColumnAction)
+        #A status table is not sorted nor filtered: its rows are in the order they run,
+        ##which its menu uses, and each change of status loads it again (LUCK-122)
+        if not self.sortsAndFilters():
+            self.headerMenu.exec(self.mapToGlobal(pos))
+            return
         self.headerMenu.addSeparator()
         self.headerMenu.addAction(self.sortAscAction)
         self.headerMenu.addAction(self.sortDescAction)

@@ -3900,3 +3900,17 @@
 - **Task:** LUCK-121 (branch `feat/LUCK-121-status-table-menu`), single task.
 - **Check:** manual check by the developer on Windows (LUCK started from the task branch, after the change that leaves the copy actions only for tables of results): "Todo funcionó en Windows"; and on Linux (WSL, the changes applied to the WSL clone and LUCK started there): "Todo funcionó en Linux". Automated: full suite on Windows 1064 passed, 1 skipped; Linux 1063 passed, 2 skipped.
 - **Final status:** LUCK-121 VERIFIED. No commit: single task.
+
+## 2026-12-10 — LUCK-122 — Status tables are not sorted nor filtered
+
+- **Task:** LUCK-122 (branch `feat/LUCK-122-status-table-sort`, from `feat/LUCK-121-status-table-menu` after the commit of LUCK-121, `1e3c639`, authorized by the developer), single task.
+- **Decisions of the developer:** status tables are not sorted nor filtered; the copy actions of their header menus stay.
+- **Change:** `MyResultTable.sortsAndFilters()`; `headerMenuH` shows only "Copy column" for a status table; `sortByColumn`, `filterNumColumn`, `filterTextColumn` and `restoreTable` do nothing on a status table. The filters and "Restore" failed like the sort (code reading).
+- **Tests:** new `tests/gui/test_statusTableSort.py`, 7 tests. Full suite: Windows 1071 passed, 1 skipped; Linux (WSL) 1070 passed, 2 skipped.
+- **Final status:** LUCK-122 IMPLEMENTED (manual check on Windows and Linux pending). No commit: single task.
+
+## 2026-12-10 — LUCK-122 — Verified: Status tables are not sorted nor filtered
+
+- **Task:** LUCK-122 (branch `feat/LUCK-122-status-table-sort`), single task.
+- **Check:** manual check by the developer on Windows (LUCK started from the task branch): "Todo funcionó en Windows"; and on Linux (WSL, the changes applied to the WSL clone and LUCK started there): "Todo funcionó en Linux". Automated: full suite on Windows 1071 passed, 1 skipped; Linux 1070 passed, 2 skipped.
+- **Final status:** LUCK-122 VERIFIED. No commit: single task.

@@ -184,7 +184,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-119 | The LUCK icon of the title bar is not at the center of the window | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-120 | The copy of results fits its size to small results | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-121 | Context menu of the status table: go to the query, stop, abandon and run rows again | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-122 | Sorting a status table by a column raises an error | Interface | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-122 | Sorting a status table by a column raises an error | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 
 **Totals**
 
@@ -193,8 +193,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 3 | 0 | 29 | 0 | 29/32 |
-| 🔵 P3 | 5 | 1 | 50 | 3 | 50/57 |
-| **Total** | **10** | **1** | **109** | **3** | **109/121** |
+| 🔵 P3 | 4 | 1 | 51 | 3 | 51/57 |
+| **Total** | **9** | **1** | **110** | **3** | **110/121** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1098,13 +1098,20 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check on Windows and Linux: run a block with a failing query, use each action of the menu, edit the text above a query and go to it, and use the menu from the unlinked results window. ✅ (2026-12-10, by the developer: Windows, LUCK started from the task branch, "Todo funcionó en Windows"; Linux (WSL), the changes applied to the WSL clone and LUCK started there, "Todo funcionó en Linux")
 
 #### LUCK-122 — Sorting a status table by a column raises an error
-- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10, manual check by the developer on Windows and Linux)
 - **Registered (2026-12-10):** found while implementing LUCK-121.
 - **Problem:** "Sort ascending" or "Sort descending" in the column menu of a status table calls `loadData` with the frame shown, whose columns already have the translated names (`Status`, `Query`...); `loadData` selects the internal names of `status_frame` (`status`, `query`...) and raises `ColumnNotFoundError`. The table is not sorted, and the error reaches the exception handler of LUCK (LUCK-078). The filters of the column menu may have the same problem (to be verified).
 - **Evidence:** probe of 2026-12-10 with a real `MyResultTable` and the real `config_session.yaml`: `sortByColumn(1, AscendingOrder)` on a status table → `polars.exceptions.ColumnNotFoundError: unable to find column "status"; valid columns: ["Status", "Query", "Parameters", "Time", "Error"]`. `MyResultTable.sortByColumn` and `loadData`.
 - **Recommended solution:** to be decided with the developer: sort and filter the frame shown without loading it again as a status table, keeping the link of each row shown with its row of the status table (LUCK-121 reads the rows by position), or disable sorting and filters on status tables.
 - **Dependencies:** related to LUCK-121.
 - **Completion criteria:** a test that sorts a status table without error, and the actions of LUCK-121 acting on the right row after sorting (or the sort disabled, by decision of the developer).
+- **Verification of the filters (2026-12-10, code reading):** the text filters, the number filters and "Restore" load the frame shown again in the same way (`loadData` with the type of the table), so on a status table they failed as the sort did.
+- **Developer decisions (2026-12-10):**
+  - Status tables are not sorted nor filtered: their column menu does not offer sorting, "Restore" or filters (recommended option, chosen over making them work: each change of status loads the table again and would undo a sort or a filter, and the order of the rows is the order of execution that the menu of LUCK-121 uses).
+  - The copy actions of the header menus stay on status tables: "Copy column" in the column menu and "Copy row" and "Copy row with header" in the row menu.
+  - LUCK-121 committed first (`1e3c639`, branch `feat/LUCK-121-status-table-menu`) and this task done in a new branch from it.
+- **Implementation (2026-12-10, branch `feat/LUCK-122-status-table-sort`):** `MyResultTable.sortsAndFilters()` (False for a status table). `headerMenuH` shows only "Copy column" for a status table. `sortByColumn`, `filterNumColumn`, `filterTextColumn` and `restoreTable` do nothing on a status table, as a guard. Tables of results are unchanged. New `tests/gui/test_statusTableSort.py` (7 tests): the column menu of a status table only copies the column, the one of a table of results keeps sorting and filters, sorting, the text and number filters and "Restore" leave a status table as it is (the sort raised `ColumnNotFoundError` before the change), and a table of results is still sorted, filtered and restored.
+- **Completion criteria status:** the sort disabled by decision of the developer, with tests ✅ (2026-12-10). Full suite: ✅ (2026-12-10: Windows 1071 passed, 1 skipped; Linux 1070 passed, 2 skipped). Manual check on Windows and Linux (the column menu of a status table only offers "Copy column"; the row menu keeps its copy actions; tables of results keep sorting and filters): ✅ (2026-12-10, by the developer: Windows, LUCK started from the task branch, "Todo funcionó en Windows"; Linux (WSL), the changes applied to the WSL clone and LUCK started there, "Todo funcionó en Linux").
 
 ### 3.5 Databases and SQL execution
 
