@@ -171,10 +171,10 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-106 | No portable zip package for Windows, the main distribution channel | Distribution | Improvement | 🟠 P1 | LUCK-100, LUCK-105 | ⬜ PENDING |
 | LUCK-107 | Indirect dependency versions are not pinned | Dependencies | Confirmed (test) | 🔵 P3 | LUCK-052 | 🟩 VERIFIED |
 | LUCK-108 | The update check shows a connection error when the repository has no release | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-109 | The export and unlink buttons of the title bar have no feature | Interface | Incomplete feature | 🔵 P3 | LUCK-003 | ⬜ PENDING |
+| LUCK-109 | The export and unlink buttons of the title bar have no feature | Interface | Incomplete feature | 🔵 P3 | LUCK-003 | 🟩 VERIFIED |
 | LUCK-110 | The windows with the content of a cell stay in memory after they close | Performance | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-111 | Copy the results of a tab to an independent window with a note | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-112 | Unlink the results: code in the main window, results in a second window | Interface | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
+| LUCK-112 | Unlink the results: code in the main window, results in a second window | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-113 | Parameters listed by the length of their name, then alphabetically | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-114 | The copy and unlinked results windows do not take the style of the main window correctly | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-115 | Pin button in the copy window: on top of LUCK while LUCK is active | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
@@ -191,8 +191,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 3 | 0 | 29 | 0 | 29/32 |
-| 🔵 P3 | 5 | 2 | 47 | 3 | 47/55 |
-| **Total** | **10** | **2** | **106** | **3** | **106/119** |
+| 🔵 P3 | 4 | 1 | 49 | 3 | 49/55 |
+| **Total** | **9** | **1** | **108** | **3** | **108/119** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -910,7 +910,7 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check on Windows: run a query in a new tab (results and status in that tab), open a file with parameters, and restore a session with several tabs. ✅ (2026-12-07: confirmed by the developer; LUCK closed with exit code 0 and restarted without errors)
 
 #### LUCK-109 — The export and unlink buttons of the title bar have no feature
-- **Type:** Incomplete feature · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Incomplete feature · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10: both buttons have their feature, through LUCK-111 and LUCK-112, both verified)
 - **Registered (2026-12-10):** by the developer's decision in LUCK-003 ("Ocultar + tarea").
 - **Problem:** the title bar of the main window has two buttons, export (`bt_export`) and unlink (`bt_unlink`), planned for 1.2.0, that were only connected to `print`. Since LUCK-003 they are hidden and not connected; their icons, tooltips (`tooltips.tb11`, `tooltips.tb12`) and shortcuts (`buttons.export`, `buttons.unlink`) are kept.
 - **Evidence:** `src/MyPackages/MyTitleBar.py` → `creatingBottons`; `src/MyPackages/utils/set_shortcuts.py`.
@@ -919,6 +919,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** the behavior of each button decided with the developer; tests of each feature; the buttons shown and connected; manual check on Windows and Linux.
 - **Note (2026-12-10):** the export button got its feature in LUCK-111 (copy of the results in an independent window); it is shown and connected. The unlink button is still pending.
 - **Note (2026-12-10):** the unlink button got its feature in LUCK-112 (results in a second window); it is shown and connected. Both buttons now have a feature: this task can be closed when LUCK-112 is verified.
+- **Closed (2026-12-10):** the completion criteria were met by LUCK-111 (export) and LUCK-112 (unlink): the behavior of each button was decided with the developer, each one has its tests, both are shown and connected, and both were checked by the developer.
 
 #### LUCK-111 — Copy the results of a tab to an independent window with a note
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10, Windows and Linux)
@@ -938,7 +939,7 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check on Windows and Linux: copy the results of a query, write a note, run another query in the tab, move, resize and maximize the copy, sort and filter in it, and close LUCK with copies open. ✅ (2026-12-10, Windows (local run) and Linux (WSLg, Ubuntu 24.04, the change applied as a git patch to the clone and removed afterwards), isolated user folders, test data only (`dsn_impala`): confirmed by the developer; LUCK ended with exit code 0 and no error in the log on both systems)
 
 #### LUCK-112 — Unlink the results: code in the main window, results in a second window
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10; manual check on Windows and Linux pending)
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10, manual check by the developer)
 - **Registered (2026-12-10):** at the developer's request, for the unlink button of LUCK-109 ("Al presionar el boton se abre una ventana similar a la principal solo que en esta aparecera los resultados expandidos, mientras la principal mostrara solo el codigo").
 - **Problem:** the code and the results of a tab share the main window; to see both large, the user has to move the splitter or expand the results and lose the code.
 - **Decisions of the developer:** the second window has a copy of the tab bar, and choosing a tab in either window chooses it in both (new, closed, renamed and moved tabs are followed); the ecosystem tab stays in the main window and the second window shows a message for it; while unlinked, the main window shows the expand button and the second window the collapse button, and either of them, the close button of the second window and closing LUCK link the results again and bring back the original presentation; the second window has the LUCK style (frameless, LUCK title bar, moved, resized and maximized by hand) and shows the rows and columns of the results.
@@ -954,7 +955,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Dependencies:** none. Gives the unlink button of LUCK-109 its feature.
 - **Completion criteria:**
   - Tests: the button is shown and connected and moves the results to the second window (the main window keeps only the code and shows the expand button); both windows show the same tabs and choosing one in either window chooses it in both, also for a tab created while unlinked; the ecosystem tab shows the message; queries still show their results and the rows and columns; a closed tab gives its result back; the expand, collapse and close buttons link the results again; closing LUCK links them and closes the second window. ✅ (2026-12-10, new `tests/gui/test_unlinkedResults.py`, 8 tests; `tests/gui/test_placeholders.py` updated. Full suite: Windows 996 passed, 1 skipped; Linux 995 passed, 2 skipped)
-  - Manual check on Windows and Linux: unlink, run queries in several tabs, choose tabs in both windows, create, rename, move and close tabs, choose the ecosystem tab, move, resize and maximize the second window, link again with each button, and close LUCK while unlinked. ⬜
+  - Manual check on Windows and Linux: unlink, run queries in several tabs, choose tabs in both windows, create, rename, move and close tabs, choose the ecosystem tab, move, resize and maximize the second window, link again with each button, and close LUCK while unlinked. ✅ (2026-12-10, by the developer: the unlinked results were used through the checks of the batch LUCK-116, LUCK-117, LUCK-114, LUCK-115, LUCK-113, LUCK-118, LUCK-119 and LUCK-120 on another computer, and the developer confirmed it: "Sí, márcalas"). The first check found LUCK-116 (the split after linking again), fixed and verified in that batch
 
 #### LUCK-113 — Parameters listed by the length of their name, then alphabetically
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10, manual check by the developer)

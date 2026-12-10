@@ -3871,3 +3871,17 @@
 - **Check:** manual check by the developer on another computer, with the batch branch: "Todos los cambios realizados en este lote se ven bien". The operating system of that check was not stated.
 - **Final status:** LUCK-120 VERIFIED.
 - **Commit:** `docs(roadmap): verify LUCK-116, LUCK-117, LUCK-114, LUCK-115, LUCK-113, LUCK-118, LUCK-119 and LUCK-120 after the manual checks`.
+
+## 2026-12-10 — LUCK-112 — Verified: Unlinked results in a second window
+
+- **Task:** LUCK-112, verified with the batch LUCK-116, LUCK-117, LUCK-114, LUCK-115, LUCK-113, LUCK-118, LUCK-119 and LUCK-120 (branch `feat/batch-LUCK-116-114-115-113`).
+- **Check:** the unlinked results were used through the manual checks of the batch, on another computer; the developer confirmed the verification ("Sí, márcalas"). The first check had found LUCK-116, fixed and verified in the batch.
+- **Final status:** LUCK-112 VERIFIED.
+- **Commit:** `docs(roadmap): verify LUCK-112 and LUCK-109`.
+
+## 2026-12-10 — LUCK-109 — Verified: The export and unlink buttons have their features
+
+- **Task:** LUCK-109, verified with the batch LUCK-116, LUCK-117, LUCK-114, LUCK-115, LUCK-113, LUCK-118, LUCK-119 and LUCK-120 (branch `feat/batch-LUCK-116-114-115-113`).
+- **Check:** both buttons have their feature (LUCK-111, export; LUCK-112, unlink), with their tests, shown, connected and checked by the developer; the developer confirmed closing the task ("Sí, márcalas").
+- **Final status:** LUCK-109 VERIFIED.
+- **Commit:** `docs(roadmap): verify LUCK-112 and LUCK-109`.
