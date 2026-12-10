@@ -38,3 +38,21 @@ def testTheEmptyPiecesWereRemoved(mainWindow):
     assert callable(mainWindow.disguiseFrame)      #the working one is kept
     with pytest.raises(ModuleNotFoundError):
         importlib.import_module('MyPackages.SQLAnalyzer')
+
+
+def testTheUploadToDatabaseFeatureWasRetired(mainWindow, srcPath):
+    """LUCK-019: the upload window depended on sparky_bc and was broken; it was retired."""
+    import yaml
+    from MyPackages.AppPaths import AppPaths
+
+    with pytest.raises(ModuleNotFoundError):
+        importlib.import_module('MyPackages.UploadDBWidget')
+    assert not hasattr(mainWindow, 'actionFile_to_lz')
+    assert not hasattr(mainWindow, 'runFile_to_lz')
+    paths = AppPaths(srcPath)
+    assert not (paths.uiDir / 'UploadLZ.ui').exists()
+    for language in ('en-US', 'es-CO'):
+        texts = yaml.safe_load((paths.i18nDir / f'{language}.yaml').read_text(encoding='utf-8'))
+        assert 'upload-to-db' not in texts and 'ufftlz' not in texts['sql'], language
+    shortcuts = yaml.safe_load((paths.settingsDir / 'config_shortcut.yaml').read_text(encoding='utf-8'))
+    assert 'ufftlz' not in shortcuts['sql']

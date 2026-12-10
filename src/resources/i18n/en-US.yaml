@@ -68,7 +68,6 @@ sql:
   run-below: Run query and below
   save-result: Query and save
   save-result-as: Query and save as
-  ufftlz: Upload file to DB
   tmplts: Templates
   assistant: Assistant
   start-log: Start recording
@@ -339,13 +338,6 @@ update-app:
   title4: Microsoft Store Update
   msix-info: "Automatic updates are not available for the MSIX version. \nPlease visit the Luck page to download the latest version."
   browser-error: 'Unable to open the browser. You can copy the address of the page:'
-upload-to-db:
-  header: Upload file to DB
-  option1: Replace if exists in DB
-  option2: Stop if exists in DB
-  option3: Append to DB source
-  state: State
-  time: Time
 close-app:
   title: Query running
   running-query: "A query is still running. If you close LUCK, the query may keep running on the server, depending on the database engine.\nWhat do you want to do?"

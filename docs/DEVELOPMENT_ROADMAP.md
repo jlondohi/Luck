@@ -81,7 +81,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-016 | `MyLineNumberArea.sizeHint` uses a nonexistent attribute | PyQt6 | Confirmed (code reading), latent | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-017 | `MyTitleBar.nativeEvent` never runs (str vs bytes) | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-018 | `MyResultTable.cellMenu` replaces the method of the same name | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-019 | `UploadDBWidget` broken (feature disabled) | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-019 | `UploadDBWidget` broken (feature disabled) | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-020 | Parameters restored in the wrong tab | Interface | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-021 | `MyTooltip` does not escape HTML | Interface | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-022 | Hidden numeric filters (between, top 10, average) | Interface | Confirmed (code reading) | 🟡 P2 | LUCK-032 | 🟩 VERIFIED |
@@ -205,8 +205,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 2 | 0 | 30 | 0 | 30/32 |
-| 🔵 P3 | 5 | 3 | 60 | 3 | 60/69 |
-| **Total** | **9** | **3** | **120** | **3** | **120/133** |
+| 🔵 P3 | 4 | 4 | 60 | 3 | 60/68 |
+| **Total** | **8** | **4** | **120** | **3** | **120/132** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -649,7 +649,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** the cell context menu opens and its actions work (manual test or with `pytest-qt`). ✅ automated (2026-12-07: new `tests/gui/test_ResultTableCellMenu.py`, 4 tests with a real `MyResultTable` and the English texts: `cellMenu` stays a method, the menu has its four actions, a right-click shows it at the click position, and the copy table action copies the table; the 4 fail without the change. Full suite: Windows and Linux 519 passed, 2 skipped). Manual check on Windows ✅ (2026-12-07: the cell menu opens at the click position and its four copy actions work; confirmed by the developer in the batch review).
 
 #### LUCK-019 — `UploadDBWidget` broken (feature disabled)
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10; manual check on Windows and Linux pending)
 - **Problem:**
   - It passes a `CssHandler` object to `setStyleSheet` (`TypeError` when opening the window).
   - It calls `self.quit()` on a `QMainWindow`, which has no such method.
@@ -659,7 +659,18 @@ Discarded tasks are not counted in "Verified / total".
 - **Evidence:** `src/MyPackages/UploadDBWidget.py`; `create_menus.createPMenu` (`actionFile_to_lz.setDisabled(True)`); `execute_methods.runFile_to_lz`. Source: A1 §2 and §6 point 18.
 - **Recommended solution:** developer decision: repair it with a supported dependency or retire the feature (retiring requires explicit authorization).
 - **Dependencies:** related to LUCK-051 (dependencies).
-- **Completion criteria:** decision recorded; if repaired, test of a real or mocked upload and of the window without exceptions.
+- **Decision of the developer (2026-12-10):** retire the feature (explicit authorization: "Retirar la función").
+- **Implementation (2026-12-10, branch `feat/batch-LUCK-011-019-103-104`):**
+  - Removed: `src/MyPackages/UploadDBWidget.py`, `src/resources/ui/UploadLZ.ui`, and the icons only it used (`eye.png`, `no-eye.png`, `upload.png`).
+  - `MyPackages/__init__.py`, `execute_methods.py` (`runFile_to_lz` and its import), `MainWindow.py` (binding), `create_menus.py` (`actionFile_to_lz` in the SQL menu), `set_shortcuts.py`: the action and its shortcut removed.
+  - `config_shortcut.yaml`: `sql.ufftlz` removed; `i18n` (en-US and es-CO): `sql.ufftlz` and the `upload-to-db` section removed; `requirements.txt`: the commented `sparky_bc` line removed.
+  - The user's settings of an older version keep `sql.ufftlz` (the merge of LUCK-037 keeps the user's keys); no action uses it.
+  - Tests: `test_requirements.py` (no disabled feature module left), `test_silencedExceptions.py` (the three entries of `UploadDBWidget` removed), `test_AppPaths.py` (at least 12 icons in the `.ui` files instead of 16).
+  - Integration with `dev_1.2.0` (2026-12-10, rebase): the page `docs/source/reference/MyPackages.UploadDBWidget.rst` (LUCK-130) and its line in `reference/index.rst` removed; the limit of `tests/unit/test_docstrings.py` (LUCK-132) lowered from 260 to 244.
+- **Completion criteria:**
+  - Decision recorded. ✅ (2026-12-10)
+  - Tests: the module, the `.ui` file, the menu action, its function, its texts and its shortcut are gone. ✅ (2026-12-10, new test in `tests/gui/test_placeholders.py`. Full suite: Windows 1034 passed, 1 skipped; Linux 1033 passed, 2 skipped)
+  - Manual check on Windows and Linux: LUCK starts and the SQL menu no longer shows the upload option. ⬜
 
 #### LUCK-055 — `PolarsModel` row/column counts ignore the parent index
 - **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-07, Windows)

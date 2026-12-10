@@ -11,8 +11,9 @@ from pathlib import Path
 import pytest
 
 srcDir = Path(__file__).resolve().parents[2] / 'src'
-#Classes and functions of src without a docstring (2026-12-10: 260 of 576)
-undocumentedLimit = 260
+#Classes and functions of src without a docstring (2026-12-10: 260 of 576; 244 since
+##LUCK-019 removed UploadDBWidget)
+undocumentedLimit = 244
 
 
 def sourceFiles():

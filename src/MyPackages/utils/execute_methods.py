@@ -28,7 +28,7 @@ from PyQt6.QtWidgets import QFileDialog, QMessageBox, QMenu
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QTextCursor, QAction
 #Importing custom classes and methods
-from MyPackages import (UploadDBWidget, MyPlainTextEdit, AsyncExecute)
+from MyPackages import (MyPlainTextEdit, AsyncExecute)
 from MyPackages.utils.window_methods import askSaveFileName
 from MyPackages.MyTreeView import ingestionCountQuery
 
@@ -1362,16 +1362,6 @@ def saveResultAs(self, *args):
         return None
     #Sending to execution
     self.runQueries(query, cls='file', saveAs=True)
-
-#Function to open the dialog box that uploads file to lZ
-def runFile_to_lz(self, *args):
-    #Verifying connection
-    msg = self.verifyConn()
-    if not msg:
-        return None
-    #starting window
-    self.subirLz = UploadDBWidget(self)
-    self.subirLz.show()
 
 #Function to report info in the log file
 def reportLog(self, data, *args):

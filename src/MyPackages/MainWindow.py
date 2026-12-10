@@ -930,7 +930,6 @@ MainWindow.normalizeHistory = execute_methods.normalizeHistory
 MainWindow.historyForDisplay = execute_methods.historyForDisplay
 MainWindow.saveResult = execute_methods.saveResult
 MainWindow.saveResultAs = execute_methods.saveResultAs
-MainWindow.runFile_to_lz = execute_methods.runFile_to_lz
 MainWindow.reportData = execute_methods.reportData
 MainWindow.reportLog = execute_methods.reportLog
 MainWindow.toFile = execute_methods.toFile

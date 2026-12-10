@@ -92,7 +92,6 @@ sql:
   run-below:
   save-result: F5
   save-result-as: Shift+F5
-  ufftlz: F6
   tmplts: F7
   assistant: F8
   start/end-log: Ctrl+L

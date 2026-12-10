@@ -33,9 +33,8 @@ truststore==0.10.5
 #removed in LUCK-053 because nothing imports them; openpyxl moved to
 #requirements-dev.txt because only the export tests read Excel files with it.
 
-#Not installed: packages of disabled features (LUCK-003, LUCK-019)
+#Not installed: packages of disabled features (LUCK-003)
 # sqlfluff>=3.2.0
 # openai>=1.50.2
 # impala-helper>=1.3.7
-# sparky_bc>=2.9.3
 # xlwings>=0.31.10

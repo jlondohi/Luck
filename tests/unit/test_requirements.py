@@ -23,9 +23,9 @@ toolFiles = {name: repoDir / name for name in ('requirements-dev.txt', 'requirem
 toolPackages = {'pytest', 'pytest-qt', 'coverage', 'qt6-applications', 'sphinx', 'sphinx-autodoc-typehints',
                 'sphinx-rtd-theme', 'pyinstaller', 'pyinstaller-hooks-contrib', 'nuitka', 'pyarmor', 'cython',
                 'ordered-set', 'zstandard'}
-#Modules imported by src that are not installed on purpose: features that are disabled
-##(LUCK-019: UploadDBWidget imports sparky_bc inside a try block)
-disabledFeatureModules = {'sparky_bc'}
+#Modules imported by src that are not installed on purpose: features that are disabled.
+##None since LUCK-019 retired UploadDBWidget, which imported sparky_bc
+disabledFeatureModules = set()
 #Packages removed in LUCK-053 because nothing imports them
 unusedPackages = {'regex', 'datetime', 'tqdm', 'pyjwt', 'cryptography'}
 #Runtime dependencies that src does not import, with the reason they are needed

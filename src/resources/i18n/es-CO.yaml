@@ -68,7 +68,6 @@ sql:
   run-below: Ejecutar consulta y siguientes
   save-result: Consultar y guardar
   save-result-as: Consultar y guardar como
-  ufftlz: Subir desde archivo a DB
   tmplts: Plantillas
   assistant: Asistente
   start-log: Iniciar grabación
@@ -339,13 +338,6 @@ update-app:
   title4: Actualizacion Microsoft Store
   msix-info: "Actualizaciones automáticas no están disponibles\npara la versión MSIX.\nPor favor, visite la página de Luck\npara descargar la última versión."
   browser-error: 'No fue posible abrir el navegador. Puedes copiar la dirección de la página:'
-upload-to-db:
-  header: Subir archivo a DB
-  option1: Sustituir si existe en DB
-  option2: Interrumpir si existe en DB
-  option3: Concatenar a fuente de DB
-  state:
-  time:
 close-app:
   title: Consulta en ejecución
   running-query: "Hay una consulta en ejecución. Si cierras LUCK, la consulta puede seguir ejecutándose en el servidor según el motor de base de datos.\n¿Qué deseas hacer?"

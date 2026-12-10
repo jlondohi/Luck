@@ -64,7 +64,8 @@ def testEveryIconOfTheUiFilesExists(srcPath):
             #uic reads the icons relative to the folder of the .ui file
             assert (uiDir / fileName).resolve().is_file(), f'{uiFile.name}: {fileName}'
             checked += 1
-    assert checked >= 16
+    #12 since LUCK-019 retired UploadLZ.ui and its 4 icons
+    assert checked >= 12
 
 
 def testEveryImageOfTheThemesExists(srcPath):

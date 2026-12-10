@@ -8,7 +8,6 @@ YamlHandler``). The functions bound to the main window are in the modules of
 
 from .AboutWidget import AboutWidget
 from .MySearchWidget import MySearchWidget
-from .UploadDBWidget import UploadDBWidget
 from .YamlHandler import YamlHandler
 from .MyLineNumberArea import MyLineNumberArea
 from .MyResultTable import MyResultTable

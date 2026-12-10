@@ -4073,3 +4073,17 @@
 - **LUCK-133:** the developer enabled GitHub Pages with GitHub Actions as the source. Its completion criteria require a run on GitHub that publishes the reference, which can only happen once the workflow is on `main`: it stays IMPLEMENTED.
 - **Files modified:** the roadmap and this log.
 - **Final status:** LUCK-129, LUCK-130, LUCK-131 and LUCK-132 VERIFIED; LUCK-133 IMPLEMENTED.
+- **Task:** LUCK-011, batch LUCK-011, LUCK-019, LUCK-103 and LUCK-104 (branch `feat/batch-LUCK-011-019-103-104`).
+- **Decision of the developer:** reverse the shortcuts, as in browsers and editors; a user who changed them keeps them.
+- **Change:** `config_shortcut.yaml`: `go.pt` = Ctrl+PgDown, `go.nt` = Ctrl+PgUp. `Luck.py`: `changedDefaults`, `versionTuple` and `applyChangedDefaults`, called by `prepareEnvironment` on a version change: a user who updates from a version before 1.2.0 with both old values gets the new ones. `test_silencedExceptions.py`: inventory updated.
+- **Tests:** new `tests/unit/test_tabShortcuts.py`, 10 tests. Full suite: Windows 1033 passed, 1 skipped; Linux (WSL) 1032 passed, 2 skipped.
+- **Final status:** LUCK-011 IMPLEMENTED (manual check pending).
+
+## 2026-12-10 — LUCK-019 — The upload to database feature retired
+
+- **Task:** LUCK-019, batch LUCK-011, LUCK-019, LUCK-103 and LUCK-104 (branch `feat/batch-LUCK-011-019-103-104`).
+- **Decision of the developer:** retire the feature (explicit authorization).
+- **Change:** removed `UploadDBWidget.py`, `UploadLZ.ui` and the icons only it used (`eye.png`, `no-eye.png`, `upload.png`); the SQL menu action, its function, binding and shortcut; the texts (`sql.ufftlz`, `upload-to-db`) and the distributed shortcut `sql.ufftlz`; the commented `sparky_bc` line of `requirements.txt`. Tests updated: `test_requirements.py`, `test_silencedExceptions.py`, `test_AppPaths.py`.
+- **Tests:** new test in `tests/gui/test_placeholders.py`. Full suite: Windows 1034 passed, 1 skipped; Linux (WSL) 1033 passed, 2 skipped.
+- **Integration with `dev_1.2.0` (2026-12-10):** the branch was rebased on `dev_1.2.0`, which had added a docstring to `UploadDBWidget.py` (LUCK-132) and its page to the code reference (LUCK-130). The page `docs/source/reference/MyPackages.UploadDBWidget.rst` and its line in `reference/index.rst` were removed, and the limit of `tests/unit/test_docstrings.py` lowered from 260 to 244 (the classes and functions of the removed module).
+- **Final status:** LUCK-019 IMPLEMENTED (manual check pending).

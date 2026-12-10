@@ -69,7 +69,6 @@ The editor, the results tables and the other widgets and secondary windows.
    MyPackages.MyTooltip
    MyPackages.MySplashScreen
    MyPackages.AboutWidget
-   MyPackages.UploadDBWidget
 
 Workers
 -------

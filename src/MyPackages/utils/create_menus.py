@@ -100,7 +100,6 @@ def createPMenu(self, *args):
     self.actionRunBelow     = QAction(self.i18nNes('sql', 'run-below'), self)
     self.actionSaveResult   = QAction(self.i18nNes('sql', 'save-result'), self)
     self.actionSaveResultAs = QAction(self.i18nNes('sql', 'save-result-as'), self)
-    self.actionFile_to_lz   = QAction(self.i18nNes('sql', 'ufftlz'), self)
     self.actionRecLog       = QAction(self.i18nNes('sql', 'start-log'), self)
 
     #AI Menu Actions
@@ -208,7 +207,6 @@ def createPMenu(self, *args):
     self.menuSQL.addSeparator()
     self.menuSQL.addAction(self.actionSaveResult)
     self.menuSQL.addAction(self.actionSaveResultAs)
-    self.menuSQL.addAction(self.actionFile_to_lz)
     self.menuSQL.addSeparator()
     self.menuSQL.addMenu(self.manuTemplates)
     self.menuSQL.addMenu(self.menuAssistant)
@@ -402,14 +400,11 @@ def createPMenu(self, *args):
     self.actionRunBelow.triggered.connect(self.runLongTaskBelow)
     self.actionSaveResult.triggered.connect(self.saveResult)
     self.actionSaveResultAs.triggered.connect(self.saveResultAs)
-    self.actionFile_to_lz.triggered.connect(self.runFile_to_lz)
     self.actionStopRun.triggered.connect(self.stopExcWorker)
     #Abandon the running query (LUCK-082): enabled only while a query runs
     self.actionAbandonRun.triggered.connect(self.abandonQuery)
     self.actionAbandonRun.setEnabled(False)
     self.actionRecLog.triggered.connect(self.recLog)
-    
-    self.actionFile_to_lz.setDisabled(True)
     
     #AI Menu Actions
 
