@@ -3613,3 +3613,32 @@
 - **Pending issues:** manual start of LUCK to check the title bar.
 - **Final status:** LUCK-003 IMPLEMENTED.
 - **Commit:** `refactor(ui): hide or remove the pieces that have no feature` (batch of five tasks).
+
+## 2026-12-10 — LUCK-110 — Registered and implemented: the windows with the content of a cell stay in memory
+
+- **Task:** LUCK-110 (P2, new), added to the batch LUCK-082, LUCK-088, LUCK-075, LUCK-002 and LUCK-003.
+- **Branch:** `feat/batch-LUCK-082-088-075-002-003`.
+- **Developer authorization:** 2026-12-10, "Sí, registra LUCK-110 y arréglala en este lote".
+- **How it was found:** the developer asked for 50 abandons in a row to watch the memory (LUCK-082). A diagnostic script, not in the repository, ran the real MainWindow against `dsn_impala`.
+  - Each abandon kept about 1.4 MB.
+  - Control runs showed that the cause was not the abandon, the driver or the connections: 50 queries that fail with a SQL error kept the same amount and left 50 live error windows.
+- **Problem:** every window opened by `MyResultTable.showCellInfo` (the error of a failed query, or the content of a double-clicked cell) was only hidden when it closed, and stayed in memory until LUCK ended.
+- **Work description:**
+  - `MyTooltip` is destroyed when it closes (`WA_DeleteOnClose`), and stops its timers in `closeEvent`.
+  - `showCellInfo` closes the previous window before opening a new one, unless the user pinned it.
+- **Technical decision:** a pinned window is kept, as before. An unpinned window is replaced by the new one instead of piling up.
+- **Files modified:**
+  - `src/MyPackages/MyTooltip.py`, `MyResultTable.py`;
+  - `tests/gui/test_cellWindows.py` (new);
+  - the roadmap and this log.
+- **Tests run:**
+  - `test_cellWindows.py`: 4 passed; the 4 fail without the change.
+  - With `test_MyTooltip.py` and `test_ResultTableCellMenu.py`: 21 passed.
+  - Full suite, Windows: 981 passed, 1 skipped.
+  - Full suite, Linux (WSL, the changes applied as a git patch): 980 passed, 2 skipped.
+  - Diagnostic script, 50 cycles each:
+    - failed queries: at most 2 live windows, about 0.1 MB per cycle, before 1.4 MB;
+    - abandons: 1 live window, about 0.15 MB per cycle, before 1.4 MB.
+- **Pending issues:** manual check of the error window, the double click on a cell and the pinned window on Windows and Linux.
+- **Final status:** LUCK-110 IMPLEMENTED.
+- **Commit:** `fix(results): destroy the cell content windows when they close` (batch).

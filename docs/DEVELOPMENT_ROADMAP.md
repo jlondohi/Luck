@@ -172,6 +172,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-107 | Indirect dependency versions are not pinned | Dependencies | Confirmed (test) | 🔵 P3 | LUCK-052 | 🟩 VERIFIED |
 | LUCK-108 | The update check shows a connection error when the repository has no release | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-109 | The export and unlink buttons of the title bar have no feature | Interface | Incomplete feature | 🔵 P3 | LUCK-003 | ⬜ PENDING |
+| LUCK-110 | The windows with the content of a cell stay in memory after they close | Performance | Confirmed (test) | 🟡 P2 | — | 🟨 IMPLEMENTED |
 
 **Totals**
 
@@ -179,9 +180,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
-| 🟡 P2 | 3 | 0 | 27 | 0 | 27/30 |
+| 🟡 P2 | 3 | 1 | 27 | 0 | 27/31 |
 | 🔵 P3 | 5 | 5 | 35 | 3 | 35/46 |
-| **Total** | **10** | **5** | **92** | **3** | **92/108** |
+| **Total** | **10** | **6** | **92** | **3** | **92/109** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1761,6 +1762,24 @@ Discarded tasks are not counted in "Verified / total".
   - Tests: the text of every copy function is identical to the previous cell-by-cell text on a table with integers, decimals, floats, dates, datetimes, times, booleans, nulls and `ñ`, for whole tables, partial selections and single rows; nothing is copied without data; a list column is copied on one line; no cell is read one by one. ✅ (2026-12-06, `tests/unit/test_clipboardCopy.py`: 15 passed and 2 failed (list column, cell reads) with the previous code; Windows and Linux)
   - Time with 10,000 rows × 20 columns (Windows, median of 5 runs, without the Qt selection): before `copyWholeTable` 0.308 s, `copySelectedValue` 0.302 s, `copySelectedValueH` 0.303 s; after 0.051 s, 0.048 s and 0.045 s. ✅ (2026-12-06)
   - Manual check on Windows: copying a large result (Ctrl+A and Ctrl+C, copy row, copy with header) and pasting it gives the same content. ✅ (2026-12-07, by the developer: whole table, partial selection, rows with and without header, types and speed correct)
+
+#### LUCK-110 — The windows with the content of a cell stay in memory after they close
+- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-10)
+- **Registered (2026-12-10):** at the developer's request ("Sí, registra LUCK-110 y arréglala en este lote"), found during the memory check of LUCK-082.
+- **Problem:** `MyResultTable.showCellInfo` opens a `MyTooltip` window with the error of the last failed query (automatically, when a status table with a failed query is loaded) or with the content of a double-clicked cell. The window has the tab widget as parent, and closing it only hid it: every window stayed in memory until LUCK ended, about 1.4 MB each (mostly memory of Qt). Every failed query, every abandoned query (LUCK-082) and every double click added one.
+- **Evidence:** a diagnostic script (not in the repository) ran the real MainWindow with `dsn_impala` (test-only VM), 50 cycles per case, measuring the working set of the process:
+  - 50 abandons: +1.4 MB per cycle.
+  - 50 queries failing with a SQL error, without abandoning: +1.4 MB per cycle, and 50 live windows at the end.
+  - Controls: reconnections only, 0 MB per cycle; normal queries, with or without a reconnection, about 0.13 MB per cycle.
+  - The executors (`AsyncExecute`), the threads and the handles were released in every case.
+- **Implementation (2026-12-10, branch `feat/batch-LUCK-082-088-075-002-003`):**
+  - `MyTooltip`: `WA_DeleteOnClose`, so a closed window is destroyed; `closeEvent` stops its timers first.
+  - `MyResultTable.showCellInfo` closes the previous window before opening a new one, unless the user pinned it; `tooltip` starts as `None`.
+- **Dependencies:** none. Found while checking LUCK-082.
+- **Completion criteria:**
+  - Tests: after 20 failed queries only one window is alive; a closed window is destroyed; a pinned window stays when another opens and is destroyed when it is closed; closing stops the timers. They fail without the change. ✅ (2026-12-10, `tests/gui/test_cellWindows.py`, Windows and Linux)
+  - Diagnostic script after the change: 50 failed queries, at most 2 live windows and about 0.1 MB per cycle; 50 abandons, 1 live window and about 0.15 MB per cycle. ✅ (2026-12-10, Windows)
+  - Manual check: the error window of a failed query, the double click on a cell and the pinned window work as before, on Windows and Linux: pending.
 
 ### 3.11 Dependencies and distribution
 

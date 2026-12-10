@@ -67,6 +67,9 @@ class MyTooltip(QMainWindow):
         uic.loadUi(str(parent.parent.paths.uiDir / 'Tooltip.ui'), self)
         self.setWindowFlags(Qt.WindowType.Tool)
         self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
+        #Destroyed when it is closed: it has the tab widget as parent, so a closed window
+        ##was only hidden and stayed in memory until LUCK ended (LUCK-110)
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.setWindowOpacity(1)
         self.initWindow()
         self.bt_copiar.clicked.connect(self.toClipBoard)
@@ -179,6 +182,20 @@ class MyTooltip(QMainWindow):
         clipboard = self.app.clipboard()
         clipboard.setText(self.text)
     
+    #Widget's own function (when the window is closed)
+    def closeEvent(self, event, *args):
+        """
+        Stops the timers before the window is destroyed (LUCK-110), so none of them
+        fires on a deleted window.
+
+        Args:
+            event (QCloseEvent): The close event.
+            *args: Additional arguments (unused).
+        """
+        self.showTimer.stop()
+        self.blinkTimer.stop()
+        super().closeEvent(event)
+
     #Widget's own function (when the mouse leaves focus)
     def leaveEvent(self, event, *args):
         """

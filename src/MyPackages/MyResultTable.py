@@ -11,6 +11,7 @@ from PyQt6.QtGui import (QAction, QFont, QColor, QBrush, QPen
 from PyQt6.QtCore import (Qt, pyqtSignal, QAbstractTableModel
     , QModelIndex)
 from MyPackages.MyTooltip import MyTooltip
+from PyQt6 import sip
 
 #========================================
 ### Exact numeric filters
@@ -539,6 +540,8 @@ class MyResultTable(QTableView):
         self.parent = parent
         self.i18nNes = self.parent.i18nNes
         self.df_bkp = None
+        #Last window opened with the content of a cell (LUCK-110)
+        self.tooltip = None
 
         #Headers
         self._status = self.i18nNes('execution', 'header', 'status')
@@ -765,6 +768,11 @@ class MyResultTable(QTableView):
         cell_rect = self.visualRect(index)
         #Getting the global position of the top left corner of the cell
         global_pos = self.mapToGlobal(cell_rect.bottomLeft())
+        #The previous window is closed (and destroyed) unless the user pinned it, so
+        ##windows do not pile up, for example after many failed queries (LUCK-110)
+        previous = self.tooltip
+        if previous is not None and not sip.isdeleted(previous) and not previous.stateClose:
+            previous.close()
         #Showing tooltip with information
         self.tooltip = MyTooltip(self)
         self.tooltip.setStyleSheet( self.parent.dict_styledSheets['MyTooltip'] )
