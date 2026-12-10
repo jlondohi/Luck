@@ -1,0 +1,76 @@
+# Editor and queries
+
+[Español](ES-Editor-y-consultas)
+
+Each tab of LUCK holds a SQL script: an editor above and its results below. The queries of a script are separated by `;`.
+
+## Files
+
+| Menu | Shortcut | What it does |
+|---|---|---|
+| **File** > **New** | `Ctrl+N` | Opens an empty tab |
+| **File** > **Open** | `Ctrl+O` | Opens one or more `.sql` files, each in its own tab |
+| **File** > **Open in block** | `Ctrl+Shift+O` | Joins several `.sql` files into one script, with a heading line for each file |
+| **File** > **Reload** | `Ctrl+R` | Reads the file of the tab again |
+| **File** > **Save** | `Ctrl+S` | Saves the script |
+| **File** > **Save As** | `Ctrl+Shift+S` | Saves the script in another file |
+
+**Open in block** saves the joined script as `combined_script.sql` in your Downloads folder and opens it.
+
+## Running queries
+
+LUCK must be connected to a DSN first (see [ODBC data sources](EN-ODBC-data-sources)).
+
+| Menu | Shortcut | What it runs |
+|---|---|---|
+| **SQL** > **Run query** | `F9` | The query where the cursor is |
+| **SQL** > **Run selected** | | The selected text |
+| **SQL** > **Run all** | `F10` | Every query of the script, in order |
+| **SQL** > **Run queries above** | | The queries before the cursor |
+| **SQL** > **Run query and below** | | The query at the cursor and the following ones |
+
+Comments (`--` and `/* */`) are removed before a query runs, and a `;` inside quotes or comments does not split it. A single query shows its rows in the results. Several queries run as a block: see [Block execution](EN-Block-execution).
+
+While a query runs:
+
+- **SQL** > **Stop execution** asks the database to cancel it.
+- **SQL** > **Abandon query** stops waiting for it and opens a new connection, so you can keep working while the old query ends on the server.
+
+If you close LUCK while a query runs, it asks whether to **Keep working**, **Cancel the query and close** or **Close without waiting**.
+
+## Editing
+
+| Menu | Shortcut |
+|---|---|
+| **Edit** > **Search** | `Ctrl+F` |
+| **Edit** > **Replace** | `Ctrl+H` |
+| **Edit** > **Comment/Uncomment** | `Ctrl+}` |
+| **Edit** > **Insert super comment** | `Ctrl+Shift+}` |
+| **Selection** > **Sel. up to previous query** | `Ctrl+Shift+Up` |
+| **Selection** > **Sel. until next query** | `Ctrl+Shift+Down` |
+| **Selection** > **Sel. sig. occurrence** | `Ctrl+D` |
+| **Selection** > **Add cursor to end of lines** | `Ctrl+I` |
+| **Selection** > **Add cursor to start of lines** | `Ctrl+Shift+I` |
+| **Selection** > **Add cursor up** | `Ctrl+Alt+Up` |
+| **Selection** > **Add cursor down** | `Ctrl+Alt+Down` |
+| **View** > **Word wrap** | `Alt+Z` |
+
+With several cursors, what you type is written at every cursor. The usual editing keys also work: `Ctrl+Z` undoes, `Ctrl+Y` redoes, `Ctrl+A` selects everything, and `Ctrl+C`, `Ctrl+X` and `Ctrl+V` copy, cut and paste.
+
+## Moving around
+
+| Menu | Shortcut | Moves to |
+|---|---|---|
+| **Go** > **Go to line, block** | `Ctrl+G` | A line, such as `12`, or a character of a line, such as `12,4` for the fourth character of line 12 |
+| **Go** > **Previous query** | `Ctrl+Up` | The previous `;` |
+| **Go** > **Next query** | `Ctrl+Down` | The next `;` |
+| **Go** > **Previous block** | `Ctrl+Q` | The previous block heading |
+| **Go** > **Next block** | `Ctrl+W` | The next block heading |
+| **Go** > **Previous tab** | `Ctrl+PgUp` | The tab on the left |
+| **Go** > **Next tab** | `Ctrl+PgDown` | The tab on the right |
+
+A block heading is a line that starts with `--#-`. **Open in block** writes one before each file.
+
+## Templates
+
+**SQL** > **Templates** (`F7`) inserts a ready-made piece of SQL at the cursor. The words between braces in a template, such as `{TABLE_NAME}`, are [parameters](EN-Parameters).

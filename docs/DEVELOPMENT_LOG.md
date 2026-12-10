@@ -3936,3 +3936,11 @@
 - **Change:** `docs/wiki` (`pages.yaml`, `Home.md`, `_Sidebar.md`, `_Footer.md`, `EN-About-this-wiki.md`, `ES-Acerca-de-esta-wiki.md`); new `.github/workflows/wiki.yml`; `README.md`: "Documentation" section.
 - **Tests:** new `tests/unit/test_wiki.py`, 16 tests. Full suite: Windows 1123 passed, 1 skipped; Linux (WSL) 1122 passed, 2 skipped. The workflow has not run on GitHub (it runs from `main`); the wiki was not changed.
 - **Final status:** LUCK-123 IMPLEMENTED (the run of the workflow pending).
+
+## 2026-12-10 — LUCK-124 — User guide in the wiki
+
+- **Task:** LUCK-124, batch LUCK-123, LUCK-124, LUCK-125 and LUCK-126 (branch `feat/batch-LUCK-123-126`).
+- **Change:** ten user pages in English and Spanish in `docs/wiki` (installation, ODBC data sources, editor and queries, parameters, results, block execution, tabs, sessions and history, settings, silent mode, troubleshooting and privacy), added to `pages.yaml`, `Home.md` and `_Sidebar.md`; the Spanish sentence of `Home.md` about Luck corrected. The behavior described was checked against the code.
+- **Tests:** `tests/unit/test_wiki.py` extended (162 test cases): the bold names of the interface against the language files, the keys against `config_shortcut.yaml` and the reserved editor keys, the shortcut of each menu path against `create_menus.py` and `set_shortcuts.py`, the command-line options against `Luck.py`, and the anchors of the links. Each check was shown to fail on an injected error. Full suite: Windows 1269 passed, 1 skipped; Linux (WSL) 1268 passed, 2 skipped.
+- **New tasks:** LUCK-127 ("Open in block" writes its headings in Spanish) and LUCK-128 ("Go to line, block" calls the column a block), found while writing the guide.
+- **Final status:** LUCK-124 IMPLEMENTED (review by the developer pending).

@@ -137,6 +137,170 @@ def testEveryImageIsUsed():
         assert f'images/{image.name}' in used, image.name
 
 
+def headingAnchor(heading):
+    """The anchor GitHub gives to a heading: lowercase, without punctuation, spaces as '-'."""
+    return re.sub(r'[^\w\- ]', '', heading.strip().lower()).replace(' ', '-')
+
+
+@pytest.mark.parametrize('name', sorted(set(pageNames) | specialPages))
+def testEveryAnchorLeadsToAHeading(name):
+    for target in linksOf(pageText(name)):
+        if '#' not in target or target.startswith(('http://', 'https://')):
+            continue
+        address, anchor = target.split('#', 1)
+        headings = re.findall(r'^#{1,6} (.+)$', pageText(address or name), re.M)
+        assert anchor in {headingAnchor(heading) for heading in headings}, f'{name}: {target}'
+
+
+# --- User guide (LUCK-124) -----------------------------------------------------------------
+#The user pages name the interface in bold, exactly as LUCK shows it (a menu path is
+##**File** > **Open**), and the keys and the command-line options in code spans. These
+##tests check those names against the code, so the guide follows LUCK when it changes.
+
+srcDir = repoDir / 'src'
+userPages = [(page[language], language) for page in pages if page['audience'] == 'users'
+             for language in ('en', 'es')]
+languageFiles = {'en': 'en-US.yaml', 'es': 'es-CO.yaml'}
+keyPattern = r'(?:Ctrl|Alt|Shift)\+\S+|F\d{1,2}'
+menuPathPattern = r'\*\*[^*\n]+\*\*(?: > \*\*[^*\n]+\*\*)+'
+
+
+def readYaml(path):
+    with open(path, encoding='utf-8') as file:
+        return yaml.safe_load(file)
+
+
+def leafTexts(node):
+    """Every text of a nested dictionary of a language file."""
+    if isinstance(node, dict):
+        return {text for value in node.values() for text in leafTexts(value)}
+    return {node} if isinstance(node, str) else set()
+
+
+def boldTexts(text):
+    return re.findall(r'\*\*([^*\n]+)\*\*', text)
+
+
+def codeSpans(text):
+    return re.findall(r'`([^`\n]+)`', text)
+
+
+@pytest.fixture(scope='module')
+def labels():
+    return {language: readYaml(srcDir / 'resources' / 'i18n' / fileName)
+            for language, fileName in languageFiles.items()}
+
+
+@pytest.fixture(scope='module')
+def shortcutSettings():
+    return readYaml(srcDir / 'resources' / 'settings' / 'config_shortcut.yaml')
+
+
+@pytest.fixture(scope='module')
+def knownKeys(shortcutSettings):
+    """The shortcuts of LUCK and the keys reserved for the editor (listed in comments)."""
+    configured = {value for section in shortcutSettings.values() if isinstance(section, dict)
+                  for value in section.values() if value}
+    settingsText = (srcDir / 'resources' / 'settings' / 'config_shortcut.yaml').read_text(encoding='utf-8')
+    reserved = set(re.findall(r'^# \d+\. (\S+)\s*$', settingsText, re.M))
+    return configured | reserved
+
+
+@pytest.fixture(scope='module')
+def menuShortcut(labels, shortcutSettings):
+    """Function from a menu path, as written in a page, to its shortcut ('' for none), or
+    None when the path is not an action of the menus."""
+    menusCode = (srcDir / 'MyPackages' / 'utils' / 'create_menus.py').read_text(encoding='utf-8')
+    shortcutsCode = (srcDir / 'MyPackages' / 'utils' / 'set_shortcuts.py').read_text(encoding='utf-8')
+    #The label and the shortcut of an action may come from different keys
+    labelOf = {action: (section, key) for action, section, key in re.findall(
+        r"self\.(\w+)\s*=\s*Q(?:Action|Menu)\(self\.i18nNes\('([\w-]+)', '([\w-]+)'\)", menusCode)}
+    shortcutOf = {action: (section, key) for action, section, key in re.findall(
+        r"self\.(\w+)\.setShortcut\(self\.shc\('([\w-]+)', '([\w/-]+)'\)\)", shortcutsCode)}
+    byLabel = {labelOf[action]: shortcutOf[action] for action in labelOf if action in shortcutOf}
+
+    def find(language, path):
+        names = labels[language]
+        header, *rest = path
+        sections = [key for key, value in names['header'].items() if value == header]
+        if len(sections) != 1 or len(rest) != 1:
+            return None
+        section = sections[0]
+        keys = [key for key, value in names[section].items() if value == rest[0]]
+        if len(keys) != 1:
+            return None
+        shortcutSection, shortcutKey = byLabel.get((section, keys[0]), (section, keys[0]))
+        if shortcutKey not in (shortcutSettings.get(shortcutSection) or {}):
+            return None
+        return shortcutSettings[shortcutSection][shortcutKey] or ''
+    return find
+
+
+@pytest.mark.parametrize('name, language', userPages)
+def testTheInterfaceIsNamedAsLuckShowsIt(name, language, labels):
+    texts = leafTexts(labels[language])
+
+    for bold in boldTexts(pageText(name)):
+        assert bold in texts, f'{name}: **{bold}**'
+
+
+@pytest.mark.parametrize('name, language', userPages)
+def testEveryKeyIsAShortcutOfLuckOrOfTheEditor(name, language, knownKeys):
+    for span in codeSpans(pageText(name)):
+        if re.fullmatch(keyPattern, span):
+            assert span in knownKeys, f'{name}: `{span}`'
+
+
+@pytest.mark.parametrize('name, language', userPages)
+def testEveryMenuShowsItsOwnShortcut(name, language, menuShortcut):
+    checked = 0
+    for line in pageText(name).splitlines():
+        if line.startswith('|'):
+            #A table row: its menu path and the keys of its other cells
+            cells = [cell.strip() for cell in line.strip('|').split('|')]
+            if not re.fullmatch(menuPathPattern, cells[0]):
+                continue
+            pairs = [(cells[0], {span for cell in cells[1:] for span in codeSpans(cell)
+                                 if re.fullmatch(keyPattern, span)})]
+        else:
+            #Prose: **Menu** > **Action** (`Key`)
+            pairs = [(match.group(1), {match.group(2)}) for match in
+                     re.finditer(rf'({menuPathPattern}) \(`({keyPattern})`\)', line)]
+        for path, keys in pairs:
+            expected = menuShortcut(language, boldTexts(path))
+            if expected is None:
+                #Not an action with a shortcut (such as a submenu): it shows none
+                assert not keys, f'{name}: {path}'
+                continue
+            assert keys == ({expected} if expected else set()), f'{name}: {path}'
+            checked += 1
+    if name in ('EN-Editor-and-queries', 'ES-Editor-y-consultas'):
+        assert checked > 20
+
+
+@pytest.fixture(scope='module')
+def commandLineOptions():
+    code = (srcDir / 'Luck.py').read_text(encoding='utf-8')
+    return {option for names in re.findall(r"add_argument\(\s*((?:'-[^']+',\s*)+)", code)
+            for option in re.findall(r"'(-[^']+)'", names)}
+
+
+@pytest.mark.parametrize('name, language', userPages)
+def testEveryCommandLineOptionExists(name, language, commandLineOptions):
+    #Without the SQL examples, where '--' starts a comment
+    text = re.sub(r'```sql.*?```', '', pageText(name), flags=re.S)
+    options = set(re.findall(r'(?<![\w-])--[a-z][a-z-]*', text))
+    options |= {span for span in codeSpans(text) if re.fullmatch(r'-[a-z]', span)}
+
+    assert options <= commandLineOptions, f'{name}: {sorted(options - commandLineOptions)}'
+
+
+def testTheSilentModePageListsEveryOption(commandLineOptions):
+    for name in ('EN-Silent-mode', 'ES-Modo-silencioso'):
+        text = pageText(name)
+        assert all(f'`{option}`' in text for option in commandLineOptions), name
+
+
 # --- Publishing workflow -------------------------------------------------------------------
 
 @pytest.fixture(scope='module')

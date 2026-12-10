@@ -3,6 +3,16 @@
 **English**
 
 *For users*
+- [Installation](EN-Installation)
+- [ODBC data sources](EN-ODBC-data-sources)
+- [Editor and queries](EN-Editor-and-queries)
+- [Parameters](EN-Parameters)
+- [Results](EN-Results)
+- [Block execution](EN-Block-execution)
+- [Tabs, sessions and history](EN-Tabs-sessions-and-history)
+- [Settings](EN-Settings)
+- [Silent mode](EN-Silent-mode)
+- [Troubleshooting and privacy](EN-Troubleshooting-and-privacy)
 
 *For developers*
 - [About this wiki](EN-About-this-wiki)
@@ -10,6 +20,16 @@
 **Español**
 
 *Para usuarios*
+- [Instalación](ES-Instalacion)
+- [Orígenes de datos ODBC](ES-Origenes-de-datos-ODBC)
+- [Editor y consultas](ES-Editor-y-consultas)
+- [Parámetros](ES-Parametros)
+- [Resultados](ES-Resultados)
+- [Ejecución en bloque](ES-Ejecucion-en-bloque)
+- [Pestañas, sesiones e historial](ES-Pestanas-sesiones-e-historial)
+- [Configuración](ES-Configuracion)
+- [Modo silencioso](ES-Modo-silencioso)
+- [Solución de problemas y privacidad](ES-Solucion-de-problemas-y-privacidad)
 
 *Para desarrolladores*
 - [Acerca de esta wiki](ES-Acerca-de-esta-wiki)

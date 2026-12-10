@@ -186,9 +186,11 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-121 | Context menu of the status table: go to the query, stop, abandon and run rows again | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-122 | Sorting a status table by a column raises an error | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-123 | No wiki: structure, languages and publishing of the GitHub wiki | Documentation | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
-| LUCK-124 | No user guide | Documentation | Improvement | 🔵 P3 | LUCK-123 | ⬜ PENDING |
+| LUCK-124 | No user guide | Documentation | Improvement | 🔵 P3 | LUCK-123 | 🟨 IMPLEMENTED |
 | LUCK-125 | No guide for other developers beyond the setup guide | Documentation | Improvement | 🔵 P3 | LUCK-123 | ⬜ PENDING |
 | LUCK-126 | The user guide has no screenshots | Documentation | Improvement | 🔵 P3 | LUCK-124 | ⬜ PENDING |
+| LUCK-127 | "Open in block" writes the heading of each file in Spanish | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-128 | "Go to line, block" calls the column a block | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
 
 **Totals**
 
@@ -197,8 +199,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 2 | 0 | 30 | 0 | 30/32 |
-| 🔵 P3 | 7 | 2 | 51 | 3 | 51/61 |
-| **Total** | **11** | **2** | **111** | **3** | **111/125** |
+| 🔵 P3 | 8 | 3 | 51 | 3 | 51/63 |
+| **Total** | **12** | **3** | **111** | **3** | **111/127** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1132,6 +1134,24 @@ Discarded tasks are not counted in "Verified / total".
   - LUCK-121 committed first (`1e3c639`, branch `feat/LUCK-121-status-table-menu`) and this task done in a new branch from it.
 - **Implementation (2026-12-10, branch `feat/LUCK-122-status-table-sort`):** `MyResultTable.sortsAndFilters()` (False for a status table). `headerMenuH` shows only "Copy column" for a status table. `sortByColumn`, `filterNumColumn`, `filterTextColumn` and `restoreTable` do nothing on a status table, as a guard. Tables of results are unchanged. New `tests/gui/test_statusTableSort.py` (7 tests): the column menu of a status table only copies the column, the one of a table of results keeps sorting and filters, sorting, the text and number filters and "Restore" leave a status table as it is (the sort raised `ColumnNotFoundError` before the change), and a table of results is still sorted, filtered and restored.
 - **Completion criteria status:** the sort disabled by decision of the developer, with tests ✅ (2026-12-10). Full suite: ✅ (2026-12-10: Windows 1071 passed, 1 skipped; Linux 1070 passed, 2 skipped). Manual check on Windows and Linux (the column menu of a status table only offers "Copy column"; the row menu keeps its copy actions; tables of results keep sorting and filters): ✅ (2026-12-10, by the developer: Windows, LUCK started from the task branch, "Todo funcionó en Windows"; Linux (WSL), the changes applied to the WSL clone and LUCK started there, "Todo funcionó en Linux").
+
+#### LUCK-127 — "Open in block" writes the heading of each file in Spanish
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-10):** found while writing the user guide (LUCK-124).
+- **Problem:** "Open in block" joins the files in one script and writes before each one the heading `--#- Bloque <number>: <file name>`, with the Spanish word "Bloque" in every language of LUCK.
+- **Evidence:** `openBlockFiles` in `src/MyPackages/utils/window_methods.py` builds the heading with the literal `'--#- Bloque {}: {}'`.
+- **Recommended solution:** take the word from the language file, keeping the `--#-` prefix that "Previous block" and "Next block" look for.
+- **Dependencies:** none.
+- **Completion criteria:** a test that the heading follows the language of LUCK; the block navigation still finds it.
+
+#### LUCK-128 — "Go to line, block" calls the column a block
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-10):** found while writing the user guide (LUCK-124).
+- **Problem:** the dialog "Go to line, block" (`Ctrl+G`) takes `line` or `line,block`, and its status bar label is "[Line, Block]", but the second number is the column (the character of the line), not a block. "Block" also names the parts of a script marked with `--#-` ("Previous block", "Next block") and the execution of several queries, so the label misleads.
+- **Evidence:** `goToLineBlock` in `src/MyPackages/utils/plain_text_edit_methods.py` uses the second number as the column of the line; the texts `go.goto`, `status-bar.line-block`, `goto-msg` and `goto-invalid` of the language files.
+- **Recommended solution:** to be decided with the developer: call it column in both languages.
+- **Dependencies:** none.
+- **Completion criteria:** the texts changed in both languages; the user guide (LUCK-124) follows them.
 
 ### 3.5 Databases and SQL execution
 
@@ -2248,12 +2268,17 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria status:** structure and tests ✅ (2026-12-10: full suite Windows 1123 passed, 1 skipped; Linux 1122 passed, 2 skipped). Run of the workflow on GitHub: pending (it runs from `main`).
 
 #### LUCK-124 — No user guide
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10; review by the developer pending)
 - **Registered (2026-12-10):** at the developer's request (see LUCK-123).
 - **Problem:** a user has no guide to install LUCK, configure an ODBC data source, or use its features.
 - **Recommended solution:** wiki pages in English and Spanish: installation (Windows build and Store, Linux package), ODBC data sources on Windows and Linux, the editor and running queries, parameters, results (copy, unlink, pin, export), block execution and the status table menu, tabs, sessions and history, settings (themes, fonts, language, shortcuts), silent mode, troubleshooting and privacy. The behavior described is checked against the code.
 - **Dependencies:** depends on LUCK-123.
 - **Completion criteria:** every page in both languages, with the tests of LUCK-123 passing; review by the developer.
+- **Implementation (2026-12-10, branch `feat/batch-LUCK-123-126`):**
+  - Ten pages in English and Spanish in `docs/wiki`, audience `users` in `pages.yaml`, listed in `Home.md` and `_Sidebar.md`: `EN-Installation` / `ES-Instalacion` (Windows build and Microsoft Store, Linux package, the user folder, updates, uninstalling), `EN-ODBC-data-sources` / `ES-Origenes-de-datos-ODBC` (summary of `docs/ODBC_REQUIREMENTS.md`, connecting from LUCK), `EN-Editor-and-queries` / `ES-Editor-y-consultas` (files, running queries, stop and abandon, editing, moving around, templates), `EN-Parameters` / `ES-Parametros` (values, the parameter panel, `.sqlp` files), `EN-Results` / `ES-Resultados` (fetch limit, copying, sorting and filtering, saving, the buttons of the title bar), `EN-Block-execution` / `ES-Ejecucion-en-bloque` (the status table and its menu), `EN-Tabs-sessions-and-history` / `ES-Pestanas-sesiones-e-historial` (sessions, the Ecosystem tab, history, log recording), `EN-Settings` / `ES-Configuracion` (language, appearance, shortcuts, `config_app.yaml`, the policy file), `EN-Silent-mode` / `ES-Modo-silencioso` and `EN-Troubleshooting-and-privacy` / `ES-Solucion-de-problemas-y-privacidad`.
+  - The behavior described was checked against the code. Two problems found on the way were registered: LUCK-127 and LUCK-128. The Spanish sentence of `Home.md` about Luck was corrected ("un querido perro lobo siberiano").
+  - The user pages name the interface in bold, exactly as the language file of the page has it, and keys and command-line options in code spans. New tests in `tests/unit/test_wiki.py` (146 more test cases, 162 in all): every bold name of a user page is a text of its language file (`en-US.yaml` or `es-CO.yaml`); every key is a shortcut of `config_shortcut.yaml` or a key reserved for the editor; each menu path shows the shortcut that `create_menus.py` and `set_shortcuts.py` give its action (or none); every command-line option exists in `Luck.py`, and the silent mode pages list them all; every link to a heading (`Page#anchor`) leads to a heading that exists. Each check was shown to fail on a wrong key, a key given to a menu without one, a wrong name, a wrong option and a wrong anchor.
+- **Completion criteria status:** every page in both languages, with the tests passing ✅ (2026-12-10: full suite Windows 1269 passed, 1 skipped; Linux 1268 passed, 2 skipped). Review by the developer: pending.
 
 #### LUCK-125 — No guide for other developers beyond the setup guide
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
