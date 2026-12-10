@@ -67,7 +67,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-002 | `objectName` used without calling it as the tab key | Architecture | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-003 | Incomplete features and placeholders | Architecture | Incomplete feature | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-004 | `--silent` mode not implemented | Architecture | Incomplete feature | 🟡 P2 | LUCK-028 | ⬜ PENDING |
-| LUCK-005 | Silenced exceptions without logging | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟨 IMPLEMENTED |
+| LUCK-005 | Silenced exceptions without logging | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-006 | Debug `print` calls in production code | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-007 | Outdated and non-isolated tests | Quality | Confirmed (code reading) | 🟡 P2 | LUCK-000 | 🟩 VERIFIED |
 | LUCK-008 | Sphinx configuration probably broken | Quality | To verify | 🟡 P2 | — | 🟩 VERIFIED |
@@ -85,10 +85,10 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-020 | Parameters restored in the wrong tab | Interface | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-021 | `MyTooltip` does not escape HTML | Interface | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-022 | Hidden numeric filters (between, top 10, average) | Interface | Confirmed (code reading) | 🟡 P2 | LUCK-032 | 🟩 VERIFIED |
-| LUCK-023 | Minor syntax highlighting defects | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟨 IMPLEMENTED |
+| LUCK-023 | Minor syntax highlighting defects | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-024 | Minor `MyParamsManager` defects | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-025 | Minor `MyTreeView` defects | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
-| LUCK-026 | Copy as filter and non-rectangular selection | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟨 IMPLEMENTED |
+| LUCK-026 | Copy as filter and non-rectangular selection | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-027 | `replaceAll` does not group undo | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-028 | `cleanQ` and `split(';')` alter SQL | SQL | Confirmed (code reading) | 🔴 P0 | — | 🟩 VERIFIED |
 | LUCK-029 | pyodbc connection shared across threads | SQL | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
@@ -179,8 +179,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 5 | 0 | 25 | 0 | 25/30 |
-| 🔵 P3 | 12 | 3 | 29 | 3 | 29/45 |
-| **Total** | **19** | **3** | **84** | **3** | **84/107** |
+| 🔵 P3 | 12 | 0 | 32 | 3 | 32/45 |
+| **Total** | **19** | **0** | **87** | **3** | **87/107** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -321,7 +321,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Verification (2026-12-09, batch branch `feat/batch-LUCK-000-073-107-091-084`):** `tests/README.md` updated: the known limitations no longer say that Linux runs are not validated (LUCK-044 and this check) or that `MainWindow` imports `winreg` (fixed in LUCK-042); they now describe the platform-dependent skips.
 
 #### LUCK-005 — Silenced exceptions without logging
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-09; all criteria met by tests; a manual check of the new messages is pending)
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-09, Windows; manual check of the new messages confirmed by the developer)
 - **Problem:** several `except:` or `except Exception` blocks end in `return` or `None` without logging or warning, which hides failures.
 - **Evidence:**
   - `execute_methods.toFile` (opening the exported file: `except Exception as exc: None`).
@@ -692,7 +692,7 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check on Windows: the four filters appear and work with test data (including nulls); "Restore" returns to the original table. ✅ (2026-12-07, LUCK run from the integration branch, `dsn_impala`, test values 1, 5, null, 12.5 and 30; the developer confirmed that it works correctly)
 
 #### LUCK-023 — Minor syntax highlighting defects
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-09; the manual test of the completion criteria is pending)
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-09, Windows; manual test confirmed by the developer)
 - **Problem:**
   1. In `getParenFormat`, the line `error_color = bold = self.otherColors['error'][0]` overwrites `bold` with a color, so parentheses are always bold.
   2. The words from `config_syntax_list.yaml` are not escaped when building the regular expression; a word with special characters would break the pattern.
@@ -705,7 +705,7 @@ Discarded tasks are not counted in "Verified / total".
   2. The new `wordPattern` escapes each word with `QRegularExpression.escape` and only requires a word boundary next to a letter, digit or underscore (there is no boundary between `)` and a space). The bundled list had `ROW_NUMBER()`, where `()` was an empty group of the pattern, so only `ROW_NUMBER` was colored; the entry is now `ROW_NUMBER`, which keeps that coloring (`ROW_NUMBER()`, `ROW_NUMBER ()`) and the color of its parentheses. `config_syntax_list.yaml` is replaced on a version change (LUCK-037), so the users receive it.
   3. The rule `Coment2I` (`/\*.*`, the rest of the line) is replaced by `Coment2`, applied in the same place of the rule order through the new `blockCommentRanges` and the block state: a comment colors every line up to its `*/`, the code after `*/` keeps its colors, and opening or closing a comment recolors the next lines. A `/*` inside quotes or after `--` opens nothing, as in the query preparation.
   - New `tests/gui/test_syntaxHighlighter.py` (19 tests, real `QTextDocument` with the bundled "Clasico" profile and list): bold of balanced and unbalanced parentheses, words with special characters, boundaries, `ROW_NUMBER`, valid patterns for the bundled list, multi-line comments, recoloring after an edit, comment marks in quotes or line comments, and the ranges of `blockCommentRanges`. 15 of them fail with the previous code.
-- **Completion criteria:** manual test with profiles with and without bold, a word with special characters in the list, and a multi-line comment.
+- **Completion criteria:** manual test with profiles with and without bold, a word with special characters in the list, and a multi-line comment. ✅ (2026-12-09, Windows, LUCK run from the batch branch with an isolated user folder: with the bundled "Gris oscuro" profile (no bold) and with a temporary copy of `src` whose profile sets the parenthesis bold to `true`, balanced parentheses follow the setting and the unbalanced one keeps the error style; `A+B` and `C.*`, added to the syntax list of the isolated folder, are colored while `AAB` and `CXY` are not; a multi-line comment is colored on every line, the code after `*/` keeps its colors and removing or retyping `*/` recolors the next lines; `/*` in quotes or after `--` opens nothing. Confirmed by the developer)
 
 #### LUCK-024 — Minor `MyParamsManager` defects
 - **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-09)
@@ -734,7 +734,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** tests with an empty database, a deleted table, and a search that filters and restores.
 
 #### LUCK-026 — Copy as filter and non-rectangular selection
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-09; the developer's confirmation of the behavior and a manual check are pending)
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-09, Windows; manual check confirmed by the developer)
 - **Problem:**
   1. `copyAsFilter` does not escape single quotes in values (`O'Brien` generates invalid SQL).
   2. `copySelected` uses the cross product of the selected rows and columns, so a non-rectangular selection copies unselected cells.

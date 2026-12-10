@@ -3371,3 +3371,27 @@
 - **Tests run:** `test_Updater.py` 18 passed (the 4 new tests fail with the previous code, the first with `UnboundLocalError`); full suite Windows 849 passed, 1 skipped; Linux (WSL, the changes applied as a git patch) 848 passed, 2 skipped.
 - **Final status:** LUCK-108 VERIFIED (its completion criteria are tests, run).
 - **Commit:** `fix(update): report a repository without releases as the latest version` (batch of five tasks).
+
+## 2026-12-09 — LUCK-026 — Verified: manual check of the copies
+
+- **Task:** LUCK-026 (P3), batch LUCK-026, LUCK-005, LUCK-023, LUCK-024 and LUCK-108.
+- **Environment:** Windows, LUCK run with `.venv` from the branch `feat/batch-LUCK-026-005-023-024-108` and an isolated user folder (`LOCALAPPDATA`); test data only.
+- **Check:** on the result of a `SELECT` of literal values run on the test DSN (`dsn_impala`, test-only VM; nothing written): an L-shaped selection copied with "Copy value" and "Copy value with header" leaves the cells that were not selected empty; "Copy as filter" gives `name IN ('O''Brien', 'Luck', 'Wolf')` and `AND n = 3` on its own line, and `name = 'O''Brien'` for one cell; a rectangle is copied whole as before. The developer confirmed the behavior ("El caso 1 funcionó").
+- **Final status:** LUCK-026 VERIFIED.
+- **Commit:** `docs(roadmap): verify LUCK-026, LUCK-005 and LUCK-023 after the manual checks`.
+
+## 2026-12-09 — LUCK-005 — Verified: manual check of the new messages
+
+- **Task:** LUCK-005 (P3), batch LUCK-026, LUCK-005, LUCK-023, LUCK-024 and LUCK-108.
+- **Environment:** Windows, LUCK run with `.venv` from the branch `feat/batch-LUCK-026-005-023-024-108` and an isolated user folder (`LOCALAPPDATA`); test data only.
+- **Check:** invalid values in "Set spaces per tab", "Set result limiter" and "Go to line, block" show the new warnings and change nothing; cancelling does nothing; valid values apply without a warning. "Save as" over a read-only file shows the error message, and the debug log of the isolated folder has `Unable to save the script …: PermissionError: [Errno 13] Permission denied`. Confirmed by the developer ("El caso 2 funcionó").
+- **Final status:** LUCK-005 VERIFIED.
+- **Commit:** `docs(roadmap): verify LUCK-026, LUCK-005 and LUCK-023 after the manual checks`.
+
+## 2026-12-09 — LUCK-023 — Verified: manual test of the syntax highlighting
+
+- **Task:** LUCK-023 (P3), batch LUCK-026, LUCK-005, LUCK-023, LUCK-024 and LUCK-108.
+- **Environment:** Windows, LUCK run with `.venv` from the branch `feat/batch-LUCK-026-005-023-024-108` and an isolated user folder (`LOCALAPPDATA`); test data only.
+- **Check:** a test script with the four cases of the completion criteria, with the bundled "Gris oscuro" profile (parentheses without bold) and with a temporary copy of `src` outside the repository whose profile sets the parenthesis bold to `true` (parentheses in bold). The words `A+B` and `C.*` were added only to the syntax list of the isolated folder. Results in the roadmap entry. Confirmed by the developer ("La primera parte funcionó"; "La segunda parte funcionó, los paréntesis salen en negrita").
+- **Final status:** LUCK-023 VERIFIED.
+- **Commit:** `docs(roadmap): verify LUCK-026, LUCK-005 and LUCK-023 after the manual checks`.
