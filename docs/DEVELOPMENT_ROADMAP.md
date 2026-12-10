@@ -185,6 +185,10 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-120 | The copy of results fits its size to small results | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-121 | Context menu of the status table: go to the query, stop, abandon and run rows again | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-122 | Sorting a status table by a column raises an error | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
+| LUCK-123 | No wiki: structure, languages and publishing of the GitHub wiki | Documentation | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
+| LUCK-124 | No user guide | Documentation | Improvement | 🔵 P3 | LUCK-123 | ⬜ PENDING |
+| LUCK-125 | No guide for other developers beyond the setup guide | Documentation | Improvement | 🔵 P3 | LUCK-123 | ⬜ PENDING |
+| LUCK-126 | The user guide has no screenshots | Documentation | Improvement | 🔵 P3 | LUCK-124 | ⬜ PENDING |
 
 **Totals**
 
@@ -193,8 +197,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 2 | 0 | 30 | 0 | 30/32 |
-| 🔵 P3 | 4 | 1 | 51 | 3 | 51/57 |
-| **Total** | **8** | **1** | **111** | **3** | **111/121** |
+| 🔵 P3 | 7 | 2 | 51 | 3 | 51/61 |
+| **Total** | **11** | **2** | **111** | **3** | **111/125** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2221,6 +2225,51 @@ Discarded tasks are not counted in "Verified / total".
   - The zip, downloaded or copied with the mark of the web, extracted in Windows Sandbox with Smart App Control enforced: LUCK starts from an empty user folder (manual check recorded).
 
 ---
+
+### 3.12 Documentation
+
+#### LUCK-123 — No wiki: structure, languages and publishing of the GitHub wiki
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10; the run of the workflow on GitHub pending, once it is on the default branch)
+- **Registered (2026-12-10):** at the developer's request: document LUCK in the GitHub wiki, in Spanish and English, for users and for other developers.
+- **Problem:** the GitHub wiki of the repository only has its default home page ("Welcome to the Luck wiki!"). The documentation is the README, `docs/DEVELOPMENT.md` (development setup), `docs/ODBC_REQUIREMENTS.md`, `tests/README.md` and the Sphinx reference; there is no user documentation.
+- **Developer decisions (2026-12-10):**
+  - The pages live in the repository, in `docs/wiki`, reviewed and tested as the code, and a GitHub Actions workflow publishes them to the wiki when they reach the default branch.
+  - Every page in English and in Spanish. **Exception to the language policy of the repository**, requested explicitly by the developer: the Spanish pages of `docs/wiki` are written in Spanish; everything else stays in English.
+  - Screenshots generated automatically with fictitious data (LUCK-126).
+- **Recommended solution:** `docs/wiki` with a bilingual home page, a sidebar with both languages and one file per page and language (the wiki has no folders, so the language is part of the page name); tests that every page exists in both languages, that the links between pages and to the repository resolve, and that the options and shortcuts the pages name exist; a workflow that copies `docs/wiki` to the wiki repository with the `GITHUB_TOKEN` of the run (`contents: write`), without other secrets.
+- **Dependencies:** none. LUCK-124, LUCK-125 and LUCK-126 depend on it. Related to LUCK-102 (development guide) and LUCK-104 (CI).
+- **Completion criteria:** the structure and the tests in the repository; the workflow checked (a run on GitHub, recorded, once it is on the default branch).
+- **Implementation (2026-12-10, branch `feat/batch-LUCK-123-126`):**
+  - `docs/wiki`: `pages.yaml` (each page with its English and Spanish names and its audience; not published), `Home.md` (bilingual home page: a table with one row per page, English and Spanish side by side, grouped "For users" and "For developers"), `_Sidebar.md` (English and Spanish blocks, each with both groups), `_Footer.md` (the pages are generated from `docs/wiki`; edit them there), and the first page in both languages, `EN-About-this-wiki` / `ES-Acerca-de-esta-wiki`: where the pages live, the names (`EN-`/`ES-` prefixes, as the wiki has no folders), how to add a page, and the language exception.
+  - New `.github/workflows/wiki.yml`: on a push to `main` that changes `docs/wiki`, or by hand, it clones the wiki repository with the `GITHUB_TOKEN` of the run (`contents: write`, no other secret), copies `docs/wiki` over it with `rsync --delete` (without `pages.yaml`) and pushes a commit only when something changed. `actions/checkout` pinned to the commit of v7.0.1.
+  - `README.md`: new "Documentation" section with the link to the wiki.
+  - New `tests/unit/test_wiki.py` (16 tests): the manifest; every page exists in both languages and no other file; each page starts with its title and a link to its other language; both languages have the same number of headings and the same images; every page in the sidebar, in its language and group; the home page pairs both languages in their group; every link leads to a page, an image or a file of the repository that exists (links to the repository use `https://github.com/jlondohi/Luck/blob|tree/main/...`); every image is used; the workflow: triggers, permissions, token, copy without the manifest, pinned actions.
+  - The GitHub wiki was not changed: it is published by the workflow once it reaches `main`.
+- **Completion criteria status:** structure and tests ✅ (2026-12-10: full suite Windows 1123 passed, 1 skipped; Linux 1122 passed, 2 skipped). Run of the workflow on GitHub: pending (it runs from `main`).
+
+#### LUCK-124 — No user guide
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-10):** at the developer's request (see LUCK-123).
+- **Problem:** a user has no guide to install LUCK, configure an ODBC data source, or use its features.
+- **Recommended solution:** wiki pages in English and Spanish: installation (Windows build and Store, Linux package), ODBC data sources on Windows and Linux, the editor and running queries, parameters, results (copy, unlink, pin, export), block execution and the status table menu, tabs, sessions and history, settings (themes, fonts, language, shortcuts), silent mode, troubleshooting and privacy. The behavior described is checked against the code.
+- **Dependencies:** depends on LUCK-123.
+- **Completion criteria:** every page in both languages, with the tests of LUCK-123 passing; review by the developer.
+
+#### LUCK-125 — No guide for other developers beyond the setup guide
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-10):** at the developer's request (see LUCK-123).
+- **Problem:** `docs/DEVELOPMENT.md` explains how to set up, run, test and build LUCK, but not how it is organized (modules, threads, signals, settings, paths), its conventions, or how to contribute.
+- **Recommended solution:** wiki pages in English and Spanish: architecture, development environment (linking to `docs/DEVELOPMENT.md` instead of repeating it), conventions (names, languages), tests, packaging and CI, contributing (roadmap and log, branches, Conventional Commits), adding a language or a theme.
+- **Dependencies:** depends on LUCK-123.
+- **Completion criteria:** every page in both languages, with the tests of LUCK-123 passing; review by the developer.
+
+#### LUCK-126 — The user guide has no screenshots
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-10):** at the developer's request: screenshots generated automatically, with fictitious data.
+- **Problem:** the user guide (LUCK-124) is text only.
+- **Recommended solution:** a development script that opens LUCK with an empty, temporary user folder, runs queries on the fictitious test database (`LUCK_TEST`) and saves captures of the main parts of the window in `docs/wiki/images`, so they can be generated again for each version; the pages of the user guide show them.
+- **Dependencies:** depends on LUCK-124.
+- **Completion criteria:** the script and the images in the repository, generated with fictitious data only; the pages show them; review by the developer.
 
 ## 4. Recorded observations (no associated task)
 

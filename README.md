@@ -22,6 +22,12 @@ See [ODBC requirements](docs/ODBC_REQUIREMENTS.md) for the installation and conf
 
 ---
 
+## Documentation
+
+The [wiki](https://github.com/jlondohi/Luck/wiki) has the guides for users and for developers, in English and Spanish.
+
+---
+
 ## Development
 
 To set up a development environment on Windows or Linux, run LUCK from the source code, run the tests, and build the documentation and the packages, see the [development guide](docs/DEVELOPMENT.md).

@@ -3928,3 +3928,11 @@
 - **Task:** LUCK-004 (branch `feat/LUCK-004-silent-mode`), single task.
 - **Check:** the completion criteria were run on 2026-12-10 (console runs from the source code on Windows with `dsn_impala` and on Linux with `LUCK_TEST`: success 0, SQL error 1, nonexistent file 2, nonexistent DSN 3; full suite on Windows 1107 passed, 1 skipped, and Linux 1106 passed, 2 skipped). The developer confirmed the verification without a manual check of their own ("Márcala como verificada"). The Windows build was not run (Smart App Control, LUCK-105).
 - **Final status:** LUCK-004 VERIFIED. No commit: single task.
+
+## 2026-12-10 — LUCK-123 — Wiki structure, languages and publishing
+
+- **Task:** LUCK-123, batch LUCK-123, LUCK-124, LUCK-125 and LUCK-126 (branch `feat/batch-LUCK-123-126`). The four tasks were registered at the developer's request: document LUCK in the GitHub wiki, in English and Spanish, for users and developers.
+- **Decisions of the developer:** pages in the repository (`docs/wiki`) published by a workflow when they reach the default branch; every page in English and Spanish (exception to the language policy, requested explicitly); screenshots generated automatically (LUCK-126).
+- **Change:** `docs/wiki` (`pages.yaml`, `Home.md`, `_Sidebar.md`, `_Footer.md`, `EN-About-this-wiki.md`, `ES-Acerca-de-esta-wiki.md`); new `.github/workflows/wiki.yml`; `README.md`: "Documentation" section.
+- **Tests:** new `tests/unit/test_wiki.py`, 16 tests. Full suite: Windows 1123 passed, 1 skipped; Linux (WSL) 1122 passed, 2 skipped. The workflow has not run on GitHub (it runs from `main`); the wiki was not changed.
+- **Final status:** LUCK-123 IMPLEMENTED (the run of the workflow pending).
