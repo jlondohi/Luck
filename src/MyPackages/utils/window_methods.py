@@ -754,11 +754,19 @@ def closeEvent(self, event, *args):
         self.metadataThread.quit()
         self.metadataThread.wait(3000)
 
+    #Abandoned queries (LUCK-082): the connections of the ended ones are closed; the
+    ##ones still running are not waited for
+    self.endAbandonedQueries()
+    abandonedRunning = bool(self.abandonedExecutions)
+    if abandonedRunning:
+        logging.info("LUCK ends without waiting for the abandoned queries still running")
+
     #The engine did not stop the query within the time limit: everything is saved, so
     ##the process ends as with "close without waiting" instead of letting Qt abort
     ##while destroying the running QThread
-    if not executeStopped:
-        logging.info("LUCK ends without waiting for the query that did not stop")
+    if not executeStopped or abandonedRunning:
+        if not executeStopped:
+            logging.info("LUCK ends without waiting for the query that did not stop")
         self.trayIcon.hide()
         QApplication.instance().aboutToQuit.connect(exitWithoutWaiting)
 

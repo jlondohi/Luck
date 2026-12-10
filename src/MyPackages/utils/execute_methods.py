@@ -19,7 +19,7 @@ from PyQt6.QtWidgets import QFileDialog, QMessageBox
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QTextCursor
 #Importing custom classes and methods
-from MyPackages import (UploadDBWidget, MyPlainTextEdit)
+from MyPackages import (UploadDBWidget, MyPlainTextEdit, AsyncExecute)
 from MyPackages.utils.window_methods import askSaveFileName
 from MyPackages.MyTreeView import ingestionCountQuery
 
@@ -376,6 +376,7 @@ def runQueries(self, queries, cls: Literal['console', 'file']='console', saveAs=
     
     #Marking the system as working
     self.cursorIsWorking = True
+    self.setAbandonEnabled(True)
     self.lbl_status.setText(self.i18nNes('status-bar', 'working'))
     #Starting working animation
     self.animationW_state = True
@@ -395,9 +396,14 @@ def animationExcWorker(self, *args):
 
 #Function to indicate that the asyncExecute has finished
 def endAsyncExecute(self, status, *args):
+    #The end of an abandoned query, already queued when it was abandoned, does not
+    ##change the window (LUCK-082)
+    if isAbandonedSender(self):
+        return None
     #Status bar
     self.cursorIsWorking = False
     self.stoppingQuery = False
+    self.setAbandonEnabled(False)
     #Closing the connections replaced while the query was running (LUCK-030)
     self.closeRetiredConnections()
     self.lbl_status.setText(self.i18nNes('status-bar', 'end'))
@@ -669,6 +675,131 @@ def stopExcWorker(self, *args):
     self.lbl_status.setText(self.i18nNes('status-bar', 'stopping'))
     logging.info("The user asked to stop the running query")
     threading.Thread(target=requestQueryCancel, args=(self,), daemon=True).start()
+
+#Function to create the query executor and connect it to the window (LUCK-082)
+def newAsyncExecute(self, *args):
+    """
+    Creates the query executor (AsyncExecute) and connects its signals to the window.
+    Used at start and after a query is abandoned, when the abandoned executor keeps
+    running and a new one takes its place.
+
+    Returns:
+        AsyncExecute: The new executor, not started.
+    """
+    worker = AsyncExecute(None, self)
+    worker.status.connect(self.reportData)
+    worker.inProcess.connect(self.processHistory)
+    worker.recInLog.connect(self.reportLog)
+    worker.executionFinished.connect(self.endAsyncExecute)
+    worker.toFile.connect(self.toFile)
+    return worker
+
+#Function to tell whether the running slot was called by an abandoned executor (LUCK-082)
+def isAbandonedSender(self) -> bool:
+    """
+    Returns True when the slot that is running was called by a signal of an abandoned
+    executor. Signals queued before the executor was abandoned are still delivered.
+    """
+    return getattr(self.sender(), 'abandoned', False) is True
+
+#Function to enable the "Abandon query" actions of the SQL menu and the tray (LUCK-082)
+def setAbandonEnabled(self, enabled, *args):
+    for action in (self.actionAbandonRun, self.trayAbandonAction):
+        action.setEnabled(enabled)
+
+#Function to abandon the running query and keep working with a new connection (LUCK-082)
+def abandonQuery(self, *args):
+    """
+    Leaves the running query behind. Some engines (Impala) do not cancel a query, so
+    the stop waits until it ends. After a confirmation, the executor is detached from
+    the window: it keeps running in the background, its results are discarded, and
+    its connection is closed when it ends (endAbandonedQueries). A new executor and a
+    new connection take its place, so the user can keep working.
+    """
+    if not self.cursorIsWorking:
+        return None
+    msg = QMessageBox(self)
+    msg.setStyleSheet(self.dict_styledSheets['QMessageBox'])
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(QMessageBox.Icon.Warning)
+    msg.setWindowTitle(self.i18nNes('sql', 'abandon-run'))
+    msg.setText(self.i18nNes('execution', 'msgs', 'msg14'))
+    msg.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+    msg.setDefaultButton(QMessageBox.StandardButton.No)
+    if msg.exec() != QMessageBox.StandardButton.Yes:
+        return None
+    #The query may have ended while the confirmation was open
+    if not self.cursorIsWorking:
+        return None
+
+    _failed = self.i18nNes('execution', 'status', 'failed')
+    _running = self.i18nNes('execution', 'status', 'running')
+    _wating = self.i18nNes('execution', 'status', 'wating')
+    old = self.asyncExecute
+    #Detaching the abandoned executor from the window: nothing it sends is shown
+    for signal in (old.status, old.inProcess, old.recInLog, old.executionFinished, old.toFile):
+        try:
+            signal.disconnect()
+        except TypeError:
+            pass
+    #The executor's own slot that closes its cursor stays connected
+    old.executionFinished.connect(old.closeCursor)
+    old.abandoned = True
+    #No other task of the abandoned block is started
+    old._stop = True
+
+    #Connections that the abandoned executor may still be using: its own and the ones
+    ##replaced while it was running (LUCK-030). They are closed when it ends
+    oldConn = getattr(old, 'conn', None) or self.conn
+    connections = self.retiredConnections + [oldConn]
+    self.retiredConnections = []
+    if self.conn is oldConn:
+        self.conn = None
+    self.abandonedExecutions.append((old, [conn for conn in connections if conn is not None]))
+    old.finished.connect(self.endAbandonedQueries)
+    if old.isFinished():
+        self.endAbandonedQueries()
+
+    #Showing the abandoned and the waiting tasks as failed
+    tasks = old.tasks
+    if isinstance(tasks, pl.DataFrame) and 'status' in tasks.columns:
+        _abandoned = self.i18nNes('execution', 'msgs', 'msg15')
+        pending = pl.col('status').is_in([_running, _wating])
+        tasks = tasks.with_columns(
+              pl.when(pending).then(pl.lit(_abandoned)).otherwise(pl.col('error')).alias('error')
+            , pl.when(pending).then(pl.lit(_failed)).otherwise(pl.col('status')).alias('status'))
+        self.reportData(tasks, old.tab_name, 'status')
+
+    #New executor and new connection
+    self.asyncExecute = self.newAsyncExecute()
+    self.cursorIsWorking = False
+    self.stoppingQuery = False
+    self.setAbandonEnabled(False)
+    self.animationTimer.stop()
+    self.updateTrayIcon(_failed)
+    self.lbl_status.setText(self.i18nNes('status-bar', 'abandoned'))
+    logging.info("The user abandoned the running query; a new connection is opened")
+    self.timerDsn.stop()
+    self.timerDsn.start()
+    if not self.asyncConnMan.isRunning():
+        self.asyncConnMan.start()
+
+#Function to close the connections of the abandoned queries that ended (LUCK-082)
+def endAbandonedQueries(self, *args):
+    """
+    Closes the connections of every abandoned executor that has ended and releases it.
+    The executors still running are kept until they end.
+    """
+    running = []
+    for worker, connections in self.abandonedExecutions:
+        if worker.isRunning():
+            running.append((worker, connections))
+            continue
+        for conn in connections:
+            closeConnection(conn)
+        worker.deleteLater()
+        logging.info("An abandoned query ended; its connection was closed")
+    self.abandonedExecutions = running
 
 #Function run in a helper thread to cancel the running query (LUCK-083)
 def requestQueryCancel(self, *args):
@@ -982,6 +1113,9 @@ def reportLog(self, data, *args):
 
 #Function to report progress
 def reportData(self, data, tab_name, rType, *args):
+    #Results of an abandoned query, already queued when it was abandoned (LUCK-082)
+    if isAbandonedSender(self):
+        return None
     #Getting info from the specific tab
     tab_data = self.tabInfo.get(tab_name)    
     #Reporting message to results table

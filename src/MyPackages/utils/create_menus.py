@@ -87,6 +87,7 @@ def createPMenu(self, *args):
     #SQL Menu Actions
     self.actionConnectDSN   = QAction(self.i18nNes('sql', 'con-dsn'), self)
     self.actionStopRun      = QAction(self.i18nNes('sql', 'stop-run'), self)
+    self.actionAbandonRun   = QAction(self.i18nNes('sql', 'abandon-run'), self)
     self.actionRun          = QAction(self.i18nNes('sql', 'run-query'), self)
     self.actionRunSelected  = QAction(self.i18nNes('sql', 'run-selected'), self)
     self.actionRunAll       = QAction(self.i18nNes('sql', 'run-all'), self)
@@ -192,6 +193,7 @@ def createPMenu(self, *args):
     self.menuSQL.addAction(self.actionConnectDSN)
     self.menuSQL.addSeparator()
     self.menuSQL.addAction(self.actionStopRun)
+    self.menuSQL.addAction(self.actionAbandonRun)
     self.menuSQL.addSeparator()
     self.menuSQL.addAction(self.actionRun)
     self.menuSQL.addAction(self.actionRunSelected)
@@ -397,6 +399,9 @@ def createPMenu(self, *args):
     self.actionSaveResultAs.triggered.connect(self.saveResultAs)
     self.actionFile_to_lz.triggered.connect(self.runFile_to_lz)
     self.actionStopRun.triggered.connect(self.stopExcWorker)
+    #Abandon the running query (LUCK-082): enabled only while a query runs
+    self.actionAbandonRun.triggered.connect(self.abandonQuery)
+    self.actionAbandonRun.setEnabled(False)
     self.actionRecLog.triggered.connect(self.recLog)
     
     self.actionFile_to_lz.setDisabled(True)

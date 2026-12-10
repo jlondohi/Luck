@@ -59,6 +59,7 @@ go:
 sql:
   sel-dsn: Seleccionar DSN
   con-dsn: Conectar/Reconectar DSN
+  abandon-run: Abandonar consulta
   stop-run: Detener ejecución
   run-query: Ejecutar consulta
   run-selected: Ejecutar selección
@@ -111,6 +112,8 @@ execution:
     msg10b: "Se ejecutará esta y todas las consultas siguientes.\n¿Deseas continuar?"
     msg11: Límite de cola alcanzado para consultas encadenadas
     msg12: "La base de datos no pudo cancelar la consulta.\nPuede seguir ejecutándose hasta que termine."
+    msg14: "La consulta puede seguir ejecutándose en el servidor hasta que termine.\n¿Abandonarla y seguir trabajando con una conexión nueva?"
+    msg15: Abandonada por el usuario; puede seguir ejecutándose en el servidor
     msg13: "Se está deteniendo la consulta anterior.\nVuelve a intentarlo cuando termine."
     msgE: Error
     msgI: Ejecución individual
@@ -157,6 +160,7 @@ tooltips:
 status-bar:
   starting: Iniciando ...
   working: Trabajando ...
+  abandoned: Consulta abandonada, abriendo una conexión nueva ...
   stopping: Deteniendo la consulta ...
   end: Finalizó
   end-e: Finalizado con error

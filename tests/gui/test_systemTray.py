@@ -33,7 +33,10 @@ def buildWindow(qtbot, srcPath, userDataDir, connectCalls, monkeypatch):
 def testWithATrayTheIconAndItsMenuAreShown(buildWindow):
     window = buildWindow(trayAvailable=True)
     assert window.trayIcon.isVisible()
-    assert len(window.trayIcon.contextMenu().actions()) == 2
+    #Stop, abandon (LUCK-082, disabled without a running query) and close
+    actions = window.trayIcon.contextMenu().actions()
+    assert len(actions) == 3
+    assert actions[1] is window.trayAbandonAction and not actions[1].isEnabled()
 
 
 def testWithoutATrayTheIconIsNotShownAndThatIsLogged(buildWindow, caplog):

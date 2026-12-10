@@ -61,11 +61,12 @@ def window(qapp):
         cfg_session=FakeConfig(), actualSession=MagicMock(), recordingLog=False,
         asyncExecute=BlockingQuery(), asyncConnMan=ShortTask(), asynTree=ShortTask(),
         editorThread=editorThread, metadataThread=MagicMock(isRunning=MagicMock(return_value=False)),
-        cursorIsWorking=False, retiredConnections=[], conn=FakeConnection(),
+        cursorIsWorking=False, retiredConnections=[], abandonedExecutions=[], conn=FakeConnection(),
         askCloseWithRunningQuery=MagicMock(return_value='cancel'), trayIcon=MagicMock())
     window.cfg_session.save = MagicMock()
     window.retireConnection = partial(execute_methods.retireConnection, window)
     window.closeRetiredConnections = partial(execute_methods.closeRetiredConnections, window)
+    window.endAbandonedQueries = partial(execute_methods.endAbandonedQueries, window)
     yield window
     window.asyncExecute.cancelled.set()
     for thread in (window.asyncExecute, window.asyncConnMan, window.asynTree, window.editorThread):
@@ -160,6 +161,46 @@ def testANormalCloseDoesNotWaitAndSavesTheSession(window, caplog):
     assert 'Luck ended well' in caplog.text
     assert not window.editorThread.isRunning()
     assert connection.closed
+
+
+def testAnAbandonedQueryStillRunningIsNotWaitedFor(window, monkeypatch, caplog):
+    """An abandoned query (LUCK-082) may never end: LUCK closes without waiting."""
+    application = MagicMock()
+    monkeypatch.setattr(window_methods, 'QApplication', application)
+    abandoned = BlockingQuery()
+    abandoned.start()
+    assert abandoned.started_.wait(5)
+    abandonedConn = FakeConnection()
+    window.abandonedExecutions = [(abandoned, [abandonedConn])]
+    event = MagicMock()
+
+    try:
+        with caplog.at_level(logging.INFO):
+            window_methods.closeEvent(window, event)
+    finally:
+        abandoned.cancelled.set()
+        abandoned.wait(5000)
+
+    assert 'LUCK ends without waiting for the abandoned queries still running' in caplog.text
+    assert not abandonedConn.closed
+    application.instance.return_value.aboutToQuit.connect.assert_called_once_with(window_methods.exitWithoutWaiting)
+    event.accept.assert_called_once()
+
+
+def testTheConnectionOfAnEndedAbandonedQueryIsClosedOnClose(window, monkeypatch):
+    application = MagicMock()
+    monkeypatch.setattr(window_methods, 'QApplication', application)
+    abandoned = ShortTask(seconds=0)
+    abandoned.start()
+    assert abandoned.wait(5000)
+    abandonedConn = FakeConnection()
+    window.abandonedExecutions = [(abandoned, [abandonedConn])]
+
+    window_methods.closeEvent(window, MagicMock())
+
+    assert abandonedConn.closed
+    assert window.abandonedExecutions == []
+    application.instance.return_value.aboutToQuit.connect.assert_not_called()
 
 
 def testKeepWorkingDoesNotClose(window):

@@ -69,6 +69,9 @@ class AsyncExecute(QThread):
         #Flag to stop the AsyncExecute
         self._stop        = False
         self.working      = False
+        #Abandoned by the user: the query keeps running, but the window is no longer
+        ##changed (LUCK-082)
+        self.abandoned    = False
         #---
 
         self.tab_name = tab_name
@@ -336,7 +339,8 @@ class AsyncExecute(QThread):
             #Marking as fetched if applied
             if _len > self.fetch:
                 rows = rows[:self.fetch]
-                self.parent.tabInfo[self.tab_name]['fetched'] = True
+                if not self.abandoned:
+                    self.parent.tabInfo[self.tab_name]['fetched'] = True
             #Creating DataFrame, respecting the types of each column
             columnNames = [desc[0] for desc in description]
             columns = zip(*rows)

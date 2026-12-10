@@ -451,11 +451,16 @@ class MainWindow(QMainWindow):
         trayMenu = QMenu()
         #Adding actions to menu
         stopExec   = QAction(self.i18nNes('sql', 'stop-run'), self)
+        #Abandon the running query (LUCK-082): enabled only while a query runs
+        self.trayAbandonAction = QAction(self.i18nNes('sql', 'abandon-run'), self)
+        self.trayAbandonAction.setEnabled(False)
         quitAction = QAction(self.i18nNes('file', 'close'), self)
         trayMenu.addAction(stopExec)
+        trayMenu.addAction(self.trayAbandonAction)
         trayMenu.addAction(quitAction)
         ##Connect actions to corresponding methods
         stopExec.triggered.connect(self.stopExcWorker)
+        self.trayAbandonAction.triggered.connect(self.abandonQuery)
         quitAction.triggered.connect(self.close)
         ##Set menu to system tray icon
         self.trayIcon.setContextMenu(trayMenu)
@@ -508,13 +513,11 @@ class MainWindow(QMainWindow):
         self.conn = None
         #Shared connections replaced during a query, closed when it ends (LUCK-030)
         self.retiredConnections = []
-        self.asyncExecute = AsyncExecute(None, self)
-        self.asyncExecute.status.connect(self.reportData)
-        self.asyncExecute.inProcess.connect(self.processHistory)
-        self.asyncExecute.recInLog.connect(self.reportLog)
-        self.asyncExecute.executionFinished.connect(self.endAsyncExecute)
+        #Abandoned queries still running, with the connections to close when they end
+        ##(LUCK-082)
+        self.abandonedExecutions = []
+        self.asyncExecute = self.newAsyncExecute()
         self.queryCancelFailed.connect(self.showQueryCancelFailed)
-        self.asyncExecute.toFile.connect(self.toFile)
     
         #Connection with data source
         self.asyncConnMan = AsyncConnectionManager(self)
@@ -857,6 +860,10 @@ MainWindow.runLongTaskAbove = execute_methods.runLongTaskAbove
 MainWindow.runLongTaskBelow = execute_methods.runLongTaskBelow
 MainWindow.runQueries = execute_methods.runQueries
 MainWindow.stopExcWorker = execute_methods.stopExcWorker
+MainWindow.newAsyncExecute = execute_methods.newAsyncExecute
+MainWindow.setAbandonEnabled = execute_methods.setAbandonEnabled
+MainWindow.abandonQuery = execute_methods.abandonQuery
+MainWindow.endAbandonedQueries = execute_methods.endAbandonedQueries
 MainWindow.showQueryCancelFailed = execute_methods.showQueryCancelFailed
 MainWindow.runAssist = execute_methods.runAssist
 MainWindow.finishAssist = execute_methods.finishAssist

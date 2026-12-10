@@ -144,7 +144,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-079 | `saveSessionHistory(object)` fails with a DataFrame | Quality | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-080 | Restarting the packaged application passes its own path as an argument: LUCK does not reopen after a language change | Interface | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-081 | The process stays alive after an error message shown once the main window is closed | PyQt6 | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
-| LUCK-082 | Abandon a running query and keep working with a new connection | SQL | Improvement | 🔵 P3 | LUCK-014 | ⬜ PENDING |
+| LUCK-082 | Abandon a running query and keep working with a new connection | SQL | Improvement | 🔵 P3 | LUCK-014 | 🟨 IMPLEMENTED |
 | LUCK-083 | Stop execution freezes the interface and a new query undoes the stop | SQL | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-084 | The uncaught exception message raises `SystemError` when the error comes from a signal emitted during the close | PyQt6 | To verify | 🔵 P3 | — | ⬛ DISCARDED |
 | LUCK-085 | `AsyncEditor` and `AsyncMetadata` hide the `QThread.finished` signal | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | ⬛ DISCARDED |
@@ -179,8 +179,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 3 | 0 | 27 | 0 | 27/30 |
-| 🔵 P3 | 9 | 0 | 35 | 3 | 35/45 |
-| **Total** | **14** | **0** | **92** | **3** | **92/107** |
+| 🔵 P3 | 8 | 1 | 35 | 3 | 35/45 |
+| **Total** | **13** | **1** | **92** | **3** | **92/107** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1102,12 +1102,26 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check that an error after closing the window does not leave the process alive. ✅ (2026-12-06, Windows: LUCK run unchanged from a launcher outside the repository that raised a test error from `lastWindowClosed`; the developer saw the message and LUCK ended when it was accepted; exit code 0, no process left. The close of the message logged a `SystemError`, registered as LUCK-084.)
 
 #### LUCK-082 — Abandon a running query and keep working with a new connection
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10)
 - **Problem:** when a query does not respond to a cancellation (it depends on the engine and its driver), the user can only wait or close LUCK. The developer prefers that the user can keep working, even if leaving a query on the server is not a good practice.
 - **Evidence:** proposed by the developer on 2026-12-06 while designing the close choices of LUCK-014. `src/MyPackages/utils/execute_methods.py` → `retireConnection`, `closeRetiredConnections` (LUCK-030 already keeps a replaced connection until the query that uses it ends).
 - **Recommended solution:** an "Abandon query" action, available while a query is running, with a warning that the query may keep running on the server. It retires the current shared connection (closed when the abandoned query thread ends), opens a new connection and lets the user run new queries. The abandoned thread must not update the interface or the results when it ends.
 - **Dependencies:** depends on LUCK-014 (handling of a running query at close). Related to LUCK-030, LUCK-015 and LUCK-031.
-- **Completion criteria:** tests that abandoning a running query opens a new connection, lets a new query run, and closes the old connection when the abandoned thread ends without changing the interface; manual check with a long query on Windows and Linux.
+- **Implementation (2026-12-10, branch `feat/batch-LUCK-082-088-075-002-003`):** decisions of the developer: the action is in the SQL menu and in the tray menu, and a confirmation is asked first.
+  - `execute_methods.py`:
+    - `newAsyncExecute` creates the executor and connects its signals (used at start and after an abandon).
+    - `abandonQuery` asks for confirmation (No by default) and then detaches the running executor: its signals to the window are disconnected, it is marked `abandoned` and its remaining tasks are not started. Its connection and the connections retired while it was running are kept in `abandonedExecutions`; its running and waiting tasks are shown as failed ("Abandoned by the user; it may keep running on the server"). A new executor takes its place, the window is no longer working, the status bar says so and a new connection is requested.
+    - `endAbandonedQueries` (connected to `QThread.finished` of the abandoned executor) closes those connections and releases the executor.
+    - `endAsyncExecute` and `reportData` ignore signals of an abandoned executor that were already queued (`isAbandonedSender`).
+    - `setAbandonEnabled` enables the actions while a query runs (`runQueries`) and disables them when it ends or is abandoned.
+  - `AsyncExecute.py`: `abandoned` flag; an abandoned executor does not mark the tab as cut to the fetch limit.
+  - `MainWindow.py`: `abandonedExecutions`, the executor created with `newAsyncExecute`, the "Abandon query" action of the tray menu (`trayAbandonAction`) and the bindings. `create_menus.py`: `actionAbandonRun` in the SQL menu, after "Stop execution", without a shortcut.
+  - `window_methods.closeEvent`: the connections of the abandoned queries that ended are closed; when one is still running, LUCK ends without waiting for it (`exitWithoutWaiting`, as in LUCK-014).
+  - i18n: `sql.abandon-run`, `execution.msgs.msg14`, `execution.msgs.msg15`, `status-bar.abandoned`.
+  - Test fakes updated for the new window attributes: `tests/sql/test_connectionLifecycle.py`, `tests/gui/test_closeThreads.py`, `tests/gui/test_restartApp.py`; the tray now has three actions (`test_systemTray.py`); the `disconnect()` of `abandonQuery` is a justified silent block (`test_silencedExceptions.py`).
+- **Completion criteria:**
+  - Tests: abandoning a running query opens a new connection, lets a new query run, and closes the old connection when the abandoned thread ends without changing the interface; the confirmation can be declined; the actions are enabled only while a query runs; the close does not wait for an abandoned query and closes the connection of an ended one. ✅ (2026-12-10, `tests/gui/test_abandonQuery.py` with the real `AsyncExecute` and a query that blocks, and `tests/gui/test_closeThreads.py`, Windows and Linux)
+  - Manual check with a long query on Windows and Linux: pending.
 
 #### LUCK-083 — Stop execution freezes the interface and a new query undoes the stop
 - **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-06, Windows)

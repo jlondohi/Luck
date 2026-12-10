@@ -31,6 +31,7 @@ justifiedSilentBlocks = {
     ('execute_methods.py', 'toFile_save', 'PermissionError'): 'saved in Downloads and the user is told',
     ('execute_methods.py', 'toFile_excelError', 'PermissionError'): 'saved in Downloads and the user is told',
     ('execute_methods.py', 'getFullUsername', 'KeyError'): 'unknown account: the default name is used',
+    ('execute_methods.py', 'abandonQuery', 'TypeError'): 'disconnect() without a previous connection',
     ('file_methods.py', 'writeAtomically', 'FileNotFoundError'): 'a new file has no permissions to keep',
     ('plain_text_edit_methods.py', 'changeSpacePerTab', 'ValueError'): 'the user is told (warnInvalidNumber)',
     ('plain_text_edit_methods.py', 'goToLineBlock', 'ValueError'): 'the user is told (warnInvalidNumber)',

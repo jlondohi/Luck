@@ -35,13 +35,14 @@ class FailingCloseConnection(FakeConnection):
 
 def makeWindow(dsn='DSN_A', **attributes):
     """Fake MainWindow with the methods of the connection life cycle bound to it."""
+    attributes = {'sender': MagicMock(return_value=None), **attributes}
     window = makeFakeMain(
         cfg_session=FakeConfig({'prede_dsn': dsn}), lbl_status=MagicMock(), bt_connect=MagicMock(),
         firstConexionSignal=MagicMock(), recordingLog=False, metadataDsn=None,
-        openMetadataConnection=MagicMock(), cursorIsWorking=False, retiredConnections=[],
+        openMetadataConnection=MagicMock(), cursorIsWorking=False, retiredConnections=[], abandonedExecutions=[],
         timerDsn=MagicMock(), animationTimer=MagicMock(), updateTrayIcon=MagicMock(),
-        tabChanged=MagicMock(), **attributes)
-    for name in ('retireConnection', 'closeRetiredConnections'):
+        tabChanged=MagicMock(), setAbandonEnabled=MagicMock(), **attributes)
+    for name in ('retireConnection', 'closeRetiredConnections', 'endAbandonedQueries'):
         if hasattr(execute_methods, name):
             setattr(window, name, partial(getattr(execute_methods, name), window))
     return window

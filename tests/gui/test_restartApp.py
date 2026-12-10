@@ -54,6 +54,8 @@ class ClosingWindow(QMainWindow):
         self.retiredConnections = []
         self.retireConnection = partial(execute_methods.retireConnection, self)
         self.closeRetiredConnections = partial(execute_methods.closeRetiredConnections, self)
+        self.abandonedExecutions = []
+        self.endAbandonedQueries = partial(execute_methods.endAbandonedQueries, self)
 
     def closeEvent(self, event):
         window_methods.closeEvent(self, event)

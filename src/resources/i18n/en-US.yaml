@@ -59,6 +59,7 @@ go:
 sql:
   sel-dsn: Select DSN
   con-dsn: Connect/Reconnect DSN
+  abandon-run: Abandon query
   stop-run: Stop execution
   run-query: Run query
   run-selected: Run selected
@@ -111,6 +112,8 @@ execution:
     msg10b: "This and all queries below will be executed.\nDo you want to continue?"
     msg11: Queue limit reached for chained queries
     msg12: "The database could not cancel the query.\nIt may keep running until it ends."
+    msg14: "The query may keep running on the server until it ends.\nAbandon it and keep working with a new connection?"
+    msg15: Abandoned by the user; it may keep running on the server
     msg13: "The previous query is being stopped.\nTry again when it ends."
     msgE: Error
     msgI: Single execution
@@ -157,6 +160,7 @@ tooltips:
 status-bar:
   starting: Starting ...
   working: Working ...
+  abandoned: Query abandoned, opening a new connection ...
   stopping: Stopping the query ...
   end: Finished
   end-e: Finished with error

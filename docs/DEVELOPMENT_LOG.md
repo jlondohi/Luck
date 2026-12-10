@@ -3488,3 +3488,20 @@
 - **Check:** with `dsn_impala` (test-only VM), on Windows and on Linux (WSLg): the table menu of the tree shows the six assistants; their results appear in the result table of the ecosystem tab, also while a query runs in the editor. The first manual check on Windows found that the results went to the last active script tab; after the change of requirement recorded in the roadmap the check was repeated and passed. Confirmed by the developer ("El caso 1 funcionó", "El caso 2 funcionó").
 - **Final status:** LUCK-071 VERIFIED.
 - **Commit:** `docs(roadmap): verify LUCK-046, LUCK-045 and LUCK-071 after the manual checks`.
+
+## 2026-12-10 — LUCK-082 — Implemented: abandon a running query and keep working with a new connection
+
+- **Task:** LUCK-082 (P3), first task of the batch LUCK-082, LUCK-088, LUCK-075, LUCK-002 and LUCK-003.
+- **Branch:** `feat/batch-LUCK-082-088-075-002-003`.
+- **Developer authorization:** 2026-12-10, the batch ("Sí, empieza el lote en una rama propia"); the action is in the SQL menu and the tray menu, and a confirmation is asked first.
+- **Work description:**
+  - "Abandon query" (SQL menu and tray menu, enabled only while a query runs) asks for confirmation and detaches the running executor: it keeps running in the background without changing the window, its tasks are shown as failed, and a new executor and a new connection take its place. Its connections are closed when it ends.
+  - Signals of the abandoned executor already queued are ignored by `endAsyncExecute` and `reportData`.
+  - The close does not wait for an abandoned query still running.
+  - Details in the roadmap entry.
+- **Technical decision:** the abandoned `QThread` is never destroyed while it runs: it is kept in `abandonedExecutions` until `QThread.finished`, and at the close LUCK ends with `exitWithoutWaiting` (LUCK-014) instead of waiting for it.
+- **Files modified:** `src/MyPackages/AsyncExecute.py`, `MainWindow.py`; `src/MyPackages/utils/execute_methods.py`, `create_menus.py`, `window_methods.py`; `src/resources/i18n/en-US.yaml`, `es-CO.yaml`; `tests/gui/test_abandonQuery.py` (new); `tests/gui/test_closeThreads.py`, `test_restartApp.py`, `test_systemTray.py`; `tests/sql/test_connectionLifecycle.py`; `tests/unit/test_silencedExceptions.py`; the roadmap and this log.
+- **Tests run:** `test_abandonQuery.py` 9 passed (three runs); `test_closeThreads.py` 16 passed; full suite Windows 921 passed, 1 skipped; Linux (WSL, the changes applied as a git patch) 920 passed, 2 skipped.
+- **Pending issues:** manual check with a long query on `dsn_impala` on Windows and Linux.
+- **Final status:** LUCK-082 IMPLEMENTED.
+- **Commit:** `feat(sql): abandon a running query and keep working with a new connection` (batch of five tasks).
