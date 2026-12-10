@@ -175,7 +175,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-110 | The windows with the content of a cell stay in memory after they close | Performance | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-111 | Copy the results of a tab to an independent window with a note | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-112 | Unlink the results: code in the main window, results in a second window | Interface | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
-| LUCK-113 | Parameters listed by the length of their name, then alphabetically | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-113 | Parameters listed by the length of their name, then alphabetically | Interface | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-114 | The copy and unlinked results windows do not take the style of the main window correctly | Interface | Confirmed (test) | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-115 | Pin button in the copy window: on top of LUCK while LUCK is active | Interface | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-116 | Closing the unlinked results window does not bring back the split of the main window | Interface | Confirmed (test) | 🟡 P2 | — | 🟨 IMPLEMENTED |
@@ -188,8 +188,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 3 | 1 | 28 | 0 | 28/32 |
-| 🔵 P3 | 6 | 5 | 40 | 3 | 40/52 |
-| **Total** | **11** | **6** | **98** | **3** | **98/116** |
+| 🔵 P3 | 5 | 6 | 40 | 3 | 40/52 |
+| **Total** | **10** | **7** | **98** | **3** | **98/116** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -954,14 +954,17 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check on Windows and Linux: unlink, run queries in several tabs, choose tabs in both windows, create, rename, move and close tabs, choose the ecosystem tab, move, resize and maximize the second window, link again with each button, and close LUCK while unlinked. ⬜
 
 #### LUCK-113 — Parameters listed by the length of their name, then alphabetically
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10; manual check on Windows and Linux pending)
 - **Registered (2026-12-10):** at the developer's request ("Los parametros se muestren o se listen en la seccion de parametros en orden: a. tamaño del parametro y siguiente en alfabetico").
 - **Problem:** the parameters panel of a tab lists the parameters only in alphabetical order (`sorted(params)`).
 - **Evidence:** `src/MyPackages/utils/plain_text_edit_methods.py` → `updatePManager`.
 - **Decision of the developer (2026-12-10):** the size is the length of the name, and the shortest names go first ("Sí, el largo del nombre, los más cortos primero").
 - **Recommended solution:** sort by the length of the parameter name and then alphabetically: `sorted(params, key=lambda key: (len(key), key))`.
+- **Implementation (2026-12-10, branch `feat/batch-LUCK-116-114-115-113`):** new `parameterOrder` in `plain_text_edit_methods.py` (length of the name, then the name); `updatePManager` sorts with it. The names include their braces, the same for every parameter.
 - **Dependencies:** none.
-- **Completion criteria:** tests of the order (length, then alphabetical, and parameters of the same length); manual check on Windows and Linux.
+- **Completion criteria:**
+  - Tests of the order (length, then alphabetical, and parameters of the same length). ✅ (2026-12-10, new `tests/gui/test_parameterOrder.py`, 2 tests that fail without the change. Full suite: Windows 1010 passed, 1 skipped; Linux 1009 passed, 2 skipped)
+  - Manual check on Windows and Linux. ⬜
 
 #### LUCK-114 — The copy and unlinked results windows do not take the style of the main window correctly
 - **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10; manual check on Windows and Linux pending)

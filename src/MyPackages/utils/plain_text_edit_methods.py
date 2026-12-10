@@ -521,6 +521,11 @@ def paramDefiner(self, value, sender=None, params=None, *args):
     sender.style().polish(sender)
 
 #Defining function that updates display in parameters manager
+#Order of the parameters in the panel: length of the name, then alphabetical (LUCK-113)
+def parameterOrder(key) -> tuple:
+    name = str(key)
+    return (len(name), name)
+
 def updatePManager(self, params_tuple:tuple=(), *args):
     #Terminating process if there is no active tab
     if not self.tabWidget:
@@ -538,8 +543,9 @@ def updatePManager(self, params_tuple:tuple=(), *args):
         widget = params_manager.layout().itemAt(i).widget()
         if widget is not None:
             widget.deleteLater()
-    #Adding the parameters to the manager
-    for key in sorted(params):
+    #Adding the parameters to the manager: the shortest names first, then in
+    ##alphabetical order (LUCK-113)
+    for key in sorted(params, key=parameterOrder):
         value = params[key]
         #If the value is void, then looking in the parameter bag
         if not value:

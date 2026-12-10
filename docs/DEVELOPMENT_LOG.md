@@ -3769,3 +3769,10 @@
 - **Files:** `src/MyPackages/ResultCopyWindow.py`, `src/resources/styles/themes/dark.css`, `src/resources/i18n/en-US.yaml`, `src/resources/i18n/es-CO.yaml`; tests: `tests/gui/test_resultCopyWindow.py`.
 - **Tests:** 2 new tests. Full suite: Windows 1008 passed, 1 skipped; Linux (WSL) 1007 passed, 2 skipped. The behavior of the window manager is left to the manual check.
 - **Final status:** LUCK-115 IMPLEMENTED (manual check pending, at the end of the batch).
+
+## 2026-12-10 — LUCK-113 — Parameters listed by the length of their name
+
+- **Task:** LUCK-113, batch LUCK-116, LUCK-117, LUCK-114, LUCK-115 and LUCK-113 (branch `feat/batch-LUCK-116-114-115-113`).
+- **Change:** `plain_text_edit_methods.py`: new `parameterOrder` (length of the name, then alphabetical); `updatePManager` lists the parameters with it, the shortest names first.
+- **Tests:** new `tests/gui/test_parameterOrder.py`, 2 tests that fail without the change. Full suite: Windows 1010 passed, 1 skipped; Linux (WSL) 1009 passed, 2 skipped.
+- **Final status:** LUCK-113 IMPLEMENTED (manual check pending, at the end of the batch).
