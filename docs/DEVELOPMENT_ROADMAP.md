@@ -175,6 +175,10 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-110 | The windows with the content of a cell stay in memory after they close | Performance | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-111 | Copy the results of a tab to an independent window with a note | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-112 | Unlink the results: code in the main window, results in a second window | Interface | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
+| LUCK-113 | Parameters listed by the length of their name, then alphabetically | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-114 | The copy and unlinked results windows do not take the style of the main window correctly | Interface | Confirmed (developer report) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-115 | Pin button in the copy window: on top of LUCK while LUCK is active | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-116 | Closing the unlinked results window does not bring back the split of the main window | Interface | Confirmed (developer report) | 🟡 P2 | — | ⬜ PENDING |
 
 **Totals**
 
@@ -182,9 +186,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
-| 🟡 P2 | 3 | 0 | 28 | 0 | 28/31 |
-| 🔵 P3 | 5 | 2 | 40 | 3 | 40/48 |
-| **Total** | **10** | **2** | **98** | **3** | **98/111** |
+| 🟡 P2 | 4 | 0 | 28 | 0 | 28/32 |
+| 🔵 P3 | 8 | 2 | 40 | 3 | 40/51 |
+| **Total** | **14** | **2** | **98** | **3** | **98/115** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -947,6 +951,44 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:**
   - Tests: the button is shown and connected and moves the results to the second window (the main window keeps only the code and shows the expand button); both windows show the same tabs and choosing one in either window chooses it in both, also for a tab created while unlinked; the ecosystem tab shows the message; queries still show their results and the rows and columns; a closed tab gives its result back; the expand, collapse and close buttons link the results again; closing LUCK links them and closes the second window. ✅ (2026-12-10, new `tests/gui/test_unlinkedResults.py`, 8 tests; `tests/gui/test_placeholders.py` updated. Full suite: Windows 996 passed, 1 skipped; Linux 995 passed, 2 skipped)
   - Manual check on Windows and Linux: unlink, run queries in several tabs, choose tabs in both windows, create, rename, move and close tabs, choose the ecosystem tab, move, resize and maximize the second window, link again with each button, and close LUCK while unlinked. ⬜
+
+#### LUCK-113 — Parameters listed by the length of their name, then alphabetically
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-10):** at the developer's request ("Los parametros se muestren o se listen en la seccion de parametros en orden: a. tamaño del parametro y siguiente en alfabetico").
+- **Problem:** the parameters panel of a tab lists the parameters only in alphabetical order (`sorted(params)`).
+- **Evidence:** `src/MyPackages/utils/plain_text_edit_methods.py` → `updatePManager`.
+- **Decision of the developer (2026-12-10):** the size is the length of the name, and the shortest names go first ("Sí, el largo del nombre, los más cortos primero").
+- **Recommended solution:** sort by the length of the parameter name and then alphabetically: `sorted(params, key=lambda key: (len(key), key))`.
+- **Dependencies:** none.
+- **Completion criteria:** tests of the order (length, then alphabetical, and parameters of the same length); manual check on Windows and Linux.
+
+#### LUCK-114 — The copy and unlinked results windows do not take the style of the main window correctly
+- **Type:** Confirmed (developer report) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-10):** reported by the developer ("las ventanas de extraccion y ventana de desvinculacion no estan cargandose o heredando correctamente el estilo de la ventana original").
+- **Problem:** the copy window of LUCK-111 and the unlinked results window of LUCK-112 do not look like the main window: their title bar and their frames do not have the background colors they should have (developer, 2026-12-10).
+- **Evidence:** `src/MyPackages/ResultCopyWindow.py` (the theme stylesheet is applied by `window_methods.copyResultsToWindow`); `src/MyPackages/UnlinkedResultsWindow.py` (it inherits the stylesheet of the main window as a child of its central widget). To inspect: which pieces of the main window take their style from object names, properties or stylesheets set on each widget (title bar, tab bar, status bar) that the new windows do not reproduce.
+- **Recommended solution:** find the differences with the developer, then give the new windows the same object names, properties and stylesheets as the main window, reusing the code of the main window.
+- **Dependencies:** none. Related to LUCK-111 and LUCK-112.
+- **Completion criteria:** the differences listed with the developer; tests of the object names and stylesheets of the new windows; manual check of both windows with each theme on Windows and Linux.
+
+#### LUCK-115 — Pin button in the copy window: on top of LUCK while LUCK is active
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-10):** at the developer's request ("a la ventana de extraccion le pondremos un boton de pinado para que siempre se muestre encima sin importar el foco. Dentro de luck. Si sale a otra ventana que no sea luck, que respete la jerarquia natural").
+- **Problem:** a copy window of LUCK-111 goes behind the main window when the main window takes the focus.
+- **Decision of the developer (2026-12-10):** the button goes on the line of the note, at its right end; it keeps the window always above LUCK.
+- **Recommended solution:** a pin button on the line of the note, at its right end. While it is pinned, the window stays above the windows of LUCK, but not above the windows of other applications: not `WindowStaysOnTopHint`, which puts it above every application. To evaluate: making the pinned window owned by the main window (its transient parent) and raising it when LUCK is activated. Unpinned, it behaves as now.
+- **Evidence:** `src/MyPackages/ResultCopyWindow.py`.
+- **Dependencies:** none. Related to LUCK-111 and LUCK-114 (the style of the copy window).
+- **Completion criteria:** tests of the pin state and of the window ownership; manual check on Windows and Linux: a pinned copy stays above the main window when the main window is clicked, and goes behind another application.
+
+#### LUCK-116 — Closing the unlinked results window does not bring back the split of the main window
+- **Type:** Confirmed (developer report) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Registered (2026-12-10):** reported by the developer in the manual check of LUCK-112 ("Cuando la ventana de desvinculacion se cierra, la ventana principal no vuelve a su formato original de division de secciones").
+- **Problem:** after the unlinked results window closes, the main window does not show the code and the results side by side as before unlinking.
+- **Evidence:** `src/MyPackages/utils/window_methods.py` → `relinkResults` (puts each result table back in its splitter with `addWidget` and calls `panelizeFrame`, which sets the sizes from `splitter_geo`); `UnlinkedResultsWindow.closeEvent`. To inspect: the sizes of the splitters after the tables come back (the tables of tabs that are not shown, and the close from the close button of the window), which the automated tests do not check.
+- **Recommended solution:** reproduce it with a test that checks the splitter sizes after each way of linking again, then fix `relinkResults`.
+- **Dependencies:** none. Found in the manual check of LUCK-112, which stays IMPLEMENTED until it is fixed.
+- **Completion criteria:** tests of the splitter sizes of every tab after the expand, collapse and close buttons; manual check on Windows and Linux.
 
 ### 3.5 Databases and SQL execution
 

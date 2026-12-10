@@ -3715,3 +3715,20 @@
 - **Tests:** `tests/gui/test_unlinkedResults.py` 8 passed. Full suite: Windows 996 passed, 1 skipped; Linux (WSL, Ubuntu 24.04) 995 passed, 2 skipped.
 - **Roadmap:** LUCK-112 added as IMPLEMENTED (manual check on Windows and Linux pending); LUCK-109 notes that both buttons now have a feature and can be closed when LUCK-112 is verified.
 - **Final status:** LUCK-112 IMPLEMENTED.
+
+## 2026-12-10 — LUCK-113, LUCK-114, LUCK-115, LUCK-116 — Registered
+
+- **Tasks:** four new tasks, registered at the developer's request; nothing implemented.
+  - LUCK-113 (🔵 P3, improvement): parameters listed by the length of their name, then alphabetically. The direction of the order is to be confirmed before implementing.
+  - LUCK-114 (🔵 P3, developer report): the copy window (LUCK-111) and the unlinked results window (LUCK-112) do not take the style of the main window correctly.
+  - LUCK-115 (🔵 P3, improvement): pin button in the copy window, to keep it above the windows of LUCK but not above other applications.
+  - LUCK-116 (🟡 P2, developer report): closing the unlinked results window does not bring back the split of the main window. Found in the manual check of LUCK-112, which stays IMPLEMENTED.
+- **Roadmap:** the four tasks added as PENDING; totals updated.
+
+## 2026-12-10 — LUCK-113, LUCK-114, LUCK-115 — Details from the developer
+
+- **Tasks:** LUCK-113, LUCK-114 and LUCK-115 (registered today); nothing implemented.
+  - LUCK-113: the size is the length of the parameter name, and the shortest names go first.
+  - LUCK-114: the title bar and the frames of both windows do not have the background colors they should have.
+  - LUCK-115: the pin button goes on the line of the note, at its right end, and keeps the window always above LUCK.
+- **Roadmap:** the three entries updated with these details.
