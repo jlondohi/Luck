@@ -3800,3 +3800,11 @@
 - **Change:** new `window_methods.resultTables` (tables of the central widget and of the open copies of results), used by `applyProfileFormat`, `darkenFrame`, `lightenFrame`, `applyFontSize` and `applyFontResult` instead of the tables of the central widget only. `results_table_methods.py` no longer imports `MyResultTable`.
 - **Tests:** 2 new tests in `tests/gui/test_resultCopyWindow.py` that fail without the change; the fake window of `tests/unit/test_lightenFrame.py` updated. Full suite: Windows 1014 passed, 1 skipped; Linux (WSL) 1013 passed, 2 skipped.
 - **Final status:** LUCK-118 IMPLEMENTED (manual check pending).
+
+## 2026-12-10 — LUCK-119 — The LUCK icon at the center of the title bar
+
+- **Task:** LUCK-119 (new, reported by the developer and added to the batch LUCK-116, LUCK-117, LUCK-114, LUCK-115 and LUCK-113; branch `feat/batch-LUCK-116-114-115-113`).
+- **Cause:** the icon was in the layout between two equal spacers, centered between the content of each side (17 px from the center in the main window, 72 px in the copy, 197 px in the unlinked results window).
+- **Change:** `MyTitleBar.py`: the icon is out of the layout; `centerTitleIcon`, called from `resizeEvent`, places it at the center of the bar and hides it while it would cover a button.
+- **Tests:** new `tests/gui/test_titleIconCentered.py`, 6 tests. Full suite: Windows 1020 passed, 1 skipped; Linux (WSL) 1019 passed, 2 skipped.
+- **Final status:** LUCK-119 IMPLEMENTED (manual check pending).

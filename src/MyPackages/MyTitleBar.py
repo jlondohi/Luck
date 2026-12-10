@@ -141,7 +141,7 @@ class MyTitleBar(QFrame):
         dragPosition (QPoint or None): Position for window dragging.
         gui (QGuiApplication): Reference to the application instance.
         layout (QHBoxLayout): Layout for the title bar.
-        lbl_title (QLabel): Icon label in the title bar.
+        lbl_title (QLabel): LUCK icon, at the center of the title bar (not in the layout).
         bt_file, bt_edit, bt_select, bt_view, bt_go, bt_sql, bt_ai, bt_help (TitleMenuButton): Menu buttons.
         bt_downloads, bt_baseSetter, bt_light, bt_dark, bt_panelize, bt_expand, bt_minimize, bt_normalize, bt_maximize, bt_close (TitleWindowButton): Window control buttons.
 
@@ -252,6 +252,33 @@ class MyTitleBar(QFrame):
                     self.parent.move(event.globalPosition().toPoint() - self.dragPosition)
                 event.accept()
 
+    #Size of the LUCK icon of the title bar
+    titleIconSize = 30
+
+    def centerTitleIcon(self, *args):
+        """
+        Places the LUCK icon at the center of the title bar, that is, of the window (LUCK-119).
+
+        In the layout, between two equal spacers, the icon was centered between the last
+        menu and the first button, which have different widths on each side. The center
+        depends only on the width of the bar, so it is placed again when the bar is
+        resized. The icon is hidden while it would cover a button of the bar (a very
+        narrow window).
+        """
+        size = min(self.titleIconSize, self.height())
+        self.lbl_title.setFixedSize(size, size)
+        self.lbl_title.move((self.width() - size) // 2, (self.height() - size) // 2)
+        iconArea = self.lbl_title.geometry()
+        covers = any(child.isVisible() and child.geometry().intersects(iconArea)
+                     for child in self.findChildren(QPushButton, options=Qt.FindChildOption.FindDirectChildrenOnly))
+        self.lbl_title.setHidden(covers)
+        self.lbl_title.raise_()
+
+    def resizeEvent(self, event):
+        """Keeps the LUCK icon at the center when the title bar changes its size."""
+        super().resizeEvent(event)
+        self.centerTitleIcon()
+
     #Function to handle the bar buttons
     def updateMaximizeRestoreButtons(self, *args):
         """
@@ -323,8 +350,10 @@ class MyTitleBar(QFrame):
         spacer2 = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         
         #Labels
-        self.lbl_title = QLabel()
-        self.lbl_title.setMaximumSize(30, 30)
+        #The icon is not in the layout: it is placed at the center of the title bar, which is
+        ##the center of the window, by centerTitleIcon (LUCK-119)
+        self.lbl_title = QLabel(self)
+        self.lbl_title.setFixedSize(self.titleIconSize, self.titleIconSize)
         self.lbl_title.setScaledContents(True)
         self.lbl_title.setPixmap(QPixmap(str(self.parent.paths.appIconsDir / 'icon.png')))
         self.lbl_title.setToolTip(self.i18nNes('tooltips', 'tb10'))
@@ -354,7 +383,6 @@ class MyTitleBar(QFrame):
             self.layout.addWidget(self.bt_help)
         
         self.layout.addSpacerItem(spacer1)
-        self.layout.addWidget(self.lbl_title)
         self.layout.addSpacerItem(spacer2)
   
         if buttons:

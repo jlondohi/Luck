@@ -181,6 +181,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-116 | Closing the unlinked results window does not bring back the split of the main window | Interface | Confirmed (test) | 🟡 P2 | — | 🟨 IMPLEMENTED |
 | LUCK-117 | The unlinked results window has the buttons of the main window, without its menus | Interface | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-118 | The copies of results follow the changes of font, profile and light and dark | Interface | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
+| LUCK-119 | The LUCK icon of the title bar is not at the center of the window | Interface | Confirmed (test) | 🔵 P3 | — | 🟨 IMPLEMENTED |
 
 **Totals**
 
@@ -189,8 +190,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 3 | 1 | 28 | 0 | 28/32 |
-| 🔵 P3 | 5 | 7 | 40 | 3 | 40/53 |
-| **Total** | **10** | **8** | **98** | **3** | **98/117** |
+| 🔵 P3 | 5 | 8 | 40 | 3 | 40/54 |
+| **Total** | **10** | **9** | **98** | **3** | **98/118** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1047,6 +1048,17 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:**
   - Tests: pinned or not, with the results linked or unlinked, the copies get the font and light and dark (and with them the profile); a closed copy is no longer reached. ✅ (2026-12-10, 2 new tests in `tests/gui/test_resultCopyWindow.py` that fail without the change; `tests/unit/test_lightenFrame.py` updated. Full suite: Windows 1014 passed, 1 skipped; Linux 1013 passed, 2 skipped)
   - Manual check on Windows and Linux: change the font, the profile and light and dark with copies open, pinned and not, with the results linked and unlinked. ⬜
+
+#### LUCK-119 — The LUCK icon of the title bar is not at the center of the window
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10; manual check on Windows and Linux pending)
+- **Registered (2026-12-10):** reported by the developer ("corrijamos tambien el icono de luck en la barra de titulos de todas las ventanas. este debe estar siempre centrado a la ventana. ahora mismo se centra desde otro punto"). Added to the batch of LUCK-116.
+- **Problem:** the LUCK icon of the title bar was in the layout between two equal spacers, so it was centered between the last menu and the first button, which have different widths on each side. Measured with the real windows: 16 to 17 px from the center in the main window, 72 px in the copy window and 197 px in the unlinked results window.
+- **Evidence:** `src/MyPackages/MyTitleBar.py` → `creatingBottons`.
+- **Implementation (2026-12-10, branch `feat/batch-LUCK-116-114-115-113`):** `MyTitleBar`: the icon (`lbl_title`, 30 × 30) is no longer in the layout; new `centerTitleIcon` places it at the center of the bar, which is the center of the window, from `resizeEvent`, and hides it while it would cover a button of the bar (a very narrow window). The spacers stay. `event` is not overridden (`tests/gui/test_titleBarActions.py`).
+- **Dependencies:** none.
+- **Completion criteria:**
+  - Tests: the icon at the center of the main window at several widths, and of the copy and unlinked results windows; hidden only when it would cover a button. ✅ (2026-12-10, new `tests/gui/test_titleIconCentered.py`, 6 tests; the 5 of the center fail without the change. Full suite: Windows 1020 passed, 1 skipped; Linux 1019 passed, 2 skipped)
+  - Manual check on Windows and Linux: the icon at the center of the three windows, also when maximized and resized. ⬜
 
 ### 3.5 Databases and SQL execution
 
