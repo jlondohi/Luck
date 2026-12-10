@@ -157,13 +157,16 @@ class MyTitleBar(QFrame):
         maximizeWindow(self, *args): Maximizes the window.
         creatingBottons(self, menus, *args): Creates and arranges the title bar buttons and menus.
     """
-    def __init__(self, parent=None, menus=True):
+    def __init__(self, parent=None, menus=True, buttons=None):
         """
         Initializes the custom title bar, sets up buttons, menus, and window flags.
 
         Args:
             parent (QWidget, optional): Parent widget. Defaults to None.
             menus (bool, optional): Whether to include menu buttons. Defaults to True.
+            buttons (bool, optional): Whether to include the buttons of the main window (downloads,
+                base setter, light and dark, export, collapse and expand, unlink). Defaults to
+                `menus`; the window of the unlinked results has them without the menus (LUCK-117).
         """
         super().__init__(parent)
         self.parent = parent
@@ -173,7 +176,7 @@ class MyTitleBar(QFrame):
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint)
         self.setMouseTracking(True)
         self.setFixedHeight(30)
-        self.creatingBottons(menus)
+        self.creatingBottons(menus, menus if buttons is None else buttons)
         self.dragPosition = None
         self.gui = QGuiApplication.instance()
         #Restoring windows (default)
@@ -297,15 +300,18 @@ class MyTitleBar(QFrame):
         self.updateMaximizeRestoreButtons()
     
     #Function to create taskbar menus and buttons
-    def creatingBottons(self, menus, *args):
+    def creatingBottons(self, menus, buttons=None, *args):
         """
         Creates and arranges the title bar buttons and menus.
 
         Args:
             menus (bool): Whether to include menu buttons.
+            buttons (bool, optional): Whether to include the buttons of the main window. Defaults to `menus`.
             *args: Additional arguments (unused).
         """
         _ResourcesPath = self.parent.paths.iconsDir
+        if buttons is None:
+            buttons = menus
         
         #Creating the layout
         self.layout = QHBoxLayout(self)
@@ -351,7 +357,7 @@ class MyTitleBar(QFrame):
         self.layout.addWidget(self.lbl_title)
         self.layout.addSpacerItem(spacer2)
   
-        if menus:
+        if buttons:
             #Button
             self.layout.addWidget(Bar(self))
             self.bt_downloads = TitleWindowButton('', str(_ResourcesPath / 'folder.png'))

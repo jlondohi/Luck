@@ -172,3 +172,83 @@ def testClosingLuckLinksTheResultsAndClosesTheSecondWindow(mainWindow, userDataD
     assert sip.isdeleted(window)
     assert all(not sip.isdeleted(result) and isLinked(result) for result in results)
     assert (userDataDir / 'Sessions' / 'session.json').is_file()
+
+
+#The buttons of the main window in the second window, without the menus (LUCK-117)
+#----------------------------------------------------------------------------------
+mainButtonNames = ('bt_downloads', 'bt_baseSetter', 'bt_light', 'bt_dark', 'bt_export',
+                   'bt_panelize', 'bt_expand', 'bt_unlink')
+menuButtonNames = ('bt_edit', 'bt_select', 'bt_view', 'bt_go', 'bt_sql', 'bt_ai', 'bt_help')
+
+
+def testTheSecondWindowHasTheButtonsOfTheMainWindowWithoutItsMenus(mainWindow):
+    window = mainWindow.unlinkResults()
+    titleBar = window.fm_title
+
+    for name in mainButtonNames:
+        button = getattr(titleBar, name)
+        assert button.receivers(button.clicked) >= 1, name
+        assert button.shortcut() == getattr(mainWindow.fm_title, name).shortcut(), name
+    for name in menuButtonNames:
+        assert not hasattr(titleBar, name), name
+    assert titleBar.bt_file.isHidden()
+    #The same buttons are shown as in the main window, and the three that link again
+    for name in ('bt_downloads', 'bt_baseSetter', 'bt_light', 'bt_export', 'bt_panelize', 'bt_expand', 'bt_unlink'):
+        assert not getattr(titleBar, name).isHidden(), name
+    assert titleBar.bt_dark.isHidden()
+
+
+def testLightAndDarkChangeBothWindows(mainWindow):
+    window = mainWindow.unlinkResults()
+
+    window.fm_title.bt_light.click()
+    for titleBar in (mainWindow.fm_title, window.fm_title):
+        assert titleBar.bt_light.isHidden() and not titleBar.bt_dark.isHidden()
+    assert all(result.delegate.rType == 'base' for result in scriptResults(mainWindow))
+
+    #From the main window too
+    mainWindow.fm_title.bt_dark.click()
+    for titleBar in (mainWindow.fm_title, window.fm_title):
+        assert not titleBar.bt_light.isHidden() and titleBar.bt_dark.isHidden()
+
+
+def testTheBaseSetterChangesBothWindows(mainWindow):
+    window = mainWindow.unlinkResults()
+
+    window.fm_title.bt_baseSetter.click()
+
+    assert mainWindow.cfg_session.index['baseSetter'] is True
+    for titleBar in (mainWindow.fm_title, window.fm_title):
+        assert titleBar.bt_baseSetter.property('baseSetter') is True
+    assert window.fm_title.bt_baseSetter.toolTip() == mainWindow.fm_title.bt_baseSetter.toolTip()
+
+    mainWindow.fm_title.bt_baseSetter.click()
+    assert window.fm_title.bt_baseSetter.property('baseSetter') is False
+
+
+def testTheDownloadsAndExportButtonsUseTheMainWindow(mainWindow, monkeypatch):
+    calls = []
+    monkeypatch.setattr(mainWindow, 'openDownloadsFolder', lambda *args: calls.append('downloads'))
+    mainWindow.tabWidget.setCurrentIndex(1)
+    mainWindow.current_result.loadData(pl.DataFrame({'id': [1]}), 'result')
+    window = mainWindow.unlinkResults()
+
+    window.fm_title.bt_downloads.click()
+    window.fm_title.bt_export.click()
+
+    assert calls == ['downloads']
+    assert len(mainWindow.resultCopyWindows) == 1
+
+
+def testTheExpandAndUnlinkButtonsOfTheSecondWindowLinkTheResultsAgain(mainWindow):
+    for name in ('bt_expand', 'bt_unlink'):
+        window = mainWindow.unlinkResults()
+
+        getattr(window.fm_title, name).click()
+        destroyClosedWindows()
+
+        assert mainWindow.unlinkedWindow is None and sip.isdeleted(window), name
+        assert all(isLinked(result) for result in scriptResults(mainWindow)), name
+    #The buttons of the main window still work after the second window was destroyed
+    mainWindow.fm_title.bt_light.click()
+    assert mainWindow.fm_title.bt_light.isHidden()

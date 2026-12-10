@@ -3745,3 +3745,11 @@
 - **Change:** `window_methods.py`: new `returnResultToSplitter`, which shows the table after putting it back; used by `relinkResults` and `syncUnlinkedWindow`.
 - **Tests:** new `testLinkingAgainBringsBackTheSplitOfEveryTab` in `tests/gui/test_unlinkedResults.py` (fails without the change). Full suite: Windows 997 passed, 1 skipped; Linux (WSL) 996 passed, 2 skipped.
 - **Final status:** LUCK-116 IMPLEMENTED (manual check pending, at the end of the batch).
+
+## 2026-12-10 — LUCK-117 — The buttons of the main window in the unlinked results window
+
+- **Task:** LUCK-117, batch LUCK-116, LUCK-117, LUCK-114, LUCK-115 and LUCK-113 (branch `feat/batch-LUCK-116-114-115-113`); added to the batch by the developer, after LUCK-116.
+- **Change:** the title bar of the unlinked results window has every button of the main window (downloads, base setter, light and dark, export, collapse, expand, unlink) without the menus. The buttons call the functions of the main window and show its state, after a click in either window; collapse, expand and unlink link the results again (decision of the developer). They have the shortcuts of the main window.
+- **Files:** `src/MyPackages/MyTitleBar.py` (new `buttons` argument, defaults to `menus`), `src/MyPackages/UnlinkedResultsWindow.py`; tests: `tests/gui/test_unlinkedResults.py`.
+- **Tests:** 5 new tests. Full suite: Windows 1002 passed, 1 skipped; Linux (WSL) 1001 passed, 2 skipped.
+- **Final status:** LUCK-117 IMPLEMENTED (manual check pending, at the end of the batch).

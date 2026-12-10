@@ -2,7 +2,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QMainWindow, QStackedWidget
     , QTabBar, QVBoxLayout)
 
-from MyPackages.MyTitleBar import MyTitleBar, TitleWindowButton
+from MyPackages.MyTitleBar import MyTitleBar
 
 #==============================================================================
 ### Creating UnlinkedResultsWindow (results of the tabs in a second window, LUCK-112)
@@ -18,8 +18,9 @@ class UnlinkedResultsWindow(QMainWindow):
 
     The window has a copy of the tab bar of the main window: choosing a tab in either
     window chooses it in both. A tab without results (the ecosystem tab) shows a
-    message. Its collapse button, the expand button of the main window and its close
-    button link the results again.
+    message. The expand button of the main window, and the collapse, expand, unlink and
+    close buttons of this window link the results again. The other buttons of its title
+    bar are those of the main window and call its functions (LUCK-117).
 
     It is a child of the central widget of the main window, with the ``Window`` flag:
     the theme of the main window applies to it, and the functions of the main window
@@ -35,10 +36,17 @@ class UnlinkedResultsWindow(QMainWindow):
         stack (QStackedWidget): The result tables, and the page with the message.
         lbl_message (QLabel): Message for a tab without results.
         lbl_rowsCols (QLabel): Rows and columns of the results, as in the main window.
-        bt_collapse (TitleWindowButton): Links the results again.
+        bt_collapse (TitleWindowButton): The collapse button (``fm_title.bt_panelize``); links the results again.
     """
 
     #Space around the content where the window can be resized (getResizingEdge uses 5 px)
+    #Buttons of the title bar (LUCK-117): those whose state comes from the main window,
+    ##those that link the results again, and the shortcut of each one
+    stateButtonNames = ('bt_downloads', 'bt_baseSetter', 'bt_light', 'bt_dark', 'bt_export')
+    relinkButtonNames = ('bt_panelize', 'bt_expand', 'bt_unlink')
+    buttonShortcuts = {'bt_downloads': 'downloads', 'bt_baseSetter': 'styler', 'bt_light': 'lighter',
+                       'bt_dark': 'darker', 'bt_export': 'export', 'bt_panelize': 'panelize',
+                       'bt_expand': 'expand', 'bt_unlink': 'unlink'}
     resizeMargin = 5
 
     def __init__(self, mainWindow):
@@ -77,18 +85,23 @@ class UnlinkedResultsWindow(QMainWindow):
         layout.setSpacing(4)
         self.setCentralWidget(frame)
 
-        #Title bar of LUCK, without menus; the window can be maximized
-        self.fm_title = MyTitleBar(self, menus=False)
+        #Title bar of LUCK with the buttons of the main window, without menus (LUCK-117);
+        ##the window can be maximized
+        self.fm_title = MyTitleBar(self, menus=False, buttons=True)
         self.fm_title.setObjectName('fm_title')
         self.fm_title.bt_file.hide()
         self.fm_title.bt_maximize.setEnabled(True)
-        #Collapse button, before the window buttons: links the results again
-        self.bt_collapse = TitleWindowButton('', str(self.paths.iconsDir / 'panelize.png'))
-        self.bt_collapse.setObjectName('bt_collapse')
-        self.bt_collapse.setToolTip(self.i18nNes('tooltips', 'tb3'))
-        self.bt_collapse.clicked.connect(self.mainWindow.relinkResults)
-        titleLayout = self.fm_title.layout
-        titleLayout.insertWidget(titleLayout.indexOf(self.fm_title.bt_minimize) - 1, self.bt_collapse)
+        #Collapse, expand and unlink link the results again: the three are shown
+        self.bt_collapse = self.fm_title.bt_panelize
+        for name in self.relinkButtonNames:
+            getattr(self.fm_title, name).show()
+        #The same shortcuts as in the main window, for when this window is active
+        for name, shortcut in self.buttonShortcuts.items():
+            getattr(self.fm_title, name).setShortcut(self.cfg_shortcut.getNested('buttons', shortcut))
+        #A button of either window changes the state of the main one: this one copies it
+        for name in self.stateButtonNames:
+            getattr(mainWindow.fm_title, name).clicked.connect(self.syncTitleButtons)
+        self.syncTitleButtons()
         layout.addWidget(self.fm_title)
 
         #Copy of the tab bar of the main window
@@ -122,6 +135,45 @@ class UnlinkedResultsWindow(QMainWindow):
         geometry = mainWindow.geometry()
         self.resize(geometry.width(), geometry.height())
         self.move(geometry.x() + 40, geometry.y() + 40)
+
+    def syncTitleButtons(self, *args):
+        """Shows the buttons as in the main window: visible or not, icon, tooltip and base setter."""
+        for name in self.stateButtonNames:
+            source = getattr(self.mainWindow.fm_title, name)
+            button = getattr(self.fm_title, name)
+            button.setHidden(source.isHidden())
+            button.setIcon(source.icon())
+            button.setToolTip(source.toolTip())
+        self.fm_title.bt_baseSetter.setProperty('baseSetter', self.mainWindow.fm_title.bt_baseSetter.property('baseSetter'))
+
+    #Functions of the buttons of the title bar: those of the main window (LUCK-117)
+    #------------------------------------------------------------------------------
+    def openDownloadsFolder(self, *args):
+        self.mainWindow.openDownloadsFolder()
+
+    def baseSetter(self, *args):
+        self.mainWindow.baseSetter(None)
+        self.syncTitleButtons()
+
+    def lightenFrame(self, *args):
+        self.mainWindow.lightenFrame(None)
+        self.syncTitleButtons()
+
+    def darkenFrame(self, *args):
+        self.mainWindow.darkenFrame(None)
+        self.syncTitleButtons()
+
+    def copyResultsToWindow(self, *args):
+        return self.mainWindow.copyResultsToWindow()
+
+    def panelizeFrame(self, *args):
+        self.mainWindow.relinkResults()
+
+    def expandFrame(self, *args):
+        self.mainWindow.relinkResults()
+
+    def unlinkResults(self, *args):
+        self.mainWindow.relinkResults()
 
     def holdResult(self, result):
         """Takes a result table of the main window (it leaves its splitter)."""
