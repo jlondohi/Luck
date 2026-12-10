@@ -3642,3 +3642,51 @@
 - **Pending issues:** manual check of the error window, the double click on a cell and the pinned window on Windows and Linux.
 - **Final status:** LUCK-110 IMPLEMENTED.
 - **Commit:** `fix(results): destroy the cell content windows when they close` (batch).
+
+## 2026-12-10 — LUCK-082 — Verified: abandon a running query on Windows and Linux
+
+- **Task:** LUCK-082, batch LUCK-082, LUCK-088, LUCK-075, LUCK-002, LUCK-003 and LUCK-110.
+- **Environment:** LUCK run with `.venv` from the branch `feat/batch-LUCK-082-088-075-002-003` and an isolated user folder (`LOCALAPPDATA` on Windows, `XDG_DATA_HOME` on WSLg, where the batch changes were applied as a git patch to the clone and removed afterwards); test data only (`dsn_impala`, test-only VM).
+- **Check:** cases 1 (Windows) and 2 (Linux, WSLg) with `select sleep(30000)`. The confirmation ("No" keeps the query), the abandoned task, the new connection, a new query, the close of the old connection when the abandoned query ended and the close of LUCK with an abandoned query running behaved as expected. Confirmed by the developer ("El caso 1 funcionó", "El caso 2 funcionó"). At the developer's request, 50 abandons in a row were measured with a diagnostic script; the memory kept by each abandon came from the cell windows, registered and fixed as LUCK-110.
+- **Final status:** LUCK-082 VERIFIED.
+- **Commit:** `docs(roadmap): verify LUCK-082, LUCK-075, LUCK-002, LUCK-003 and LUCK-110 after the manual checks`.
+
+## 2026-12-10 — LUCK-088 — Checked on Windows (local run) and Linux; MSIX pending
+
+- **Task:** LUCK-088, batch LUCK-082, LUCK-088, LUCK-075, LUCK-002, LUCK-003 and LUCK-110.
+- **Environment:** LUCK run with `.venv` from the branch `feat/batch-LUCK-082-088-075-002-003` and an isolated user folder (`LOCALAPPDATA` on Windows, `XDG_DATA_HOME` on WSLg, where the batch changes were applied as a git patch to the clone and removed afterwards); test data only (`dsn_impala`, test-only VM).
+- **Check:** case 3 (Windows) with a test policy in `%ProgramData%\Luck\policy.yaml` (written with a UTF-8 BOM, removed afterwards) and case 5 (Linux) with `/etc/luck/policy.yaml` (created and removed by the developer). With `log-max-mb: 1` and `log-backup-count: 2` in the user's settings, `locked: log-backup-count: 4` and `defaults: log-max-mb: 2`, the log showed "Debug log limits: 1 MB per file (user), 4 older files (administrator (locked))" on both systems; without a policy, the default values.
+- **Final status:** LUCK-088 stays IMPLEMENTED: the MSIX check depends on a signed package (on hold with LUCK-105).
+- **Commit:** `docs(roadmap): verify LUCK-082, LUCK-075, LUCK-002, LUCK-003 and LUCK-110 after the manual checks`.
+
+## 2026-12-10 — LUCK-075 — Verified: automatic update check on Windows and Linux
+
+- **Task:** LUCK-075, batch LUCK-082, LUCK-088, LUCK-075, LUCK-002, LUCK-003 and LUCK-110.
+- **Environment:** LUCK run with `.venv` from the branch `feat/batch-LUCK-082-088-075-002-003` and an isolated user folder (`LOCALAPPDATA` on Windows, `XDG_DATA_HOME` on WSLg, where the batch changes were applied as a git patch to the clone and removed afterwards); test data only (`dsn_impala`, test-only VM).
+- **Check:** cases 3 (Windows) and 5 (Linux), three starts each. First start: one check, no newer version (latest release v1.0.1), date stored. Second start on the same day: no check. Third start with `update-check-days: 0` locked by the policy and the date removed: no check. Help → Update still works. Confirmed by the developer.
+- **Final status:** LUCK-075 VERIFIED.
+- **Commit:** `docs(roadmap): verify LUCK-082, LUCK-075, LUCK-002, LUCK-003 and LUCK-110 after the manual checks`.
+
+## 2026-12-10 — LUCK-002 — Verified: tab keys on Windows
+
+- **Task:** LUCK-002, batch LUCK-082, LUCK-088, LUCK-075, LUCK-002, LUCK-003 and LUCK-110.
+- **Environment:** LUCK run with `.venv` from the branch `feat/batch-LUCK-082-088-075-002-003` and an isolated user folder (`LOCALAPPDATA` on Windows, `XDG_DATA_HOME` on WSLg, where the batch changes were applied as a git patch to the clone and removed afterwards); test data only (`dsn_impala`, test-only VM).
+- **Check:** case 4 (Windows): tabs with their own results and search, saving to a file, the close with warning, a new tab after a close, and the session restore. Confirmed by the developer ("El caso 4 funcionó"); no error in the log.
+- **Final status:** LUCK-002 VERIFIED.
+- **Commit:** `docs(roadmap): verify LUCK-082, LUCK-075, LUCK-002, LUCK-003 and LUCK-110 after the manual checks`.
+
+## 2026-12-10 — LUCK-003 — Verified: the title bar without the pieces that have no feature
+
+- **Task:** LUCK-003, batch LUCK-082, LUCK-088, LUCK-075, LUCK-002, LUCK-003 and LUCK-110.
+- **Environment:** LUCK run with `.venv` from the branch `feat/batch-LUCK-082-088-075-002-003` and an isolated user folder (`LOCALAPPDATA` on Windows, `XDG_DATA_HOME` on WSLg, where the batch changes were applied as a git patch to the clone and removed afterwards); test data only (`dsn_impala`, test-only VM).
+- **Check:** case 4 (Windows): the AI, export and unlink buttons are not shown and the other buttons work as before; LUCK started without errors in every case of the batch, on Windows and Linux. Confirmed by the developer.
+- **Final status:** LUCK-003 VERIFIED.
+- **Commit:** `docs(roadmap): verify LUCK-082, LUCK-075, LUCK-002, LUCK-003 and LUCK-110 after the manual checks`.
+
+## 2026-12-10 — LUCK-110 — Verified: cell windows on Windows and Linux
+
+- **Task:** LUCK-110, batch LUCK-082, LUCK-088, LUCK-075, LUCK-002, LUCK-003 and LUCK-110.
+- **Environment:** LUCK run with `.venv` from the branch `feat/batch-LUCK-082-088-075-002-003` and an isolated user folder (`LOCALAPPDATA` on Windows, `XDG_DATA_HOME` on WSLg, where the batch changes were applied as a git patch to the clone and removed afterwards); test data only (`dsn_impala`, test-only VM).
+- **Check:** case 2 (Linux) and case 4 (Windows): repeated errors show a single window, a pinned window stays and closes with its second click, and the window of a double-clicked cell opens and closes as before. Confirmed by the developer.
+- **Final status:** LUCK-110 VERIFIED.
+- **Commit:** `docs(roadmap): verify LUCK-082, LUCK-075, LUCK-002, LUCK-003 and LUCK-110 after the manual checks`.

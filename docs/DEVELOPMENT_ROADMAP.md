@@ -64,8 +64,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|---|---|
 | LUCK-000 | Automated test infrastructure | Quality | Improvement | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-001 | Mutable class-level state shared in MainWindow | Architecture | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-002 | `objectName` used without calling it as the tab key | Architecture | Confirmed (code reading) | 🔵 P3 | — | 🟨 IMPLEMENTED |
-| LUCK-003 | Incomplete features and placeholders | Architecture | Incomplete feature | 🔵 P3 | — | 🟨 IMPLEMENTED |
+| LUCK-002 | `objectName` used without calling it as the tab key | Architecture | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
+| LUCK-003 | Incomplete features and placeholders | Architecture | Incomplete feature | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-004 | `--silent` mode not implemented | Architecture | Incomplete feature | 🟡 P2 | LUCK-028 | ⬜ PENDING |
 | LUCK-005 | Silenced exceptions without logging | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-006 | Debug `print` calls in production code | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
@@ -137,14 +137,14 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-072 | Restarting LUCK after a language change skips the closing tasks | Interface | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-073 | The update check fails when HTTPS is inspected by an antivirus or a proxy | Security | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-074 | No message when the release page cannot be opened | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-075 | Optional automatic update check, disabled by default | Interface | Improvement | 🔵 P3 | LUCK-073 ✅ | 🟨 IMPLEMENTED |
+| LUCK-075 | Optional automatic update check, disabled by default | Interface | Improvement | 🔵 P3 | LUCK-073 ✅ | 🟩 VERIFIED |
 | LUCK-076 | Connection errors never reach the recorded log | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-077 | LUCK closes when a query runs after a language change (history columns) | Interface | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-078 | An uncaught exception in a slot closes LUCK silently | PyQt6 | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-079 | `saveSessionHistory(object)` fails with a DataFrame | Quality | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-080 | Restarting the packaged application passes its own path as an argument: LUCK does not reopen after a language change | Interface | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-081 | The process stays alive after an error message shown once the main window is closed | PyQt6 | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
-| LUCK-082 | Abandon a running query and keep working with a new connection | SQL | Improvement | 🔵 P3 | LUCK-014 | 🟨 IMPLEMENTED |
+| LUCK-082 | Abandon a running query and keep working with a new connection | SQL | Improvement | 🔵 P3 | LUCK-014 | 🟩 VERIFIED |
 | LUCK-083 | Stop execution freezes the interface and a new query undoes the stop | SQL | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-084 | The uncaught exception message raises `SystemError` when the error comes from a signal emitted during the close | PyQt6 | To verify | 🔵 P3 | — | ⬛ DISCARDED |
 | LUCK-085 | `AsyncEditor` and `AsyncMetadata` hide the `QThread.finished` signal | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | ⬛ DISCARDED |
@@ -172,7 +172,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-107 | Indirect dependency versions are not pinned | Dependencies | Confirmed (test) | 🔵 P3 | LUCK-052 | 🟩 VERIFIED |
 | LUCK-108 | The update check shows a connection error when the repository has no release | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-109 | The export and unlink buttons of the title bar have no feature | Interface | Incomplete feature | 🔵 P3 | LUCK-003 | ⬜ PENDING |
-| LUCK-110 | The windows with the content of a cell stay in memory after they close | Performance | Confirmed (test) | 🟡 P2 | — | 🟨 IMPLEMENTED |
+| LUCK-110 | The windows with the content of a cell stay in memory after they close | Performance | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 
 **Totals**
 
@@ -180,9 +180,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
-| 🟡 P2 | 3 | 1 | 27 | 0 | 27/31 |
-| 🔵 P3 | 5 | 5 | 35 | 3 | 35/46 |
-| **Total** | **10** | **6** | **92** | **3** | **92/109** |
+| 🟡 P2 | 3 | 0 | 28 | 0 | 28/31 |
+| 🔵 P3 | 5 | 1 | 39 | 3 | 39/46 |
+| **Total** | **10** | **1** | **97** | **3** | **97/109** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -209,7 +209,7 @@ Discarded tasks are not counted in "Verified / total".
   - Opening, editing, saving and restoring a session still work (manual test recorded). ✅ (2026-12-07, LUCK started from the branch with a temporary user folder and the test DSN `dsn_impala`; confirmed by the developer. On Windows and on Linux (WSL2, X11), three tabs were created: one query on `default.luck_dogs`, run; one on `default.luck_owners` with the parameter `{p1} = 1`, run; and one on `default.luck_visits`, not run. After closing, `session.json` held each tab with its own text, parameters and result file; after opening LUCK again, each tab showed its own text, parameters and result, and a new tab started empty. Every run ended with exit code 0 and without errors in the debug log.)
 
 #### LUCK-002 — `objectName` used without calling it as the tab key
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10)
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10, Windows)
 - **Problem:** `widget.objectName` (the method, without parentheses) is used as the key of `tabInfo` and `dict_MySearchWidget`. It works by accident, because the bound method identifies each widget, but it is confusing and fragile.
 - **Evidence:** `MainWindow.bindCurrentTab`; `SessionHandler.saveSession`; `tabs_methods.closeTab`, `savingChanges`, `savingChangesP`; `plain_text_edit_methods.newScriptTab`, `searchText`, `findSearched`, `replaceOne`, `replaceAll`, `closeMySearchWidget`; `window_methods.createCustomCloseButton`, `onTabCloseClicked`, `updateTabTooltips`, `updateTabIcons`; `execute_methods.runTemplate`; `MyParamsManager.actionPaste`, `actionDelAll`; `MyPlainTextEdit.onTextChanged`. Source: A1 §6 point 15.
 - **Recommended solution:** assign an explicit, stable identifier to each tab (for example, `setObjectName` with a counter) and use `objectName()` everywhere, consistently and in a single intervention.
@@ -220,11 +220,11 @@ Discarded tasks are not counted in "Verified / total".
   - Tests that used the uncalled method as a key now call it (`test_instanceState`, `test_newScriptTab`, `test_paramsManagerMenu`, `test_replaceAll`, `test_unsavedTabMark`, `test_SessionHandler`). In `test_instanceState`, two windows may now have the same key (each counts its own tabs): the test checks that they do not share tab data.
 - **Completion criteria:**
   - No reference to an uncalled `.objectName` used as a key. ✅ (2026-12-10, search of `src`)
-  - Tabs, search, close with warning, saving and session restore verified manually: pending.
+  - Tabs, search, close with warning, saving and session restore verified manually. ✅ (2026-12-10, Windows, case 4 of the batch: two tabs with their own results and their own search, a tab saved to a file, the close with warning (Cancel keeps the tab, Don't save closes it), a new tab after a close, and the session restored with the text and names of the tabs; confirmed by the developer, "El caso 4 funcionó"; no error in the log)
   - Automated test that creates, closes and looks up tabs by key. ✅ (2026-12-10, `tests/gui/test_tabKeys.py` with the real MainWindow, Windows and Linux)
 
 #### LUCK-003 — Incomplete features and placeholders
-- **Type:** Incomplete feature · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10)
+- **Type:** Incomplete feature · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10)
 - **Problem:** there are visible or importable pieces without functionality:
   - `src/MyPackages/SQLAnalyzer.py` is empty (its import is commented out).
   - `src/MyPackages/utils/ai_methods.py` is practically empty; the AI menu has actions created but not connected, and `bt_ai` is disabled.
@@ -242,7 +242,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:**
   - Decision per piece recorded in the log. ✅ (2026-12-10)
   - No visible button connected to `print`. ✅ (2026-12-10, `tests/gui/test_placeholders.py`: both buttons hidden, with no receiver)
-  - The interface still starts without errors. ✅ in the tests with the real MainWindow (2026-12-10, Windows and Linux); manual start: pending, with the manual checks of the batch.
+  - The interface still starts without errors. ✅ in the tests with the real MainWindow (2026-12-10, Windows and Linux); manual start ✅ (2026-12-10: LUCK started on Windows and Linux in every manual case of the batch; on Windows, case 4, the title bar shows neither the AI button nor the export and unlink buttons, and the other buttons work as before; confirmed by the developer).
 
 #### LUCK-004 — `--silent` mode not implemented
 - **Type:** Incomplete feature · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
@@ -1123,7 +1123,7 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check that an error after closing the window does not leave the process alive. ✅ (2026-12-06, Windows: LUCK run unchanged from a launcher outside the repository that raised a test error from `lastWindowClosed`; the developer saw the message and LUCK ended when it was accepted; exit code 0, no process left. The close of the message logged a `SystemError`, registered as LUCK-084.)
 
 #### LUCK-082 — Abandon a running query and keep working with a new connection
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10)
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10, Windows and Linux)
 - **Problem:** when a query does not respond to a cancellation (it depends on the engine and its driver), the user can only wait or close LUCK. The developer prefers that the user can keep working, even if leaving a query on the server is not a good practice.
 - **Evidence:** proposed by the developer on 2026-12-06 while designing the close choices of LUCK-014. `src/MyPackages/utils/execute_methods.py` → `retireConnection`, `closeRetiredConnections` (LUCK-030 already keeps a replaced connection until the query that uses it ends).
 - **Recommended solution:** an "Abandon query" action, available while a query is running, with a warning that the query may keep running on the server. It retires the current shared connection (closed when the abandoned query thread ends), opens a new connection and lets the user run new queries. The abandoned thread must not update the interface or the results when it ends.
@@ -1142,7 +1142,8 @@ Discarded tasks are not counted in "Verified / total".
   - Test fakes updated for the new window attributes: `tests/sql/test_connectionLifecycle.py`, `tests/gui/test_closeThreads.py`, `tests/gui/test_restartApp.py`; the tray now has three actions (`test_systemTray.py`); the `disconnect()` of `abandonQuery` is a justified silent block (`test_silencedExceptions.py`).
 - **Completion criteria:**
   - Tests: abandoning a running query opens a new connection, lets a new query run, and closes the old connection when the abandoned thread ends without changing the interface; the confirmation can be declined; the actions are enabled only while a query runs; the close does not wait for an abandoned query and closes the connection of an ended one. ✅ (2026-12-10, `tests/gui/test_abandonQuery.py` with the real `AsyncExecute` and a query that blocks, and `tests/gui/test_closeThreads.py`, Windows and Linux)
-  - Manual check with a long query on Windows and Linux: pending.
+  - Manual check with a long query on Windows and Linux. ✅ (2026-12-10, `select sleep(30000)` on `dsn_impala`, cases 1 and 2 of the batch: the action is enabled only while a query runs; "No" keeps the query; after "Yes" the task is shown as abandoned, a new connection is opened and `select 1` runs; the end of the abandoned query does not change the window and its connection is closed ("An abandoned query ended; its connection was closed"); closing LUCK with an abandoned query running ends without waiting, exit code 0. Confirmed by the developer, "El caso 1 funcionó", "El caso 2 funcionó")
+  - Memory, at the developer's request: 50 abandons in a row with a diagnostic script (not in the repository) on Windows. The executors, threads, handles and connections are released; the memory kept by each abandon came from the cell windows, LUCK-110. After LUCK-110, about 0.15 MB per cycle, as with normal queries.
 
 #### LUCK-083 — Stop execution freezes the interface and a new query undoes the stop
 - **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-06, Windows)
@@ -1239,7 +1240,10 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:**
   - Decision on the administrator mechanism recorded. ✅ (2026-12-10)
   - Tests for defaults, user values, administrator values taking precedence, locked values, and invalid values falling back to the defaults. ✅ (2026-12-10, `tests/unit/test_adminPolicy.py`, Windows and Linux)
-  - Manual check on Windows (local run and MSIX) and Linux that the configured limits are applied and logged at start: pending. The MSIX check depends on a signed package (on hold with LUCK-105).
+  - Manual check on Windows (local run and MSIX) and Linux that the configured limits are applied and logged at start:
+    - Windows, local run ✅ (2026-12-10, case 3 of the batch, test policy in `%ProgramData%\Luck\policy.yaml`, written with a UTF-8 BOM and removed afterwards): "Debug log limits: 1 MB per file (user), 4 older files (administrator (locked))"; without the policy, "5 MB per file (default), 3 older files (default)".
+    - Linux ✅ (2026-12-10, case 5 of the batch, test policy in `/etc/luck/policy.yaml` created and removed by the developer): the same line.
+    - MSIX: pending. It depends on a signed package, on hold with LUCK-105. The task stays IMPLEMENTED until then.
 
 #### LUCK-089 — Copying a large selection is slowed down by the Qt selection queries
 - **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-07)
@@ -1328,7 +1332,7 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check on Linux without a browser and on Windows. ✅ (2026-12-07, with a script that calls `openReleasePage` with a real `QApplication`, because the local version is not older than the published one: on Linux (WSL2, X11, without `xdg-open`) Qt reported "Unable to detect a web browser", the warning was logged and the message showed the selectable address; on Windows the release page opened in the browser without a message. Confirmed by the developer)
 
 #### LUCK-075 — Optional automatic update check, disabled by default
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10)
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10, Windows and Linux)
 - **Problem:** LUCK only checks for updates when the user asks for it (Help → Update). `startUpdate` already has a `silent` mode (no message when the version is the latest), but nothing calls it. Some users may want to be told about new versions without checking by hand. In corporate environments, connections that the user did not request must not happen by default and must be controllable by the administrator.
 - **Evidence:** `src/MyPackages/utils/window_methods.py` → `startUpdate(silent)`; `src/MyPackages/utils/create_menus.py` (only caller, through `actionUpdate`). Requested by the developer on 2026-12-06.
 - **Recommended solution:**
@@ -1350,7 +1354,7 @@ Discarded tasks are not counted in "Verified / total".
   - `docs/DEVELOPMENT.md`: the setting.
 - **Completion criteria:**
   - Tests: nothing is requested when the setting is disabled (default) or in the MSIX version; the check runs at most once every N days when enabled; the administrator can lock it off or enable it by default; a failure is only logged; the interface is not blocked; a newer version is offered. ✅ (2026-12-10, `tests/unit/test_automaticUpdateCheck.py`, Windows and Linux)
-  - Manual check on Windows and Linux: pending.
+  - Manual check on Windows and Linux. ✅ (2026-12-10, cases 3 and 5 of the batch, `update-check-days: 1` in the user's settings and a test policy: the first start checks GitHub ("Automatic update check (every 1 days, user)", "found no newer version (latest: v1.0.1)", no message) and stores the date; a second start on the same day does not check; with `update-check-days: 0` locked by the policy and no stored date, nothing is checked; Help → Update works as before. The message of a newer version was not shown manually, because the latest release (v1.0.1) is older than 1.1.0; it is covered by the tests)
 
 #### LUCK-091 — The privacy policy only mentions the Windows Registry for the DSNs
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-09: wording approved by the developer)
@@ -1764,7 +1768,7 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check on Windows: copying a large result (Ctrl+A and Ctrl+C, copy row, copy with header) and pasting it gives the same content. ✅ (2026-12-07, by the developer: whole table, partial selection, rows with and without header, types and speed correct)
 
 #### LUCK-110 — The windows with the content of a cell stay in memory after they close
-- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-10)
+- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-10, Windows and Linux)
 - **Registered (2026-12-10):** at the developer's request ("Sí, registra LUCK-110 y arréglala en este lote"), found during the memory check of LUCK-082.
 - **Problem:** `MyResultTable.showCellInfo` opens a `MyTooltip` window with the error of the last failed query (automatically, when a status table with a failed query is loaded) or with the content of a double-clicked cell. The window has the tab widget as parent, and closing it only hid it: every window stayed in memory until LUCK ended, about 1.4 MB each (mostly memory of Qt). Every failed query, every abandoned query (LUCK-082) and every double click added one.
 - **Evidence:** a diagnostic script (not in the repository) ran the real MainWindow with `dsn_impala` (test-only VM), 50 cycles per case, measuring the working set of the process:
@@ -1779,7 +1783,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:**
   - Tests: after 20 failed queries only one window is alive; a closed window is destroyed; a pinned window stays when another opens and is destroyed when it is closed; closing stops the timers. They fail without the change. ✅ (2026-12-10, `tests/gui/test_cellWindows.py`, Windows and Linux)
   - Diagnostic script after the change: 50 failed queries, at most 2 live windows and about 0.1 MB per cycle; 50 abandons, 1 live window and about 0.15 MB per cycle. ✅ (2026-12-10, Windows)
-  - Manual check: the error window of a failed query, the double click on a cell and the pinned window work as before, on Windows and Linux: pending.
+  - Manual check: the error window of a failed query, the double click on a cell and the pinned window work as before, on Windows and Linux. ✅ (2026-12-10, case 2 (Linux) and case 4 (Windows) of the batch: repeated errors show one window, a pinned window stays when another opens and closes with its second click, and the window of a double-clicked cell opens and closes with Esc; confirmed by the developer)
 
 ### 3.11 Dependencies and distribution
 
