@@ -3395,3 +3395,16 @@
 - **Check:** a test script with the four cases of the completion criteria, with the bundled "Gris oscuro" profile (parentheses without bold) and with a temporary copy of `src` outside the repository whose profile sets the parenthesis bold to `true` (parentheses in bold). The words `A+B` and `C.*` were added only to the syntax list of the isolated folder. Results in the roadmap entry. Confirmed by the developer ("La primera parte funcionó"; "La segunda parte funcionó, los paréntesis salen en negrita").
 - **Final status:** LUCK-023 VERIFIED.
 - **Commit:** `docs(roadmap): verify LUCK-026, LUCK-005 and LUCK-023 after the manual checks`.
+
+## 2026-12-09 — LUCK-046 — Implemented: the tray icon is only shown on desktops with a tray
+
+- **Task:** LUCK-046 (P2), first task of the batch LUCK-046, LUCK-045, LUCK-017, LUCK-025 and LUCK-071.
+- **Branch:** `feat/batch-LUCK-046-045-017-025-071`.
+- **Developer authorization:** 2026-12-09 ("Sí, empieza el lote en una rama propia").
+- **Work description:** `MainWindow.__init__` shows the tray icon only when `QSystemTrayIcon.isSystemTrayAvailable()` is true and logs at INFO level when there is no tray. The icon object and its menu are still created, so the rest of the code (`updateTrayIcon`, the close) is unchanged.
+- **Probe:** `isSystemTrayAvailable()` is `True` on Windows and `False` on WSLg; on WSLg the D-Bus error comes from `show()` only.
+- **Files modified:** `src/MyPackages/MainWindow.py`; `tests/gui/test_systemTray.py` (new); the roadmap and this log.
+- **Tests run:** `test_systemTray.py` 3 passed (2 fail with the previous code); full suite Windows 852 passed, 1 skipped; Linux (WSL, the changes applied as a git patch) 851 passed, 2 skipped. LUCK run on WSLg for 15 s with the change: no `QDBusTrayIcon` error, the INFO line in the debug log.
+- **Pending issues:** manual check on Windows that the tray icon and its menu are shown as before.
+- **Final status:** LUCK-046 IMPLEMENTED.
+- **Commit:** `fix(tray): show the tray icon only on desktops that have a system tray` (batch of five tasks).

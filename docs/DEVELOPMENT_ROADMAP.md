@@ -108,7 +108,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-043 | `import ctypes.wintypes` on Linux | Linux | To verify | 🔴 P0 | — | 🟩 VERIFIED |
 | LUCK-044 | Validate full startup on Linux | Linux | To verify | 🔴 P0 | LUCK-036, LUCK-042, LUCK-043 | 🟩 VERIFIED |
 | LUCK-045 | Moving and resizing the frameless window on Wayland | Linux | To verify | 🟡 P2 | LUCK-044 | ⬜ PENDING |
-| LUCK-046 | System tray not available on some desktops | Linux | Improvement | 🟡 P2 | LUCK-044 | ⬜ PENDING |
+| LUCK-046 | System tray not available on some desktops | Linux | Improvement | 🟡 P2 | LUCK-044 | 🟨 IMPLEMENTED |
 | LUCK-047 | Default fonts depend on the operating system: bundle the fonts with LUCK | Linux | Improvement | 🔵 P3 | LUCK-098 ✅ | 🟩 VERIFIED |
 | LUCK-048 | Dragging `file:///` text loses the leading `/` on Linux | Linux | Confirmed (code reading) | 🔵 P3 | — | ⬛ DISCARDED |
 | LUCK-049 | `time.sleep(0.5)` on the interface thread (`reportLog`) | Performance | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
@@ -178,9 +178,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
-| 🟡 P2 | 5 | 0 | 25 | 0 | 25/30 |
+| 🟡 P2 | 4 | 1 | 25 | 0 | 25/30 |
 | 🔵 P3 | 12 | 0 | 32 | 3 | 32/45 |
-| **Total** | **19** | **0** | **87** | **3** | **87/107** |
+| **Total** | **18** | **1** | **87** | **3** | **87/107** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1532,13 +1532,18 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** moving and resizing verified on Windows, Linux X11 and Linux Wayland (results per environment in the log).
 
 #### LUCK-046 — System tray not available on some desktops
-- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-09; Linux checked; the manual check on Windows is pending)
 - **Problem:** `MainWindow.__init__` creates and shows `QSystemTrayIcon` without checking `QSystemTrayIcon.isSystemTrayAvailable()`. On desktops without a tray (GNOME without an extension) the icon and its menu (stop execution, close) do not appear; the execution status is also reflected in the window icon.
 - **Evidence:** `src/MyPackages/MainWindow.py` ("system tray icon" block); `window_methods.updateTrayIcon`. Source: A1 §5 and §8 point 10.
 - **Recommended solution:** check availability and create the tray only if it exists, without affecting anything else.
 - **Dependencies:** depends on LUCK-044 (VERIFIED).
 - **Observation (2026-12-05, LUCK-044):** on WSLg (no tray), Qt prints `QDBusTrayIcon encountered a D-Bus error ... org.kde.StatusNotifierWatcher was not provided`; LUCK keeps working and closes normally, but the tray icon and its menu are not available.
+- **Implementation (2026-12-09, batch branch `feat/batch-LUCK-046-045-017-025-071`):** `MainWindow.__init__` creates the tray icon and its menu as before, but only shows it when `QSystemTrayIcon.isSystemTrayAvailable()` is true; otherwise it logs at INFO level "The desktop has no system tray: the tray icon and its menu are not shown". The icon object is kept, so `updateTrayIcon` and the close (`trayIcon.hide()`) work the same way, and the execution status is still shown in the window icon.
+  - Probe before the change (2026-12-09): `isSystemTrayAvailable()` is `True` on Windows and `False` on WSLg (whose Qt platform is `wayland` by default); on WSLg the D-Bus error only appears when the icon is shown, not when it is created or its image changes.
+  - New `tests/gui/test_systemTray.py` (3 tests, real `MainWindow`, availability patched): with a tray the icon and its two actions are shown; without one the icon is not shown and that is logged; without one the execution status still changes the window icon. 2 of them fail with the previous code.
 - **Completion criteria:** test on a Linux desktop without a tray (no errors) and on Windows (tray as before).
+  - Linux ✅ (2026-12-09, WSLg Ubuntu 24.04, LUCK run for 15 s from the WSL clone with the change: no `QDBusTrayIcon` error in the output; the debug log has the INFO line. The remaining output are WSLg graphics driver warnings (`libEGL`, `MESA`), unrelated).
+  - Windows: pending (manual check of the tray icon and its menu).
 
 #### LUCK-047 — Default fonts depend on the operating system: bundle the fonts with LUCK
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-07, Windows and Linux)

@@ -459,8 +459,14 @@ class MainWindow(QMainWindow):
         quitAction.triggered.connect(self.close)
         ##Set menu to system tray icon
         self.trayIcon.setContextMenu(trayMenu)
-        ##Show icon in system tray
-        self.trayIcon.show()
+        ##Show icon in system tray, only on desktops that have one (LUCK-046): on others
+        ##(GNOME without an extension, WSLg) showing it only produces a D-Bus error. The
+        ##icon object is kept, so the status updates and the close work the same way, and
+        ##the execution status is still shown in the window icon
+        if QSystemTrayIcon.isSystemTrayAvailable():
+            self.trayIcon.show()
+        else:
+            logging.info('The desktop has no system tray: the tray icon and its menu are not shown')
 
         #=================
         #Loading interface
