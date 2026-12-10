@@ -150,7 +150,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-085 | `AsyncEditor` and `AsyncMetadata` hide the `QThread.finished` signal | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | ⬛ DISCARDED |
 | LUCK-086 | Stopping a block of queries whose current query is not cancelled ends the execution with an error and leaves LUCK unable to run queries | SQL | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-087 | The cell tooltip uses a proportional font, so aligned text (the `^` of SQL errors) is not aligned | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-088 | Size limit and number of copies of the debug log configurable by the user and by an administrator | Files and paths | Improvement | 🔵 P3 | LUCK-038 ✅ | ⬜ PENDING |
+| LUCK-088 | Size limit and number of copies of the debug log configurable by the user and by an administrator | Files and paths | Improvement | 🔵 P3 | LUCK-038 ✅ | 🟨 IMPLEMENTED |
 | LUCK-089 | Copying a large selection is slowed down by the Qt selection queries | Performance | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-090 | Docstrings that break the reStructuredText of the Sphinx build | Quality | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-091 | The privacy policy only mentions the Windows Registry for the DSNs | Security | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
@@ -179,8 +179,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 3 | 0 | 27 | 0 | 27/30 |
-| 🔵 P3 | 8 | 1 | 35 | 3 | 35/45 |
-| **Total** | **13** | **1** | **92** | **3** | **92/107** |
+| 🔵 P3 | 7 | 2 | 35 | 3 | 35/45 |
+| **Total** | **12** | **2** | **92** | **3** | **92/107** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1195,7 +1195,7 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check on Windows and Linux that the `^` of a SQL error is under the right word. ✅ on Windows (2026-12-07, LUCK run from the integration branch, `dsn_impala`; the developer confirmed that it works correctly). Linux: the developer decided that the manual check is not needed, because the change does not depend on the operating system; the automated tests, including the width measurements, pass on Linux.
 
 #### LUCK-088 — Size limit and number of copies of the debug log configurable by the user and by an administrator
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10)
 - **Problem:** since LUCK-038 the debug log is rotated with fixed values in the code: `logMaxBytes` (5 MB per file) and `logBackupCount` (3 older files), about 20 MB in total. A user cannot change them, and an administrator cannot set them for a team or an office (for example, a smaller limit on shared or small disks, or more copies where the logs are collected for support).
 - **Evidence:** `src/Luck.py` → `logMaxBytes`, `logBackupCount`, `createLogHandler`, `setupLogging`. Requested by the developer on 2026-12-06, after LUCK-038.
 - **Recommended solution (to be decided with the developer before implementing):**
@@ -1206,7 +1206,19 @@ Discarded tasks are not counted in "Verified / total".
   - Optional: show the values in the settings window, read-only when the administrator locked them.
   - The same administrator mechanism is needed by the option that LUCK-075 describes for the automatic update check; it should be designed once and reused.
 - **Dependencies:** depends on LUCK-038 (done). Related to LUCK-037 (settings merge on version changes) and LUCK-075 (setting that an administrator can lock).
-- **Completion criteria:** decision on the administrator mechanism recorded; tests for defaults, user values, administrator values taking precedence, locked values, and invalid values falling back to the defaults; manual check on Windows (local run and MSIX) and Linux that the configured limits are applied and logged at start.
+- **Decisions of the developer (2026-12-10):**
+  - Administrator mechanism: a read-only YAML file in a system folder, `%ProgramData%\Luck\policy.yaml` on Windows and `/etc/luck/policy.yaml` on Linux (not the Windows policy key). It is reused by LUCK-075.
+  - Settings `log-max-mb` (5 by default) and `log-backup-count` (3 by default), with the ranges proposed. Change during the implementation: `log-backup-count` starts at 1, not 0, because `RotatingFileHandler` never rotates without older files and the log would grow without limit again (LUCK-038).
+  - Only in the settings file: not shown in the settings window.
+- **Implementation (2026-12-10, branch `feat/batch-LUCK-082-088-075-002-003`):**
+  - `src/MyPackages/AdminPolicy.py` (new): `policyFilePath` and `AdminPolicy`. The file has two optional sections with the keys of `config_app.yaml`: `locked` (always used) and `defaults` (used when the user has no value). A value is taken from `locked`, the user's settings, `defaults` and the built-in value, in this order; an invalid value is skipped with a warning and the next source is used. A missing file is no policy; a damaged file or section is ignored with a warning. The problems are collected, not logged, because the log is configured with these values.
+  - `src/Luck.py`: `readUserAppSettings` reads `config_app.yaml` of the user without requiring the copy of `prepareEnvironment` (built-in values on the first start or with a damaged file); `readLogLimits` resolves both settings; `setupLogging` creates the handler with them, then logs the problems and the values in effect with their sources ("Debug log limits: 5 MB per file (default), 3 older files (default)"). `createLogHandler` takes the limits as optional arguments.
+  - `src/resources/settings/config_app.yaml`: `log-max-mb: 5` and `log-backup-count: 3`, added to the user's settings by the merge of LUCK-037.
+  - `docs/DEVELOPMENT.md`: the two settings and the policy file.
+- **Completion criteria:**
+  - Decision on the administrator mechanism recorded. ✅ (2026-12-10)
+  - Tests for defaults, user values, administrator values taking precedence, locked values, and invalid values falling back to the defaults. ✅ (2026-12-10, `tests/unit/test_adminPolicy.py`, Windows and Linux)
+  - Manual check on Windows (local run and MSIX) and Linux that the configured limits are applied and logged at start: pending. The MSIX check depends on a signed package (on hold with LUCK-105).
 
 #### LUCK-089 — Copying a large selection is slowed down by the Qt selection queries
 - **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-07)

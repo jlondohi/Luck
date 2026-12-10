@@ -97,7 +97,22 @@ LUCK keeps its settings, sessions and logs in the user folder:
 |---|---|
 | `%LOCALAPPDATA%\Luck` | `$XDG_DATA_HOME/Luck` (by default `~/.local/share/Luck`) |
 
-The debug log is `Luck\Logs\Luck-Debug.log` inside that folder.
+The debug log is `Luck\Logs\Luck-Debug.log` inside that folder. It is rotated when
+it reaches `log-max-mb` (5 MB by default, 1–100) and `log-backup-count` older files are
+kept (3 by default, 1–20), two settings of `Settings/config_app.yaml`. The values in
+effect are written to the log at start.
+
+An administrator can set them for every user of a machine in a policy file that users
+cannot write: `%ProgramData%\Luck\policy.yaml` on Windows, `/etc/luck/policy.yaml` on
+Linux. Values under `locked` always apply; values under `defaults` apply when the user
+has not set one. Invalid values are skipped with a warning in the log.
+
+```yaml
+locked:
+  log-max-mb: 10
+defaults:
+  log-backup-count: 5
+```
 
 To try a change without touching your own settings, point the variable to an
 empty folder:

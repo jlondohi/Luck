@@ -19,6 +19,8 @@ from helpers.fakes import FakeConfig, makeFakeMain
 
 #Silent blocks that are correct as they are: (file, function, caught exception) and why
 justifiedSilentBlocks = {
+    ('AdminPolicy.py', 'load', 'FileNotFoundError'): 'no administrator policy is the normal case (LUCK-088)',
+    ('Luck.py', 'readUserAppSettings', 'FileNotFoundError'): 'first start: the built-in log limits are used (LUCK-088)',
     ('AsynTree.py', 'downloadTree', 'Exception'):
         'the statistics query is no longer run, so nothing can fail there',
     ('MyParamsManager.py', 'actionPaste', 'json.JSONDecodeError'): 'the clipboard holds no JSON (LUCK-024)',

@@ -3505,3 +3505,31 @@
 - **Pending issues:** manual check with a long query on `dsn_impala` on Windows and Linux.
 - **Final status:** LUCK-082 IMPLEMENTED.
 - **Commit:** `feat(sql): abandon a running query and keep working with a new connection` (batch of five tasks).
+
+## 2026-12-10 — LUCK-088 — Implemented: debug log limits set by the user and by an administrator
+
+- **Task:** LUCK-088 (P3), second task of the batch LUCK-082, LUCK-088, LUCK-075, LUCK-002 and LUCK-003.
+- **Branch:** `feat/batch-LUCK-082-088-075-002-003`.
+- **Developer authorization:** 2026-12-10, the batch; decisions: a policy file in a system folder (`%ProgramData%\Luck\policy.yaml`, `/etc/luck/policy.yaml`), the settings `log-max-mb` and `log-backup-count` with the proposed defaults and ranges, and no change in the settings window.
+- **Work description:**
+  - New `AdminPolicy` module: reads the administrator's policy (`locked` and `defaults` sections) and resolves a whole-number setting from the policy, the user's settings and the built-in value.
+  - `Luck.setupLogging` reads `config_app.yaml` of the user before the log exists and creates the rotating handler with the resolved limits. It then logs the problems found and the values in effect.
+  - New settings in the distributed `config_app.yaml`, and documentation in `docs/DEVELOPMENT.md`.
+- **Technical decision:**
+  - `log-backup-count` starts at 1, not 0 as proposed. With no older files, `RotatingFileHandler` never rotates, so the log would grow without limit again (LUCK-038).
+  - Nothing is logged before `logging.basicConfig`, which would otherwise install a console handler instead of the file.
+- **Files modified:**
+  - `src/MyPackages/AdminPolicy.py` (new);
+  - `src/Luck.py`;
+  - `src/resources/settings/config_app.yaml`;
+  - `docs/DEVELOPMENT.md`;
+  - `tests/unit/test_adminPolicy.py` (new);
+  - `tests/unit/test_silencedExceptions.py` (the two `FileNotFoundError` blocks of "no policy" and "first start" are justified);
+  - the roadmap and this log.
+- **Tests run:**
+  - `test_adminPolicy.py` and `test_logRotation.py`: 30 passed.
+  - Full suite, Windows: 946 passed, 1 skipped.
+  - Full suite, Linux (WSL, the changes applied as a git patch): 945 passed, 2 skipped.
+- **Pending issues:** manual check on Windows and Linux. The MSIX check depends on a signed package, which is on hold with LUCK-105.
+- **Final status:** LUCK-088 IMPLEMENTED.
+- **Commit:** `feat(log): let the user and an administrator set the debug log limits` (batch of five tasks).

@@ -28,6 +28,7 @@ from PyQt6.QtWidgets import QApplication, QMessageBox
 # Importación de paquetes propios
 from MyPackages import YamlHandler
 from MyPackages.AppPaths import AppPaths
+from MyPackages.AdminPolicy import AdminPolicy
 from MyPackages.MySplashScreen import MySplashScreen
 
 #==============================================================================
@@ -78,32 +79,95 @@ logsDir.mkdir(parents=True, exist_ok=True)
 
 #Size limit of the debug log: when it is reached, the file is renamed to .1 (the
 ##older ones to .2, .3, ...) and a new one is started, so the logs use at most
-##about logMaxBytes * (logBackupCount + 1) bytes (LUCK-038)
+##about logMaxBytes * (logBackupCount + 1) bytes (LUCK-038). These are the built-in
+##values: the user and the administrator can change them (LUCK-088)
 logMaxBytes    = 5 * 1024 * 1024
 logBackupCount = 3
+#Settings of config_app.yaml and their valid ranges (LUCK-088). At least one older
+##file: with none, RotatingFileHandler never rotates and the log grows without limit
+logMaxMbSetting       = 'log-max-mb'
+logMaxMbRange         = (1, 100)
+logBackupCountSetting = 'log-backup-count'
+logBackupCountRange   = (1, 20)
 
-def createLogHandler(logPath):
+def createLogHandler(logPath, maxBytes=None, backupCount=None):
     """Create the handler of the debug log: it appends to the file and rotates it when it
-    reaches logMaxBytes, keeping logBackupCount older files."""
+    reaches maxBytes, keeping backupCount older files (logMaxBytes and logBackupCount
+    when they are not given)."""
     return RotatingFileHandler(
         str(logPath),
         mode='a',
-        maxBytes=logMaxBytes,
-        backupCount=logBackupCount,
+        maxBytes=logMaxBytes if maxBytes is None else maxBytes,
+        backupCount=logBackupCount if backupCount is None else backupCount,
         encoding='utf-8'
     )
 
+def readUserAppSettings() -> tuple[dict | None, list[str]]:
+    """
+    Read config_app.yaml of the user before the debug log exists (LUCK-088).
+
+    On the first start the file does not exist yet (prepareEnvironment copies it later),
+    and a damaged file is repaired later by prepareEnvironment (LUCK-094): in both cases
+    the built-in values are used.
+
+    Returns:
+        tuple[dict | None, list[str]]: The settings (None when they cannot be used) and
+        the problems found, to be logged once the log exists.
+    """
+    path = settingsDir / 'config_app.yaml'
+    try:
+        with open(path, 'r', encoding='utf-8') as file:
+            data = yaml.safe_load(file)
+    except FileNotFoundError:
+        return None, []
+    except (OSError, UnicodeError, yaml.YAMLError) as e:
+        return None, [f"The debug log limits of {path.name} cannot be read, the default ones are used: {e}"]
+    if not isinstance(data, dict):
+        return None, [f"The debug log limits of {path.name} cannot be read, the default ones are used"]
+    return data, []
+
+def readLogLimits(policy: AdminPolicy | None = None, userSettings: dict | None = None):
+    """
+    Return the size limit and the number of older files of the debug log, from the
+    administrator's policy, the user's settings or the built-in values (LUCK-088).
+
+    Args:
+        policy (AdminPolicy | None): The administrator's policy; read from the system
+            when None.
+        userSettings (dict | None): The user's config_app.yaml; None when there is none.
+
+    Returns:
+        tuple[int, int, str, list[str]]: Size limit in bytes, number of older files, a
+        description of the values and their sources, and the problems found.
+    """
+    if policy is None:
+        policy = AdminPolicy()
+    maxMb, maxMbSource = policy.resolveInt(logMaxMbSetting, userSettings, logMaxBytes // (1024 * 1024),
+                                           *logMaxMbRange)
+    backupCount, backupSource = policy.resolveInt(logBackupCountSetting, userSettings, logBackupCount,
+                                                  *logBackupCountRange)
+    description = (f"Debug log limits: {maxMb} MB per file ({maxMbSource}), "
+                   f"{backupCount} older files ({backupSource})")
+    return maxMb * 1024 * 1024, backupCount, description, list(policy.warnings)
+
 def setupLogging():
     """Configure the registration system (Log) under the international standard."""
+    #Limits of the debug log (LUCK-088). Nothing is logged before basicConfig, which
+    ##would otherwise install a console handler instead of the file
+    userSettings, problems = readUserAppSettings()
+    maxBytes, backupCount, description, policyProblems = readLogLimits(userSettings=userSettings)
 
     #We configure the industrial standard format
     logging.basicConfig(
-        handlers=[createLogHandler(logsDir / 'Luck-Debug.log')],
+        handlers=[createLogHandler(logsDir / 'Luck-Debug.log', maxBytes, backupCount)],
         level=logging.INFO, #Change to logging.DEBUG if you need to see the internals
         format='%(asctime)s - [%(levelname)s] - %(message)s'
     )
     #We silence the noise of third-party libraries (like PyQt)
     logging.getLogger('PyQt6').setLevel(logging.WARNING)
+    for problem in problems + policyProblems:
+        logging.warning(problem)
+    logging.info(description)
 
 def parseArguments():
     """Manages Command Line Arguments (CLI) natively."""

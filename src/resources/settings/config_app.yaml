@@ -1,6 +1,8 @@
 hostname:
 tree-update-in: 7 #INT. Days.
 query-queue-limit: null #INT. Queue limit for chained queries.
+log-max-mb: 5 #INT. MB. Size of the debug log before it is rotated (1-100). An administrator can set it for every user.
+log-backup-count: 3 #INT. Number of older debug log files kept (1-20). An administrator can set it for every user.
 truncate-after: null #INT. Character number to truncate in the cells of the results table or none.
 max-param-memory: 100 #INT. The maximun number of parameters to keep in current session.
 max-colored-blocks: 11 #INT. The maximum number of colors that can be used in blocks.
