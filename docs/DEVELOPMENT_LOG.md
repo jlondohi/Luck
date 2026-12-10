@@ -3785,3 +3785,11 @@
 - **Change:** `ResultCopyWindow.py`: pinned, the copy becomes a window child of the main window, created again with it as owner, with the same geometry; unpinned, a window without parent again. The button is a `TitleWindowButton` in the title bar, before the window buttons. `dark.css`: the style of the pinned button moved to the title bar.
 - **Tests:** the pin test of `tests/gui/test_resultCopyWindow.py` updated. Probe on Windows (not in the repository): owner of the native window is the main window when pinned, none when unpinned. Full suite: Windows 1010 passed, 1 skipped; Linux (WSL) 1009 passed, 2 skipped.
 - **Final status:** LUCK-115 IMPLEMENTED (manual check pending).
+
+## 2026-12-10 — LUCK-115 — A pinned copy stays above the window of the unlinked results
+
+- **Task:** LUCK-115, batch LUCK-116, LUCK-117, LUCK-114, LUCK-115 and LUCK-113 (branch `feat/batch-LUCK-116-114-115-113`).
+- **Manual check (developer):** the corrected pin button works with the results linked. With the results unlinked, the copy must stay above the window of the results, where the values are compared.
+- **Change:** `ResultCopyWindow.py`: `pinOwner` (the window of the unlinked results when it exists, otherwise the main window) and `followPinOwner`; `window_methods.py`: `followPinOwners`, called by `unlinkResults` and `relinkResults` (before the window of the results closes, so that the copies are not destroyed with it).
+- **Tests:** 2 new tests in `tests/gui/test_resultCopyWindow.py`. Probe with the real MainWindow on Windows (not in the repository): the owners are the expected ones in every state. Full suite: Windows 1012 passed, 1 skipped; Linux (WSL) 1011 passed, 2 skipped.
+- **Final status:** LUCK-115 IMPLEMENTED (manual check with the results unlinked pending).

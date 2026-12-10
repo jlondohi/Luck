@@ -107,10 +107,11 @@ class ResultCopyWindow(QMainWindow):
         """
         Keeps the copy above the windows of LUCK while it is pinned (LUCK-115).
 
-        Pinned, the copy is a window child of the main window, which becomes its owner
-        (transient parent): the system keeps an owned window above its owner, but not
-        above the windows of other applications, as ``WindowStaysOnTopHint`` would.
-        Unpinned, it is a window without owner again.
+        Pinned, the copy is a window child of its pin owner (``pinOwner``: the main
+        window, or the window of the unlinked results), which becomes its owner (transient
+        parent): the system keeps an owned window above its owner, but not above the
+        windows of other applications, as ``WindowStaysOnTopHint`` would. Unpinned, it is
+        a window without owner again.
 
         The owner of a shown window cannot be changed in place: Windows applies the
         transient parent of a window only when it is shown, so the first version changed
@@ -120,16 +121,44 @@ class ResultCopyWindow(QMainWindow):
         Args:
             pinned (bool): Whether the button is pinned.
         """
+        self.bt_pin.setToolTip(self.i18nNes('tab-result', 'copy-window', 'unpin' if pinned else 'pin'))
+        self.followPinOwner(activate=True)
+
+    def pinOwner(self):
+        """
+        Window that owns the copy while it is pinned, or None when it is not pinned.
+
+        With the results unlinked (LUCK-112) it is the window of the results, where the
+        user compares the values; otherwise the main window.
+        """
+        if not self.bt_pin.isChecked():
+            return None
+        unlinkedWindow = self.parent.unlinkedWindow
+        return unlinkedWindow if unlinkedWindow is not None else self.parent
+
+    def followPinOwner(self, activate=False, *args):
+        """
+        Makes the copy a window child of its pin owner, or a window without parent.
+
+        Called when the copy is pinned or unpinned, and when the results are unlinked or
+        linked again. Changing the parent creates the native window again with its new
+        owner; the geometry is kept. Nothing changes if the owner is already the parent.
+
+        Args:
+            activate (bool, optional): Whether to activate the copy. Defaults to False.
+        """
+        owner = self.pinOwner()
+        if self.parentWidget() is owner:
+            return None
         geometry = self.geometry()
         wasVisible = self.isVisible()
-        owner = self.parent if pinned else None
         self.setParent(owner, Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint)
         self.setGeometry(geometry)
-        self.bt_pin.setToolTip(self.i18nNes('tab-result', 'copy-window', 'unpin' if pinned else 'pin'))
         if wasVisible:
             self.show()
             self.raise_()
-            self.activateWindow()
+            if activate:
+                self.activateWindow()
 
     def updateTitle(self, text, *args):
         """Uses the note as the window title; the default title while it is empty."""

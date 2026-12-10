@@ -1092,6 +1092,8 @@ def unlinkResults(self, *args):
     self.fm_title.bt_panelize.hide()
     self.fm_title.bt_expand.show()
     self.unlinkedWindow.show()
+    #The pinned copies of results stay above the window of the results (LUCK-115)
+    followPinOwners(self)
     return self.unlinkedWindow
 
 #Moving the results of new tabs to the second window, and back those of closed tabs (LUCK-112)
@@ -1130,10 +1132,18 @@ def relinkResults(self, *args):
     for result, splitter in self.unlinkedResults.values():
         returnResultToSplitter(window, result, splitter)
     self.unlinkedResults.clear()
+    #The pinned copies of results go back to the main window before the second window is
+    ##destroyed, which would destroy them with it (LUCK-115)
+    followPinOwners(self)
     #The original presentation: code and results side by side
     self.fm_title.bt_unlink.show()
     self.panelizeFrame(None)
     window.close()
+
+#Giving the pinned copies of results the owner they must have now (LUCK-115)
+def followPinOwners(self):
+    for copyWindow in list(self.resultCopyWindows):
+        copyWindow.followPinOwner()
 
 #Forgetting a copy of results that was closed (LUCK-111)
 def forgetResultCopyWindow(self, copyWindow, *args):

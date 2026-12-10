@@ -185,3 +185,45 @@ def testAPinnedCopyStillClosesWithLuck(mainWindow):
     destroyClosedWindows()
 
     assert sip.isdeleted(copyWindow)
+
+
+def testWithTheResultsUnlinkedAPinnedCopyStaysAboveTheResults(mainWindow):
+    """Unlinked, the user compares values in the window of the results (LUCK-115, LUCK-112)."""
+    showResults(mainWindow, pl.DataFrame({'id': [1]}))
+    pinnedBefore = mainWindow.copyResultsToWindow()
+    pinnedBefore.bt_pin.click()
+    unpinned = mainWindow.copyResultsToWindow()
+
+    resultsWindow = mainWindow.unlinkResults()
+    destroyClosedWindows()
+    #A copy pinned before unlinking moves to the window of the results
+    assert pinnedBefore.parentWidget() is resultsWindow and pinnedBefore.isVisible()
+    assert pinnedBefore.windowHandle().transientParent() is resultsWindow.windowHandle()
+    assert unpinned.parentWidget() is None
+    #A copy pinned while unlinked goes there too
+    unpinned.bt_pin.click()
+    assert unpinned.parentWidget() is resultsWindow
+
+    #Linked again with the close button: the copies go back to the main window, alive
+    resultsWindow.fm_title.bt_close.click()
+    destroyClosedWindows()
+    for copyWindow in (pinnedBefore, unpinned):
+        assert not sip.isdeleted(copyWindow) and copyWindow.isVisible()
+        assert copyWindow.bt_pin.isChecked()
+        assert copyWindow.parentWidget() is mainWindow
+        assert copyWindow.windowHandle().transientParent() is mainWindow.windowHandle()
+        assert copyWindow.result.model.ResultDF.equals(pl.DataFrame({'id': [1]}))
+    assert sip.isdeleted(resultsWindow)
+
+
+def testClosingLuckWhileUnlinkedClosesThePinnedCopies(mainWindow):
+    showResults(mainWindow, pl.DataFrame({'id': [1]}))
+    copyWindow = mainWindow.copyResultsToWindow()
+    copyWindow.bt_pin.click()
+    mainWindow.unlinkResults()
+
+    assert mainWindow.close()
+    destroyClosedWindows()
+
+    assert sip.isdeleted(copyWindow)
+    assert mainWindow.resultCopyWindows == []
