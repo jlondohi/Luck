@@ -1,14 +1,238 @@
+"""
+The results table.
+
+``MyResultTable`` shows a Polars DataFrame through ``PolarsModel`` and
+``CustomDelegate``, with filters, copy formats and the summary of the selection. The
+functions at module level hold the logic of the filters, the copy and the summary,
+without widgets.
+"""
 from operator import index
 import polars as pl
+from decimal import Decimal, InvalidOperation, ROUND_CEILING, ROUND_FLOOR, localcontext
 from functools import partial
-from PyQt6.QtWidgets import (QApplication, QTableView 
+from typing import NamedTuple
+from PyQt6.QtWidgets import (QApplication, QTableView
     , QMenu, QHeaderView, QInputDialog, QAbstractItemView
-    , QStyledItemDelegate)
+    , QStyledItemDelegate, QMessageBox)
 from PyQt6.QtGui import (QAction, QFont, QColor, QBrush, QPen
     , QPalette)
 from PyQt6.QtCore import (Qt, pyqtSignal, QAbstractTableModel
     , QModelIndex)
 from MyPackages.MyTooltip import MyTooltip
+from PyQt6 import sip
+
+#========================================
+### Exact numeric filters
+#========================================
+#Numeric filters that compare the column with one value typed by the user
+singleValueNumFilters = ('num_equal', 'num_not_equal', 'greater', 'greater_equal',
+                         'lesser', 'lesser_equal')
+
+#Bits of each integer type, used to know its range
+integerBits = {pl.Int8: 8, pl.Int16: 16, pl.Int32: 32, pl.Int64: 64, pl.Int128: 128,
+               pl.UInt8: 8, pl.UInt16: 16, pl.UInt32: 32, pl.UInt64: 64, pl.UInt128: 128}
+
+def parseFilterNumber(text, *args) -> Decimal:
+    """Convert the text typed in a numeric filter into an exact Decimal.
+
+    Raises:
+        ValueError: if the text is not a finite number (e.g. 'abc', '1,5', 'NaN').
+    """
+    try:
+        number = Decimal(str(text).strip())
+    except InvalidOperation:
+        raise ValueError(f'Not a number: {text!r}') from None
+    if not number.is_finite():
+        raise ValueError(f'Not a finite number: {text!r}')
+    return number
+
+def frameToClipboardText(frame: pl.DataFrame, withHeader: bool = False, mask: list | None = None, *args) -> str:
+    """Text of `frame` for the clipboard: one line per row, values separated by tabs
+    and written with str() (a null is 'None'), with the column names first if
+    `withHeader`. The rows are converted by polars at once: reading the cells one by
+    one froze the interface with large results.
+    `mask` (one list of booleans per row, see MyResultTable.selectedCellMask) leaves
+    empty the cells that were not selected."""
+    if mask is None:
+        lines = ['\t'.join(map(str, row)) for row in frame.rows()]
+    else:
+        lines = ['\t'.join(str(value) if selected else '' for value, selected in zip(row, rowMask))
+                 for row, rowMask in zip(frame.rows(), mask)]
+    if withHeader:
+        lines.insert(0, '\t'.join(frame.columns))
+    return '\n'.join(lines)
+
+#========================================
+### Selection read by ranges
+#========================================
+class SelectionSummary(NamedTuple):
+    """Rows, columns and cells of a selection, computed from its ranges.
+
+    Attributes:
+        rowSpans: merged (first, last) intervals of the rows with selected cells.
+        columnSpans: merged (first, last) intervals of the columns with selected cells.
+        cellCount: number of selected cells, each one counted once.
+        fullRowCount: rows with every column selected (like Qt's selectedRows()).
+        fullColumnCount: columns with every row selected (like Qt's selectedColumns()).
+    """
+    rowSpans: list
+    columnSpans: list
+    cellCount: int
+    fullRowCount: int
+    fullColumnCount: int
+
+    def rows(self) -> list:
+        """
+        Every row with selected cells, in order.
+
+        Returns:
+            list: The row indexes of the merged row intervals.
+        """
+        return [row for first, last in self.rowSpans for row in range(first, last + 1)]
+
+    def columns(self) -> list:
+        """
+        Every column with selected cells, in order.
+
+        Returns:
+            list: The column indexes of the merged column intervals.
+        """
+        return [column for first, last in self.columnSpans for column in range(first, last + 1)]
+
+def sqlStringLiteral(value) -> str:
+    """SQL text literal of `value`: between single quotes, with its single quotes
+    doubled, so that O'Brien gives 'O''Brien'."""
+    return "'" + str(value).replace("'", "''") + "'"
+
+def mergeSpans(spans) -> list:
+    """Join overlapping or adjacent (first, last) intervals, sorted."""
+    merged = []
+    for first, last in sorted(spans):
+        if merged and first <= merged[-1][1] + 1:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], last))
+        else:
+            merged.append((first, last))
+    return merged
+
+def sweepSpans(blocks):
+    """Split an axis into bands crossed by the same blocks.
+
+    `blocks` are (first, last, crossFirst, crossLast) tuples, the first two along the
+    axis. Yields (first, last, crossSpans) for every band with selected cells, with
+    the merged intervals of the other axis that the band crosses.
+    """
+    bounds = sorted({block[0] for block in blocks} | {block[1] + 1 for block in blocks})
+    for first, nextFirst in zip(bounds, bounds[1:]):
+        crossSpans = [(crossFirst, crossLast) for blockFirst, blockLast, crossFirst, crossLast
+                      in blocks if blockFirst <= first <= blockLast]
+        if crossSpans:
+            yield first, nextFirst - 1, mergeSpans(crossSpans)
+
+def summarizeSelection(blocks, rowCount: int, columnCount: int, *args) -> SelectionSummary:
+    """Summary of the selected (top, bottom, left, right) blocks of a table with
+    `rowCount` rows and `columnCount` columns. Asking Qt for the selected indexes,
+    rows or columns creates one object per cell, which blocked the interface with
+    large selections; the blocks are only a few."""
+    rowSpans, cellCount, fullRowCount = [], 0, 0
+    for first, last, columnSpans in sweepSpans(blocks):
+        height = last - first + 1
+        rowSpans.append((first, last))
+        cellCount += height * sum(spanLast - spanFirst + 1 for spanFirst, spanLast in columnSpans)
+        if columnSpans == [(0, columnCount - 1)]:
+            fullRowCount += height
+    columnSpans, fullColumnCount = [], 0
+    for first, last, bandRowSpans in sweepSpans([(left, right, top, bottom)
+                                                  for top, bottom, left, right in blocks]):
+        columnSpans.append((first, last))
+        if bandRowSpans == [(0, rowCount - 1)]:
+            fullColumnCount += last - first + 1
+    return SelectionSummary(mergeSpans(rowSpans), mergeSpans(columnSpans), cellCount,
+                            fullRowCount, fullColumnCount)
+
+def numericFilterMask(series: pl.Series, filter_type: str, number: Decimal, *args) -> pl.Series:
+    """Boolean mask of `series` compared with `number`, without losing precision.
+
+    Float columns are compared in their own type. Integer and Decimal columns
+    hold multiples of 10**-scale (scale 0 for integers), so the value is turned
+    into an exact threshold on that grid (rounded down or up as the operator
+    requires) and values outside the type's range are resolved without a
+    comparison. Null cells never match, as before.
+    """
+    dtype = series.dtype
+    if dtype.is_float():
+        value = float(number)
+        comparisons = {
+            'num_equal':     lambda: series == value,
+            'num_not_equal': lambda: series != value,
+            'greater':       lambda: series > value,
+            'greater_equal': lambda: series >= value,
+            'lesser':        lambda: series < value,
+            'lesser_equal':  lambda: series <= value,
+        }
+        return comparisons[filter_type]()
+
+    #Exact types: grid of the column and its range, in grid units
+    if dtype == pl.Decimal:
+        scale = dtype.scale or 0
+        high = 10 ** (dtype.precision or 38) - 1
+        low = -high
+    else:
+        scale = 0
+        bits = integerBits[dtype]
+        low, high = (-2 ** (bits - 1), 2 ** (bits - 1) - 1) if dtype.is_signed_integer() else (0, 2 ** bits - 1)
+    #The default decimal context rounds to 28 digits: a wider one keeps the
+    #arithmetic exact for 38-digit decimals and 128-bit integers. Values beyond
+    #10**80 are outside every range, so they are bounded to keep ints small.
+    with localcontext() as context:
+        context.prec = 200
+        limit = Decimal(10) ** 80
+        units = max(min(number, limit), -limit).scaleb(scale)
+        floorUnits = int(units.to_integral_value(rounding=ROUND_FLOOR))
+        ceilUnits = int(units.to_integral_value(rounding=ROUND_CEILING))
+
+    def toLiteral(gridUnits: int):
+        """
+        Value of a number of grid units in the column's type: the integer itself for integer
+        columns, or a Decimal with the column's scale for decimal columns.
+
+        Args:
+            gridUnits (int): The number of units of the smallest step of the column.
+        """
+        if dtype != pl.Decimal:
+            return gridUnits
+        with localcontext() as context:
+            context.prec = 200
+            return Decimal(gridUnits).scaleb(-scale)
+
+    noRows = series.is_not_null() & False
+    allRows = series.is_not_null()
+    if filter_type in ('num_equal', 'num_not_equal'):
+        #A value that is not on the grid or outside the range equals no cell
+        exists = floorUnits == ceilUnits and low <= floorUnits <= high
+        if filter_type == 'num_equal':
+            return series == toLiteral(floorUnits) if exists else noRows
+        return series != toLiteral(floorUnits) if exists else allRows
+    if filter_type == 'greater':        #x > v  <=>  x > floor(v)
+        threshold = floorUnits
+        if threshold >= high: return noRows
+        if threshold < low:   return allRows
+        return series > toLiteral(threshold)
+    if filter_type == 'greater_equal':  #x >= v <=>  x >= ceil(v)
+        threshold = ceilUnits
+        if threshold > high:  return noRows
+        if threshold <= low:  return allRows
+        return series >= toLiteral(threshold)
+    if filter_type == 'lesser':         #x < v  <=>  x < ceil(v)
+        threshold = ceilUnits
+        if threshold <= low:  return noRows
+        if threshold > high:  return allRows
+        return series < toLiteral(threshold)
+    if filter_type == 'lesser_equal':   #x <= v <=>  x <= floor(v)
+        threshold = floorUnits
+        if threshold < low:   return noRows
+        if threshold >= high: return allRows
+        return series <= toLiteral(threshold)
+    raise ValueError(f'Unknown numeric filter: {filter_type}')
 
 #========================================
 ### Creating class to draw results table
@@ -18,7 +242,7 @@ class CustomDelegate(QStyledItemDelegate):
     Custom delegate for painting table cells in the results table, supporting color profiles and data types.
 
     Attributes:
-        rType (str): Type of result ('base', 'status', 'results').
+        rType (str): Type of result ('base', 'status', 'result').
         tl_1, tl_2, tl_3 (str): Traffic light colors.
         backgroundColor (str): Background color for even rows.
         alterBackgroundColor (str): Background color for odd rows.
@@ -40,7 +264,7 @@ class CustomDelegate(QStyledItemDelegate):
     #Defining Slots
     #--------------
     #Boolean for status or other results
-    rType   = 'base' #('base', 'status', 'results')
+    rType   = 'base' #('base', 'status', 'result')
     #Trafficlight
     tl_1    = 'white'
     tl_2    = 'white'
@@ -65,6 +289,14 @@ class CustomDelegate(QStyledItemDelegate):
     dateTypes      = [pl.Date, pl.Datetime, pl.Time, pl.Duration]
 
     def __init__(self, parent=None):
+        """
+        Initializes the delegate: the translated status texts of the status table and the empty
+        schema, column names and constant-length columns of the data shown.
+
+        Args:
+            parent (QWidget, optional): The main window, which gives the translations, profiles
+                and settings.
+        """
         super().__init__(parent)
         self.parent   = parent
 
@@ -88,6 +320,13 @@ class CustomDelegate(QStyledItemDelegate):
         self.lengths        = {}
 
     def updatePaint(self, profileName, *args):
+        """
+        Takes the colors of a profile: traffic light of the states, backgrounds, grid lines and
+        the text color of each data type.
+
+        Args:
+            profileName (str): The name of the profile in the main window's profiles.
+        """
         self.profile = self.parent.dict_profiles[profileName]
         self.tl_1, self.tl_2, self.tl_3 = self.profile['result-trafficlight']
         self.backgroundColor = self.profile['result-background-color']
@@ -104,6 +343,20 @@ class CustomDelegate(QStyledItemDelegate):
         self.cats_color    = self.profile['result-color_cat']
 
     def paint(self, painter, option, index, *args):
+        """
+        Paints a cell.
+
+        The rows have alternate backgrounds. In a status table the status column is painted like a
+        traffic light (executed, running, failed); in a table of results the text takes the color of
+        its data type, unless the base colors are set in the session settings. Floats, and texts
+        whose length changes from row to row, are aligned to the left; the rest are centered. Null
+        values are written in bold.
+
+        Args:
+            painter (QPainter): The painter of the view.
+            option (QStyleOptionViewItem): The style options of the cell.
+            index (QModelIndex): The cell.
+        """
         #Early output if there are no data types
         if not index.isValid() or not self.schema:
             return
@@ -198,13 +451,21 @@ class PolarsModel(QAbstractTableModel):
 
     Methods:
         __init__(self, df=pl.DataFrame(), parent=None): Initializes the model.
-        rowCount(self, parent=QModelIndex(), *args): Returns the number of rows.
-        columnCount(self, parent=QModelIndex(), *args): Returns the number of columns.
+        rowCount(self, parent=QModelIndex(), *args): Returns the number of rows (0 for a valid parent).
+        columnCount(self, parent=QModelIndex(), *args): Returns the number of columns (0 for a valid parent).
         data(self, index, role=Qt.ItemDataRole.DisplayRole, *args): Returns the data for a cell.
         headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole, *args): Returns the header data.
         setDataFrame(self, df, *args): Sets the DataFrame for the model.
     """
     def __init__(self, df=pl.DataFrame(), parent=None):
+        """
+        Initializes the model with a DataFrame and reads the truncation settings.
+
+        Args:
+            df (pl.DataFrame, optional): The DataFrame to show.
+            parent (QWidget, optional): The main window, which gives the translations and the
+                application settings (``truncate-after``).
+        """
         super().__init__(parent)
         self.ResultDF = df
         self.parent = parent
@@ -217,14 +478,53 @@ class PolarsModel(QAbstractTableModel):
         
     #Method to count rows
     def rowCount(self, parent=QModelIndex(), *args):
+        """
+        Number of rows of the DataFrame.
+
+        Args:
+            parent (QModelIndex, optional): The parent index. A valid one gives 0: the cells have no
+                children.
+
+        Returns:
+            int: The number of rows.
+        """
+        #Table model: the cells have no children, as Qt requires
+        if parent.isValid():
+            return 0
         return self.ResultDF.height
 
     #Method to count the columns
     def columnCount(self, parent=QModelIndex(), *args):
+        """
+        Number of columns of the DataFrame.
+
+        Args:
+            parent (QModelIndex, optional): The parent index. A valid one gives 0: the cells have no
+                children.
+
+        Returns:
+            int: The number of columns.
+        """
+        #Table model: the cells have no children, as Qt requires
+        if parent.isValid():
+            return 0
         return self.ResultDF.width
 
     #Method to define the value of each cell
     def data(self, index, role=Qt.ItemDataRole.DisplayRole, *args):
+        """
+        Text of a cell.
+
+        For the display role the text is truncated after the length set by the user, followed by
+        the translated truncation mark; for the tooltip role it is complete.
+
+        Args:
+            index (QModelIndex): The cell.
+            role (Qt.ItemDataRole, optional): The role requested.
+
+        Returns:
+            str or None: The text, or None for an invalid index or another role.
+        """
         if not index.isValid():
             return None
         #Value to paint
@@ -242,6 +542,17 @@ class PolarsModel(QAbstractTableModel):
 
     #Method to define the header of the table
     def headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole, *args):
+        """
+        Text of a header: the column name, or the row number starting at 0.
+
+        Args:
+            section (int): The column or row.
+            orientation (Qt.Orientation): Horizontal for columns, vertical for rows.
+            role (Qt.ItemDataRole, optional): Only the display role gives a text.
+
+        Returns:
+            str or None: The text of the header.
+        """
         if role != Qt.ItemDataRole.DisplayRole:
             return None
         if orientation == Qt.Orientation.Horizontal:
@@ -251,6 +562,12 @@ class PolarsModel(QAbstractTableModel):
 
     #Method to set the DataFrame
     def setDataFrame(self, df, *args):
+        """
+        Replaces the data with a copy of a DataFrame and resets the model.
+
+        Args:
+            df (pl.DataFrame): The new data.
+        """
         self.beginResetModel()
         self.ResultDF = df.clone()
         self.endResetModel()
@@ -288,11 +605,12 @@ class MyResultTable(QTableView):
         headerMenu (QMenu): Context menu for column headers.
         copyColumnAction, sortAscAction, sortDescAction, restoreAction (QAction): Header menu actions.
         numFilterMenu, textFilterMenu (QMenu): Submenus for filters.
-        cellMenu (QMenu): Context menu for cells.
+        cellContextMenu (QMenu): Context menu for cells, shown by the cellMenu method.
         copyAction (QAction): Action for copying with Ctrl+C.
 
     Methods:
         __init__(self, parent): Initializes the results table and its menus.
+        selectionSummary(self, *args) -> SelectionSummary: Rows, columns and cells of the selection, read by ranges.
         onSelectionChanged(self, selected, deselected, *args): Updates status bar on selection change.
         showCellInfo(self, row, column, *args): Shows a tooltip with cell information.
         applyColumnSizes(self, *args): Applies saved column sizes.
@@ -309,6 +627,7 @@ class MyResultTable(QTableView):
         copySelectedValue(self, *args): Copies selected cell values.
         copyWholeTable(self, *args): Copies the entire table.
         restoreTable(self, *args): Restores the table from backup.
+        sortsAndFilters(self, *args) -> bool: Whether the table can be sorted and filtered (not a status table).
         sortByColumn(self, logical_index, order, *args): Sorts the table by a column.
         copySelectedValueH(self, *args): Copies selected values with headers.
         copyWholeColumn(self, col_index, *args): Copies an entire column.
@@ -328,6 +647,15 @@ class MyResultTable(QTableView):
     sizeChanged  = pyqtSignal(QFont)
     
     def __init__(self, parent):
+        """
+        Initializes the table: translated texts of the menus and filters, column width limits from
+        the application settings (70 px when not valid), the delegate with the session's internal
+        profile, the model, the header menus, the cell menu and the Ctrl+C action.
+
+        Args:
+            parent (QWidget): The main window, which gives the translations, settings, profiles and
+                status bar.
+        """
         super().__init__()
         #Slots
         self.rType = 'base'
@@ -336,6 +664,8 @@ class MyResultTable(QTableView):
         self.parent = parent
         self.i18nNes = self.parent.i18nNes
         self.df_bkp = None
+        #Last window opened with the content of a cell
+        self.tooltip = None
 
         #Headers
         self._status = self.i18nNes('execution', 'header', 'status')
@@ -364,6 +694,11 @@ class MyResultTable(QTableView):
             'greater_equal': self.i18nNes('tab-result', 'filter-value-num', 'greater-equal'),
             'lesser': self.i18nNes('tab-result', 'filter-value-num', 'lesser'),
             'lesser_equal': self.i18nNes('tab-result', 'filter-value-num', 'lesser-equal'),
+            #Without these texts the actions were taken as separators and hidden
+            'between': self.i18nNes('tab-result', 'filter-value-num', 'between'),
+            'top_10': self.i18nNes('tab-result', 'filter-value-num', 'top-10'),
+            'above_avg': self.i18nNes('tab-result', 'filter-value-num', 'above-avg'),
+            'below_avg': self.i18nNes('tab-result', 'filter-value-num', 'below-avg'),
             #Text filters
             'txt_equal': self.i18nNes('tab-result', 'filter-value-text', 'txt-equal'),
             'txt_not_equal': self.i18nNes('tab-result', 'filter-value-text', 'txt-not-equal'),
@@ -481,43 +816,101 @@ class MyResultTable(QTableView):
         _copy_vale_filter = self.i18nNes('tab-result', 'cell-menu', 'copy-vale-filter')
         _copy_table = self.i18nNes('tab-result', 'cell-menu', 'copy-table')
         
-        #Creating the context menu
-        self.cellMenu = QMenu(self)
+        #Creating the context menu. Named apart from the cellMenu method: assigning the
+        ##menu to self.cellMenu replaced that method on the instance
+        self.cellContextMenu = QMenu(self)
         #Action to copy cell value
         copyValueAction = QAction(_copy_value, self)
         copyValueAction.triggered.connect(self.copySelectedValue)
-        self.cellMenu.addAction(copyValueAction)
+        self.cellContextMenu.addAction(copyValueAction)
         #Action to copy cell value
         copyValueActionH = QAction(_copy_value_header, self)
         copyValueActionH.triggered.connect(self.copySelectedValueH)
-        self.cellMenu.addAction(copyValueActionH)
+        self.cellContextMenu.addAction(copyValueActionH)
         #Action to copy as filter
         copyAsFilter = QAction(_copy_vale_filter, self)
         copyAsFilter.triggered.connect(self.copyAsFilter)
-        self.cellMenu.addAction(copyAsFilter)
-        self.cellMenu.addSeparator()
+        self.cellContextMenu.addAction(copyAsFilter)
+        self.cellContextMenu.addSeparator()
         #Action to copy the entire table
         copyTableAction = QAction(_copy_table, self)
         copyTableAction.triggered.connect(self.copyWholeTable)
-        self.cellMenu.addAction(copyTableAction)
-        self.cellMenu.addSeparator()
+        self.cellContextMenu.addAction(copyTableAction)
+        self.cellContextMenu.addSeparator()
+
+    #Function to read the ranges of the current selection
+    def selectionBlocks(self, *args) -> list:
+        """(top, bottom, left, right) of each range of the selection."""
+        return [(block.top(), block.bottom(), block.left(), block.right())
+                for block in self.selectionModel().selection()]
+
+    #Function to summarize the current selection from its ranges
+    def selectionSummary(self, *args) -> SelectionSummary:
+        """
+        Rows, columns and cells of the current selection, read by ranges.
+
+        Returns:
+            SelectionSummary: The summary of the selection.
+        """
+        return summarizeSelection(self.selectionBlocks(), self.model.rowCount(), self.model.columnCount())
+
+    #Function to know which cells of the copied rectangle were selected
+    def selectedCellMask(self, *args) -> list | None:
+        """
+        copySelected returns every selected row crossed with every selected column.
+        For a selection that is not a rectangle (an L shape, separate cells), return one
+        list of booleans per copied row telling which of its cells were selected.
+        Return None when every cell of that rectangle is selected, the usual
+        case, so nothing is computed for it.
+        """
+        summary = self.selectionSummary()
+        rows, columns = summary.rows(), summary.columns()
+        if not summary.cellCount or summary.cellCount == len(rows) * len(columns):
+            return None
+        blocks = self.selectionBlocks()
+        rowSpans = {column: [(top, bottom) for top, bottom, left, right in blocks if left <= column <= right]
+                    for column in columns}
+        return [[any(top <= row <= bottom for top, bottom in rowSpans[column]) for column in columns]
+                for row in rows]
 
     #Function to show in status bar information of the selection
     def onSelectionChanged(self, selected, deselected, *args):
-        #Current total of selected
-        count = len(self.selectionModel().selectedIndexes())
+        """
+        Updates the rows and columns of the status bar, and of the window of the unlinked results.
+
+        With one cell or none selected it shows the size of the table (the rows with a leading
+        ``>`` when not every row has been fetched); with more, the number of selected cells.
+
+        Args:
+            selected (QItemSelection): The newly selected ranges.
+            deselected (QItemSelection): The newly deselected ranges.
+        """
+        #Current total of selected, read by ranges
+        count = self.selectionSummary().cellCount
         if count<=1:
             _rows, _cols = self.i18nNes('status-bar', 'rows-cols')
             rows, cols = self.model.ResultDF.shape
             rows = f'>{rows:,}' if self.parent.current_fetched else f'{rows:,}'
             rowsCols = f'{_rows}: {rows}, {_cols}: {cols:,}'
-            self.parent.bt_rowsCols.setText(rowsCols)
         else:
             _cells = self.i18nNes('status-bar', 'cells')
-            self.parent.bt_rowsCols.setText(f'{_cells}: {count:,}')
+            rowsCols = f'{_cells}: {count:,}'
+        self.parent.bt_rowsCols.setText(rowsCols)
+        #Also shown in the window of the unlinked results
+        self.parent.rowsColsChanged.emit(rowsCols)
     
     #Function to show a window with the cell information
     def showCellInfo(self, row, column, *args):
+        """
+        Shows the full text of a cell in a window below it, with the focus on its text.
+
+        The previous window is closed unless the user pinned it. Nothing is shown while
+        the table is hidden.
+
+        Args:
+            row (int): The row of the cell.
+            column (int): The column of the cell.
+        """
         if not self.isVisible():
             return
         #Getting cell text
@@ -527,6 +920,11 @@ class MyResultTable(QTableView):
         cell_rect = self.visualRect(index)
         #Getting the global position of the top left corner of the cell
         global_pos = self.mapToGlobal(cell_rect.bottomLeft())
+        #The previous window is closed (and destroyed) unless the user pinned it, so
+        ##windows do not pile up, for example after many failed queries
+        previous = self.tooltip
+        if previous is not None and not sip.isdeleted(previous) and not previous.stateClose:
+            previous.close()
         #Showing tooltip with information
         self.tooltip = MyTooltip(self)
         self.tooltip.setStyleSheet( self.parent.dict_styledSheets['MyTooltip'] )
@@ -537,6 +935,10 @@ class MyResultTable(QTableView):
     
     #Function to apply custom size to columns
     def applyColumnSizes(self, *args):
+        """
+        Gives the columns of a status table the widths saved for its visible columns in the
+        session settings (``status_frame``).
+        """
         frame = self.parent.cfg_session.index.get('status_frame')
         #Taking the size only of the active columns
         sizes = [val[1] for key, val in frame.items() if val[0] is True]
@@ -546,6 +948,18 @@ class MyResultTable(QTableView):
     
     #Modifying the parameters assigned by the user
     def updateColumnSizes(self, logicalIndex, oldSize, newSize, *args):
+        """
+        Keeps the width of a column after the user resizes it.
+
+        In a status table the widths of the visible columns are saved in the session settings; in a
+        table of results ``columnSizeChanged`` is emitted with the column and its new width. Nothing
+        is done while the data is loading.
+
+        Args:
+            logicalIndex (int): The resized column.
+            oldSize (int): Its previous width.
+            newSize (int): Its new width.
+        """
         if self.updateTableSizes and self.rType == 'status':
             #Editing the size only of the active columns
             frame = self.parent.cfg_session.index.get('status_frame')
@@ -568,6 +982,16 @@ class MyResultTable(QTableView):
 
     #Function that returns a dictionary with the columns that have constant length
     def columnsWithConstantLength(self, df: pl.DataFrame, *args) -> dict[str, bool]:
+        """
+        Finds the text columns whose values all have the same length, which the delegate centers.
+        It also gives the delegate the column names.
+
+        Args:
+            df (pl.DataFrame): The data shown.
+
+        Returns:
+            dict[str, bool]: For each text column, whether all its values have the same length.
+        """
         result = {}
         schema = df.schema
         self.delegate.columnNames = df.columns
@@ -584,10 +1008,29 @@ class MyResultTable(QTableView):
     
     #Function to identify table redimension event
     def resizeEvent(self, event, *args):
+        """
+        Resizes the table as QTableView does.
+
+        Args:
+            event (QResizeEvent): The resize event.
+        """
         super().resizeEvent(event)
     
     #Function to load data from pl.DataFrame
     def loadData(self, df, rType:str=None, drop_bkp=False, *args):
+        """
+        Shows a DataFrame in the table.
+
+        A status table keeps only the columns the user chose to see, with their translated names and
+        their saved widths, and shows the error of the last failed query. A table of results fits
+        its columns to their contents within the width limits. The delegate receives the type of
+        result and the schema.
+
+        Args:
+            df (pl.DataFrame): The data to show.
+            rType (str, optional): 'status', 'result' or 'base'. By default, the current type.
+            drop_bkp (bool, optional): True to drop the copy kept before sorting or filtering.
+        """
         #Indicating to delegate the data type
         if not rType:
             rType = self.rType
@@ -654,12 +1097,24 @@ class MyResultTable(QTableView):
         
     #Function to detect double clicking on a cell
     def mouseDoubleClickEvent(self, event, *args):
+        """
+        Shows the full text of the cell under the mouse.
+
+        Args:
+            event (QMouseEvent): The double click.
+        """
         index = self.indexAt(event.pos())
         if index.isValid():
             self.showCellInfo(index.row(), index.column())
     
     #Defining event for how much the mouse scroll is touched     
     def wheelEvent(self, event, *args):
+        """
+        Changes the font size with Ctrl and the wheel; otherwise scrolls.
+
+        Args:
+            event (QWheelEvent): The wheel event.
+        """
         #Check if the Control key is pressed when scrolling with the mouse
         if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
             if event.angleDelta().y() > 0:
@@ -671,6 +1126,13 @@ class MyResultTable(QTableView):
         
     #Creating a function that will change the font size
     def changeFontSize(self, delta, *args):
+        """
+        Changes the font size of the table, saves it in the session settings and emits
+        ``sizeChanged``.
+
+        Args:
+            delta (float): Points to add (negative to reduce).
+        """
         #Getting current font size
         current_font = self.font()
         font_size = current_font.pointSizeF()
@@ -690,13 +1152,20 @@ class MyResultTable(QTableView):
     #Function to copy selected cells
     #This function is input for others later
     def copySelected(self, *args):
-        selection = self.selectionModel().selectedIndexes()
-        if not selection:
+        """
+        Data of the selection: the rows and columns that have selected cells.
+
+        Returns:
+            pl.DataFrame or None: The data, or None when nothing is selected.
+        """
+        #The selection is read by ranges, not by cells
+        summary = self.selectionSummary()
+        if not summary.cellCount:
             return None
 
-        # Obtener filas y columnas seleccionadas
-        rows = sorted(set(index.row() for index in selection))
-        cols = sorted(set(index.column() for index in selection))
+        #Rows and columns with selected cells
+        rows = summary.rows()
+        cols = summary.columns()
         #Obtain real column names
         col_names = [self.model.ResultDF.columns[col] for col in cols]
         #Extract data directly from DataFrame
@@ -705,33 +1174,44 @@ class MyResultTable(QTableView):
     
     #Function to copy as filter
     def copyAsFilter(self, *args):
+        """
+        Copies the selected cells as a SQL condition: ``column = value`` for one value, or
+        ``column IN (...)`` for several, one condition per column joined by AND. Texts are quoted
+        as SQL literals.
+        """
         data = self.copySelected()
-        text = ''
         if data is not None and data.height > 0:
-            for key in data.columns:
+            #Only the selected cells of each column
+            mask = self.selectedCellMask()
+            conditions = []
+            for position, key in enumerate(data.columns):
                 values = data[key].to_list()
+                if mask is not None:
+                    values = [value for value, rowMask in zip(values, mask) if rowMask[position]]
                 if len(values) == 1:
                     value = values[0]
                     if isinstance(value, str):
-                        text += f"{key} = '{value}'\nAND "
+                        conditions.append(f'{key} = {sqlStringLiteral(value)}')
                     else:
-                        text += f'{key} = {value}\nAND '
+                        conditions.append(f'{key} = {value}')
                 else:
-                    formatted_values = []
                     all_numeric = all(isinstance(value, (int, float)) for value in values)
-                    for value in values:
-                        if all_numeric:
-                            formatted_values.append(str(value))
-                        else:
-                            formatted_values.append(f"'{value}'")
+                    if all_numeric:
+                        formatted_values = [str(value) for value in values]
+                    else:
+                        formatted_values = [sqlStringLiteral(value) for value in values]
                     values_str = ', '.join(formatted_values)
-                    text += f'{key} IN ({values_str})\nAND '
-            text = text.rstrip('AND \n')
+                    conditions.append(f'{key} IN ({values_str})')
+            text = '\nAND '.join(conditions)
             self.app.clipboard().setText(text)
             
     #Function to identify what to copy
     def controlC(self, *args):
-        selection = self.selectionModel()
+        """
+        Copies with Ctrl+C: the whole table with headers when it is all selected, the selected
+        values with headers when a whole row or column is selected, or only the selected values
+        otherwise.
+        """
         #Getting the total number of rows and columns
         num_rows = self.model.rowCount()
         num_columns = self.model.columnCount()
@@ -741,22 +1221,16 @@ class MyResultTable(QTableView):
             self.copySelectedValue()
             return
 
-        #Checking if any column is completely selected
-        columns_selected = set()
-        for index in selection.selectedColumns():
-            columns_selected.add(index.column())
-        
-        #Checking if any row is completely selected
-        rows_selected = set()
-        for index in selection.selectedRows():
-            rows_selected.add(index.row())
-        
+        #Counting the completely selected columns and rows, read by ranges:
+        ##asking Qt for them created one object per cell
+        summary = self.selectionSummary()
+
         #Checking if the entire table is selected
-        if len(columns_selected) == num_columns and len(rows_selected) == num_rows:
+        if summary.fullColumnCount == num_columns and summary.fullRowCount == num_rows:
             self.copyWholeTable()
-            return 
+            return
         #Checking if any row or column is completely selected
-        elif columns_selected or rows_selected:
+        elif summary.fullColumnCount or summary.fullRowCount:
             self.copySelectedValueH()
             return
         else:
@@ -765,28 +1239,26 @@ class MyResultTable(QTableView):
  
     #Function to copy all selected cells
     def copySelectedValue(self, *args):
+        """
+        Copies the selected values, separated by tabs and without headers. The cells in the copied
+        area that were not selected stay empty.
+        """
         data = self.copySelected()
         if data is not None and data.height > 0:
-            #Converts to tabular text (without heading)
-            rows = []
-            for i in range(data.height):
-                row = [str(data[i, j]) for j in range(data.width)]
-                rows.append('\t'.join(row))
-            text = '\n'.join(rows)
+            #Converts to tabular text (without heading); the cells that were not
+            ##selected stay empty
+            text = frameToClipboardText(data, mask=self.selectedCellMask())
             self.app.clipboard().setText(text)
 
     #Function to copy the entire table
     def copyWholeTable(self, *args):
+        """
+        Copies the whole table with its headers, separated by tabs.
+        """
         df = self.model.ResultDF
         if df is not None and df.height > 0:
-            #Headers
-            header = '\t'.join(df.columns)
-            #Rows
-            rows = []
-            for i in range(df.height):
-                row = [str(df[i, j]) for j in range(df.width)]
-                rows.append('\t'.join(row))
-            text = header + '\n' + '\n'.join(rows)
+            #Headers and rows, separated by tabs
+            text = frameToClipboardText(df, withHeader=True)
             clipboard = self.app.clipboard()
             clipboard.setText(text)
 
@@ -795,11 +1267,34 @@ class MyResultTable(QTableView):
     #-------------------------------------------
     #Function to restore original after applying filters
     def restoreTable(self, *args):
-        if self.df_bkp is not None:
+        """
+        Shows again the data kept before sorting or filtering, and drops that copy. A status table
+        is not restored.
+        """
+        if self.df_bkp is not None and self.sortsAndFilters():
             self.loadData(self.df_bkp, drop_bkp=True)
       
+    #Function to tell whether the table can be sorted and filtered
+    def sortsAndFilters(self, *args) -> bool:
+        """
+        Tables of results are sorted and filtered. A status table is not: its rows are
+        in the order they run, which the status table menu uses, and each
+        change of status loads it again. Loading a sorted or filtered status table
+        failed, because its columns already had their translated names.
+        """
+        return self.rType != 'status'
+
     #Sorting table according to column
     def sortByColumn(self, logical_index, order, *args):
+        """
+        Sorts the table by a column and emits ``columnSorted``. A status table is not sorted.
+
+        Args:
+            logical_index (int): The column.
+            order (Qt.SortOrder): Ascending or descending.
+        """
+        if not self.sortsAndFilters():
+            return
         #Getting the name of the column to order
         column_name = self.model.ResultDF.columns[logical_index]
         #Ordering the dataframe with polars
@@ -814,20 +1309,25 @@ class MyResultTable(QTableView):
     
     #Function to copy all selected cells with header
     def copySelectedValueH(self, *args):
+        """
+        Copies the selected values with the headers of their columns, separated by tabs. The cells
+        in the copied area that were not selected stay empty.
+        """
         data = self.copySelected()
         if data is not None and data.height > 0:
-            #Selected columns headers
-            header = '\t'.join(data.columns)
-            #Selected ranks
-            rows = []
-            for i in range(data.height):
-                row = [str(data[i, j]) for j in range(data.width)]
-                rows.append('\t'.join(row))
-            text = header + '\n' + '\n'.join(rows)
+            #Selected columns headers and selected rows; the cells that were not
+            ##selected stay empty
+            text = frameToClipboardText(data, withHeader=True, mask=self.selectedCellMask())
             self.app.clipboard().setText(text)
     
     #Function to copy the entire column
     def copyWholeColumn(self, col_index, *args):
+        """
+        Copies a column, its name first and one value per line.
+
+        Args:
+            col_index (int): The column.
+        """
         #Verifing that the index is valid
         if self.model.ResultDF is not None and 0 <= col_index < self.model.ResultDF.width:
             #Getting the name of the column
@@ -842,6 +1342,16 @@ class MyResultTable(QTableView):
     
     #Function to show filter input dialog
     def showNumFilterInput(self, logical_index, filter_type, *args):       
+        """
+        Asks for the value of a numeric filter and applies it.
+
+        The top 10 and above or below the average filters need no value; between asks for the
+        minimum and the maximum.
+
+        Args:
+            logical_index (int): The column.
+            filter_type (str): The filter, such as 'num_equal', 'greater' or 'between'.
+        """
         column_name = self.model.ResultDF.columns[logical_index]
         #Getting text of filters
         _filter_title = self.i18nNes('tab-result', 'filter-value-num', 'title')
@@ -852,12 +1362,14 @@ class MyResultTable(QTableView):
         if filter_type in ['top_10', 'above_avg', 'below_avg']:
             self.filterNumColumn(column_name, filter_type, None)
             return
-        #Filters that require a range of values
+        #Filters that require a range of values. They are typed as text and checked
+        ##like the other numeric filters: getDouble allowed one decimal and values
+        ##up to about 2*10**9 only
         if filter_type == 'between':
-            min_value, ok_min = QInputDialog.getDouble(self, _title_between, f'{_min}:')
+            min_value, ok_min = QInputDialog.getText(self, _title_between, f'{_min}:')
             if not ok_min:
                 return
-            max_value, ok_max = QInputDialog.getDouble(self, _title_between, f'{_max}:')
+            max_value, ok_max = QInputDialog.getText(self, _title_between, f'{_max}:')
             if not ok_max:
                 return
             self.filterNumColumn(column_name, filter_type, (min_value, max_value))
@@ -871,6 +1383,13 @@ class MyResultTable(QTableView):
 
     #Function to apply specific text filter
     def showTxtFilterInput(self, logical_index, filter_type, *args):
+        """
+        Asks for the text of a text filter and applies it.
+
+        Args:
+            logical_index (int): The column.
+            filter_type (str): The filter, such as 'txt_equal', 'start_with' or 'contains'.
+        """
         #Getting text of filters
         _filter_title = self.i18nNes('tab-result', 'filter-value-text', 'title')
         _msg = self.filtersTexts.get(filter_type)
@@ -883,38 +1402,67 @@ class MyResultTable(QTableView):
       
     #Function to apply number filters
     def filterNumColumn(self, column_name, filter_type, value, *args):
+        """
+        Filters the table by a numeric condition on a column.
+
+        The values typed are checked first and a warning is shown when one is not a number. The
+        comparisons are made in the column's own type, without losing precision; the
+        averages are computed as floats; the top 10 leaves out the nulls. The data before the first
+        filter is kept to restore it. A status table is not filtered.
+
+        Args:
+            column_name (str): The column.
+            filter_type (str): The filter.
+            value: The value typed, a (minimum, maximum) tuple for between, or None.
+        """
+        if not self.sortsAndFilters():
+            return
+        #Validating the value typed by the user before changing anything
+        if filter_type in singleValueNumFilters:
+            try:
+                number = parseFilterNumber(value)
+            except ValueError:
+                self.showInvalidNumber(value)
+                return
+        elif filter_type == 'between':
+            if not isinstance(value, tuple):
+                return
+            limits = []
+            for limit in value:
+                try:
+                    limits.append(parseFilterNumber(limit))
+                except ValueError:
+                    self.showInvalidNumber(limit)
+                    return
+
         #Creating a backup of the original DataFrame
         if self.df_bkp is None:
             self.df_bkp = self.model.ResultDF.clone()
-    
+
         #Taking the column series
         df = self.model.ResultDF
-        series = df[column_name].cast(pl.Float32)
-        value = float(value)
-        
-        if filter_type == 'between' and isinstance(value, tuple):
-            min_value, max_value = value
-            mask = (series >= min_value) & (series <= max_value)
-        elif filter_type == 'num_equal':
-            mask = series == value
-        elif filter_type == 'num_not_equal':
-            mask = series != value
-        elif filter_type == 'greater':
-            mask = series > value
-        elif filter_type == 'greater_equal':
-            mask = series >= value
-        elif filter_type == 'lesser':
-            mask = series < value
-        elif filter_type == 'lesser_equal':
-            mask = series <= value
+
+        if filter_type in singleValueNumFilters:
+            #Compared in the column's own type, without losing precision
+            mask = numericFilterMask(df[column_name], filter_type, number)
+        elif filter_type == 'between':
+            #Both limits included, compared without losing precision
+            min_value, max_value = limits
+            mask = (numericFilterMask(df[column_name], 'greater_equal', min_value)
+                    & numericFilterMask(df[column_name], 'lesser_equal', max_value))
+        #The averages are computed and compared as Float64 numbers
         elif filter_type == 'above_avg':
+            series = df[column_name].cast(pl.Float64)
             mean_value = series.mean()
             mask = series > mean_value
         elif filter_type == 'below_avg':
+            series = df[column_name].cast(pl.Float64)
             mean_value = series.mean()
             mask = series < mean_value
         elif filter_type == 'top_10':
-            filtered_df = df.sort(column_name, descending=True).head(10)
+            #The nulls are left out: sorted in descending order they came first
+            filtered_df = (df.filter(pl.col(column_name).is_not_null())
+                           .sort(column_name, descending=True).head(10))
             self.loadData(filtered_df)
             return
         else:
@@ -924,9 +1472,38 @@ class MyResultTable(QTableView):
         filtered_df = df.filter(mask)
         #Showing the filtering data
         self.loadData(filtered_df)
-        
+
+    #Function to warn that the value of a numeric filter is not a number
+    def showInvalidNumber(self, value, *args):
+        """
+        Warns that the value typed for a numeric filter is not a number.
+
+        Args:
+            value: The value typed.
+        """
+        msg = QMessageBox(self)
+        msg.setStyleSheet( self.parent.dict_styledSheets['QMessageBox'] )
+        msg.setWindowIcon(self.parent.icon)
+        msg.setIcon(QMessageBox.Icon.Warning)
+        msg.setWindowTitle(self.i18nNes('tab-result', 'filter-value-num', 'title'))
+        msg.setText(self.i18nNes('tab-result', 'filter-value-num', 'invalid'))
+        msg.setInformativeText(str(value))
+        msg.exec()
+
     #Function to apply text filters
     def filterTextColumn(self, column_name, filter_type, value, *args):
+        """
+        Filters the table by a text condition on a column, ignoring case. The text is searched
+        literally, not as a regular expression. The data before the first filter is kept
+        to restore it. A status table is not filtered.
+
+        Args:
+            column_name (str): The column.
+            filter_type (str): The filter.
+            value (str): The text typed.
+        """
+        if not self.sortsAndFilters():
+            return
         #Creating a backup of the original DataFrame
         if self.df_bkp is None:
             self.df_bkp = self.model.ResultDF.clone()
@@ -944,10 +1521,12 @@ class MyResultTable(QTableView):
             mask = series.str.starts_with(value)
         elif filter_type == 'end_with':
             mask = series.str.ends_with(value)
+        #The text is searched literally, as typed: as a regular expression, '.' matched
+        ##any character and '(', '[' or '*' raised an error
         elif filter_type == 'contains':
-            mask = series.str.contains(value)
+            mask = series.str.contains(value, literal=True)
         elif filter_type == 'not_contains':
-            mask = ~series.str.contains(value)
+            mask = ~series.str.contains(value, literal=True)
         else:
             return
 
@@ -962,26 +1541,30 @@ class MyResultTable(QTableView):
     #-------------------------------------------
     #Function to copy the entire row
     def copySelectedRow(self, *args):
+        """
+        Copies the row of the current cell, separated by tabs.
+        """
         #Getting the selected row index
         selection = self.selectionModel().currentIndex()
         if selection.isValid():
             row_idx = selection.row()
-            #Getting the data from the row directly from the dataframe
-            row_data = [str(self.model.ResultDF[row_idx, col]) for col in range(self.model.ResultDF.width)]
-            #Coping to the clipboard, separated by tabulators
-            self.app.clipboard().setText('\t'.join(row_data))
+            #Getting the data from the row directly from the dataframe and coping it
+            ##to the clipboard, separated by tabulators
+            row_data = frameToClipboardText(self.model.ResultDF.slice(row_idx, 1))
+            self.app.clipboard().setText(row_data)
 
     #Function to copy the entire row with header
     def copySelectedRowWithHeader(self, *args):
+        """
+        Copies the row of the current cell with the headers, separated by tabs.
+        """
         #Getting the selected row index
         selection = self.selectionModel().currentIndex()
         if selection.isValid():
             row_idx = selection.row()
-            #Getting headers and row data from Dataframe
-            header_data = list(self.model.ResultDF.columns)
-            row_data = [str(self.model.ResultDF[row_idx, col]) for col in range(self.model.ResultDF.width)]
-            #Coping to the clipboard, separated by tabulators
-            data_with_header = '\t'.join(header_data) + '\n' + '\t'.join(row_data)
+            #Getting headers and row data from Dataframe and coping them to the
+            ##clipboard, separated by tabulators
+            data_with_header = frameToClipboardText(self.model.ResultDF.slice(row_idx, 1), withHeader=True)
             self.app.clipboard().setText(data_with_header)
 
     #-------------------------------------------
@@ -991,12 +1574,38 @@ class MyResultTable(QTableView):
     #--------------
     #Showing contextual menu
     def cellMenu(self, pos, *args):
+        """
+        Shows the menu of the cells. A status table of a tab shows its own menu; a status
+        table that is not of a tab has none.
+
+        Args:
+            pos (QPoint): The position of the click in the table.
+        """
+        #The copy actions are only for tables of results. A status table of a tab has
+        ##its own menu: go to the query, stop, abandon and run again; a
+        ##status table that is not of a tab (a copy of results) has no menu
+        if self.rType == 'status':
+            statusMenu = None
+            if hasattr(self.parent, 'statusMenu'):
+                statusMenu = self.parent.statusMenu(self, self.indexAt(pos).row())
+            if statusMenu is not None:
+                statusMenu.exec(self.mapToGlobal(pos))
+                statusMenu.deleteLater()
+            return
         #Show menu at right click position
-        self.cellMenu.exec(self.mapToGlobal(pos))
+        self.cellContextMenu.exec(self.mapToGlobal(pos))
 
     #Column menu
     #------------------
     def headerMenuH(self, pos, *args):        
+        """
+        Selects the column and shows its header menu: copy the column and, except in a status
+        table, sort, restore (when the table was sorted or filtered) and the numeric or text filters
+        that suit the column's type.
+
+        Args:
+            pos (QPoint): The position of the click in the header.
+        """
         #Start of the function code
         #--------------------------
         logical_index = self.horizontalHeader().logicalIndexAt(pos)
@@ -1028,6 +1637,11 @@ class MyResultTable(QTableView):
         
         #Adding general actions to the main menu
         self.headerMenu.addAction(self.copyColumnAction)
+        #A status table is not sorted nor filtered: its rows are in the order they run,
+        ##which its menu uses, and each change of status loads it again
+        if not self.sortsAndFilters():
+            self.headerMenu.exec(self.mapToGlobal(pos))
+            return
         self.headerMenu.addSeparator()
         self.headerMenu.addAction(self.sortAscAction)
         self.headerMenu.addAction(self.sortDescAction)
@@ -1041,7 +1655,8 @@ class MyResultTable(QTableView):
             self.restoreAction.setVisible(True)
 
         #Filling the appropriate submenu and add it
-        if _type in (pl.Int8, pl.Int16, pl.Int32, pl.Int64, pl.UInt8, pl.UInt16, pl.UInt32, pl.UInt64, pl.Float32, pl.Float64):
+        #Integers, floats and decimals (DECIMAL/NUMERIC columns from pyodbc)
+        if _type.is_numeric():
             for text, filter_type in self.numFilterActions:
                 if text is None:
                     self.numFilterMenu.addSeparator()
@@ -1067,6 +1682,12 @@ class MyResultTable(QTableView):
     #Menu for rows
     #-------------
     def headerMenuV(self, pos, *args):
+        """
+        Selects the row and shows its header menu: copy the row, with or without headers.
+
+        Args:
+            pos (QPoint): The position of the click in the header.
+        """
         #Names of the menu options
         _copy_row = self.i18nNes('tab-result', 'headerMenuV', 'copy-row')
         _copy_row_header = self.i18nNes('tab-result', 'headerMenuV', 'copy-row-header')

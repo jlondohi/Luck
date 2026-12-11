@@ -1,3 +1,7 @@
+"""
+The database tree of the Ecosystem tab, with its filter and its context menus, which
+write queries for a table (for example "Count by ingestion").
+"""
 #Importing native packages
 import polars as pl
 from functools import partial
@@ -8,6 +12,34 @@ from PyQt6.QtCore import (Qt, QSortFilterProxyModel, pyqtSignal)
 from PyQt6.QtGui import (QIcon, QAction, QStandardItemModel, QStandardItem)
 #Importing local packages
 from MyPackages.utils import polars_methods as pm
+
+#Assistants offered in the context menu of a table of the tree: the ones whose results
+##have few columns and that do not change the table (a design decision)
+treeAssistants = ('Count', 'Count by ingestion', 'Count by f_analisis', 'Copy columns'
+    , 'Describe', 'Show create table')
+
+def ingestionCountQuery(describe, table):
+    """
+    Build the query of the "Count by ingestion" assistant from the DESCRIBE of `table`.
+
+    Args:
+        describe (pl.DataFrame): DESCRIBE of the table, with a 'name' column.
+        table (str): Target table ('database.table').
+
+    Returns:
+        str | None: The query, or None if the table has no ingestion columns.
+    """
+    #Getting the ingestions names
+    allowed_elements = ['ingestion_year', 'ingestion_month', 'ingestion_day']
+    filtered_list = [element for element in describe['name'].to_list() if element in allowed_elements]
+    #Modifying the final list
+    ingestions = sorted(filtered_list, reverse=True)
+    if not ingestions:
+        return None
+    nums1 = [str(var+1) for var in range(len(ingestions))]
+    nums2 = [str(var+1)+' DESC' for var in range(len(ingestions))]
+    return f'SELECT {', '.join(ingestions)}, COUNT(1) FROM {table} GROUP BY {', '.join(nums1)} ORDER BY {', '.join(nums2)}'
+
 #=================================================
 #Creating database tree and exploratory functions
 #=================================================
@@ -50,6 +82,10 @@ class MyTreeView(QTreeView):
         describeOfTree(self, table, *args): Emits a description DataFrame for a table.
         createMenus(self, *args): Creates context menus for parent and child items.
         showMenu(self, position, *args): Shows the appropriate context menu at the given position.
+        isDatabaseItem(item) -> bool: Tells a database (first level) from a table.
+        fillAssistMenu(self, table, *args): Fills the assistants submenu for a table.
+        runAssistOnTable(self, name, table, *args): Runs a table assistant in the metadata worker.
+        endAssistOnTable(self, name, table, temp, requestId, result, error, *args): Shows its answer.
         updateTables(self, databaseName, *args): Updates the tables for a given database.
         updateAllTree(self, *args): Updates all databases in the tree.
         copyTableName(self, item, *args): Copies the full table name to the clipboard.
@@ -71,6 +107,8 @@ class MyTreeView(QTreeView):
 
         self.parent = parent
         self.updating = False
+        #Last DESCRIBE requested: older answers are ignored
+        self.describeRequestId = None
         #Creating the data model
         self.tree = None
         self.treeModel = QStandardItemModel()
@@ -85,10 +123,10 @@ class MyTreeView(QTreeView):
         #Setting the model
         self.setModel(self.proxyModel)
         #Loading Icon
-        self.icon0 = QIcon(str(self.parent.guisPath / 'Resources' / 'database0.png'))
-        self.icon1 = QIcon(str(self.parent.guisPath / 'Resources' / 'database1.png'))
-        self.icon2 = QIcon(str(self.parent.guisPath / 'Resources' / 'database2.png'))
-        self.icon3 = QIcon(str(self.parent.guisPath / 'Resources' / 'database3.png'))
+        self.icon0 = QIcon(str(self.parent.paths.iconsDir / 'database0.png'))
+        self.icon1 = QIcon(str(self.parent.paths.iconsDir / 'database1.png'))
+        self.icon2 = QIcon(str(self.parent.paths.iconsDir / 'database2.png'))
+        self.icon3 = QIcon(str(self.parent.paths.iconsDir / 'database3.png'))
         #Connecting the signals
         self.expanded.connect(self.onItemExpanded)
         self.collapsed.connect(self.onItemCollapsed)
@@ -132,6 +170,8 @@ class MyTreeView(QTreeView):
             *args: Additional arguments (unused).
         """
         if not text:
+            #Showing every item again before restoring their state
+            self.proxyModel.setFilterFixedString('')
             self.restoreState()
             self.expansionState.clear()
         else:
@@ -157,7 +197,8 @@ class MyTreeView(QTreeView):
     #Function to save state prior to filtering
     def saveState(self, *args):
         """
-        Saves the current expansion state of the tree.
+        Saves the current expansion state of the tree, by database name: the indexes
+        of the filtered model are no longer valid when the filter changes.
 
         Args:
             *args: Additional arguments (unused).
@@ -165,7 +206,7 @@ class MyTreeView(QTreeView):
         if not self.expansionState:
             for row in range(self.proxyModel.rowCount()):
                 index = self.proxyModel.index(row, 0)
-                self.expansionState[index] = self.isExpanded(index)
+                self.expansionState[index.data()] = self.isExpanded(index)
     
     #Function to restore the state before filtering
     def restoreState(self, *args):
@@ -175,8 +216,11 @@ class MyTreeView(QTreeView):
         Args:
             *args: Additional arguments (unused).
         """
-        for index in self.expansionState.keys():
-            status = self.expansionState[index]
+        for row in range(self.proxyModel.rowCount()):
+            index = self.proxyModel.index(row, 0)
+            status = self.expansionState.get(index.data())
+            if status is None:
+                continue
             self.expand(index) if status else self.collapse(index)
 
     #Function to load data to the tree
@@ -283,11 +327,13 @@ class MyTreeView(QTreeView):
             *args: Additional arguments (unused).
 
         Emits:
-            describeReady (pl.DataFrame): When the table description is ready.
+            describeReady (pl.DataFrame): The running status at once, then the table
+                description (or the error) when the metadata worker answers.
+
+        The DESCRIBE runs in the metadata worker with its own connection, so the
+        interface does not wait and a running query does not block it.
         """
         if table:
-            #Changing mouse pointer to standby state
-            self.app.setOverrideCursor(Qt.CursorShape.WaitCursor)
             #Creating a temporary Dataframe while the end arrives
             temp = pl.DataFrame({
                 self._status: [self._running],
@@ -297,25 +343,37 @@ class MyTreeView(QTreeView):
             self.describeReady.emit(temp)
             
             #Verifying connection
-            if not self.parent.cursorIsWorking:
-                msg = self.parent.verifyConn()
-                if not msg:
-                    pm.replace_row(temp, 0, {self._status:self._failed, self._error:self._msg6})
-                    self.describeReady.emit(temp)
-                    self.app.restoreOverrideCursor()
-                    return None
-                
-                #Taking the board
-                query = f'describe {table};'
-                self.parent.tableDescribed.setText(f'{self._table}: {table}')
-                try:
-                    temp2 = pl.read_database(query, self.parent.conn)
-                    self.describeReady.emit(temp2)
-                except Exception as exc:
-                    pm.replace_row(temp, 0, {self._status:self._failed, self._error:exc})
-                    self.describeReady.emit(temp)
-            #Changing mouse pointer to default state
-            self.app.restoreOverrideCursor()
+            msg = self.parent.verifyConn()
+            if not msg:
+                temp = pm.replace_row(temp, 0, {self._status:self._failed, self._error:self._msg6})
+                self.describeReady.emit(temp)
+                return None
+            
+            #Taking the board
+            query = f'describe {table};'
+            self.parent.tableDescribed.setText(f'{self._table}: {table}')
+            self.describeRequestId = self.parent.requestMetadata(
+                'describe', query, partial(self.endDescribe, temp))
+
+    #Receiving the describe from the metadata worker
+    def endDescribe(self, temp, requestId, result, error, *args):
+        """
+        Shows the answer of a DESCRIBE request, unless a newer one was requested.
+
+        Args:
+            temp (pl.DataFrame): Running status of the request.
+            requestId (int): Identifier of the request.
+            result (pl.DataFrame): Table description, or None on failure.
+            error (str): Error message ('' if none).
+            *args: Additional arguments (unused).
+        """
+        if requestId != self.describeRequestId:
+            return None
+        if error or result is None:
+            temp = pm.replace_row(temp, 0, {self._status:self._failed, self._error:error})
+            self.describeReady.emit(temp)
+        else:
+            self.describeReady.emit(result)
     
     #Function to create contextual menus
     def createMenus(self, *args):
@@ -352,6 +410,9 @@ class MyTreeView(QTreeView):
         self.actionCollapse = QAction(self._collapse, self)
 
         self.menu2.addAction(self.actionCopy)
+        #Table assistants, filled for the clicked table when the menu opens
+        self.menuAssist = QMenu(self.i18nNes('sql', 'assistant'), self)
+        self.menu2.addMenu(self.menuAssist)
         self.menu2.addSeparator()
         self.menu2.addAction(self.actionCollapse)
         self.menu2.addAction(actionCollapseAll)
@@ -374,8 +435,9 @@ class MyTreeView(QTreeView):
 
         if not item:
             return
-        #There are two menus, choosing which
-        if item.hasChildren():
+        #There are two menus, choosing which: databases are the items of the first level,
+        ##also when they have no tables
+        if self.isDatabaseItem(item):
             try:
                 self.actionUpdate.triggered.disconnect()
                 self.actionExpColl.triggered.disconnect()
@@ -398,10 +460,114 @@ class MyTreeView(QTreeView):
                 pass
             #Connect the action with the current item
             self.actionCopy.triggered.connect(partial(self.copyTableName, item))
+            self.fillAssistMenu(f'{item.parent().text()}.{item.text()}')
             parent_proxy_index = proxy_index.parent()
             self.actionCollapse.triggered.connect(partial(self.collapse, parent_proxy_index))
             self.menu2.exec(self.mapToGlobal(position))
     
+    #Function to fill the assistants submenu of a table
+    def fillAssistMenu(self, table, *args):
+        """
+        Fills the assistants submenu with the tree assistants of config_assistant.yaml,
+        run for `table`. The submenu is hidden if none is available.
+
+        Args:
+            table (str): The clicked table ('database.table').
+            *args: Additional arguments (unused).
+        """
+        self.menuAssist.clear()
+        available = self.parent.list_assist.index
+        for name in treeAssistants:
+            if name in available:
+                action = self.menuAssist.addAction(name)
+                action.triggered.connect(partial(self.runAssistOnTable, name, table))
+        self.menuAssist.menuAction().setVisible(not self.menuAssist.isEmpty())
+
+    #Running a table assistant from the tree
+    def runAssistOnTable(self, name, table, *args):
+        """
+        Runs the assistant `name` for `table` in the metadata worker and shows its result
+        in the result table of the ecosystem tab, like the DESCRIBE of a clicked table.
+        It has its own connection, so a running query does not block it.
+
+        Args:
+            name (str): Assistant (key of config_assistant.yaml, one of treeAssistants).
+            table (str): Target table ('database.table').
+            *args: Additional arguments (unused).
+        """
+        query = self.parent.list_assist.index.get(name)
+        if name not in treeAssistants or query is None:
+            return None
+        temp = pl.DataFrame({
+            self._status: [self._running],
+            self._table: [table],
+            self._error: ['']
+        })
+        self.describeReady.emit(temp)
+        #Verifying connection
+        if not self.parent.verifyConn():
+            temp = pm.replace_row(temp, 0, {self._status:self._failed, self._error:self._msg6})
+            self.describeReady.emit(temp)
+            return None
+        self.parent.tableDescribed.setText(f'{name} | {self._table}: {table}')
+        #The assistants that need the columns start with the DESCRIBE of the table
+        if name in ('Count by ingestion', 'Copy columns'):
+            query = f'DESCRIBE {table};'
+        else:
+            query = query.replace('{table}', table)
+        self.describeRequestId = self.parent.requestMetadata(
+            'describe', query, partial(self.endAssistOnTable, name, table, temp))
+
+    #Receiving the answer of a table assistant
+    def endAssistOnTable(self, name, table, temp, requestId, result, error, *args):
+        """
+        Shows the answer of a table assistant in the ecosystem tab, limited to the fetch
+        limit, unless a newer request was made.
+
+        Args:
+            name (str): Assistant that was run.
+            table (str): Target table ('database.table').
+            temp (pl.DataFrame): Running status of the request.
+            requestId (int): Identifier of the request.
+            result (pl.DataFrame): Answer of the worker, or None on failure.
+            error (str): Error message ('' if none).
+            *args: Additional arguments (unused).
+        """
+        if requestId != self.describeRequestId:
+            return None
+        if error or result is None:
+            temp = pm.replace_row(temp, 0, {self._status:self._failed, self._error:error})
+            self.describeReady.emit(temp)
+            return None
+        if name == 'Count by ingestion':
+            query = ingestionCountQuery(result, table)
+            if query is None:
+                temp = pm.replace_row(temp, 0, {self._status:self._failed
+                    , self._error:self.i18nNes('tab-eco', 'tree', 'no-ingestion')})
+                self.describeReady.emit(temp)
+                return None
+            #Second step: the count itself
+            self.describeRequestId = self.parent.requestMetadata(
+                'describe', query, partial(self.endAssistOnTable, 'Count', table, temp))
+            return None
+        if name == 'Copy columns':
+            QApplication.clipboard().setText('\n, '.join(result['name'].to_list()))
+        self.describeReady.emit(result.head(int(self.parent.fetch)))
+
+    #Function to tell databases from tables
+    @staticmethod
+    def isDatabaseItem(item) -> bool:
+        """
+        Return True if `item` is a database (first level of the tree), even without tables.
+
+        Args:
+            item (QStandardItem): An item of the tree.
+
+        Returns:
+            bool: True for a database, False for a table.
+        """
+        return item.parent() is None
+
     #Function to update DB
     def updateTables(self, databaseName, *args):
         """
@@ -411,8 +577,9 @@ class MyTreeView(QTreeView):
             databaseName (str): The name of the database to update.
             *args: Additional arguments (unused).
         """
-        #Do not execute if the asyncExecute is working
-        if self.parent.cursorIsWorking or self.updating:
+        #Do not execute twice at the same time. A running query does not block it: the
+        #SHOW TABLES goes to the metadata worker with its own connection
+        if self.updating:
             return
         
         #Veryfying connection
@@ -421,19 +588,28 @@ class MyTreeView(QTreeView):
             return None
 
         #Requesting information from the DB
-        cursor = self.parent.conn.cursor()
         self.parent.lbl_status.setText(self.i18nNes('status-bar', 'update-db'))
         #Downloading tables of database
         self.updating = True
-        try:
-            cursor.execute(f'SHOW TABLES IN {databaseName};')
-            tables = [row[0] for row in cursor.fetchall()]
-        except Exception as e:
-            tables = []
+        self.parent.requestMetadata('tables', f'SHOW TABLES IN {databaseName};'
+            , partial(self.endUpdateTables, databaseName))
 
+    #Receiving the tables of a database from the metadata worker
+    def endUpdateTables(self, databaseName, requestId, result, error, *args):
+        """
+        Replaces the tables of `databaseName` in the tree with the ones the server has, so
+        deleted tables disappear. A failure keeps the tables as they were.
+
+        Args:
+            databaseName (str): The name of the updated database.
+            requestId (int): Identifier of the request.
+            result (list): Table names, or None on failure.
+            error (str): Error message ('' if none).
+            *args: Additional arguments (unused).
+        """
         #Populating the rest of the information
-        for table in tables:
-            self.sessionTree['tree'][databaseName][table] = [None, None]
+        if not error and result is not None:
+            self.sessionTree['tree'][databaseName] = {table: [None, None] for table in result}
         
         #Save the tree locally
         self.parent.actualSession.saveSessionTree(self.sessionTree)
@@ -486,7 +662,7 @@ class MyTreeView(QTreeView):
             item = self.treeModel.itemFromIndex(source_index)
             
             #Only activated if it is a table
-            if item and not item.hasChildren():
+            if item and not self.isDatabaseItem(item):
                 self.copyTableName(item)
         else:
             #Allow default handling for other keys

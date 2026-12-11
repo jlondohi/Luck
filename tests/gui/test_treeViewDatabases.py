@@ -1,0 +1,153 @@
+"""Databases without tables, refreshed table lists and the tree search.
+
+A real ``MyTreeView`` is used with a fake MainWindow: the metadata worker is not run,
+its answer is given to ``endUpdateTables`` by hand.
+"""
+from pathlib import Path
+from unittest.mock import MagicMock
+
+import pytest
+from PyQt6.QtCore import QPoint
+
+from MyPackages.MyTreeView import MyTreeView
+from helpers.fakes import fakeI18n
+
+iconsDir = Path(__file__).resolve().parents[2] / 'src' / 'resources' / 'icons'
+
+
+@pytest.fixture
+def tree(qtbot):
+    parent = MagicMock(name='MainWindow')
+    parent.paths.iconsDir = iconsDir
+    parent.i18nNes = fakeI18n
+    view = MyTreeView(parent)
+    qtbot.addWidget(view)
+    view.loadData({'tree': {'sales': {'orders': [None, None], 'old_orders': [None, None]},
+                            'empty': {},
+                            'hr': {'people': [None, None]}}})
+    view.resize(300, 400)
+    view.show()
+    qtbot.waitExposed(view)
+    return view
+
+
+def databaseNames(view) -> list:
+    proxy = view.proxyModel
+    return [proxy.index(row, 0).data() for row in range(proxy.rowCount())]
+
+
+def proxyIndexOf(view, database: str, table: str | None = None):
+    proxy = view.proxyModel
+    for row in range(proxy.rowCount()):
+        index = proxy.index(row, 0)
+        if index.data() == database:
+            if table is None:
+                return index
+            for child in range(proxy.rowCount(index)):
+                childIndex = proxy.index(child, 0, index)
+                if childIndex.data() == table:
+                    return childIndex
+    raise LookupError((database, table))
+
+
+def itemOf(view, database: str, table: str | None = None):
+    return view.treeModel.itemFromIndex(view.proxyModel.mapToSource(proxyIndexOf(view, database, table)))
+
+
+def openMenuAt(view, index, monkeypatch) -> str:
+    """Open the context menu of `index` and return which menu was shown."""
+    shown = []
+    monkeypatch.setattr(view.menu1, 'exec', lambda *args: shown.append('database'))
+    monkeypatch.setattr(view.menu2, 'exec', lambda *args: shown.append('table'))
+    view.scrollTo(index)
+    view.showMenu(view.visualRect(index).center())
+    assert len(shown) == 1
+    return shown[0]
+
+
+#Databases without tables
+#------------------------
+def testADatabaseWithoutTablesIsADatabase(tree):
+    assert MyTreeView.isDatabaseItem(itemOf(tree, 'empty'))
+    assert MyTreeView.isDatabaseItem(itemOf(tree, 'sales'))
+    assert not MyTreeView.isDatabaseItem(itemOf(tree, 'sales', 'orders'))
+
+
+def testADatabaseWithoutTablesOffersRefresh(tree, monkeypatch):
+    assert openMenuAt(tree, proxyIndexOf(tree, 'empty'), monkeypatch) == 'database'
+    tree.parent.verifyConn.return_value = True
+    tree.actionUpdate.trigger()
+    query = tree.parent.requestMetadata.call_args.args[1]
+    assert query == 'SHOW TABLES IN empty;'
+
+
+def testATableStillOpensTheTableMenu(tree, monkeypatch):
+    tree.expandAll()
+    assert openMenuAt(tree, proxyIndexOf(tree, 'sales', 'orders'), monkeypatch) == 'table'
+
+
+#Refreshing a database
+#---------------------
+def refresh(view, database, result, error=''):
+    view.updating = True
+    view.endUpdateTables(database, 1, result, error)
+
+
+def tablesOf(view, database) -> list:
+    item = itemOf(view, database)
+    return sorted(item.child(row).text() for row in range(item.rowCount()))
+
+
+def testRefreshingRemovesTheDeletedTablesAndAddsTheNewOnes(tree):
+    refresh(tree, 'sales', ['orders', 'invoices'])
+    assert tablesOf(tree, 'sales') == ['invoices', 'orders']
+    assert tree.sessionTree['tree']['sales'] == {'orders': [None, None], 'invoices': [None, None]}
+    tree.parent.actualSession.saveSessionTree.assert_called_with(tree.sessionTree)
+    #The other databases are not touched
+    assert tablesOf(tree, 'hr') == ['people']
+
+
+def testADatabaseWhoseTablesWereAllDeletedBecomesEmpty(tree):
+    refresh(tree, 'hr', [])
+    assert tablesOf(tree, 'hr') == []
+    assert MyTreeView.isDatabaseItem(itemOf(tree, 'hr'))
+
+
+@pytest.mark.parametrize('result, error', [(None, 'connection lost'), (['x'], 'syntax error'), (None, '')])
+def testAFailedRefreshKeepsTheTables(tree, result, error):
+    refresh(tree, 'sales', result, error)
+    assert tablesOf(tree, 'sales') == ['old_orders', 'orders']
+    assert tree.updating is False
+
+
+#Searching
+#---------
+def testASearchFiltersAndClearingItShowsEverythingAgain(tree):
+    tree.filterTree('peo')
+    assert databaseNames(tree) == ['hr']
+    tree.filterTree('')
+    assert databaseNames(tree) == ['sales', 'empty', 'hr']
+
+
+def testClearingTheSearchRestoresTheExpandedDatabases(tree):
+    tree.expand(proxyIndexOf(tree, 'hr'))
+    tree.filterTree('o')
+    tree.filterTree('or')
+    tree.filterTree('')
+    assert tree.isExpanded(proxyIndexOf(tree, 'hr'))
+    assert not tree.isExpanded(proxyIndexOf(tree, 'sales'))
+    assert tree.expansionState == {}
+
+
+def testTheStateIsSavedByDatabaseName(tree):
+    tree.expand(proxyIndexOf(tree, 'sales'))
+    tree.filterTree('x')
+    assert tree.expansionState == {'sales': True, 'empty': False, 'hr': False}
+
+
+def testTheMenuIsNotOpenedOutsideTheItems(tree, monkeypatch):
+    shown = []
+    monkeypatch.setattr(tree.menu1, 'exec', lambda *args: shown.append('database'))
+    monkeypatch.setattr(tree.menu2, 'exec', lambda *args: shown.append('table'))
+    tree.showMenu(QPoint(5, 390))
+    assert shown == []

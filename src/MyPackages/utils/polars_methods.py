@@ -1,3 +1,4 @@
+"""Helpers for Polars DataFrames."""
 import polars as pl
 
 #A function to replace a row in a dataframe de Polars

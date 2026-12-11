@@ -1,0 +1,81 @@
+# Editor y consultas
+
+[English](EN-Editor-and-queries)
+
+Cada pestaña de LUCK contiene un script SQL: un editor arriba y sus resultados abajo. Las consultas de un script se separan con `;`.
+
+![El editor con un script, su parámetro y las filas de una consulta](images/es/main-window.png)
+
+## Archivos
+
+| Menú | Atajo | Qué hace |
+|---|---|---|
+| **Archivo** > **Nuevo** | `Ctrl+N` | Abre una pestaña vacía |
+| **Archivo** > **Abrir** | `Ctrl+O` | Abre uno o más archivos `.sql`, cada uno en su pestaña |
+| **Archivo** > **Abrir en bloque** | `Ctrl+Shift+O` | Une varios archivos `.sql` en un solo script, con una línea de título por archivo |
+| **Archivo** > **Recargar** | `Ctrl+R` | Vuelve a leer el archivo de la pestaña |
+| **Archivo** > **Guardar** | `Ctrl+S` | Guarda el script |
+| **Archivo** > **Guardar como** | `Ctrl+Shift+S` | Guarda el script en otro archivo |
+
+**Abrir en bloque** guarda el script unido como `combined_script.sql` en tu carpeta de Descargas y lo abre.
+
+## Ejecutar consultas
+
+Primero LUCK debe estar conectado a un DSN (ver [Orígenes de datos ODBC](ES-Origenes-de-datos-ODBC)).
+
+| Menú | Atajo | Qué ejecuta |
+|---|---|---|
+| **SQL** > **Ejecutar consulta** | `F9` | La consulta donde está el cursor |
+| **SQL** > **Ejecutar selección** | | El texto seleccionado |
+| **SQL** > **Ejecutar todo** | `F10` | Todas las consultas del script, en orden |
+| **SQL** > **Ejecutar consultas anteriores** | | Las consultas antes del cursor |
+| **SQL** > **Ejecutar consulta y siguientes** | | La consulta del cursor y las siguientes |
+
+Los comentarios (`--` y `/* */`) se quitan antes de ejecutar una consulta, y un `;` dentro de comillas o comentarios no la divide. **Ejecutar todo** pide confirmación antes. Una consulta sola muestra sus filas en los resultados. Varias consultas se ejecutan como un bloque: ver [Ejecución en bloque](ES-Ejecucion-en-bloque).
+
+Mientras una consulta se ejecuta:
+
+- **SQL** > **Detener ejecución** pide a la base de datos que la cancele.
+- **SQL** > **Abandonar consulta** deja de esperarla y abre una conexión nueva, para que sigas trabajando mientras la consulta anterior termina en el servidor.
+
+Si cierras LUCK mientras una consulta se ejecuta, pregunta si quieres **Seguir trabajando**, **Cancelar la consulta y cerrar** o **Cerrar sin esperar**.
+
+## Edición
+
+| Menú | Atajo |
+|---|---|
+| **Editar** > **Buscar** | `Ctrl+F` |
+| **Editar** > **Reemplazar** | `Ctrl+H` |
+| **Editar** > **Comentar/Descomentar** | `Ctrl+}` |
+| **Editar** > **Insertar super comentario** | `Ctrl+Shift+}` |
+| **Editar** > **Convertir palabras clave a mayúsculas** | |
+| **Seleccionar** > **Sel. hasta consulta anterior** | `Ctrl+Shift+Up` |
+| **Seleccionar** > **Sel. hasta consulta siguiente** | `Ctrl+Shift+Down` |
+| **Seleccionar** > **Sel. sig. ocurrencia** | `Ctrl+D` |
+| **Seleccionar** > **Añadir cursor al final de las líneas** | `Ctrl+I` |
+| **Seleccionar** > **Añadir cursor al inicio de las líneas** | `Ctrl+Shift+I` |
+| **Seleccionar** > **Añadir cursor arriba** | `Ctrl+Alt+Up` |
+| **Seleccionar** > **Añadir cursor abajo** | `Ctrl+Alt+Down` |
+| **Vista** > **Ajuste de línea** | `Alt+Z` |
+
+Con varios cursores, lo que escribes se escribe en cada cursor. Las teclas habituales de edición también funcionan: `Ctrl+Z` deshace, `Ctrl+Y` rehace, `Ctrl+A` selecciona todo, y `Ctrl+C`, `Ctrl+X` y `Ctrl+V` copian, cortan y pegan.
+
+El perfil de estilo puede mostrar algunas palabras clave en mayúsculas sin cambiar lo que escribiste. **Editar** > **Convertir palabras clave a mayúsculas** las escribe en mayúsculas en el texto, para que un script guardado o copiado las tenga como las ves: en la selección, o en todo el script si no hay una. Las cadenas, los comentarios y los parámetros no cambian, y `Ctrl+Z` deshace toda la conversión.
+
+## Desplazarse
+
+| Menú | Atajo | Lleva a |
+|---|---|---|
+| **Ir** > **Ir a línea, columna** | `Ctrl+G` | Una línea, como `12`, o una línea y una columna, como `12,4` para el cuarto carácter de la línea 12 |
+| **Ir** > **Consulta anterior** | `Ctrl+Up` | El `;` anterior |
+| **Ir** > **Consulta siguiente** | `Ctrl+Down` | El `;` siguiente |
+| **Ir** > **Bloque anterior** | `Ctrl+Q` | El título de bloque anterior |
+| **Ir** > **Bloque siguiente** | `Ctrl+W` | El título de bloque siguiente |
+| **Ir** > **Tab anterior** | `Ctrl+PgUp` | La pestaña de la izquierda |
+| **Ir** > **Tab siguiente** | `Ctrl+PgDown` | La pestaña de la derecha |
+
+Un título de bloque es una línea que empieza con `--#-`. **Abrir en bloque** escribe uno antes de cada archivo.
+
+## Plantillas
+
+**SQL** > **Plantillas** (`F7`) inserta un fragmento de SQL ya escrito en el cursor. Las palabras entre llaves de una plantilla, como `{TABLE_NAME}`, son [parámetros](ES-Parametros).

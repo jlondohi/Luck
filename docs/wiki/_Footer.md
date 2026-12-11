@@ -1,0 +1,1 @@
+This wiki is generated from [`docs/wiki`](https://github.com/jlondohi/Luck/tree/main/docs/wiki) in the repository; edit it there. · Esta wiki se genera desde [`docs/wiki`](https://github.com/jlondohi/Luck/tree/main/docs/wiki) del repositorio; edítala allí.

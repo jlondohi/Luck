@@ -1,0 +1,206 @@
+"""Table assistants in the context menu of the tree.
+
+The developer chose the assistants with few result columns that do not change the
+table. They run in the metadata worker, like the DESCRIBE of a clicked table, and their
+result is shown in the result table of the ecosystem tab, limited to the fetch limit; a
+running query does not block them. A real ``MyTreeView`` is used with a fake MainWindow;
+the answers of the worker are given by hand.
+"""
+from pathlib import Path
+from unittest.mock import MagicMock
+
+import polars as pl
+import pytest
+import yaml
+from PyQt6.QtWidgets import QApplication
+
+from MyPackages.MyTreeView import MyTreeView, ingestionCountQuery, treeAssistants
+from helpers.fakes import FakeConfig, fakeI18n
+
+srcDir = Path(__file__).resolve().parents[2] / 'src'
+status, table, error = 'execution.header.status', 'execution.header.table', 'execution.header.error'
+
+
+def bundledAssistants() -> dict:
+    with open(srcDir / 'resources' / 'settings' / 'config_assistant.yaml', encoding='utf-8') as file:
+        return yaml.safe_load(file)
+
+
+@pytest.fixture
+def tree(qtbot):
+    parent = MagicMock(name='MainWindow')
+    parent.paths.iconsDir = srcDir / 'resources' / 'icons'
+    parent.i18nNes = fakeI18n
+    parent.list_assist = FakeConfig(bundledAssistants())
+    parent.fetch = 25
+    parent.cursorIsWorking = False
+    parent.verifyConn.return_value = True
+    parent.requestMetadata.side_effect = lambda *args: parent.requestMetadata.call_count
+    view = MyTreeView(parent)
+    qtbot.addWidget(view)
+    view.loadData({'tree': {'sales': {'orders': [None, None]}}})
+    view.resize(300, 300)
+    view.show()
+    qtbot.waitExposed(view)
+    view.expandAll()
+    view.shown = []
+    view.describeReady.connect(view.shown.append)
+    return view
+
+
+def openTableMenu(view, monkeypatch):
+    monkeypatch.setattr(view.menu2, 'exec', lambda *args: None)
+    index = view.proxyModel.index(0, 0, view.proxyModel.index(0, 0))
+    view.showMenu(view.visualRect(index).center())
+
+
+def submenuTexts(view) -> list:
+    return [action.text() for action in view.menuAssist.actions()]
+
+
+def lastRequest(view):
+    """(query, answer) of the last request sent to the metadata worker."""
+    call = view.parent.requestMetadata.call_args
+    kind, query, callback = call.args
+    assert kind == 'describe'
+    requestId = view.parent.requestMetadata.call_count
+    return query, lambda result, error='': callback(requestId, result, error)
+
+
+#The submenu
+#-----------
+def testTheDeveloperChoseTheseAssistants():
+    assert treeAssistants == ('Count', 'Count by ingestion', 'Count by f_analisis', 'Copy columns',
+                              'Describe', 'Show create table')
+    assert set(treeAssistants) <= set(bundledAssistants())
+
+
+def testTheTableMenuOffersOnlyTheChosenAssistants(tree, monkeypatch):
+    openTableMenu(tree, monkeypatch)
+    assert submenuTexts(tree) == list(treeAssistants)
+    assert tree.menuAssist.menuAction().isVisible()
+    assert tree.menuAssist.menuAction() in tree.menu2.actions()
+
+
+def testAnAssistantRunsForTheClickedTable(tree, monkeypatch):
+    openTableMenu(tree, monkeypatch)
+    tree.menuAssist.actions()[0].trigger()
+    query, answer = lastRequest(tree)
+    assert query == 'SELECT COUNT(*) FROM sales.orders'
+
+
+def testAssistantsMissingFromTheSettingsAreNotOffered(tree, monkeypatch):
+    tree.parent.list_assist = FakeConfig({'Count': 'SELECT COUNT(*) FROM {table}',
+                                          'Select all': 'SELECT * FROM {table}'})
+    openTableMenu(tree, monkeypatch)
+    assert submenuTexts(tree) == ['Count']
+
+
+def testWithoutAnyChosenAssistantTheSubmenuIsHidden(tree, monkeypatch):
+    tree.parent.list_assist = FakeConfig({'Select all': 'SELECT * FROM {table}'})
+    openTableMenu(tree, monkeypatch)
+    assert submenuTexts(tree) == []
+    assert not tree.menuAssist.menuAction().isVisible()
+
+
+def testOpeningTheMenuAgainDoesNotRepeatTheAssistants(tree, monkeypatch):
+    openTableMenu(tree, monkeypatch)
+    openTableMenu(tree, monkeypatch)
+    assert submenuTexts(tree) == list(treeAssistants)
+
+
+#Running an assistant
+#--------------------
+def testTheResultGoesToTheEcosystemTableLimitedToTheFetchLimit(tree):
+    tree.runAssistOnTable('Count by f_analisis', 'sales.orders')
+    assert tree.shown[0][status].to_list() == ['execution.status.running']
+    assert tree.shown[0][table].to_list() == ['sales.orders']
+    query, answer = lastRequest(tree)
+    assert query == bundledAssistants()['Count by f_analisis'].replace('{table}', 'sales.orders')
+    answer(pl.DataFrame({'f_analisis': list(range(40)), 'count': [1] * 40}))
+    assert tree.shown[-1].height == 25
+    tree.parent.tableDescribed.setText.assert_called_once()
+    assert 'sales.orders' in tree.parent.tableDescribed.setText.call_args.args[0]
+    #Nothing is sent to the editor execution
+    tree.parent.runQueries.assert_not_called()
+
+
+def testARunningQueryDoesNotBlockTheAssistants(tree):
+    tree.parent.cursorIsWorking = True
+    tree.runAssistOnTable('Describe', 'sales.orders')
+    query, answer = lastRequest(tree)
+    assert query == 'DESCRIBE sales.orders'
+    answer(pl.DataFrame({'name': ['id'], 'type': ['int']}))
+    assert tree.shown[-1]['name'].to_list() == ['id']
+
+
+def testCountByIngestionDescribesTheTableAndThenCounts(tree):
+    tree.runAssistOnTable('Count by ingestion', 'sales.orders')
+    query, answer = lastRequest(tree)
+    assert query == 'DESCRIBE sales.orders;'
+    answer(pl.DataFrame({'name': ['id', 'ingestion_year', 'ingestion_month']}))
+    query, answer = lastRequest(tree)
+    assert query == ingestionCountQuery(pl.DataFrame({'name': ['ingestion_year', 'ingestion_month']}), 'sales.orders')
+    assert query.startswith('SELECT ingestion_year, ingestion_month, COUNT(1) FROM sales.orders')
+    answer(pl.DataFrame({'ingestion_year': [2026], 'ingestion_month': [12], 'count': [5]}))
+    assert tree.shown[-1]['count'].to_list() == [5]
+
+
+def testCountByIngestionWithoutIngestionColumnsIsReported(tree):
+    tree.runAssistOnTable('Count by ingestion', 'sales.orders')
+    query, answer = lastRequest(tree)
+    answer(pl.DataFrame({'name': ['id']}))
+    assert tree.shown[-1][status].to_list() == ['execution.status.failed']
+    assert tree.shown[-1][error].to_list() == ['tab-eco.tree.no-ingestion']
+    assert tree.parent.requestMetadata.call_count == 1
+
+
+def testCopyColumnsCopiesTheNamesAndShowsTheColumns(tree):
+    tree.runAssistOnTable('Copy columns', 'sales.orders')
+    query, answer = lastRequest(tree)
+    assert query == 'DESCRIBE sales.orders;'
+    answer(pl.DataFrame({'name': ['id', 'amount'], 'type': ['int', 'double']}))
+    assert QApplication.clipboard().text() == 'id\n, amount'
+    assert tree.shown[-1]['name'].to_list() == ['id', 'amount']
+
+
+def testAFailedAssistantShowsTheError(tree):
+    tree.runAssistOnTable('Count', 'sales.orders')
+    query, answer = lastRequest(tree)
+    answer(None, 'table not found')
+    assert tree.shown[-1][status].to_list() == ['execution.status.failed']
+    assert tree.shown[-1][error].to_list() == ['table not found']
+
+
+def testOnlyTheLastRequestIsShown(tree):
+    tree.runAssistOnTable('Count', 'sales.orders')
+    firstQuery, firstAnswer = lastRequest(tree)
+    tree.runAssistOnTable('Describe', 'sales.orders')
+    firstAnswer(pl.DataFrame({'count': [7]}))
+    assert tree.shown[-1][status].to_list() == ['execution.status.running']
+
+
+def testWithoutAConnectionTheFailureIsShown(tree):
+    tree.parent.verifyConn.return_value = False
+    tree.runAssistOnTable('Count', 'sales.orders')
+    tree.parent.requestMetadata.assert_not_called()
+    assert tree.shown[-1][status].to_list() == ['execution.status.failed']
+
+
+@pytest.mark.parametrize('name', ['Select all', 'Compute stats', 'Unknown'])
+def testOtherAssistantsAreNotRunFromTheTree(tree, name):
+    tree.runAssistOnTable(name, 'sales.orders')
+    tree.parent.requestMetadata.assert_not_called()
+    assert tree.shown == []
+
+
+def testWithoutIngestionColumnsThereIsNoQuery():
+    assert ingestionCountQuery(pl.DataFrame({'name': ['id']}), 'sales.orders') is None
+
+
+@pytest.mark.parametrize('language', ['en-US', 'es-CO'])
+def testTheNoIngestionMessageHasATextInEveryLanguage(language):
+    with open(srcDir / 'resources' / 'i18n' / f'{language}.yaml', encoding='utf-8') as file:
+        texts = yaml.safe_load(file)
+    assert texts['tab-eco']['tree']['no-ingestion']
+    assert 'assist-busy' not in texts['tab-eco']['tree']

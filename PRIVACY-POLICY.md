@@ -1,6 +1,6 @@
 # Privacy Policy and Terms of Use for LUCK
 
-**Last Updated:** February 2026
+**Last Updated:** December 2026
 
 ## 1. Introduction and Scope
 This document governs the use of **LUCK** ("the Application"), a database client tool for executing SQL queries and managing data exports. By installing and using the Application, you acknowledge that you have read, understood, and consented to these terms.
@@ -9,19 +9,19 @@ This document governs the use of **LUCK** ("the Application"), a database client
 
 ## 2. Data Access and Declarations
 The Application uses the `runFullTrust` restricted capability for the following functional purposes:
-*   **ODBC Connectivity:** Accesses the Windows Registry to identify and utilize existing Data Source Names (DSN).
+*   **ODBC Connectivity:** Reads the list of existing Data Source Names (DSN) through the operating system's ODBC driver manager (on Windows, the ODBC Data Source Administrator, which keeps them in the Windows Registry; on Linux, unixODBC, which keeps them in `odbc.ini` files) and uses them to connect.
 *   **File System Integration:** Accesses local directories solely to save exported query results (e.g., CSV, Excel) at the user's request.
 
 ## 3. Data Storage and Privacy Safeguards
-*   **Strictly Local Storage:** Session data, execution logs, configuration settings, and query results are stored exclusively on the user's local machine. **This data is never shared externally, transmitted to the developer, or sent to any third parties.**
+*   **Strictly Local Storage:** Session data, execution logs, configuration settings, and query results are stored exclusively on the user's local machine, except for the optional session backup: when the user chooses a backup folder (which may be on a network or cloud drive of the user's choice), the Application also copies the session file there. **This data is never shared externally, transmitted to the developer, or sent to any third parties.**
 *   **Security Disclaimer:** Since all data remains on the local system, the prevention of data leaks or unauthorized access depends entirely on the user's own operating system security, local encryption settings, and device protection protocols.
-*   **DSN Credentials:** The Application utilizes existing DSN configurations but does not edit, modify, or manage them. Credential security and encryption are governed by the user's local Windows DSN settings and the database driver's protocols.
+*   **DSN Credentials:** The Application uses existing DSN configurations but does not edit, modify, or manage them. Credential security and encryption are governed by the user's local DSN settings (Windows ODBC Data Source Administrator or unixODBC configuration on Linux) and the database driver's protocols.
 *   **No Personal Data Collection:** We do not collect, harvest, or transmit any personally identifiable information (PII).
 
 ## 4. Software Updates
 The update process is designed to respect user privacy:
 *   **Microsoft Store Version:** Updates are managed exclusively through the Microsoft Store infrastructure.
-*   **GitHub/Standalone Version:** The Application may connect to GitHub APIs to check for and download updates. GitHub may receive standard technical data (such as IP addresses) per their own privacy policy.
+*   **GitHub/Standalone Version:** The Application may connect to the GitHub API to check for the latest version and, if the user accepts, open the release page in the web browser; the Application does not download or install updates itself. GitHub may receive standard technical data (such as IP addresses) per their own privacy policy.
 *   **No Telemetry:** **No telemetry, usage analytics, or behavioral data are collected or transmitted during the update process or during regular application usage.**
 
 ## 5. Disclaimer of Warranty and Liability

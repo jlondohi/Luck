@@ -1,22 +1,54 @@
+"""
+The main window of LUCK.
+
+``MainWindow`` builds the interface from the Qt Designer files and holds the state of
+the session: the tabs, the connection, the settings and the workers. Most of its methods
+are functions of the modules of ``MyPackages.utils``, bound to the class at the end of
+this module.
+"""
 #Importing native packages
-import os, sys, getpass, ctypes, shutil, subprocess
+import os, sys, getpass, ctypes, shutil, subprocess, copy
 import polars as pl
 from datetime import datetime
 from pathlib import Path
+#Importing log packages
+import logging
 #Importing PyQt6 packages
 from PyQt6 import uic
 from PyQt6.QtWidgets import (QMainWindow, QApplication
     , QMenu, QSystemTrayIcon, QFrame)
 from PyQt6.QtGui import (QAction, QIcon, QGuiApplication)
-from PyQt6.QtCore import (Qt , QPoint, QTimer, pyqtSignal
+from PyQt6.QtCore import (Qt , QTimer, pyqtSignal
                           , QEvent, QThread)
 #Importing custom classes and methods
+from MyPackages.AppPaths import AppPaths
+from MyPackages.ResultCopyWindow import ResultCopyWindow
+from MyPackages.UnlinkedResultsWindow import UnlinkedResultsWindow
+from MyPackages.WindowEdges import WindowEdges
 from MyPackages import (YamlHandler, SessionHandler, AsyncExecute
     , AsyncConnectionManager, MyTitleBar, CssHandler
-    , AsynTree, AsyncEditor) #SQLAnalyzer
+    , AsynTree, AsyncEditor, AsyncMetadata)
 from MyPackages.utils import (ai_methods, create_menus, set_shortcuts
-    , ecosystem_methods, execute_methods, plain_text_edit_methods
+    , ecosystem_methods, execute_methods, font_methods, plain_text_edit_methods
     , results_table_methods, tabs_methods, window_methods)
+
+#Session autosave: milliseconds after typing stops, and between periodic saves
+autosaveDelay    = 3 * 1000
+autosaveInterval = 2 * 60 * 1000
+
+def restartCommand() -> list[str]:
+    """
+    Return the command that starts LUCK again with the arguments it received.
+
+    From the source code it is the interpreter, the script and its arguments
+    (``python Luck.py ...``). In the PyInstaller build ``sys.executable`` is LUCK itself
+    and ``sys.argv[0]`` is that same executable, so only the arguments are added:
+    passing ``sys.argv[0]`` again made the new process reject it as an unknown argument
+    and end at once.
+    """
+    if getattr(sys, 'frozen', False):
+        return [sys.executable] + sys.argv[1:]
+    return [sys.executable] + sys.argv
 
 #===========================================
 ### Main (Execution in first thread)
@@ -78,17 +110,20 @@ class MainWindow(QMainWindow):
         num_Stab (int): Counter for editor tabs.
         num_Rtab (int): Counter for result tabs.
         cursorIsWorking (bool): Flag for cursor working state.
+        stoppingQuery (bool): A stop of the running query was requested and has not ended yet.
+        retiredConnections (list): Shared connections replaced during a query, closed when it ends.
         fetch (int): Fetch limit for queries.
-        draggable (bool): Window draggable flag.
-        dragPosition (QPoint): Position for dragging.
-        onResizing (bool): Window resizing flag.
-        resizing_edge (object): Edge for resizing.
+        windowEdges (WindowEdges): Resize cursor and resize from the edges and corners of the window.
         iconTimer (QTimer): Timer for restoring icon.
         timerDsn (QTimer): Timer for DSN reconnection.
         timerDsgs (QTimer): Timer for disguise frame off.
         animationTimer (QTimer): Timer for execution worker animation.
         animationW_state (bool): State for execution worker animation.
         timerRec (QTimer): Timer for recording animation.
+        autosaveEnabled (bool): Whether the session autosave runs (after the session is restored).
+        autosaveTimer (QTimer): Saves the session a few seconds after typing stops.
+        autosavePeriodicTimer (QTimer): Saves the session every few minutes.
+        sessionBackupWarned (bool): Whether the user was told that a backup copy of the session failed.
         animationR_state (bool): State for recording animation.
         recordingLog (bool): Flag for recording log.
         trayIcon (QSystemTrayIcon): System tray icon.
@@ -97,7 +132,7 @@ class MainWindow(QMainWindow):
 
     Methods:
         __init__(self): Initializes the main window, loads settings, themes, and sets up the UI.
-        restartApp(self): Restarts the application.
+        restartApp(self): Closes the window (running its closing tasks) and restarts the application.
         tabChanged(self, index:int=0): Updates references and status bar when the tab changes.
         changeEvent(self, event): Handles window state changes.
         ... (many methods are dynamically bound at the end of the file)
@@ -106,10 +141,12 @@ class MainWindow(QMainWindow):
     #Paths
     #--------------------------
     baseDir        = None
-    appDataPath    = None
-    guisPath       = None
-    i18nPath       = None
-    stylesPath     = None
+    UserDataDir    = None
+    paths          = None
+
+    #LogFile
+    #---------------------------
+    log_file       = None
         
     #Signals
     #--------------------------
@@ -117,6 +154,17 @@ class MainWindow(QMainWindow):
     splitHChanged  = pyqtSignal(int)
     splitVChanged  = pyqtSignal(int)
     sendTextEditor = pyqtSignal(object, str)
+    #Metadata worker: (requestId, kind, dsn, query, payload) and (dsn)
+    sendMetadataRequest = pyqtSignal(int, str, str, str, object)
+    openMetadataConnection = pyqtSignal(str)
+    #A cancel request of the running query failed: (error)
+    queryCancelFailed = pyqtSignal(str)
+    #Result of the automatic update check, sent from its helper thread
+    updateCheckFinished = pyqtSignal(object, object)
+    #Text of the rows and columns of the status bar, also shown in the unlinked results
+    rowsColsChanged = pyqtSignal(str)
+    #A backup copy of the session failed: (folder and error), sent from its helper thread
+    sessionBackupFailed = pyqtSignal(str)
 
     #Flags
     #--------------------------
@@ -135,37 +183,26 @@ class MainWindow(QMainWindow):
         , 'origin'         : ''
         , 'origin_param'   : ''
         , 'result_data'    : {}
-        , 'rType'          : 'base' #('base', 'status', 'results')
+        , 'rType'          : 'base' #('base', 'status', 'result')
         , 'fetched'        : False
     }
-    tabInfo = {}
+    #Each tab gets a deep copy of the template (newTabInfo), so the dictionaries of the
+    ##template are never shared between tabs. The mutable dictionaries of the
+    ##window (tabInfo, current_paramsEtl, current_result, dict_MySearchWidget,
+    ##dict_languages, dict_profiles, dict_themeSheets, dict_styleSheets, dict_styledSheets
+    ##and dict_paths) are instance attributes created in __init__: as class attributes
+    ##they were shared by every window of the process.
 
     #Reference current tab
     current_tabName   = None
     current_etlEditor = None
     current_pManager  = None
-    current_paramsEtl = {}
-    current_result    = {}
     current_fetched   = False
 
-    #secont thread functions
-    #-------------------------
-
-    #List of object styleables
-    dict_MySearchWidget = {}
-    
     #Languages, styles or themes
     lgg               = None
     theme             = None
     internalProfile   = None
-    dict_languages    = {}
-    dict_profiles     = {}
-    dict_themeSheets  = {}
-    dict_styleSheets  = {} #Original
-    dict_styledSheets = {} #Formated with styler()
-
-    #Paths
-    dict_paths        = {}
 
     #Definitions
     #--------------------------
@@ -173,12 +210,39 @@ class MainWindow(QMainWindow):
 
     #Launch a new process with the same arguments
     def restartApp(self):
-        subprocess.Popen([sys.executable] + sys.argv)
+        """
+        Closes LUCK and starts it again with the same arguments.
+
+        The window is closed first, so its closing tasks run (session, recorded log, connections
+        and threads); nothing starts again if the user refuses to close it.
+        """
+        #The window is closed first so that closeEvent runs the closing tasks (session,
+        ##recorded log, connections and threads); the new process starts only after
+        ##the session was saved, and not at all if the close was refused
+        if not self.close():
+            return
+        subprocess.Popen(restartCommand())
         QApplication.exit(0)
     
+    #New entry of tabInfo
+    def newTabInfo(self):
+        """
+        Returns the tabInfo entry of a new tab: a deep copy of tabInfoTemplate, so that
+        no tab shares the dictionaries of the template or of another tab.
+
+        Returns:
+            dict: The new entry, with the keys and values of the template.
+        """
+        return copy.deepcopy(self.tabInfoTemplate)
+
     #Binding Current Tab
     def bindCurrentTab(self):
-        tab_name = self.tabWidget.currentWidget().objectName
+        """
+        Points the ``current_*`` attributes to the data of the current tab: its name, editor,
+        parameter manager and values, results table, type of result and whether the results are
+        partial. A tab without data in ``tabInfo`` (the Ecosystem tab) changes nothing.
+        """
+        tab_name = self.tabWidget.currentWidget().objectName()
         tab_data = self.tabInfo.get(tab_name)
         if not tab_data:
             return
@@ -193,6 +257,14 @@ class MainWindow(QMainWindow):
       
     #Function to update current references
     def tabChanged(self, index:int=0):
+        """
+        Updates the window for the tab shown: its data (``bindCurrentTab``), the icons of the tabs
+        and the status bar (rows and columns, whether the results are partial, tab spaces, lines
+        and cursor position).
+
+        Args:
+            index (int): Index of the tab shown (the current tab is read instead).
+        """
         #Terminating process if there is no active tab
         if not self.tabWidget:
             return None
@@ -221,6 +293,7 @@ class MainWindow(QMainWindow):
         rows = f'>{rows:,}' if self.current_fetched else f'{rows:,}'
         rowsCols = f'{_rows}: {rows}, {_cols}: {cols:,}'
         self.bt_rowsCols.setText(rowsCols)
+        self.rowsColsChanged.emit(rowsCols)
         #Spaces
         label = f"{self.i18nNes('status-bar', 'spaces')}: {int(self.cfg_session.index.get('tab-spaces')):,}"
         self.bt_spaces.setText(label)
@@ -244,128 +317,124 @@ class MainWindow(QMainWindow):
 
     #System function that is activated when there is a change in the window
     def changeEvent(self, event):
+        """
+        Updates the maximize and restore buttons of the title bar when the state of the window
+        changes, then handles the event as Qt does.
+        """
         super().changeEvent(event)
         if event.type() == QEvent.Type.WindowStateChange:
             if hasattr(self, 'MyTitleBar'):
                 self.MyTitleBar.updateMaximizeRestoreButtons()
-    
-    #Verifying write path  and creating read/write copies of files if running from WindowsApps
-    def verifyingWritePath(self):
-        #Creating a copy of the source path
-        originalPath = self.appDataPath
-
-        #Creating Session folder in appdata if they do not exist
-        sessionPath = Path(os.getenv('LOCALAPPDATA')) / 'Luck' / 'Sessions'
-        if not os.path.exists(str(sessionPath)):
-            os.makedirs(str(sessionPath), exist_ok=True)
         
-        #Checking if the application is running from the WindowsApps directory
-        ##Check if "WindowsApps" is in the path
-        if "WindowsApps" in str(self.baseDir):
-            #Modifying destination paths
-            self.appDataPath = Path(os.getenv('LOCALAPPDATA')) / 'Luck' / 'Settings'
-            #Creating folders in appdata if they do not exist
-            if not os.path.exists(str(self.appDataPath)):
-                os.makedirs(str(self.appDataPath), exist_ok=True)
+    def __init__(self, baseDir, UserDataDir):
+        """
+        Builds the main window: settings, languages, profiles, styles, menus, tabs and workers.
 
-            #Creating a copy of the configuration files
-            for nameFile in os.listdir(originalPath):
-                origialFile = Path(originalPath) / nameFile
-                copyFile    = Path(self.appDataPath) / nameFile
-                #Only copy if it is a file and does not exist in the destination
-                if os.path.isfile(origialFile):
-                    if not os.path.exists(str(copyFile)):
-                        shutil.copy2(origialFile, str(copyFile))
-    
-    def __init__(self, baseDir):
+        Args:
+            baseDir (Path): Application folder, the one that holds ``resources``.
+            UserDataDir (Path): User folder of LUCK, with ``Settings``, ``Sessions`` and ``Logs``.
+        """
         super().__init__()
+        #Mutable state of this window
+        self.tabInfo             = {}
+        #Independent windows with copies of results
+        self.resultCopyWindows   = []
+        #Second window with the results of the tabs, and the splitter of each result
+        self.unlinkedWindow      = None
+        self.unlinkedResults     = {}
+        self.current_paramsEtl   = {}
+        self.current_result      = {}
+        self.dict_MySearchWidget = {}
+        self.dict_languages      = {}
+        self.dict_profiles       = {}
+        self.dict_themeSheets    = {}
+        self.dict_styleSheets    = {} #Original
+        self.dict_styledSheets   = {} #Formated with styler()
+        self.dict_paths          = {}
+
         self.user = getpass.getuser()
         self.app  = QApplication.instance()
         self.gui  = QGuiApplication.instance()
-        self.parentWindow   = self.window()
+        self.parentWindow = self.window()
 
         #Defining initial paths
         self.baseDir        = baseDir
-        self.appDataPath    = self.baseDir / 'Settings'
-        self.guisPath       = self.baseDir / 'Guis'
-        self.i18nPath       = self.baseDir / 'i18n'
-        self.stylesPath     = self.baseDir / 'Styles'
+        self.UserDataDir    = UserDataDir
+        #Every distributed file is found through AppPaths
+        self.paths          = AppPaths(self.baseDir)
+        #The bundled fonts are registered before the interface and the styles use them,
+        ##so the first start looks the same on every system
+        self.bundledFonts   = font_methods.loadBundledFonts(self.paths.fontsDir)
         
-        #Verifying if we need to create config copies
-        self.verifyingWritePath()
-        logFilePath = Path(os.path.dirname(self.appDataPath)) / 'Luck-Debug.log'
-        #Redirecting terminal
-        if os.path.exists(str(logFilePath)):
-            with open(str(logFilePath), 'r') as file:
-                lineas = file.readlines()
-                if len(lineas) > 1000:
-                    #If it has more than 1000 lines, we delete the file
-                    os.remove(str(logFilePath))
-        logFilePath = open(str(logFilePath), 'w')
-
-        #Redirecting console output (DEBUG)
-        sys.stdout = logFilePath
-        print(f"Luck Started {datetime.now().strftime('[%Y-%m-%d %H:%M:%S]')}")
+        #Initial message
+        logging.info(f"Main workspace window initializing")
 
         #Loading Settings
         #----------------
-        self.version          = YamlHandler(str(self.appDataPath / 'version.yaml'))
-        self.cfg_app          = YamlHandler(str(self.appDataPath / 'config_app.yaml'))
-        self.cfg_session      = YamlHandler(str(self.appDataPath / 'config_session.yaml'))
-        self.cfg_shortcut     = YamlHandler(str(self.appDataPath / 'config_shortcut.yaml'))
-        self.syntaxList       = YamlHandler(str(self.appDataPath / 'config_syntax_list.yaml'))
-        self.list_assist      = YamlHandler(str(self.appDataPath / 'config_assistant.yaml'))
-        self.list_tmplts      = YamlHandler(str(self.appDataPath / 'config_templates.yaml'))
-        self.autoCompleteList = YamlHandler(str(self.appDataPath / 'config_autocomplete_list.yaml'))
+        self.version          = YamlHandler(str(self.UserDataDir / 'Settings' / 'version.yaml'))
+        self.cfg_app          = YamlHandler(str(self.UserDataDir / 'Settings' / 'config_app.yaml'))
+        self.cfg_session      = YamlHandler(str(self.UserDataDir / 'Settings' / 'config_session.yaml'))
+        self.cfg_shortcut     = YamlHandler(str(self.UserDataDir / 'Settings' / 'config_shortcut.yaml'))
+        self.syntaxList       = YamlHandler(str(self.UserDataDir / 'Settings' / 'config_syntax_list.yaml'))
+        self.list_assist      = YamlHandler(str(self.UserDataDir / 'Settings' / 'config_assistant.yaml'))
+        self.list_tmplts      = YamlHandler(str(self.UserDataDir / 'Settings' / 'config_templates.yaml'))
+        self.autoCompleteList = YamlHandler(str(self.UserDataDir / 'Settings' / 'config_autocomplete_list.yaml'))
 
         #Adding resource path to cfg_app dictionary
-        self.cfg_app.index['resourcesPath'] = str(self.guisPath / 'Resources').replace('\\', '/')
+        self.cfg_app.index['resourcesPath'] = str(self.paths.iconsDir).replace('\\', '/')
 
         #Loading language
-        for filename in os.listdir(str(self.baseDir / 'i18n')):
+        for filename in os.listdir(str(self.paths.i18nDir)):
             if filename.endswith('.yaml'):
                 #Getting file name without extension
                 key = os.path.splitext(filename)[0]
                 #Reading file content
-                self.dict_languages[key] = YamlHandler(str(self.baseDir / 'i18n' / filename)).index
+                self.dict_languages[key] = YamlHandler(str(self.paths.i18nDir / filename)).index
         
-        #Loading profiles
-        for filename in os.listdir(str(self.baseDir / 'Styles' / 'profiles')):
-            if filename.endswith('.yaml'):
-                #Getting file name without extension
-                key = os.path.splitext(filename)[0]
-                #Reading file content
-                self.dict_profiles[key] = YamlHandler(str(self.baseDir / 'Styles' / 'profiles' / filename)).index
-        
+        #Loading profiles: a profile that cannot be used is skipped with a warning, and
+        ##each window has its own dictionary instead of the class one
+        self.dict_profiles = window_methods.loadProfiles(str(self.paths.profilesDir))
+
         #Preparing language
         self.lgg = self.cfg_session.index.get('language', 'en-US')
-        i18n = YamlHandler(str(self.baseDir / 'i18n' / f'{self.lgg}.yaml'))
+        i18n = YamlHandler(str(self.paths.i18nDir / f'{self.lgg}.yaml'))
         self.i18nNes = i18n.getNested
+
+        #Checking the profile of the session before anything is styled with it
+        sessionProfile = self.cfg_session.index.get('internal_profile')
+        profileName = window_methods.chooseProfile(self.dict_profiles, sessionProfile)
+        if profileName is None:
+            logging.critical(f"No style profile can be used in {self.paths.profilesDir}")
+            raise window_methods.NoValidProfileError(self.i18nNes('msgs', 'msg3'), self.i18nNes('msgs', 'no-profiles'))
+        if profileName != sessionProfile:
+            logging.warning(f"Style profile '{sessionProfile}' of the session cannot be used; using '{profileName}'")
+            self.cfg_session.index['internal_profile'] = profileName
+            self.cfg_session.save()
         #Preparing shurtcuts
         self.shc = self.cfg_shortcut.getNested
         self.prepareFramework()
         self.actualSession    = SessionHandler(self)
-        self.icon             = QIcon(str(self.guisPath / 'Resources' / 'icon0.ico'))
-        self.icon1            = QIcon(str(self.guisPath / 'Resources' / 'icon1.ico'))
-        self.icon2            = QIcon(str(self.guisPath / 'Resources' / 'icon2.ico'))
-        self.icon3            = QIcon(str(self.guisPath / 'Resources' / 'icon3.ico'))
-        self.excWorkerIcon1   = QIcon(str(self.guisPath / 'Resources' / 'working-1.png'))
-        self.excWorkerIcon2   = QIcon(str(self.guisPath / 'Resources' / 'working-2.png'))
-        self.recIcon1         = QIcon(str(self.guisPath / 'Resources' / 'log1.png'))
-        self.recIcon2         = QIcon(str(self.guisPath / 'Resources' / 'log2.png'))
-        self.baseSetterIcon   = QIcon(str(self.guisPath / 'Resources' / 'baseSetter.png'))
-        self.baseUnSetterIcon = QIcon(str(self.guisPath / 'Resources' / 'baseUnSetter.png'))
-        self.unsavedTab       = QIcon(str(self.guisPath / 'Resources' / 'close-tab5.png'))
+        self.icon             = QIcon(str(self.paths.appIconsDir / 'icon0.ico'))
+        self.icon1            = QIcon(str(self.paths.appIconsDir / 'icon1.ico'))
+        self.icon2            = QIcon(str(self.paths.appIconsDir / 'icon2.ico'))
+        self.icon3            = QIcon(str(self.paths.appIconsDir / 'icon3.ico'))
+        self.excWorkerIcon1   = QIcon(str(self.paths.iconsDir / 'working-1.png'))
+        self.excWorkerIcon2   = QIcon(str(self.paths.iconsDir / 'working-2.png'))
+        self.recIcon1         = QIcon(str(self.paths.iconsDir / 'log1.png'))
+        self.recIcon2         = QIcon(str(self.paths.iconsDir / 'log2.png'))
+        self.baseSetterIcon   = QIcon(str(self.paths.iconsDir / 'baseSetter.png'))
+        self.baseUnSetterIcon = QIcon(str(self.paths.iconsDir / 'baseUnSetter.png'))
+        self.unsavedTab       = QIcon(str(self.paths.iconsDir / 'close-tab5.png'))
         self.setWindowIcon(self.icon)
 
         #Loading themes
         ##In each theme comes a set of css variables
-        for filename in os.listdir(str(self.stylesPath / 'themes')):
+        for filename in os.listdir(str(self.paths.themesDir)):
             if filename.endswith('.css'):
                 #Getting file name without extension
                 key = os.path.splitext(filename)[0]
                 #Reading file content
-                path = str(self.stylesPath / 'themes' / filename)
+                path = str(self.paths.themesDir / filename)
                 self.dict_themeSheets[key] = CssHandler(path, **self.cfg_app.index)
         
         #Loading the variables of the predetermined theme to apply on widgets
@@ -373,12 +442,12 @@ class MainWindow(QMainWindow):
         cssVariables = self.dict_themeSheets[self.globalTheme].variables
 
         #Loading styleSheets
-        for filename in os.listdir(str(self.stylesPath / 'widgets')):
+        for filename in os.listdir(str(self.paths.widgetsDir)):
             if filename.endswith('.css'):
                 #Getting file name without extension
                 key = os.path.splitext(filename)[0]
                 #Establishing definitive path
-                path = str(self.stylesPath / 'widgets' / filename)
+                path = str(self.paths.widgetsDir / filename)
                 #Loading raw css
                 css = CssHandler(path)
                 #Loading predefined variables
@@ -395,14 +464,9 @@ class MainWindow(QMainWindow):
         self.num_Rtab = 0   #Class variable to identify the results tabs
 
         self.cursorIsWorking = False
+        self.stoppingQuery = False
         self.fetch = self.cfg_session.index.get('fetch-limit', 1000)
         
-        #Rescaling Settings
-        self.draggable     = False
-        self.dragPosition  = QPoint()
-        self.onResizing    = False
-        self.resizing_edge = None
-
         #Setting timers
         #-------------------------------
         ##Setting the icon restore timer
@@ -428,6 +492,19 @@ class MainWindow(QMainWindow):
         self.timerRec.timeout.connect(self.animationRec)
         self.animationR_state = False
         self.recordingLog = False
+        #Session autosave: a few seconds after typing stops (restarted by the
+        ##editors) and every few minutes. Enabled once the previous session is restored: a
+        ##save in the middle would write it half restored and remove its results
+        self.autosaveEnabled = False
+        #A failed backup copy of the session is reported once per session
+        self.sessionBackupWarned = False
+        self.autosaveTimer = QTimer(self)
+        self.autosaveTimer.setSingleShot(True)
+        self.autosaveTimer.setInterval(autosaveDelay)
+        self.autosaveTimer.timeout.connect(self.autosaveSession)
+        self.autosavePeriodicTimer = QTimer(self)
+        self.autosavePeriodicTimer.setInterval(autosaveInterval)
+        self.autosavePeriodicTimer.timeout.connect(self.autosaveSession)
 
         #==================================================================
         #Settings to create menu and system tray icon
@@ -438,23 +515,34 @@ class MainWindow(QMainWindow):
         #Creating system tray menu
         trayMenu = QMenu()
         #Adding actions to menu
-        stopExec = QAction(self.i18nNes('sql', 'stop-run'), self)
+        stopExec   = QAction(self.i18nNes('sql', 'stop-run'), self)
+        #Abandon the running query: enabled only while a query runs
+        self.trayAbandonAction = QAction(self.i18nNes('sql', 'abandon-run'), self)
+        self.trayAbandonAction.setEnabled(False)
         quitAction = QAction(self.i18nNes('file', 'close'), self)
         trayMenu.addAction(stopExec)
+        trayMenu.addAction(self.trayAbandonAction)
         trayMenu.addAction(quitAction)
         ##Connect actions to corresponding methods
         stopExec.triggered.connect(self.stopExcWorker)
+        self.trayAbandonAction.triggered.connect(self.abandonQuery)
         quitAction.triggered.connect(self.close)
         ##Set menu to system tray icon
         self.trayIcon.setContextMenu(trayMenu)
-        ##Show icon in system tray
-        self.trayIcon.show()
+        ##Show icon in system tray, only on desktops that have one: on others
+        ##(GNOME without an extension, WSLg) showing it only produces a D-Bus error. The
+        ##icon object is kept, so the status updates and the close work the same way, and
+        ##the execution status is still shown in the window icon
+        if QSystemTrayIcon.isSystemTrayAvailable():
+            self.trayIcon.show()
+        else:
+            logging.info('The desktop has no system tray: the tray icon and its menu are not shown')
 
         #=================
         #Loading interface
         #=================
         #Loading GUI template
-        uic.loadUi(str(self.guisPath / 'MainWindow.ui'), self)
+        uic.loadUi(str(self.paths.uiDir / 'MainWindow.ui'), self)
         #Loading user default style
         self.internalProfile = self.cfg_session.index.get('internal_profile')
         self.profile         = self.dict_profiles[self.internalProfile]
@@ -466,7 +554,6 @@ class MainWindow(QMainWindow):
         #Indicating the version
         version = 'V' + str(self.version.index.get('version')) + ' '*2
         self.lbl_version.setText(version)
-        self.disguisiFrame()
         
         self.initWindow()
         #Opening GUI without the windows title bar
@@ -475,28 +562,32 @@ class MainWindow(QMainWindow):
                     Qt.WindowType.WindowSystemMenuHint | 
                     Qt.WindowType.WindowMinMaxButtonsHint)
         self.setWindowOpacity(1)
-        #Setting the resize option
-        self.draggable = False
-        self.dragPosition = QPoint()
-        self.onResizing = False
-        self.grip_size = 8
+        #The edges and corners resize the window; the geometry is kept after a resize
+        self.windowEdges = WindowEdges(self, onResizeFinished=self.rememberGeometry)
 
         #----------------------------
         #Second thread connections
         #----------------------------
         #connection with excute worker
+        #Shared connection: used only by AsyncExecute (second thread). Other threads open
+        #their own connection: AsynTree and AsyncMetadata.
         self.conn = None
-        self.asyncExecute = AsyncExecute(None, self)
-        self.asyncExecute.status.connect(self.reportData)
-        self.asyncExecute.inProcess.connect(self.processHistory)
-        self.asyncExecute.recInLog.connect(self.reportLog)
-        self.asyncExecute.finished.connect(self.endAsyncExecute)
-        self.asyncExecute.toFile.connect(self.toFile)
+        #Shared connections replaced during a query, closed when it ends
+        self.retiredConnections = []
+        #Abandoned queries still running, with the connections to close when they end
+        self.abandonedExecutions = []
+        #Places of the queries of the status tables in their editors
+        self.queryAnchors = {}
+        self.asyncExecute = self.newAsyncExecute()
+        self.queryCancelFailed.connect(self.showQueryCancelFailed)
+        self.updateCheckFinished.connect(self.endAutomaticUpdateCheck)
+        self.sessionBackupFailed.connect(self.reportSessionBackupFailure)
     
         #Connection with data source
         self.asyncConnMan = AsyncConnectionManager(self)
         self.asyncConnMan.conManWorking.connect(self.connectingDSN)
         self.asyncConnMan.conManFinished.connect(self.connectedDSN)
+        self.asyncConnMan.conManError.connect(self.reportLog)
         self.firstConexionSignal.connect(self.downloadTree)
         
         #Connecting with tree updater
@@ -511,11 +602,30 @@ class MainWindow(QMainWindow):
         self.editorThread = QThread()
         self.asyncEditor = AsyncEditor(self)
         self.asyncEditor.moveToThread(self.editorThread)
-        
+        #Text being processed (editor, text) and latest waiting text of each editor,
+        ##kept on the interface thread
+        self.parenthesisInFlight = None
+        self.pendingParentheses = {}
+
         #Connections
         self.sendTextEditor.connect(self.asyncEditor.processTextEditor)
         self.asyncEditor.finished.connect(self.paintParentheses)
         self.editorThread.start()
+
+        #Second thread for metadata queries
+        #---------------------------------------------
+        #DESCRIBE and SHOW TABLES of the interface, with their own connection
+        self.metadataThread = QThread()
+        self.asyncMetadata = AsyncMetadata()
+        self.asyncMetadata.moveToThread(self.metadataThread)
+        self.metadataRequestId = 0
+        self.metadataCallbacks = {}
+        self.metadataDsn = None
+        #Connections
+        self.sendMetadataRequest.connect(self.asyncMetadata.runRequest)
+        self.openMetadataConnection.connect(self.asyncMetadata.openConnection)
+        self.asyncMetadata.finished.connect(self.endMetadataRequest)
+        self.metadataThread.start()
 
         #==================================================
         #Setting up my new title bar
@@ -532,11 +642,6 @@ class MainWindow(QMainWindow):
         #Setting shortcuts
         self.setShortcuts()
 
-
-        self.fm_bar.setMouseTracking(True)
-        self.fm_bar.mouseMoveEvent = self.mouseMoveEvent_fmBarra
-        self.fm_principal.setMouseTracking(True)
-        self.fm_principal.mouseMoveEvent = self.mouseMoveEvent_fmPrincipal
 
         self.clickLabelCount = 0
         self.fm_title.lbl_title.mousePressEvent = self.labelTitleClicked
@@ -586,7 +691,6 @@ class MainWindow(QMainWindow):
         # Trying to restore the previous session or create a new one
         #-----------------------------------------------------------
         #Adding the ecosystem tab
-        self.disguisiFrame()
         self.ecosystemTab()
         lag = self.tabWidget.count()
         #Adding previous session
@@ -598,23 +702,40 @@ class MainWindow(QMainWindow):
                     continue
                 #Creating tab
                 self.newScriptTab()
-
+                
             #Loading information to the tab
+            ##Moving in each of the created tabs
             for count, widgetName in enumerate(self.tabInfo.keys()):
                 tab_data = self.tabInfo[widgetName]
                 session_data = self.actualSession.session.get(count)
+        
+                ##Moving inside each key of its corresponding tabdata
                 for key in tab_data.keys():
                     #Exceptions because they are references to current widgets
-                    ##Exception 1
-                    if key == 'text_editor':
-                        tab_data[key].setPlainText(session_data[key])
-                    ##Exception 2
-                    elif key in ('result', 'params_manager'):
+                    #1. They are references to widgets or redundants.
+                    if key in ('params_manager'):
                         None
+                    
+                    #2. Loading the text in the editor reference
+                    elif key == 'text_editor':
+                        tab_data[key].setPlainText(session_data[key])
+                    
+                    #3. Loading results into memory
+                    elif key == 'result':
+                        _result = pl.DataFrame(session_data['result_data'])
+                        _rType  = session_data['rType']
+                        tab_data[key].loadData(_result, _rType)
+
+                    #4. Loading parameters to the visual
+                    elif key == 'dict_paramsEtl':
+                        tab_data[key] = session_data[key]
+                        self.updatePManager((tab_data['params_manager'], session_data['dict_paramsEtl']))
+                        
+                    #5. Loading all data that shares the same key and does not need special treatment
                     else:
                         #Restore all other values
                         tab_data[key] = session_data[key]
-
+                        
                 #Updating current references
                 self.bindCurrentTab()
 
@@ -624,7 +745,7 @@ class MainWindow(QMainWindow):
                 self.updateTabIcons()
 
                 #Updating the parameter manager
-                self.updatePManager()
+                # self.updatePManager()
                 #Change the tab name if applicable
                 origin = tab_data['origin']
                 if origin:
@@ -637,6 +758,9 @@ class MainWindow(QMainWindow):
         else:
             self.newScriptTab()
         
+        #The previous session is restored: the autosave can start
+        self.startAutosave()
+
         #Restoring last state of Basetter
         if self.cfg_session.index.get('baseSetter', False):
             self.baseSetter(None)
@@ -647,6 +771,7 @@ class MainWindow(QMainWindow):
         #Open window
         self.show()
         self.tabChanged()
+        logging.info(f"Main workspace window initialized successfully.")
         #Starting connection with data source
         self.asyncConnMan.start()
 
@@ -669,11 +794,21 @@ MainWindow.stopIconTimer = window_methods.stopIconTimer
 MainWindow.dropEventParam = window_methods.dropEventParam
 
 MainWindow.dragEnterEvent = window_methods.dragEnterEvent
+MainWindow.editorDragMoveEvent = window_methods.dragMoveEvent
 MainWindow.dropEvent = window_methods.dropEvent
-MainWindow.mousePressEvent = window_methods.mousePressEvent
 MainWindow.mouseReleaseEvent = window_methods.mouseReleaseEvent
+MainWindow.rememberGeometry = window_methods.rememberGeometry
 MainWindow.closeEvent = window_methods.closeEvent
-MainWindow.leaveEvent = window_methods.leaveEvent
+MainWindow.startAutosave = window_methods.startAutosave
+MainWindow.stopAutosave = window_methods.stopAutosave
+MainWindow.autosaveSession = window_methods.autosaveSession
+MainWindow.autosaveOnStateChange = window_methods.autosaveOnStateChange
+MainWindow.chooseSessionBackupFolder = window_methods.chooseSessionBackupFolder
+MainWindow.stopSessionBackup = window_methods.stopSessionBackup
+MainWindow.restoreSessionBackup = window_methods.restoreSessionBackup
+MainWindow.updateSessionBackupActions = window_methods.updateSessionBackupActions
+MainWindow.reportSessionBackupFailure = window_methods.reportSessionBackupFailure
+MainWindow.askCloseWithRunningQuery = window_methods.askCloseWithRunningQuery
 
 MainWindow.prepareFramework = window_methods.prepareFramework
 MainWindow.prepareUrlsDrop = window_methods.prepareUrlsDrop
@@ -686,15 +821,10 @@ MainWindow.expandFrame = window_methods.expandFrame
 MainWindow.darkenFrame = window_methods.darkenFrame
 MainWindow.baseSetter = window_methods.baseSetter
 MainWindow.disguiseFrame = window_methods.disguiseFrame
-MainWindow.disguisiFrame = window_methods.disguisiFrame
 MainWindow.disguiseFrameOff = window_methods.disguiseFrameOff
 MainWindow.lightenFrame = window_methods.lightenFrame
 MainWindow.openDownloadsFolder = window_methods.openDownloadsFolder
 
-MainWindow.getResizingEdge = window_methods.getResizingEdge
-MainWindow.changeSizeWindow = window_methods.changeSizeWindow
-MainWindow.mouseMoveEvent_fmBarra = window_methods.mouseMoveEvent_fmBarra
-MainWindow.mouseMoveEvent_fmPrincipal = window_methods.mouseMoveEvent_fmPrincipal
 MainWindow.showMenu = window_methods.showMenu
 MainWindow.openFile = window_methods.openFile
 MainWindow.openFileP = window_methods.openFileP
@@ -704,7 +834,14 @@ MainWindow.reloadETL = window_methods.reloadETL
 MainWindow.saveFileAs = window_methods.saveFileAs
 MainWindow.saveFilePAs = window_methods.saveFilePAs
 MainWindow.showAcercaDe = window_methods.showAcercaDe
+MainWindow.copyResultsToWindow = window_methods.copyResultsToWindow
+MainWindow.resultTables = window_methods.resultTables
+MainWindow.unlinkResults = window_methods.unlinkResults
+MainWindow.syncUnlinkedWindow = window_methods.syncUnlinkedWindow
+MainWindow.relinkResults = window_methods.relinkResults
 MainWindow.startUpdate = window_methods.startUpdate
+MainWindow.startAutomaticUpdateCheck = window_methods.startAutomaticUpdateCheck
+MainWindow.endAutomaticUpdateCheck = window_methods.endAutomaticUpdateCheck
 MainWindow.labelTitleClicked = window_methods.labelTitleClicked
 MainWindow.createPMenu = create_menus.createPMenu
 MainWindow.setShortcuts = set_shortcuts.setShortcuts
@@ -752,6 +889,7 @@ MainWindow.closeMySearchWidget = plain_text_edit_methods.closeMySearchWidget
 MainWindow.replaceText = plain_text_edit_methods.replaceText
 MainWindow.commentText = plain_text_edit_methods.commentText
 MainWindow.insertSuperComment = plain_text_edit_methods.insertSuperComment
+MainWindow.convertKeywordsToUppercase = plain_text_edit_methods.convertKeywordsToUppercase
 MainWindow.specialFind = plain_text_edit_methods.specialFind
 MainWindow.selectUpToPreviousQuery = plain_text_edit_methods.selectUpToPreviousQuery
 MainWindow.selectUpToNextQuery = plain_text_edit_methods.selectUpToNextQuery
@@ -776,6 +914,8 @@ MainWindow.applySelectedDSN = execute_methods.applySelectedDSN
 MainWindow.connectingDSN = execute_methods.connectingDSN
 MainWindow.connectedDSN = execute_methods.connectedDSN
 MainWindow.reconnectDsn = execute_methods.reconnectDsn
+MainWindow.retireConnection = execute_methods.retireConnection
+MainWindow.closeRetiredConnections = execute_methods.closeRetiredConnections
 MainWindow.endAsyncExecute = execute_methods.endAsyncExecute
 
 MainWindow.changeWordWrap = execute_methods.changeWordWrap
@@ -788,14 +928,36 @@ MainWindow.identifyQuery = execute_methods.identifyQuery
 MainWindow.identifyTable = execute_methods.identifyTable
 MainWindow.runShortTask = execute_methods.runShortTask
 MainWindow.runLongTask = execute_methods.runLongTask
+MainWindow.runLongTaskSelected = execute_methods.runLongTaskSelected
+MainWindow.runLongTaskAbove = execute_methods.runLongTaskAbove
+MainWindow.runLongTaskBelow = execute_methods.runLongTaskBelow
 MainWindow.runQueries = execute_methods.runQueries
+MainWindow.startAsyncExecute = execute_methods.startAsyncExecute
+MainWindow.anchorQueries = execute_methods.anchorQueries
+MainWindow.pruneQueryAnchors = execute_methods.pruneQueryAnchors
+MainWindow.resultTabName = execute_methods.resultTabName
+MainWindow.statusTasks = execute_methods.statusTasks
+MainWindow.runnableStatusRows = execute_methods.runnableStatusRows
+MainWindow.rerunStatusRows = execute_methods.rerunStatusRows
+MainWindow.queryAnchor = execute_methods.queryAnchor
+MainWindow.goToQuery = execute_methods.goToQuery
+MainWindow.statusMenu = execute_methods.statusMenu
 MainWindow.stopExcWorker = execute_methods.stopExcWorker
+MainWindow.newAsyncExecute = execute_methods.newAsyncExecute
+MainWindow.setAbandonEnabled = execute_methods.setAbandonEnabled
+MainWindow.abandonQuery = execute_methods.abandonQuery
+MainWindow.endAbandonedQueries = execute_methods.endAbandonedQueries
+MainWindow.showQueryCancelFailed = execute_methods.showQueryCancelFailed
 MainWindow.runAssist = execute_methods.runAssist
+MainWindow.finishAssist = execute_methods.finishAssist
+MainWindow.requestMetadata = execute_methods.requestMetadata
+MainWindow.endMetadataRequest = execute_methods.endMetadataRequest
 MainWindow.runTemplate = execute_methods.runTemplate
 MainWindow.processHistory = execute_methods.processHistory
+MainWindow.normalizeHistory = execute_methods.normalizeHistory
+MainWindow.historyForDisplay = execute_methods.historyForDisplay
 MainWindow.saveResult = execute_methods.saveResult
 MainWindow.saveResultAs = execute_methods.saveResultAs
-MainWindow.runFile_to_lz = execute_methods.runFile_to_lz
 MainWindow.reportData = execute_methods.reportData
 MainWindow.reportLog = execute_methods.reportLog
 MainWindow.toFile = execute_methods.toFile

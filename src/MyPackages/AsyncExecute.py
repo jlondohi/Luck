@@ -1,8 +1,57 @@
-import re, yaml, gc, pyodbc
+"""
+Worker that runs the queries of a tab, one after another, in its own thread, and reports
+the status and the results of each one with signals.
+
+The functions at module level (``applyParams``, ``rowsToFrame``, ``formatLogEntry``) are
+shared with silent mode, so both write the same results and log entries.
+"""
+import re, yaml, gc, pyodbc, logging, threading
 import polars as pl
 from datetime import datetime
 from PyQt6.QtCore import pyqtSignal, QThread
 from MyPackages.utils import polars_methods as pm
+#==============================================================================
+### Query helpers shared with the silent mode
+#==============================================================================
+def applyParams(query: str, params: dict) -> str:
+    """
+    Return `query` with each parameter of `params` replaced by its value. The keys are
+    the parameters as written in the query ('{year}'); parameters without a value in
+    `params` are left as they are.
+    """
+    if not params:
+        return query
+    #Compile a regular expression that detects all params to replace
+    pattern = re.compile('|'.join(map(re.escape, params.keys())))
+    return pattern.sub(lambda match: str(params[match.group(0)]), query)
+
+def rowsToFrame(description, rows) -> pl.DataFrame:
+    """Return the rows fetched from a cursor as a DataFrame, respecting the type of each column."""
+    columnNames = [desc[0] for desc in description]
+    _dict = dict(zip(columnNames, zip(*rows)))
+    #Creating condition for empty zips states
+    if not _dict:
+        _dict = {col: [] for col in columnNames}
+    return pl.DataFrame(_dict)
+
+def formatLogEntry(labels: dict, timestamp: str, query: str, kind: str, status: str,
+                   error: str, delta: str, failed: str) -> str:
+    """
+    Return the entry of the query log for one query (the log recorded from the window,
+    and the one of the silent mode).
+
+    Args:
+        labels (dict): Translated labels: 'query', 'type', 'status', 'error' and 'time'.
+        failed (str): The translated status of a failed query; its entry includes the error.
+    """
+    query = '    ' + query.replace('\n', '\n    ')
+    error = '    ' + str(error).replace('\n', '\n    ')
+    entry = f'\n[{timestamp}]\n  [{labels["query"].upper()}]: \n{query}' + \
+            f'\n  [{labels["type"].upper()}]: {kind}\n  [{labels["status"].upper()}]: {status}'
+    if status == failed:
+        entry = entry + f'\n  [{labels["error"].upper()}]:\n{error}'
+    return entry + f'\n  [{labels["time"].upper()}]: {delta}'
+
 #==============================================================================
 ### Creating AsyncExecute (Execution in second thread)
 #==============================================================================
@@ -16,7 +65,7 @@ class AsyncExecute(QThread):
 
     Signals:
         status (pl.DataFrame, object, str): Emitted to update the status of the execution.
-        finished (str): Emitted when execution is finished, passing the final status.
+        executionFinished (str): Emitted when execution is finished, passing the final status. It does not hide the inherited QThread.finished signal.
         toFile (pl.DataFrame, bool): Emitted when data should be saved to a file.
         recInLog (object): Emitted to record a log entry.
         inProcess (str, dict): Emitted when a query is in process, with its parameters.
@@ -26,17 +75,21 @@ class AsyncExecute(QThread):
         tasks (pl.DataFrame): DataFrame containing the tasks to execute.
         current_task (int): Index of the current task being executed.
         total_task (int): Total number of tasks to execute.
+        queue (list[int]): Rows of tasks still to run, in order.
+        lock (threading.Lock): Guards tasks and queue, changed by the window while the
+            executor runs.
         _stop (bool): Flag to stop execution.
         working (bool): Indicates if the executor is currently working.
         tab_name (str): Name of the tab associated with this execution.
         fetch (int): Number of rows to fetch from the database.
         i18nNes (callable): Internationalization function.
-        Various _status, _query, _shape, _time, _resources, _error, _running, _executed, _failed, _msg0-5, _msgI, _msgBE, _msgF, _msgT, _type, _queryFile: Localized strings for UI and logging.
+        Various _status, _query, _shape, _time, _resources, _error, _running, _executed, _failed, _msg0-5, _msgI, _msgBE, _msgF, _msgT, _type: Localized strings for UI and logging.
 
     Methods:
         __init__(self, tab_name, parent): Initializes the AsyncExecute object.
         run(self, *args): Executes all tasks in order.
         prepareTask(self, nextTask, *args): Prepares and updates the tasks to be executed.
+        requeueTasks(self, rows, tasks=None, *args): Runs again rows of the status table, in place.
         executionConsole(self, query, *args): Executes a query in console mode.
         downloadFetchedResult(self, *args): Downloads the result of a query after execution.
         downloadResult(self, query, *args): Downloads the result of a file-type query.
@@ -46,11 +99,11 @@ class AsyncExecute(QThread):
     """
 
     #Creating AsyncExecute signals
-    status      = pyqtSignal(pl.DataFrame, object, str)
-    finished    = pyqtSignal(str)
-    toFile      = pyqtSignal(pl.DataFrame, bool)
-    recInLog    = pyqtSignal(object)
-    inProcess   = pyqtSignal(str, dict)
+    status    = pyqtSignal(pl.DataFrame, object, str)
+    executionFinished = pyqtSignal(str)
+    toFile    = pyqtSignal(pl.DataFrame, bool)
+    recInLog  = pyqtSignal(object)
+    inProcess = pyqtSignal(str, dict)
 
     def __init__(self, tab_name, parent):
         """
@@ -66,14 +119,21 @@ class AsyncExecute(QThread):
         self.tasks        = None
         self.current_task = None
         self.total_task   = None
+        #Rows of tasks still to run: the rows of a block, then the rows run again from
+        ##the status table
+        self.queue        = []
+        self.lock         = threading.Lock()
         #Flag to stop the AsyncExecute
         self._stop        = False
         self.working      = False
+        #Abandoned by the user: the query keeps running, but the window is no longer
+        ##changed
+        self.abandoned    = False
         #---
 
         self.tab_name = tab_name
         self.fetch    = parent.fetch
-        self.finished.connect(self.closeCursor)
+        self.executionFinished.connect(self.closeCursor)
 
         #Language
         self.i18nNes    = parent.i18nNes
@@ -88,6 +148,7 @@ class AsyncExecute(QThread):
         self._running   = self.i18nNes('execution', 'status', 'running')
         self._executed  = self.i18nNes('execution', 'status', 'executed')
         self._failed    = self.i18nNes('execution', 'status', 'failed')
+        self._wating    = self.i18nNes('execution', 'status', 'wating')
         #Msgs
         self._msg0  = self.i18nNes('execution', 'msgs', 'msg0')
         self._msg1  = self.i18nNes('execution', 'msgs', 'msg1')
@@ -102,7 +163,6 @@ class AsyncExecute(QThread):
         self._msgT  = self.i18nNes('execution', 'msgs', 'msgT')
         #Others
         self._type      = self.i18nNes('tab-eco', 'history', 'type')
-        self._queryFile = self.i18nNes('sql', 'query-file')
 
         #Structure of the DataFrame that will be used to emit the status
         new_row = pl.DataFrame({
@@ -124,7 +184,7 @@ class AsyncExecute(QThread):
 
         Emits:
             status (pl.DataFrame, object, str): To update the status.
-            finished (str): When execution is complete.
+            executionFinished (str): When execution is complete.
             toFile (pl.DataFrame, bool): When data should be saved to a file.
             inProcess (str, dict): When a query is in process.
         """
@@ -134,18 +194,29 @@ class AsyncExecute(QThread):
         self.current_task=0
         self.cursor = self.conn.cursor()
         _type = self._msgBE
-        
+
+        #Nothing to execute: finishing normally instead of failing below
+        if not self.queue:
+            self.working = False
+            self.executionFinished.emit(self._executed)
+            return
+
         #Restoring fetch mark
         self.parent.tabInfo[self.tab_name]['fetched'] = False
-        #Process every task
-        #------------------
-        while self.current_task < self.total_task:
-            #Raising Flag of Working
-            self.working = True
-
+        #Raising Flag of Working: from here on, new tasks are added to the queue
+        self.working = True
+        status = self._executed
+        data = None
+        #Process every task of the queue
+        #-------------------------------
+        while True:
             #Taking query in process
             #-----------------------
-            row = self.tasks.row(self.current_task, named=True)
+            with self.lock:
+                if not self.queue:
+                    break
+                self.current_task = self.queue.pop(0)
+                row = self.tasks.row(self.current_task, named=True)
             _query   = row['query']
             _params  = yaml.safe_load(row['params'])
             _cls     = row['cls']
@@ -153,38 +224,41 @@ class AsyncExecute(QThread):
             
             #Creating the final query to execute
             #-----------------------------------
-            final_query = _query
-            if len(_params.keys())>0:
-                #Compile a regular expression that detects all params to replace
-                pattern = re.compile('|'.join(map(re.escape, _params.keys())))
-                final_query = pattern.sub(lambda match: str(_params[match.group(0)]), _query)
+            final_query = applyParams(_query, _params)
             #Time marcs
             start = datetime.now()
             #Showing processing message
             now = datetime.now()
             strNow = now.strftime('%Y-%m-%d %H:%M:%S')
             #Showing processing message
-            self.tasks = pm.replace_row(self.tasks, self.current_task,
-                {'status': self._running,
-                'time': f'{self._msg2}: {strNow}'} )
+            with self.lock:
+                self.tasks = pm.replace_row(self.tasks, self.current_task,
+                    {'status': self._running,
+                    'time': f'{self._msg2}: {strNow}'} )
+                #One row in the status table: its data is shown instead
+                singleTask = self.tasks.height == 1
             self.status.emit(self.tasks, self.tab_name, 'status')
             
 
             #Flag to end the process
             #-----------------------
             if self._stop:
-                #Ending message
+                #Ending message. The status is a text: the stop flag (a boolean) broke
+                ##the task list when the stopped query was not cancelled
                 state  = False
-                status = self._stop
+                status = self._failed
                 error  = self._msg5
-                self.tasks = pm.replace_row(self.tasks, self.current_task,
-                    {'status': status,
-                    'time': '',
-                    'error': error })
+                with self.lock:
+                    self.tasks = pm.replace_row(self.tasks, self.current_task,
+                        {'status': status,
+                        'time': '',
+                        'error': error })
+                    #The rows still queued are not run
+                    self.queue.clear()
+                    #Going down flags
+                    self.working = False
+                    self._stop = False
                 self.status.emit(self.tasks, self.tab_name, 'status')
-                #Going down flags
-                self.working = False
-                self._stop = False
                 break
 
             #Cleaning memory
@@ -199,14 +273,14 @@ class AsyncExecute(QThread):
             if _cls=='console':
                 state, status, error = self.executionConsole(final_query)
                 _type = self._msgBE
-                if self.total_task == 1 and state:
+                if singleTask and state:
                     state, status, error, data = self.downloadFetchedResult()
                     _type = self._msgI
 
             elif _cls=='file':
                 state, status, error, data = self.downloadResult(final_query)
                 _type = self._msgF
-                if self.total_task > 1 and state:
+                if not singleTask and state:
                     _saveAs = False
                 if data is not None and not error:
                     self.toFile.emit(data, _saveAs)
@@ -218,21 +292,24 @@ class AsyncExecute(QThread):
             now = datetime.now()
             delta = now - start
             delta = str( int(delta.total_seconds()) )+f' {self._msg0}'
-            self.tasks = pm.replace_row(self.tasks, self.current_task,
-                {'status': status,
-                 'time': delta,
-                 'error': error })
+            with self.lock:
+                self.tasks = pm.replace_row(self.tasks, self.current_task,
+                    {'status': status,
+                     'time': delta,
+                     'error': error })
+                #Stopping if at least one consultation fails: the rows still queued
+                ##stay waiting and are not run
+                if not state:
+                    self.queue.clear()
             self.status.emit(self.tasks, self.tab_name, 'status')
             self.inProcess.emit(_query, _params)
             self.toLog((self.cursor, strNow, final_query, _type, status, error, delta))
-            #Stopping if at least one consultation fails
             if not state:
                 break
-            #Next task
-            self.current_task += 1
         
         #Going down Flag of Working
-        self.working = False
+        with self.lock:
+            self.working = False
         
         #Emmiting the data
         #-----------------
@@ -240,7 +317,7 @@ class AsyncExecute(QThread):
             self.status.emit(data, self.tab_name, 'result')
         
         #Finishing the work
-        self.finished.emit(status)
+        self.executionFinished.emit(status)
 
     #Function to prepare the entrance tasks and update the necessary slots for 
     # the proper functioning of the AsyncExecute
@@ -252,13 +329,52 @@ class AsyncExecute(QThread):
             nextTask (pl.DataFrame): The next set of tasks to execute.
             *args: Additional arguments (unused).
         """
-        if self.working:
-            self.tasks = pl.concat([self.tasks, nextTask], how='vertical')
-        else:
-            self._stop = False
-            self.tasks = nextTask
-        #Updating other slots
-        self.total_task = self.tasks.height
+        with self.lock:
+            if self.working:
+                start = self.tasks.height
+                self.tasks = pl.concat([self.tasks, nextTask], how='vertical')
+                self.queue += list(range(start, self.tasks.height))
+            else:
+                self._stop = False
+                self.tasks = nextTask
+                self.queue = list(range(nextTask.height))
+            #Updating other slots
+            self.total_task = self.tasks.height
+
+    #Function to run again rows of the status table, in the same table
+    def requeueTasks(self, rows, tasks=None, *args) -> list:
+        """
+        Queues rows of the status table to run again, in place: each row goes back to
+        waiting and keeps its place in the table; the other rows keep their result.
+        Rows already queued or running are skipped.
+
+        Args:
+            rows (list[int]): Rows of the status table, in the order to run them.
+            tasks (pl.DataFrame): The status table, when the executor is not running. While
+                it runs, the rows are of the table it is running and this is ignored.
+
+        Returns:
+            list[int]: The rows queued.
+        """
+        with self.lock:
+            if not self.working:
+                self._stop = False
+                self.tasks = tasks
+                self.queue = []
+            busy = set(self.queue)
+            if self.working:
+                busy.add(self.current_task)
+            queued = []
+            for row in rows:
+                if row in busy or not 0 <= row < self.tasks.height:
+                    continue
+                self.tasks = pm.replace_row(self.tasks, row,
+                    {'status': self._wating, 'shape': '', 'time': '', 'resources': '', 'error': ''})
+                self.queue.append(row)
+                busy.add(row)
+                queued.append(row)
+            self.total_task = self.tasks.height
+        return queued
     
     #Running under the typology console without waiting for the result to download
     def executionConsole(self, query, *args):
@@ -330,15 +446,10 @@ class AsyncExecute(QThread):
             #Marking as fetched if applied
             if _len > self.fetch:
                 rows = rows[:self.fetch]
-                self.parent.tabInfo[self.tab_name]['fetched'] = True
+                if not self.abandoned:
+                    self.parent.tabInfo[self.tab_name]['fetched'] = True
             #Creating DataFrame, respecting the types of each column
-            columnNames = [desc[0] for desc in description]
-            columns = zip(*rows)
-            _dict = dict(zip(columnNames, columns))
-            #Creating condition for empty zips states
-            if not _dict:
-                _dict = {col: [] for col in columnNames}
-            _data = pl.DataFrame(_dict)
+            _data = rowsToFrame(description, rows)
             #Handling the NO error
             _state = True
             _status = self._executed
@@ -397,9 +508,12 @@ class AsyncExecute(QThread):
         Args:
             *args: Additional arguments (unused).
         """
-        #Finishing cursor
-        self.cursor.close()
-        self.deleteLater
+        #Finishing cursor. When LUCK is closed with a query running, the shared
+        ##connection may already be closed when this slot runs
+        try:
+            self.cursor.close()
+        except pyodbc.Error as e:
+            logging.debug(f"The cursor was not closed, its connection is already closed: {e}")
     
     #Function to prepare and send information to the registry
     def toLog(self, tuple, *args):
@@ -414,23 +528,18 @@ class AsyncExecute(QThread):
             recInLog (object): With the formatted log entry.
         """
         #Formatting
-        query = '    ' + tuple[2].replace('\n', '\n    ')
-        error = '    ' + tuple[5].replace('\n', '\n    ')
         if tuple[3] == 'file':
             _type = self._msgF
         elif tuple[3] == 'console':
             _type = self._msgI
         else:
             _type = tuple[3]
-        #Query info
-        cursor = tuple[1]
 
-        #Creating a log entry
-        log_entry = f'\n[{tuple[1]}]\n  [{self._query.upper()}]: \n{query}' + \
-                f'\n  [{self._type.upper()}]: {_type}\n  [{self._status.upper()}]: {tuple[4]}'
-        if tuple[4] == self._failed:
-            log_entry = log_entry + f'\n  [{self._error.upper()}]:\n{error}'
-        log_entry = log_entry + f'\n  [{self._msgT.upper()}]: {tuple[6]}'
+        #Creating a log entry, as the silent mode does
+        labels = {'query': self._query, 'type': self._type, 'status': self._status,
+                  'error': self._error, 'time': self._msgT}
+        log_entry = formatLogEntry(labels, tuple[1], tuple[2], _type, tuple[4], tuple[5],
+                                   tuple[6], self._failed)
         
         #Sending Message
         self.recInLog.emit(log_entry)

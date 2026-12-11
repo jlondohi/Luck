@@ -1,0 +1,371 @@
+header:
+  file: File
+  edit: Edit
+  select: Selection
+  view: View
+  go: Go
+  sql: SQL
+  ai: AI
+  help: Help
+file:
+  new: New
+  open: Open
+  open-block: Open in block
+  reload: Reload
+  save: Save
+  save-as: Save As
+  open-param: Open parameters
+  open-param-block: Open parameters in block
+  save-param: Save parameters
+  save-param-as: Save parameters as
+  session-backup: Session backup
+  backup-choose: Choose backup folder...
+  backup-stop: Stop backup
+  backup-restore: Restore session from backup...
+  close: Close
+edit:
+  search: Search
+  replace: Replace
+  comment: Comment/Uncomment
+  super-com: Insert super comment
+  uppercase: Convert keywords to uppercase
+select:
+  stpq: Sel. up to previous query
+  stnq: Sel. until next query
+  snexo: Sel. sig. occurrence
+  acel: Add cursor to end of lines
+  acsl: Add cursor to start of lines
+  ac-above: Add cursor up
+  ac-below: Add cursor down
+view:
+  language: Language
+  profile: Style profile
+  font:
+    main: Font
+    font-editor: Editor
+    font-result: Results
+  ifse: Increase editor font size
+  lfse: Decrease editor font size
+  ifsr: Increase results font size
+  lfsr: Decrease results font size
+  tab-space: Set spaces per tab
+  result-fetch: Set results fetch limit
+  ww: Word wrap
+go:
+  go-ini: Go to start
+  go-end: Go to end
+  goto: Go to line, column
+  prev-q: Previous query
+  next-q: Next query
+  prev-block: Previous block
+  next-block: Next block
+  pt: Next tab
+  nt: Previous tab
+sql:
+  sel-dsn: Select DSN
+  con-dsn: Connect/Reconnect DSN
+  abandon-run: Abandon query
+  stop-run: Stop execution
+  run-query: Run query
+  run-selected: Run selected
+  run-all: Run all
+  run-above: Run queries above
+  run-below: Run query and below
+  save-result: Query and save
+  save-result-as: Query and save as
+  tmplts: Templates
+  assistant: Assistant
+  start-log: Start recording
+  end-log: Stop recording
+ai:
+  analize-query1: Analyze query with AI
+  analize-query2: Analyze query with
+help:
+  about: About
+  update: Update
+execution:
+  header:
+    status: Status
+    query: Query
+    shape: Size
+    time: Time
+    resources: Resources
+    error: Error
+    params: Parameters
+    cls: Class
+    saveAs: Save as
+    table: Table
+  status:
+    wating: Waiting
+    running: Running
+    executed: Executed
+    failed: Failed
+  msgs:
+    msg0: Sec
+    msg1: Parameters
+    msg2: Started
+    msg3: Saving
+    msg4: Downloaded, executing local save
+    msg5: Process interrupted by user
+    msg6: No connection to DB
+    msg7: Parameter error
+    msg8: Parameters not specified
+    msg9: Multiple parameters not specified
+    msg10: "All queries will be executed.\nDo you want to continue?"
+    msg10a: "All the above queries will be executed.\nDo you want to continue?"
+    msg10b: "This and all queries below will be executed.\nDo you want to continue?"
+    msg11: Queue limit reached for chained queries
+    msg12: "The database could not cancel the query.\nIt may keep running until it ends."
+    msg14: "The query may keep running on the server until it ends.\nAbandon it and keep working with a new connection?"
+    msg15: Abandoned by the user; it may keep running on the server
+    msg13: "The previous query is being stopped.\nTry again when it ends."
+    msgE: Error
+    msgI: Single execution
+    msgBE: Block execution
+    msgF: Download to local file
+    msgT: Execution time
+    msgS: Silent mode
+log-messages:
+  log-started: Log recording started. Time
+  log-end: Log recording ended. Time
+  user: User
+  dsn-changed: DSN changed
+  rows-affected: Rows affected
+  Num-columns: Num. columns
+  Num-rows: Num. rows
+  error-save: Error saving
+  error-load: Error loading
+  error-session: Permission denied for session path
+tooltips:
+  tb1: Close
+  tb2: Minimize
+  tb3: Collapse
+  tb4: Expand
+  tb5: Highlight
+  tb6: Normalize
+  tb7: Basic mode
+  tb8: Styled mode
+  tb9: Open downloads folder
+  tb10: Luck
+  tb11: Copy the results to a separate window
+  tb12: Show the results in a separate window
+  sb1: Connect/Reconnect
+  sb2: Stop execution
+  sb3: Start log recording
+  sb4: Stop log recording
+  sb5: Current status
+  sb6: Total number of editor lines
+  sb7: Go to line, column
+  sb8: Set spaces per tab
+  sb9: Result table size
+  sb10: Set results fetch limit on screen
+  sb11: Version
+  ttp1: Copy
+  ttp2: Close
+status-bar:
+  starting: Starting ...
+  working: Working ...
+  abandoned: Query abandoned, opening a new connection ...
+  stopping: Stopping the query ...
+  end: Finished
+  end-e: Finished with error
+  cmic: Check, missing or incorrect data
+  nc-db: No connection to {}
+  sc-db: Connecting to {}
+  c-db: Connected to {}
+  update-tree: Updating tree ...
+  update-error: Could not download tree
+  updated-tree: Tree updated
+  update-db: Updating DB ...
+  updated-db: DB updated
+  log-started: Log recording started
+  log-end: Log recording ended
+  backup-started: Session backup started
+  backup-stopped: Session backup stopped
+  backup-failed: The session backup could not be written
+  unex-error: Unexpected error
+  fetched: Partial result
+  no-fetched: Full result
+  cells: Num. cells
+  rows-cols: [Rows, Columns]
+  spaces: Spaces
+  cursors: Num. cursors
+  selected-lines: Num. lines
+  selections: Num. selections
+  line-block: [Ln, Col]
+  lines: Lines
+  lines-msg: Enter number of spaces per tab
+  goto-title: Go to
+  goto-msg: Go to line [, column]
+  goto-invalid: 'Write a line number, optionally followed by a comma and a column (for example 12 or 12,4).'
+  invalid-integer: 'The value must be a whole number (for example 25).'
+  fetch-title: Results fetch limit
+  fetch-msg: "Max number of rows to display (fetch).\nHigh values may affect performance.\nWill apply on next execution."
+tab-editor:
+  new: New
+  pht-editor: Editor
+tab-paramsManager:
+  copy: Copy parameters
+  paste: Paste parameters
+  del-all: Delete parameters
+  del-bag: Clear memory
+  open: Open parameters
+  save: Save parameters
+  save-ass: Save parameters as
+tab-eco:
+  eco: Ecosystem
+  db: Databases
+  searh-table: Search table
+  table-strctr: Table structure
+  history:
+    header: History
+    type: Type
+    type-u: Single
+    type-b: Block
+    time: Time
+    query: Query
+    param: Parameters
+  tree:
+    copy: Copy table
+    update: Update DB
+    update-all: Update all
+    expand: Expand
+    expand-all: Expand all
+    collapse: Collapse
+    collapse-all: Collapse all
+    no-ingestion: The table has no ingestion_year, ingestion_month or ingestion_day column.
+tab-result:
+  unlinked:
+    title: Results
+    no-results: This tab has no results to show here. Choose a script tab to see its results.
+  copy-window:
+    title: Copy of results
+    note: Write a note to remember what these results are
+    no-results: The current tab has no results to copy. Run a query that returns results and try again.
+    pin: Keep this window above LUCK
+    unpin: Stop keeping this window above LUCK
+  cell:
+    truncated: ' (...)'
+  cell-menu:
+    copy-value: Copy value
+    copy-value-header: Copy value with header
+    copy-vale-filter: Copy as filter
+    copy-table: Copy full table
+  status-menu:
+    go-to-query: Go to query
+    stop: Stop the execution
+    abandon: Abandon the execution
+    rerun-previous: Run the previous ones again
+    rerun-current: Run this one again
+    run-current-following: Run this one and the following ones
+  headerMenuH:
+    copy-column: Copy column
+    sort-asc: Sort ascending
+    sort-des: Sort descending
+    restore: Restore original table
+    numbers-filter: Number filters
+    texts-filter: Text filters
+  filter-value-num:
+    title: Filter by number
+    num-equal: Equals
+    num-not-equal: Not equal
+    greater: Greater than
+    greater-equal: Greater or equal
+    lesser: Less than
+    lesser-equal: Less or equal
+    between: Between
+    top-10: Top ten
+    above-avg: Above average
+    below-avg: Below average
+    invalid: 'The value must be a number, with a dot as the decimal separator (for example 1234 or 12.5).'
+  filter-value-text:
+    title: Filter by text
+    txt-equal: Equals
+    txt-not-equal: Not equal
+    start-with: Starts with
+    end-with: Ends with
+    contains: Contains
+    not-contains: Does not contain
+  headerMenuV:
+    copy-row: Copy row
+    copy-row-header: Copy row with header
+  between:
+    title: Filter between
+    min: Enter minimum value
+    max: Enter maximum value
+tab-tooltips:
+  name: Name
+  path: Path
+  saved: Saved
+  fetched: Partial result
+  no-fetched: Full result
+open-file:
+  open1: Open
+  open2: Open file
+  open3: Open in a single block?
+  open4: Allowed files
+  openSQL: SQL files
+  openP1: Open parameters
+  openP2: Open in a single block?
+  openP3: SQL parameter files
+  block-heading: 'Block {}: {}'
+  folder-error: 'Unable to open the folder. You can open it manually:'
+  file-error: 'The file was saved, but it could not be opened. You can open it manually:'
+save-files:
+  toFile1: CSV files comma-delimited
+  toFile2: CSV files semicolon-delimited
+  toFile3: CSV files pipe-delimited
+  toFile4: Excel file
+  toFile5: Log file
+  toFile6: SQL file
+  toFile7: SQL parameter files
+  save1: Save
+  save2: Save file
+  save3: Saved as
+  saveE1: Save changes?
+  saveE2: Save changes before closing?
+  saveM1: Saved
+  saveM2: Saved as
+  saveM3: Saved in Downloads
+  overwrite: '"{}" already exists. Do you want to replace it?'
+  saveM4: File saved successfully
+  error1: Access denied
+  error2: Critical error
+  error3: File exceeded maximum rows allowed in Excel. Saved in
+  error4: Unable to save file. Error
+log:
+  log-started: Log recording started on
+  log-end: Log recording ended on
+update-app:
+  title1: Updated
+  update: You are currently using the latest version
+  title2: Update available
+  outdated: "We have a new version!\nDo you want to open its download page?\nNew version"
+  title3: Error
+  connection-error: Error connecting to Luck repository
+  title4: Microsoft Store Update
+  msix-info: "Automatic updates are not available for the MSIX version. \nPlease visit the Luck page to download the latest version."
+  browser-error: 'Unable to open the browser. You can copy the address of the page:'
+session-backup:
+  title: Session backup
+  choose-title: Choose the backup folder of the session
+  invalid: LUCK cannot write in this folder. Choose another folder.
+  not-saved: The backup folder could not be saved in the settings.
+  restore-invalid: The backup copy of the session cannot be restored.
+  existing: "This folder already has a backup copy of the session, of {}.\nRestore it (LUCK restarts, and the current session is kept as the previous session), or replace it with the current session?"
+  existing-restore: Restore it
+  existing-replace: Replace it
+  restore-confirm: "LUCK will restart and open the session saved in the backup copy of {}.\nThe current session is kept as the previous session in the Sessions folder.\nDo you want to restore it?"
+close-app:
+  title: Query running
+  running-query: "A query is still running. If you close LUCK, the query may keep running on the server, depending on the database engine.\nWhat do you want to do?"
+  keep: Keep working
+  cancel: Cancel the query and close
+  exit: Close without waiting
+msgs:
+  msg1: No results
+  msg2: Unknown error
+  msg3: Oops! Something went wrong
+  msg4: "An unexpected error occurred. LUCK is still running and the details were written to the debug log. If something does not respond, save your work and restart LUCK."
+  no-profiles: "LUCK cannot start: no style profile could be read. The installation may be damaged; please reinstall LUCK. The details were written to the debug log."
+  settings-restored: "Some settings files could not be read and were restored to their default values, so their changes were lost. A copy of each damaged file was kept:"

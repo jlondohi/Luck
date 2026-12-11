@@ -1,0 +1,47 @@
+#Publishes docs/wiki to the GitHub wiki of the repository.
+#
+#The pages are written and tested in the repository; when a change of docs/wiki
+#reaches the default branch, this workflow copies the folder to the wiki repository,
+#replacing its pages (pages edited on GitHub are lost: edit docs/wiki instead).
+#pages.yaml lists the pages for the tests and is not published.
+#
+#It uses the GITHUB_TOKEN of the run, which may write to the wiki of the same
+#repository; no other secret is used. The action is pinned to the commit of its release.
+name: Wiki
+
+on:
+  push:
+    branches: [main]
+    paths: ['docs/wiki/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wiki
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish the wiki
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Copy docs/wiki to the wiki
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          git clone --depth 1 "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git" "$RUNNER_TEMP/wiki"
+          rsync -a --delete --exclude .git --exclude pages.yaml docs/wiki/ "$RUNNER_TEMP/wiki/"
+          cd "$RUNNER_TEMP/wiki"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          if git diff --cached --quiet; then
+            echo 'The wiki is already up to date.'
+          else
+            git commit -m "docs: publish the wiki from docs/wiki at ${GITHUB_SHA}"
+            git push origin HEAD
+          fi

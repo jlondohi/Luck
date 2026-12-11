@@ -1,12 +1,15 @@
+"""The splash screen shown while LUCK starts."""
 import os, sys
 from pathlib import Path
 #Importing PyQt6 packages
 from PyQt6.QtWidgets import (QMainWindow, QApplication
-    , QLabel, QVBoxLayout, QWidget)
+    , QLabel, QVBoxLayout, QWidget, QMessageBox)
 from PyQt6.QtGui import QPixmap, QIcon
 from PyQt6.QtCore import Qt, QTimer
 #Importing own PyQt6 packages
+from MyPackages.AppPaths import AppPaths
 from MyPackages.MainWindow import MainWindow
+from MyPackages.utils.window_methods import NoValidProfileError, reportRestoredSettings
 
 class MySplashScreen(QMainWindow):
     """
@@ -19,19 +22,29 @@ class MySplashScreen(QMainWindow):
         settings (object): Placeholder for settings (unused).
         icon (QIcon): Window icon.
         loadingTimer (QTimer): Timer for transitioning to the main window.
+        restoredSettings (list): Name and copy of each damaged settings file restored at the start.
 
     Methods:
         __init__(self): Initializes the splash screen and UI.
         initUI(self, *args): Sets up the splash screen UI and starts the loading timer.
         showMainWindow(self, *args): Stops the timer and shows the main application window.
     """
-    def __init__(self, baseDir):
+    def __init__(self, baseDir, UserDataDir, restoredSettings=None):
         """
         Initializes the splash screen and sets up the UI.
+
+        Args:
+            baseDir (Path): Application folder.
+            UserDataDir (Path): User data folder.
+            restoredSettings (list, optional): Name and copy of each damaged settings file
+                restored at the start, to tell the user once the main window is open.
         """
         super().__init__()
         #Setting the base directory
         self.baseDir = baseDir
+        self.paths = AppPaths(baseDir)
+        self.UserDataDir = UserDataDir
+        self.restoredSettings = restoredSettings or []
         
         self.app = QApplication.instance()
         #Defining default size
@@ -49,7 +62,7 @@ class MySplashScreen(QMainWindow):
             *args: Additional arguments (unused).
         """
         #Window configuration
-        self.icon = QIcon(str(self.baseDir / 'Guis' / 'Resources' / 'icon0.ico'))
+        self.icon = QIcon(str(self.paths.appIconsDir / 'icon0.ico'))
         self.setWindowIcon(self.icon)
         self.setWindowTitle('Splash Screen')
         self.resize(self._width, self._height)
@@ -64,7 +77,7 @@ class MySplashScreen(QMainWindow):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
 
         #Setting the center widget as a QLabel for the image
-        pixmap = QPixmap(str(self.baseDir / 'Guis' / 'Resources' / 'start.png'))
+        pixmap = QPixmap(str(self.paths.imagesDir / 'start.png'))
         scaled_pixmap = pixmap.scaledToWidth(self._width - 1, Qt.TransformationMode.SmoothTransformation)
         label = QLabel(self)
         label.setPixmap(scaled_pixmap)
@@ -94,6 +107,19 @@ class MySplashScreen(QMainWindow):
         """
         self.loadingTimer.stop()
         #Loading main window
-        window = MainWindow(self.baseDir)
+        try:
+            window = MainWindow(self.baseDir, self.UserDataDir)
+        except NoValidProfileError as exc:
+            #Without a style profile LUCK cannot be used: the user is told and LUCK
+            ##closes, instead of staying in front of the splash screen
+            self.close()
+            QMessageBox.critical(None, exc.title, exc.text)
+            self.app.exit(1)
+            return
         window.show()
         self.close()
+        #The user is told which damaged settings files were restored
+        if self.restoredSettings:
+            reportRestoredSettings(window, self.restoredSettings)
+        #Automatic update check, disabled by default
+        window.startAutomaticUpdateCheck()

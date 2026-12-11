@@ -1,4 +1,9 @@
-import os
+"""
+Closing and switching the tabs of the main window, and saving their changes before
+closing. Its functions are bound to ``MainWindow`` as methods, so they take the window
+as ``self``.
+"""
+import logging, os
 #Importing PyQt6 packages
 from PyQt6.QtWidgets import QMessageBox
 from MyPackages import YamlHandler
@@ -6,8 +11,18 @@ from MyPackages import YamlHandler
 #Creating functions related to tabs in general
 #=============================================
 def closeTab(self, tab_index, *args):
+    """
+    Closes the tab at `tab_index`, asking first whether to save its changes.
+
+    The Log and Ecosystem tabs are not closed. When the script has unsaved changes, the user
+    chooses: Save (the tab is closed only if the save succeeds), Discard, or Cancel (nothing
+    changes). Except on Cancel, the session is saved afterwards.
+
+    Args:
+        tab_index (int): Index of the tab in ``tabWidget``.
+    """
     #Getting the name of the tab
-    tab_name = self.tabWidget.widget(tab_index).objectName 
+    tab_name = self.tabWidget.widget(tab_index).objectName() 
     #The tab is not closable if it is 'Log' or 'Ecosystem'
     tab_text = self.tabWidget.tabText(tab_index)
     if ( tab_text.startswith('Log') or
@@ -49,6 +64,19 @@ def closeTab(self, tab_index, *args):
 
 #Function to determine unsaved changes        
 def unsavedChanges(self, tab_name, *args):
+    """
+    Return True when the script of the tab `tab_name` has changes that its file does not have.
+
+    An empty script has none. A script without a file has changes, as one whose file no longer
+    exists (its file is then forgotten). Otherwise the text is compared with the file; a file
+    that cannot be read counts as different.
+
+    Args:
+        tab_name (str): Key of the tab in ``tabInfo``.
+
+    Returns:
+        bool: Whether the changes must be saved.
+    """
     tab_data = self.tabInfo.get(tab_name)
     #If the Script is completely blank, it is allowed to continue
     if tab_data['text_editor'].toPlainText().strip() in ['', ' ']:
@@ -69,6 +97,8 @@ def unsavedChanges(self, tab_name, *args):
             script_org = file.read()
             file.close()
         except Exception as exc:
+            #The tab is then treated as changed; the reason is logged
+            logging.warning(f"Unable to read {tab_data['origin']} to compare it with the tab: {type(exc).__name__}: {exc}")
             script_org = ''
         if script_org != script_edit:
             return True
@@ -77,6 +107,12 @@ def unsavedChanges(self, tab_name, *args):
 
 #Function to display dialog box, save changes?
 def showDialogSavingChanges(self, *args): 
+    """
+    Asks whether to save the changes of a tab before closing it.
+
+    Returns:
+        The button chosen: Save (the default), Discard or Cancel.
+    """
     dialogo = QMessageBox()
     dialogo.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
     dialogo.setWindowIcon(self.icon)
@@ -90,29 +126,67 @@ def showDialogSavingChanges(self, *args):
     answer = dialogo.exec()
     return answer
 
+#Showing why a script could not be saved
+def showSaveError(self, exc, path, *args):
+    """Log and show the reason a script could not be written to `path`."""
+    logging.warning(f'Unable to save the script {path}: {type(exc).__name__}: {exc}')
+    msg = QMessageBox()
+    msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(QMessageBox.Icon.Critical)
+    msg.setWindowTitle(self.i18nNes('execution', 'msgs', 'msgE'))
+    msg.setText(str(exc))
+    msg.exec()
+
 #Saving script changes
 def savingChanges(self, tab_name = '', cls = 'save', *args):
+    """
+    Saves the script of the tab `tab_name` (the current tab when it is empty).
+
+    With `cls` 'save' and a file, the text is written to the file. With 'saveAs', or when the
+    tab has no file, the user chooses one, which becomes the file of the tab and gives it its
+    name. The icons and tooltips of the tabs are updated, and a failure is shown to the user.
+
+    Args:
+        tab_name (str): Key of the tab in ``tabInfo``.
+        cls (str): 'save' or 'saveAs'.
+
+    Returns:
+        bool | None: True when saved; False when it failed or the user cancelled; None when
+        there are no tabs.
+    """
     #Terminating process if there is no active tab
     if not self.tabWidget:
         return None
 
     #Asking where to get the tab_data
     if tab_name == '':
-        tab_name = self.tabWidget.currentWidget().objectName
+        tab_name = self.tabWidget.currentWidget().objectName()
 
     tab_data = self.tabInfo.get(tab_name)
     #Asking the save type
     if cls == 'save' and tab_data['origin'] != '':
-        file = open(tab_data['origin'], 'w' , encoding = 'utf-8')
-        file.write(tab_data['text_editor'].toPlainText() )
-        file.close()
-        #Changing saved status
-        tab_data['saved'] = True
-        #Updating tab toolTips
-        self.updateTabTooltips()
-        #Updating tab icons
-        self.updateTabIcons()
-        return True
+        try:
+            file = open(tab_data['origin'], 'w' , encoding = 'utf-8')
+            file.write(tab_data['text_editor'].toPlainText() )
+            file.close()
+        except Exception as exc:
+            tab_data['saved'] = False
+            #Updating tab icons
+            self.updateTabIcons()
+            #Displaying the error message
+            showSaveError(self, exc, tab_data['origin'])
+            return False
+        else:
+            #Changing saved status
+            tab_data['saved'] = True
+            #Updating tab toolTips
+            self.updateTabTooltips()
+            #Updating tab icons
+            self.updateTabIcons()
+            #Saving the session with the saved state of the tab
+            self.autosaveSession()
+            return True
     if (cls == 'saveAs') or (tab_data['origin'] == ''):
         origin = self.saveFileAs()
         if origin == '':
@@ -122,7 +196,9 @@ def savingChanges(self, tab_name = '', cls = 'save', *args):
                 file = open(origin, 'w', encoding = 'utf-8')
                 file.write(tab_data['text_editor'].toPlainText())
                 file.close()
-            except:
+            except Exception as exc:
+                #The failure is reported to the user instead of leaving the tab silently unsaved
+                showSaveError(self, exc, origin)
                 return False
             else:
                 tab_data['origin'] = origin
@@ -136,17 +212,34 @@ def savingChanges(self, tab_name = '', cls = 'save', *args):
                 self.updateTabTooltips()
                 #Updating tab icons
                 self.updateTabIcons()
+                #Saving the session with the file of the tab
+                self.autosaveSession()
                 return True
 
 #Saving parameter changes
 def savingChangesP(self, tab_name = '', cls = 'save', *args):
+    """
+    Saves the parameters of the tab `tab_name` (the current tab when it is empty) to its YAML
+    parameter file.
+
+    With 'saveAs', or when the tab has no parameter file, the user chooses one, which becomes
+    the parameter file of the tab.
+
+    Args:
+        tab_name (str): Key of the tab in ``tabInfo``.
+        cls (str): 'save' or 'saveAs'.
+
+    Returns:
+        bool | None: Whether the file was saved (False when the user cancelled); None when there
+        are no tabs.
+    """
     #Terminating process if there is no active tab
     if not self.tabWidget:
         return None
     
     #Asking where to get the tab_data
     if tab_name == '':
-        tab_name = self.tabWidget.currentWidget().objectName
+        tab_name = self.tabWidget.currentWidget().objectName()
 
     tab_data = self.tabInfo.get(tab_name)
     #Asking the save type
@@ -167,12 +260,14 @@ def savingChangesP(self, tab_name = '', cls = 'save', *args):
 
 #Function to move to previous tab
 def goPreviousTab(self, *args):
+    """Shows the tab on the left; from the first tab, the last one."""
     current_index = self.tabWidget.currentIndex()
     previous_index = (current_index - 1) % self.tabWidget.count()
     self.tabWidget.setCurrentIndex(previous_index)
 
 #Function to move to next tab
 def goNextTab(self, *args):
+    """Shows the tab on the right; from the last tab, the first one."""
     current_index = self.tabWidget.currentIndex()
     next_index = (current_index + 1) % self.tabWidget.count()
     self.tabWidget.setCurrentIndex(next_index)

@@ -1,0 +1,6 @@
+#LUCK build dependencies: PyInstaller, used by packaging/build.py.
+#The build packs the runtime dependencies, so they are included.
+#    python -m pip install -r requirements-build.txt
+-r requirements.txt
+
+pyinstaller==6.20.0

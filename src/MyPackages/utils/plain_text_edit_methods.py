@@ -1,27 +1,50 @@
+"""
+The editor functions of the main window: script tabs, font and tab size, parameters,
+find and replace, comments, moving between queries and several cursors. Its functions
+are bound to ``MainWindow`` as methods, so they take the window as ``self``.
+"""
 #Importing native packages
-import re, os, json
+import re, os, json, logging
 from functools import partial
 
 #Importing PyQt6 packages
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QSplitter
-    , QLabel, QLineEdit, QHBoxLayout, QScrollArea, QInputDialog, QTabBar)
+    , QLabel, QLineEdit, QHBoxLayout, QScrollArea, QInputDialog, QTabBar, QMessageBox)
 from PyQt6.QtCore import Qt
+from PyQt6 import sip
 from PyQt6.QtGui import (QFont, QTextDocument, QTextCursor, QFontMetrics)
 #Importing custom classes and methods
 from MyPackages import (MySearchWidget, MyPlainTextEdit
     , MyResultTable, MyParamsManager, MyFlowLayout
     , YamlHandler)
+from MyPackages.AsyncEditor import ParenthesisBlockData
+from MyPackages.utils.execute_methods import sqlSeparatorPositions
 
 #==================================================================
 #Creating functions related to the Scripts tabs (Editor and Param)
 #==================================================================
 #Function that creates a new tab in the window
 def newScriptTab(self, origin = '', *args):
+    """
+    Opens a new script tab, with its editor, parameter bar and results table, and shows it.
+
+    With `origin`, the script of that file is loaded and the tab takes its name. Its parameters
+    come from the companion file (the same name with a final ``p``, such as ``query.sqlp``)
+    or, without one, from the last ``-- PARAMS: {...}`` comment of the script; comment
+    parameters that are not valid JSON are ignored and logged. The tab gets a stable key
+    (``scriptTab<n>``) in ``tabInfo``.
+
+    Args:
+        origin (str): Path of the script to open; empty for a new script.
+    """
     #Changing mouse pointer to standby state
     self.app.setOverrideCursor(Qt.CursorShape.WaitCursor)
 
     self.num_Stab += 1
     tab_new = QWidget()
+    #Stable key of the tab in tabInfo: num_Stab only grows, so a name is
+    ##never reused, also after a tab is closed
+    tab_new.setObjectName(f'scriptTab{self.num_Stab}')
     layoutTab = QVBoxLayout()
     layoutTab.setContentsMargins(0, 0, 0, 0)
     tab_new.setLayout(layoutTab)
@@ -42,9 +65,13 @@ def newScriptTab(self, origin = '', *args):
 
     #Text Widget Editor
     textEditor = MyPlainTextEdit(self.syntaxList, self.autoCompleteList, self)
+    #Stable key of the editor in dict_MySearchWidget
+    textEditor.setObjectName(f'scriptEditor{self.num_Stab}')
     textEditor.changeWrapMode( self.cfg_session.index.get('worldWrap') )
     textEditor.setAcceptDrops(True)
     textEditor.dragEnterEvent = self.dragEnterEvent
+    #Without Qt's handling of the drag: its drop indicator stayed after a drop
+    textEditor.dragMoveEvent = self.editorDragMoveEvent
     textEditor.dropEvent = self.dropEvent
 
     textEditor.setPlaceholderText(self.i18nNes('tab-editor', 'pht-editor'))
@@ -65,6 +92,8 @@ def newScriptTab(self, origin = '', *args):
     splitter_v.addWidget(textEditor)
     #Wire textChanged signal from textEditor to findSpecialEntries method
     textEditor.textReady.connect(self.findSpecialEntries)
+    #Saving the session a few seconds after typing stops
+    textEditor.textChanged.connect(self.autosaveTimer.start)
 
     #Creating a QWidget to manage the parameters
     #All parameters are sorted here
@@ -99,7 +128,7 @@ def newScriptTab(self, origin = '', *args):
     self.tabWidget.setCurrentIndex(currentIndex)
     #Establishing code for when the command arises from OpenFile
     origin_param = ''
-    dict_params = {}
+    dict_params  = {}
     if origin != '':
         #Loading script
         file = open(origin, 'r' , encoding='utf-8')
@@ -108,7 +137,7 @@ def newScriptTab(self, origin = '', *args):
         file.close()
         #Changing the name of the tab
         origin = origin.replace('\\', '/')
-        name = origin.rsplit('/', 1)[-1]
+        name   = origin.rsplit('/', 1)[-1]
         self.tabWidget.setTabText(currentIndex, name)
 
         #Checking if the companion file exists
@@ -118,18 +147,23 @@ def newScriptTab(self, origin = '', *args):
             params = YamlHandler(origin_param)
             dict_params = params.index
         else:
-            pattern = r'--\s*PARAMS?\s*:\s*(\{\s*"(?:\{\d+\}"\s*:\s*".*?"\s*,?\s*)+\})'
+            pattern = r'--\s*PARAMS?\s*:\s*(\{\s*"(?:\{[^}]+\}"\s*:\s*".*?"\s*,?\s*)+\})'
             matches = re.findall(pattern, text, flags=re.IGNORECASE | re.DOTALL)
             if matches:
+                #Taking the last set of parameters found
                 last = matches[-1]
                 try:
-                    dict_params = json.loads(last.replace("'", '"'))
-                except Exception as e:
-                    None
+                    #Loading parameters as a dictionary
+                    dict_params = json.loads(last)                    
+                except json.JSONDecodeError as e:
+                    #The parameters of the script are ignored; the reason is logged
+                    logging.warning(f'The parameters written in the script are not valid JSON and were ignored: {e}')
+                    dict_params = ''
 
     #Store tab information in the tabInfo dictionary
-    tab_name = self.tabWidget.currentWidget().objectName
-    self.tabInfo[tab_name] = self.tabInfoTemplate.copy()
+    tab_name = self.tabWidget.currentWidget().objectName()
+    #A deep copy: the dictionaries of the template are not shared between tabs
+    self.tabInfo[tab_name] = self.newTabInfo()
     tab_data = self.tabInfo[tab_name]
     tab_data['text_editor']     = textEditor
     tab_data['params_manager']  = params_manager
@@ -160,31 +194,51 @@ def newScriptTab(self, origin = '', *args):
     handle_h.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
     handle_v = splitter_v.handle(1)
     handle_v.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+    #Changing mouse pointer to default state
+    self.app.restoreOverrideCursor()
     #Loading info from the active tab
     self.tabChanged()
     #Running parameter search immediately starts
-    self.findSpecialEntries(self.current_etlEditor, self.current_etlEditor.toPlainText()) #Only run after updating tabInfo
+    self.findSpecialEntries(textEditor, textEditor.toPlainText()) #Only run after updating tabInfo
+    #Showing the parameters of the companion file, if any
     self.updatePManager()
-    #Changing mouse pointer to default state
-    self.app.restoreOverrideCursor()
+    #Saving the session with the new tab
+    self.autosaveSession()
+
 
 #Function to add the parameters to the corresponding parameter segment
 def addParmScriptTab(self, origin, *args):
+    """
+    Loads the parameter file `origin` into the current tab: it becomes the parameter file of
+    the tab and its values are shown in the parameter bar.
+
+    Args:
+        origin (str): Path of the YAML parameter file.
+    """
     #Terminating if there is no active tab
     if not self.tabWidget:
         return None
     
     params = YamlHandler(origin)
     #Saving the origin of the parameters
-    tab_name = self.tabWidget.currentWidget().objectName
+    tab_name = self.tabWidget.currentWidget().objectName()
     tab_data = self.tabInfo.get(tab_name)
-    tab_data['origin_param'] = origin
+    tab_data['origin_param']   = origin
     tab_data['dict_paramsEtl'] = params.index
-    self.current_paramsEtl = params.index
+    self.current_paramsEtl     = params.index
     self.updatePManager()
 
 #Function to apply the new font to all text boxes connected to the signal  
 def applyFontSize(self, new_font, cls, *args):
+    """
+    Applies `new_font` to every editor and parameter bar (`cls` 'editor', also adjusting the
+    tab width) or to every results table (`cls` 'result'). Connected to the ``sizeChanged``
+    signal of the editors and the tables, so a zoom in one reaches all of them.
+
+    Args:
+        new_font (QFont): The font to apply.
+        cls (str): 'editor' or 'result'.
+    """
     if cls == 'editor':
         #Applying changes to all editors
         for editor in self.centralWidget().findChildren(MyPlainTextEdit):
@@ -205,11 +259,15 @@ def applyFontSize(self, new_font, cls, *args):
                 input.setFont(new_font)
     elif cls == 'result':
         #Applying changes to all QTableView
-        for result in self.centralWidget().findChildren(MyResultTable):
+        for result in self.resultTables():
             result.setFont(new_font)
 
 #Function to apply formatting according to source
 def applyEditorFont(self, *args):
+    """
+    Applies the font chosen in the font menu (the text of the action that sent the signal) to
+    every editor and parameter bar, and records it in the session settings.
+    """
     sender = self.sender()
     #Verifying that the sender is not null and getting its text
     if not sender:
@@ -232,22 +290,48 @@ def applyEditorFont(self, *args):
         
 #Function to change the font size of Editor
 def changeEtlFontSize(self, delta, *args):
+    """
+    Changes the font size of the editor of the current tab by `delta` points.
+
+    Args:
+        delta (int | float): Points to add; negative to make the font smaller.
+    """
     #Terminating process if there is no active tab
     if not self.tabWidget:
         return None
     self.current_etlEditor.changeFontSize(delta, *args)
 
+#Function to tell the user that a typed number is not valid
+def warnInvalidNumber(self, title, text, value, *args):
+    """Show `text` and the typed `value` when an input dialog expected a number."""
+    msg = QMessageBox(self)
+    msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(QMessageBox.Icon.Warning)
+    msg.setWindowTitle(title)
+    msg.setText(text)
+    msg.setInformativeText(str(value))
+    msg.exec()
+
 #Function to change the spaces for tab
 def changeSpacePerTab(self, *args):
+    """
+    Asks how many spaces a tab is worth, saves it in the session settings and applies it to
+    every editor and to the status bar. A value that is not a whole number is reported.
+    """
     current_spaces = self.cfg_session.index.get('tab-spaces')
     #Getting text of msg
     _input_title = self.i18nNes('status-bar', 'spaces')
     _input_msg   = self.i18nNes('status-bar', 'lines-msg')
     #Showing the message
     value, ok = QInputDialog.getText(self, _input_title, _input_msg, QLineEdit.EchoMode.Normal, str(current_spaces))
+    if not ok:
+        return
     try:
         value = int(value)
-    except:
+    except ValueError:
+        #Not a whole number: the user is told instead of nothing happening
+        warnInvalidNumber(self, _input_title, self.i18nNes('status-bar', 'invalid-integer'), value)
         return
     #Making changes
     if ok and isinstance(value, int):
@@ -271,6 +355,11 @@ def changeSpacePerTab(self, *args):
 
 #Function to go to a specific line and block
 def goToLineBlock(self, *args):
+    """
+    Asks for a line, or a line and a column (``line, column``), and moves the cursor of the
+    current editor there, centered. Several cursors are stopped first; an input that is not
+    a number is reported; a line outside the document does nothing.
+    """
     if not self.current_etlEditor:
         return
     #Stopping the multicursor in case this asset
@@ -284,6 +373,8 @@ def goToLineBlock(self, *args):
     _input_msg   = self.i18nNes('status-bar', 'goto-msg')
     #Showing the message
     value, ok = QInputDialog.getText(self, _input_title, _input_msg, QLineEdit.EchoMode.Normal, str(current_line))
+    if not ok:
+        return
     try: 
         if ',' in str(value):
             line, block = str(value).split(',')
@@ -292,7 +383,9 @@ def goToLineBlock(self, *args):
         else:
             line = int(value)
             block = 1
-    except:
+    except ValueError:
+        #Not 'line' or 'line, block': the user is told instead of nothing happening
+        warnInvalidNumber(self, _input_title, self.i18nNes('status-bar', 'goto-invalid'), value)
         return
     #Making changes
     if ok and isinstance(line, int) and isinstance(block, int):
@@ -307,23 +400,119 @@ def goToLineBlock(self, *args):
 
 #Defining a function that will search for parenthesis and the etl parameters
 def findSpecialEntries(self, textEditor, plainText, *args):
+    """
+    Slot of the ``textReady`` signal of the editors: finds the parameters of the text for the
+    tab of `textEditor` (not always the current one) and sends the text to ``AsyncEditor`` to
+    match its parentheses. While ``AsyncEditor`` is busy, the latest text of each editor
+    waits in ``pendingParentheses``.
+
+    Args:
+        textEditor (MyPlainTextEdit): The editor that sent the text.
+        plainText (str): Its text.
+    """
     #Terminating process if there is no active tab
     if not self.tabWidget:
         return None
     #Searchin params
     #---------------
-    self.paramSearcher(plainText)
+    #The parameters belong to the tab of the editor that sent the text, which
+    #is not always the active tab (for example, when a session is restored)
+    self.paramSearcher(plainText, findTabDataByEditor(self.tabInfo, textEditor))
     #Searchin parenthesis
     #--------------------
-    #Avoiding recursion
-    if self.asyncEditor.working or not plainText:
+    #AsyncEditor processes one text at a time. Meanwhile, the latest text of each
+    ##editor waits here, on the interface thread, and is sent when the results
+    ##arrive (paintParentheses): before, it was dropped. An empty text
+    ##is processed too, so the colors of the deleted text are cleared
+    if self.parenthesisInFlight is not None:
+        self.pendingParentheses[textEditor] = plainText
         return
+    sendParenthesisText(self, textEditor, plainText)
+
+#Function to send a text to AsyncEditor, remembering what is being processed
+def sendParenthesisText(self, textEditor, plainText, *args):
+    """
+    Sends `plainText` of `textEditor` to ``AsyncEditor`` and remembers it as the text being
+    processed (``parenthesisInFlight``).
+    """
+    self.parenthesisInFlight = (textEditor, plainText)
     self.sendTextEditor.emit(textEditor, plainText)
 
+#Function to send the next text waiting for AsyncEditor, if any
+def sendPendingParenthesisText(self, *args):
+    """
+    Sends to ``AsyncEditor`` the oldest text waiting in ``pendingParentheses``, skipping the
+    editors of tabs closed meanwhile. Does nothing when no text is waiting.
+    """
+    while self.pendingParentheses:
+        #The oldest waiting editor goes first
+        textEditor = next(iter(self.pendingParentheses))
+        plainText = self.pendingParentheses.pop(textEditor)
+        #The editor of a closed tab no longer exists
+        if not sip.isdeleted(textEditor):
+            sendParenthesisText(self, textEditor, plainText)
+            return
+
 #Function to paint the new parentheses structure
-def paintParentheses(self, textEditor, *args):
-    if not isinstance(textEditor, MyPlainTextEdit):
-        return
+def paintParentheses(self, textEditor, results=None, *args):
+    """Apply the parenthesis results of AsyncEditor and repaint the visible blocks.
+
+    Runs on the interface thread, which owns the document.
+
+    The results are not applied if the editor's text changed since it was sent:
+    the columns may now hold other characters. Then the next waiting text is sent.
+
+    Args:
+        textEditor (MyPlainTextEdit): Editor whose text was processed.
+        results (dict, optional): {line number: [ParenthesisInfo, ...]}.
+    """
+    inFlight, self.parenthesisInFlight = self.parenthesisInFlight, None
+    try:
+        if sip.isdeleted(textEditor) or not isinstance(textEditor, MyPlainTextEdit):
+            return
+        #Results computed for an older text are not applied over a newer one
+        if inFlight is not None and (inFlight[0] is not textEditor
+                                     or inFlight[1] != textEditor.toPlainText()):
+            return
+        applyParentheses(self, textEditor, results)
+    finally:
+        sendPendingParenthesisText(self)
+
+#Function to store the parenthesis results in the blocks and repaint the visible ones
+def applyParentheses(self, textEditor, results=None, *args):
+    """
+    Stores the parentheses found by ``AsyncEditor`` in the blocks of `textEditor` and repaints
+    them.
+
+    Lines whose parentheses were all deleted get their old data cleared. The visible blocks
+    are highlighted again, and so are the cleared ones outside the view.
+
+    Args:
+        textEditor (MyPlainTextEdit): The editor of the results.
+        results (dict | None): The ``ParenthesisInfo`` list of each line number that has
+            parentheses; None to repaint only.
+    """
+
+    #Storing the parenthesis data in the blocks of the document. The lines whose
+    ##parentheses were all deleted are not in the results: their old data is cleared,
+    ##or the highlighter would keep coloring the old columns
+    clearedBlocks = []
+    if results is not None:
+        block = textEditor.document().firstBlock()
+        line_index = 0
+        while block.isValid():
+            parens = results.get(line_index)
+            userData = block.userData()
+            if parens is not None:
+                if userData is None:
+                    userData = ParenthesisBlockData()
+                    block.setUserData(userData)
+                userData.parens = parens
+            elif userData is not None and userData.parens:
+                userData.parens = []
+                clearedBlocks.append(block)
+            block = block.next()
+            line_index += 1
 
     #Update the parenthesis index in highlight
     highlighter = textEditor.highlighter
@@ -343,84 +532,159 @@ def paintParentheses(self, textEditor, *args):
         block = textEditor.document().findBlockByNumber(block_number)
         if block.isValid():
             highlighter.rehighlightBlock(block)
+    #Cleared blocks outside the view would show the old colors when scrolled to
+    for block in clearedBlocks:
+        if not start_block <= block.blockNumber() <= end_block:
+            highlighter.rehighlightBlock(block)
 
     #Update the viewport to reflect the changes
     viewport.update()
     textEditor.suppressTextChanged = False
 
+#Function to find the tab information that owns a text editor
+def findTabDataByEditor(tabInfo, textEditor, *args):
+    """Return the tabInfo entry whose 'text_editor' is `textEditor`, or None."""
+    for tab_data in tabInfo.values():
+        if tab_data.get('text_editor') is textEditor:
+            return tab_data
+    return None
+
 #Optimized function to look for ETL parameters
-def paramSearcher(self, text, *args):
+def paramSearcher(self, text, tabData=None, *args):
+    """Look for parameters between {} keys and update the dictionary.
+
+    Args:
+        text (str): Text of the editor.
+        tabData (dict, optional): tabInfo entry that owns the text. Defaults to
+            the active tab (current_paramsEtl and current_pManager).
+    """
     #Terminating process if there is no active tab
     if not self.tabWidget:
         return None
-    
-    """Look for parameters between {} keys and update the dictionary."""
+    #Target dictionary and parameter manager
+    if tabData:
+        params_manager = tabData['params_manager']
+        params         = tabData['dict_paramsEtl']
+    else:
+        params_manager = self.current_pManager
+        params         = self.current_paramsEtl
+
     params_etl = {f'{{{match}}}' for match in re.findall(self.re_parameters, text)}
 
     #If the keys to the new dictionary and the local are the same then the process ends
-    if params_etl == set(self.current_paramsEtl.keys()):
+    if params_etl == set(params.keys()):
         return
 
     #Keep only keys that do not already exist in text_etl
-    for clave in params_etl - self.current_paramsEtl.keys():
-        self.current_paramsEtl[clave] = ''
+    for key in params_etl - params.keys():
+        params[key] = ''
     #Removing keys that no longer exist in text_etl
-    for clave in list(self.current_paramsEtl.keys() - params_etl):
-        self.current_paramsEtl.pop(clave)
+    for key in list(params.keys() - params_etl):
+        params.pop(key)
     #Update view
-    self.updatePManager()
+    self.updatePManager((params_manager, params))
 
 #Defining a function that will give values ​​to the stored ETL parameters
 #in a dictionary
-def paramDefiner(self, value, *args):
-    sender = self.sender()
+def paramDefiner(self, value, sender=None, params=None, *args):
+    """Store the value typed in a parameter field.
+
+    Args:
+        value (str): New value of the field.
+        sender (QLineEdit, optional): The field. Defaults to self.sender().
+        params (dict, optional): Parameter dictionary of the tab that owns the
+            field. Defaults to the active tab (current_paramsEtl).
+    """
+    sender = sender if sender is not None else self.sender()
     sender_name = str(sender.objectName())[4:]
     #Terminating process if there is no active tab
     if not self.tabWidget:
         return None
-    #Modifying the local parameters dictionary
-    self.current_paramsEtl[sender_name] = str(value)
+    #Modifying the parameters dictionary of the tab that owns the field
+    params = params if params is not None else self.current_paramsEtl
+    params[sender_name] = str(value)
     sender.style().unpolish(sender)
     sender.setProperty('empty', True if str(value).strip()=='' else False)
     sender.style().polish(sender)
 
 #Defining function that updates display in parameters manager
-def updatePManager(self, *args):
+#Order of the parameters in the panel: length of the name, then alphabetical
+def parameterOrder(key) -> tuple:
+    """
+    Sort key of the parameters in the bar: the length of the name, then the name.
+
+    Args:
+        key: Name of the parameter.
+
+    Returns:
+        tuple: (length, name).
+    """
+    name = str(key)
+    return (len(name), name)
+
+def updatePManager(self, params_tuple:tuple=(), *args):
+    """
+    Shows the parameters in a parameter bar: removes its fields and adds one for each
+    parameter, the shortest names first. A parameter without a value takes the last value
+    typed for it in that bar (its ``parameterBag``).
+
+    Args:
+        params_tuple (tuple): (parameter bar, parameter dictionary); empty for those of the
+            current tab.
+    """
     #Terminating process if there is no active tab
     if not self.tabWidget:
         return None
-    
-    #Each parameter must have its corresponding label and entry into the manager
-    params_manager = self.current_pManager
-    params = self.current_paramsEtl
+    #Checking if parameter references were supplied
+    if params_tuple:
+        params_manager = params_tuple[0]
+        params         = params_tuple[1]
+    else:
+        #Each parameter must have its corresponding label and entry into the manager
+        params_manager = self.current_pManager
+        params = self.current_paramsEtl
     #Cleaning the parameter manager
     for i in reversed(range(params_manager.layout().count())):
         widget = params_manager.layout().itemAt(i).widget()
         if widget is not None:
             widget.deleteLater()
-    #Adding the parameters to the manager
-    for key in sorted(params):
+    #Adding the parameters to the manager: the shortest names first, then in
+    ##alphabetical order
+    for key in sorted(params, key=parameterOrder):
         value = params[key]
         #If the value is void, then looking in the parameter bag
         if not value:
             value = params_manager.parameterBag.get(key, '')
         params_manager.parameterBag[key] = value
-        self.addParamToManager(str(key), str(value))
+        #The field is created in this manager and writes into this dictionary
+        self.addParamToManager(str(key), str(value), params_manager, params)
         
-    #Adding the parameter to de parameter bag
-    params_manager = self.current_pManager
+    #PENDING: drop if no error
+    # #Adding the parameter to de parameter bag
+    # params_manager = self.current_pManager
 
-#Function to add a parameter to the current tab
-def addParamToManager(self, key, value, *args):
-    #Identifying the parameter widget
-    params_manager = self.current_pManager
+#Function to add a parameter to a tab (the active one by default)
+def addParamToManager(self, key, value, params_manager=None, params=None, *args):
+    """Create the label and input field of a parameter.
+
+    Args:
+        key (str): Parameter name, e.g. '{year}'.
+        value (str): Initial value.
+        params_manager (MyParamsManager, optional): Target manager. Defaults to
+            the active tab's manager (current_pManager).
+        params (dict, optional): Parameter dictionary the field writes into.
+            Defaults to the active tab's dictionary (current_paramsEtl).
+    """
+    #Identifying the parameter widget and dictionary
+    params_manager = params_manager if params_manager is not None else self.current_pManager
+    params = params if params is not None else self.current_paramsEtl
     #Terminating if there is no active tab
     if not self.tabWidget or not params_manager:
         return None
     
     #Predetermined Font
     fonts = self.cfg_session.index.get('prede_font')
-    font = fonts.get('editor-font', 'Segoe UI')
+    font = fonts.get('editor-font', 'Cascadia Mono')
     size = fonts.get('editor-size', 10)
     formated_font = QFont(font, size)
     
@@ -436,13 +700,14 @@ def addParamToManager(self, key, value, *args):
     _input.setFont(formated_font)
     #Function that adjusts the width to the content
     def adjust_width():
+        """Makes the field as wide as its text, or as its placeholder when it is empty."""
         padding = 15
         fm = _input.fontMetrics()
         text_width = fm.horizontalAdvance(_input.text() or _input.placeholderText())
         _input.setFixedWidth(text_width+padding)
     #Connecting the textChanged signal to adjust_width
     _input.textChanged.connect(adjust_width)
-    _input.textChanged.connect(self.paramDefiner)
+    _input.textChanged.connect(partial(self.paramDefiner, sender=_input, params=params))
     _input.setText(value)
     _input.setProperty('empty', True if value.strip()=='' else False)
     
@@ -462,7 +727,19 @@ def addParamToManager(self, key, value, *args):
 
 #Function to search the text
 def findSearched(self, textEditor, cls='n', *args):
-    searchWidget = self.dict_MySearchWidget.get(textEditor.objectName, None)
+    """
+    Finds the text of the search window of `textEditor`, forward (`cls` 'n') or backward
+    ('p'); at the end of the document the search starts again from the other end.
+
+    Args:
+        textEditor (MyPlainTextEdit): The editor searched.
+        cls (str): 'n' (next) or 'p' (previous).
+
+    Returns:
+        bool | None: For 'p', whether the first search found the text; None for 'n' or when
+        the editor has no search window.
+    """
+    searchWidget = self.dict_MySearchWidget.get(textEditor.objectName(), None)
     if searchWidget:
         textF = searchWidget.qle_textSearch.text()
         if cls == 'n':
@@ -479,7 +756,14 @@ def findSearched(self, textEditor, cls='n', *args):
     
 #Function to replace one of the elements as determined by the user
 def replaceOne(self, textEditor, *args):
-    searchWidget = self.dict_MySearchWidget.get(textEditor.objectName, None)
+    """
+    Replaces the selected text of `textEditor` with the replacement text of its search window
+    and finds the next occurrence; without a selection, only finds it.
+
+    Returns:
+        What ``findSearched`` returns for 'n' (None).
+    """
+    searchWidget = self.dict_MySearchWidget.get(textEditor.objectName(), None)
     if searchWidget:
         textR = searchWidget.qle_textReplace.text()
         cursor = textEditor.textCursor()
@@ -494,20 +778,38 @@ def replaceOne(self, textEditor, *args):
 
 #Function to replace all elements as determined by the user
 def replaceAll(self, textEditor, *args):
-    searchWidget = self.dict_MySearchWidget.get(textEditor.objectName, None)
+    """
+    Replaces every occurrence of the searched text of `textEditor` with the replacement text
+    of its search window, as one undo step, and puts the cursor back where it was.
+    """
+    searchWidget = self.dict_MySearchWidget.get(textEditor.objectName(), None)
     if searchWidget:
         textF = searchWidget.qle_textSearch.text()
         textR = searchWidget.qle_textReplace.text()
         actualCursor = textEditor.textCursor()
-        textEditor.moveCursor(QTextCursor.MoveOperation.Start)
-        status = textEditor.find(textF, QTextDocument.FindFlag(0))
-        while status:
-            cursor = textEditor.textCursor().insertText(textR)
+        #All the replacements are one undo step: before, Ctrl+Z reverted them one
+        ##by one. The edit block belongs to the document, so it also
+        ##groups the insertions made with the cursors that find selects
+        editBlock = textEditor.textCursor()
+        editBlock.beginEditBlock()
+        try:
+            textEditor.moveCursor(QTextCursor.MoveOperation.Start)
             status = textEditor.find(textF, QTextDocument.FindFlag(0))
+            while status:
+                textEditor.textCursor().insertText(textR)
+                status = textEditor.find(textF, QTextDocument.FindFlag(0))
+        finally:
+            editBlock.endEditBlock()
         textEditor.setTextCursor(actualCursor)
 
 #Features to search
 def searchText(self, *args):
+    """
+    Opens the search window of the editor of the current tab, or focuses it if it is already
+    open, with the selected text as the text to find. Several cursors are stopped first. Each
+    editor has its own search window in ``dict_MySearchWidget``. A selection of several
+    lines is left out (Qt separates its lines with U+2029).
+    """
     #Terminating process if there is no active tab
     if not self.tabWidget:
         return None
@@ -520,14 +822,15 @@ def searchText(self, *args):
     #Creating cursor to determine selection
     cursor = textEditor.textCursor()
     selectedText = cursor.selectedText()
-    selectedText = '' if '\n' in selectedText else selectedText
+    #Qt separates the lines of a selection with U+2029 (paragraph separator)
+    selectedText = '' if '\u2029' in selectedText or '\n' in selectedText else selectedText
     #Checking if self.MySearchWidget already exists
-    if not self.dict_MySearchWidget.get(textEditor.objectName, None):
+    if not self.dict_MySearchWidget.get(textEditor.objectName(), None):
         #Instantiating Search
         self.MySearchWidget = MySearchWidget(self, textEditor)
         self.MySearchWidget.setStyleSheet( self.dict_styledSheets['MySearchWidget'] )
         #Adding instance to search engine dictionary
-        self.dict_MySearchWidget[textEditor.objectName] = self.MySearchWidget
+        self.dict_MySearchWidget[textEditor.objectName()] = self.MySearchWidget
         #Making connections
         self.MySearchWidget.endSearching.connect(partial(self.closeMySearchWidget, textEditor))
         self.MySearchWidget.returnKeyF.connect(partial(self.findSearched, textEditor, 'n'))
@@ -545,12 +848,13 @@ def searchText(self, *args):
         self.MySearchWidget.qle_textSearch.setText(selectedText)
         self.MySearchWidget.qle_textSearch.setFocus()
     else:
-        self.dict_MySearchWidget[textEditor.objectName].qle_textSearch.setText(selectedText)
-        self.dict_MySearchWidget[textEditor.objectName].qle_textSearch.setFocus()
+        self.dict_MySearchWidget[textEditor.objectName()].qle_textSearch.setText(selectedText)
+        self.dict_MySearchWidget[textEditor.objectName()].qle_textSearch.setFocus()
 
 
 #Function to move the search window as the parent spliter moves
 def moveMySearchWidget(self, textEditor, *args):
+    """Moves every open search window along with its editor, when a splitter moves."""
     for element in self.dict_MySearchWidget.keys():
         searchWidget = self.dict_MySearchWidget.get(element, None)
         if searchWidget:
@@ -558,23 +862,27 @@ def moveMySearchWidget(self, textEditor, *args):
 
 #Function to close dependencies created with the search engine
 def closeMySearchWidget(self, textEditor, *args):
-    searchWidget = self.dict_MySearchWidget.get(textEditor.objectName, None)
+    """Forgets the search window of `textEditor` when it is closed."""
+    searchWidget = self.dict_MySearchWidget.get(textEditor.objectName(), None)
     if searchWidget:
-        self.dict_MySearchWidget.pop(textEditor.objectName, None)
+        self.dict_MySearchWidget.pop(textEditor.objectName(), None)
 
 #Functions replace the replace text button
 def replaceText(self, *args):
+    """
+    Opens the search window of the current editor with its replacement field.
+    """
     #Terminating process if there is no active tab
     if not self.tabWidget:
         return None
     textEditor = self.current_etlEditor
     self.searchText()
-    searchWidget = self.dict_MySearchWidget.get(textEditor.objectName, None)
+    searchWidget = self.dict_MySearchWidget.get(textEditor.objectName(), None)
     
-    self.MySearchWidget.fm_replace.show()
-    self.MySearchWidget.bt_showReplace.setEnabled(False)
-    self.MySearchWidget.setGeometry(self.MySearchWidget.geometry().x()
-                    , self.MySearchWidget.geometry().y()
+    searchWidget.fm_replace.show()
+    searchWidget.bt_showReplace.setEnabled(False)
+    searchWidget.setGeometry(searchWidget.geometry().x()
+                    , searchWidget.geometry().y()
                     , 400, 80)
     #Modifying the visual style of replace
     searchWidget.fm_search.setProperty('search', False)
@@ -583,6 +891,10 @@ def replaceText(self, *args):
 
 #Function to comment or uncomment text
 def commentText(self, *args):
+    """
+    Comments the line of the cursor (or the selected lines) with ``--``, or uncomments it
+    when the line of the cursor already starts with ``--``.
+    """
     #Terminating process if there is no active tab
     if not self.tabWidget:
         return None
@@ -599,8 +911,104 @@ def commentText(self, *args):
         textEditor.commentSelection()
     return None
 
+#Converting to uppercase the words that the editor shows in uppercase
+def uppercaseRanges(editor, start: int, end: int) -> list:
+    """
+    The ranges of the text between `start` and `end` that the highlighter of `editor` shows in
+    uppercase (the keywords of the groups with uppercase in the profile): strings, comments
+    and parameters have their own format, so they are never among them. The blocks are
+    highlighted again first, so the ranges are those of the text as it is now.
+
+    Args:
+        editor (MyPlainTextEdit): The editor.
+        start (int): The first position, in the document.
+        end (int): The position after the last one.
+
+    Returns:
+        list: The (start, end) positions of each range, in the document.
+    """
+    document = editor.document()
+    ranges = []
+    block = document.findBlock(start)
+    while block.isValid() and block.position() <= end:
+        editor.highlighter.rehighlightBlock(block)
+        for formatRange in block.layout().formats():
+            if formatRange.format.fontCapitalization() != QFont.Capitalization.AllUppercase:
+                continue
+            rangeStart = max(block.position() + formatRange.start, start)
+            rangeEnd = min(block.position() + formatRange.start + formatRange.length, end)
+            if rangeStart < rangeEnd:
+                ranges.append((rangeStart, rangeEnd))
+        block = block.next()
+    return ranges
+
+def upperKeepingLength(text: str) -> str:
+    """
+    `text` in uppercase, character by character; a character whose uppercase has another
+    length (such as ``ß``) is kept, so the positions of the text do not change.
+
+    Args:
+        text (str): The text.
+
+    Returns:
+        str: The text in uppercase.
+    """
+    return ''.join(char.upper() if len(char.upper()) == 1 else char for char in text)
+
+def convertKeywordsToUppercase(self, *args):
+    """
+    Writes in uppercase the words that the editor of the current tab shows in uppercase: those
+    of the selection, or of the whole text without one. Strings, comments and parameters are
+    not changed, and with a profile without uppercase keywords nothing changes. The change is
+    one undo step, and the cursor and the selection are kept.
+    """
+    textEditor = getattr(self, 'current_etlEditor', None)
+    if textEditor is None or sip.isdeleted(textEditor):
+        return None
+    cursor = textEditor.textCursor()
+    anchor, position = cursor.anchor(), cursor.position()
+    if cursor.hasSelection():
+        start, end = cursor.selectionStart(), cursor.selectionEnd()
+    else:
+        start, end = 0, textEditor.document().characterCount() - 1
+    #Highlighting again does not change the text: the tab is not marked as changed
+    textEditor.suppressTextChanged = True
+    try:
+        ranges = uppercaseRanges(textEditor, start, end)
+    finally:
+        textEditor.suppressTextChanged = False
+    document = textEditor.document()
+    changes = []
+    for rangeStart, rangeEnd in ranges:
+        edit = QTextCursor(document)
+        edit.setPosition(rangeStart)
+        edit.setPosition(rangeEnd, QTextCursor.MoveMode.KeepAnchor)
+        original = edit.selectedText()
+        upper = upperKeepingLength(original)
+        if upper != original:
+            changes.append((rangeStart, rangeEnd, upper))
+    if not changes:
+        return 0
+    edit = QTextCursor(document)
+    edit.beginEditBlock()
+    for rangeStart, rangeEnd, upper in changes:
+        edit.setPosition(rangeStart)
+        edit.setPosition(rangeEnd, QTextCursor.MoveMode.KeepAnchor)
+        edit.insertText(upper)
+    edit.endEditBlock()
+    #The text keeps its length: the cursor and the selection go back where they were
+    cursor = textEditor.textCursor()
+    cursor.setPosition(anchor)
+    cursor.setPosition(position, QTextCursor.MoveMode.KeepAnchor)
+    textEditor.setTextCursor(cursor)
+    return len(changes)
+
 #Function to insert a super comment
 def insertSuperComment(self, *args):
+    """
+    Comments the line of the cursor (or the selected lines) with ``--#``, the heading of a
+    block; a line already commented with ``--`` becomes ``--#``.
+    """
     #Terminating process if there is no active tab
     if not self.tabWidget:
         return None
@@ -620,15 +1028,34 @@ def insertSuperComment(self, *args):
 
 #Generalized function to search for a specific character
 def specialFind(self, character=';', forward=True, *args):
+    """
+    Selects the previous or next `character` in the current editor, starting again from the
+    other end of the document when there is none in that direction.
+
+    For ``;`` (Go > Previous query, Next query), the cursor moves to the ``;`` that separates
+    queries as the execution sees them, skipping those in quotes and comments
+    (``findQuerySeparator``). Any other text is found as it is: the menus use it for the
+    ``--#-`` headings of the blocks (Go > Previous block, Next block).
+
+    Args:
+        character (str): The character to find.
+        forward (bool): True for the next one, False for the previous one.
+    """
     #Terminating process if there is no active tab
     if not self.tabWidget:
+        return None
+    #The query separator moves to the ';' that the execution uses, skipping the
+    ##ones inside quotes or comments
+    if character == ';':
+        findQuerySeparator(self.current_etlEditor, forward)
         return None
     #going back
     if forward==False:
         textEditor = self.current_etlEditor
         status = textEditor.find(character, QTextDocument.FindFlag.FindBackward)
         if status == False:
-            textEditor.moveCursor(QTextCursor.MoveOperation.Start)
+            #Starting again from the end
+            textEditor.moveCursor(QTextCursor.MoveOperation.End)
             textEditor.find(character, QTextDocument.FindFlag.FindBackward)
     #going forward
     elif forward==True:
@@ -638,8 +1065,39 @@ def specialFind(self, character=';', forward=True, *args):
             textEditor.moveCursor(QTextCursor.MoveOperation.Start)
             textEditor.find(character, QTextDocument.FindFlag(0))
 
+#Function to move to the previous or next query separator
+def findQuerySeparator(textEditor, forward=True):
+    """
+    Selects the previous or next ';' that separates queries, as the execution does
+    (sqlSeparatorPositions): a ';' inside quotes or comments is skipped.
+
+    It moves the cursor as QPlainTextEdit.find did: the found ';' is selected,
+    forward searches start after the current selection and backward searches before
+    it. Without a separator forward, the first one of the text is selected; without
+    one backward, the cursor goes to the start of the text.
+
+    Args:
+        textEditor (QPlainTextEdit): The editor whose cursor is moved.
+        forward (bool): True for the next separator, False for the previous one.
+    """
+    separators = sqlSeparatorPositions(textEditor.toPlainText())
+    cursor = textEditor.textCursor()
+    if forward:
+        found = [pos for pos in separators if pos >= cursor.selectionEnd()]
+        target = found[0] if found else (separators[0] if separators else None)
+    else:
+        found = [pos for pos in separators if pos < cursor.selectionStart()]
+        target = found[-1] if found else None
+    if target is None:
+        textEditor.moveCursor(QTextCursor.MoveOperation.Start)
+        return None
+    cursor.setPosition(target)
+    cursor.setPosition(target + 1, QTextCursor.MoveMode.KeepAnchor)
+    textEditor.setTextCursor(cursor)
+
 #Function to select up to previous query
 def selectUpToPreviousQuery(self, *args):
+    """Selects the text from the cursor back to the previous query separator."""
     #Terminating process if there is no active tab
     if not self.tabWidget:
         return None
@@ -658,6 +1116,7 @@ def selectUpToPreviousQuery(self, *args):
 
 #Function to select until next query
 def selectUpToNextQuery(self, *args):
+    """Selects the text from the cursor up to the next query separator."""
     #Terminating process if there is no active tab
     if not self.tabWidget:
         return None
@@ -676,6 +1135,7 @@ def selectUpToNextQuery(self, *args):
 
 #Function to go to the beginning of the document
 def goToStartOfDocument(self, *args):
+    """Moves the cursor of the current editor to the start of the document."""
     #Terminating process if there is no active tab
     if not self.tabWidget:
         return None
@@ -686,6 +1146,7 @@ def goToStartOfDocument(self, *args):
 
 #Function to go to the end of the document
 def goToEndOfDocument(self, *args):
+    """Moves the cursor of the current editor to the end of the document."""
     #Terminating process if there is no active tab
     if not self.tabWidget:
         return None
@@ -696,6 +1157,10 @@ def goToEndOfDocument(self, *args):
 
 #Function to add the next occurrence to the selection
 def addNextOccurrence(self, *args):
+    """
+    Adds the next occurrence of the selected text to the selection, with one more cursor
+    (several cursors mode). Without a selection, nothing is added.
+    """
     #Terminating process if there is no active tab
     if not self.tabWidget:
         return None
@@ -730,6 +1195,15 @@ def addNextOccurrence(self, *args):
    
 #Function to create a cursor on each line. At the beginning or at the end
 def addCursorsToLineBorders(self, checked, _start=True, *args):
+    """
+    Puts a cursor at the start (`_start` True) or the end of each line of a selection that
+    covers several lines (several cursors mode). Does nothing without such a selection, or
+    when there are several cursors already.
+
+    Args:
+        checked (bool): State of the menu action (not used).
+        _start (bool): True for the start of the lines, False for the end.
+    """
     #Terminating if there is no active tab
     if not self.tabWidget:
         return None
@@ -781,6 +1255,14 @@ def addCursorsToLineBorders(self, checked, _start=True, *args):
 
 #Function to create an up or down cursor
 def addCursorToAboveBelow(self, checked, _above=True, *args):
+    """
+    Adds a cursor on the line above (`_above` True) or below the cursor, or below or above
+    each cursor when there are several already (several cursors mode).
+
+    Args:
+        checked (bool): State of the menu action (not used).
+        _above (bool): True for the line above, False for the line below.
+    """
     #Terminating if there is no active tab
     if not self.tabWidget:
         return

@@ -1,3 +1,7 @@
+"""
+SQL syntax highlighting of the editor, with the colors of the style profile and colored
+parentheses.
+"""
 #Importing own PyQt6 packages
 from PyQt6.QtGui import (QTextCharFormat, QColor
     , QFont, QSyntaxHighlighter)
@@ -26,6 +30,8 @@ class MySyntaxHighlighter(QSyntaxHighlighter):
         myFormat(self, elemnt:str, upper=False, *args): Returns a QTextCharFormat for a given element.
         myFormatB(self, elemnt:int, *args): Returns a QTextCharFormat for a block element.
         updateSettings(self, profileName, *args): Updates the highlighter settings and rules.
+        wordPattern(word: str) -> str: Returns the escaped pattern of a word of the syntax lists.
+        blockCommentRanges(text: str, inComment: bool) -> tuple: Finds the ``/* */`` comments of a line.
         highlightBlock(self, text, *args): Applies syntax highlighting to a block of text.
         getParenFormat(self, colorIndex: int, *args) -> QTextCharFormat: Returns a QTextCharFormat for parenthesis coloring.
     """
@@ -117,6 +123,74 @@ class MySyntaxHighlighter(QSyntaxHighlighter):
         format.setFontWeight(QFont.Weight.Bold) if color[1] else format.setFontWeight(QFont.Weight.Normal)
         return format
 
+    @staticmethod
+    def wordPattern(word: str) -> str:
+        """
+        Returns the pattern that matches a word of the syntax lists as written.
+
+        The word is escaped, so characters such as '(' or '+' are not read as part of the
+        regular expression. A word boundary is only required next to a letter, digit or
+        underscore, since there is no boundary between ')' and a space.
+
+        Args:
+            word (str): The word of the list.
+
+        Returns:
+            str: The pattern of the word.
+        """
+        word = str(word)
+        pattern = QRegularExpression.escape(word)
+        isWordChar = lambda char: char.isalnum() or char == '_'
+        start = r'\b' if word and isWordChar(word[0]) else ''
+        end = r'\b' if word and isWordChar(word[-1]) else ''
+        return start + pattern + end
+
+    @staticmethod
+    def blockCommentRanges(text: str, inComment: bool) -> tuple:
+        """
+        Finds the ``/* */`` comments of a line, which can start on a previous line.
+
+        A ``/*`` written inside quotes or after ``--`` does not start a comment, as in the
+        query preparation.
+
+        Args:
+            text (str): The text of the line.
+            inComment (bool): Whether the line starts inside a comment opened before.
+
+        Returns:
+            tuple: The (start, length) ranges of the comments, and whether the line ends
+            inside a comment.
+        """
+        ranges = []
+        length = len(text)
+        #Start of the comment being read, or None outside a comment
+        start = 0 if inComment else None
+        index = 0
+        while index < length:
+            if start is not None:
+                end = text.find('*/', index)
+                if end == -1:
+                    break
+                ranges.append((start, end + 2 - start))
+                index = end + 2
+                start = None
+                continue
+            char = text[index]
+            if char in ('\'', '"', '`'):
+                #Skipping the quoted text; a doubled quote reopens it at once
+                end = text.find(char, index + 1)
+                index = length if end == -1 else end + 1
+            elif text.startswith('--', index):
+                break
+            elif text.startswith('/*', index):
+                start = index
+                index += 2
+            else:
+                index += 1
+        if start is not None and start < length:
+            ranges.append((start, length - start))
+        return ranges, start is not None
+
     def updateSettings(self, profileName, *args):
         """
         Updates the highlighter settings and rules based on the given profile name.
@@ -151,9 +225,9 @@ class MySyntaxHighlighter(QSyntaxHighlighter):
         count = 0
         for elemnt in self.syntaxList.index.keys():
             #Concatenating all the elements that belong to the pattern (| means OR)
-            pattern = '|'.join(self.syntaxList.index[elemnt])
+            pattern = '|'.join(self.wordPattern(word) for word in self.syntaxList.index[elemnt])
             #Defining format set
-            set_ = (QRegularExpression(r'\b({})\b'.format(pattern), sensitive), self.myFormat(elemnt, True))
+            set_ = (QRegularExpression(r'(?:{})'.format(pattern), sensitive), self.myFormat(elemnt, True))
             rules[f'List{count}'] = set_
             count += 1
         #Strings
@@ -164,7 +238,7 @@ class MySyntaxHighlighter(QSyntaxHighlighter):
         #Comments
         format = self.myFormat('comment_format')
         rules['Coment1'] = (QRegularExpression(r'--[^\n]*', sensitive), format) #Started with --
-        rules['Coment2I'] = (QRegularExpression(r'/\*.*'), format) #Content started with /*
+        rules['Coment2'] = (None, format) #Between /* and */, also across lines (see highlightBlock)
         #Blocks
         format = self.myFormat('block_format')
         rules['Bloques'] = (QRegularExpression(r'--#([^0-9]|$)[^\n]*', sensitive), format) #Started with --#
@@ -203,6 +277,13 @@ class MySyntaxHighlighter(QSyntaxHighlighter):
         for key in self.rules.keys():
             char_format = self.rules[key][1]
             regex = self.rules[key][0]
+            if regex is None:
+                #/* */ comments: the block state tells whether the line starts inside one
+                ranges, inComment = self.blockCommentRanges(text, self.previousBlockState() == 1)
+                for index, length in ranges:
+                    self.setFormat(index, length, char_format)
+                self.setCurrentBlockState(1 if inComment else 0)
+                continue
             match = regex.match(text)
             special_format = char_format.foreground().color()
             special_format.setAlpha(128)  #Opacity
@@ -230,7 +311,7 @@ class MySyntaxHighlighter(QSyntaxHighlighter):
         #Obtaining the color palette for parentheses from the topic configuration
         palette = self.parenthesisPalette
         bold = self.otherColors['parenthesis'][1]
-        error_color = bold = self.otherColors['error'][0]
+        error_color = self.otherColors['error'][0]
         error_bold= self.otherColors['error'][1]
 
         #If there is imbalance, special color will be used, for example red

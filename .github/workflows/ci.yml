@@ -1,0 +1,113 @@
+#Continuous integration of LUCK.
+#
+#- Every push and pull request: the test suite on Windows and Linux.
+#- A version tag (v*), or a manual run: also the packages, built with
+#  packaging/build.py and kept as artifacts of the run. They are not signed yet
+#  and nothing is published: the artifacts are downloaded from the run.
+#
+#No secret is used. The actions are pinned to the commit of their release.
+name: CI
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: '3.13.12'
+  QT_QPA_PLATFORM: offscreen
+  PIP_DISABLE_PIP_VERSION_CHECK: '1'
+
+jobs:
+  tests:
+    name: Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            requirements*.txt
+            constraints.txt
+      #unixODBC for pyodbc and the Qt libraries of the offscreen platform (tests/README.md)
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends unixodbc libegl1 libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0 libfontconfig1 libdbus-1-3
+      - name: Dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Test suite
+        run: python -m pytest -q
+
+  packages:
+    name: Package (${{ matrix.os }})
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    needs: tests
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            requirements*.txt
+            constraints.txt
+      #libsqliteodbc: for the start check only (see the Linux build step)
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends unixodbc libsqliteodbc libegl1 libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0 libfontconfig1 libdbus-1-3
+      - name: Dependencies
+        run: python -m pip install -r requirements-build.txt
+      #LUCK connects at start to its default DSN, dsn_impala, and the start check fails
+      ##on any error of its log. Here that DSN is a temporary SQLite database, so the check
+      ##covers the start and the ODBC connection through the drivers of the system.
+      - name: Build, start check and package (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          printf '[dsn_impala]\nDescription = Empty database of the start check\nDriver = SQLite3\nDatabase = %s/luck-ci.db\n' "$RUNNER_TEMP" > "$RUNNER_TEMP/odbc.ini"
+          ODBCINI="$RUNNER_TEMP/odbc.ini" python packaging/build.py --smoke-test --package
+      #The Windows runner has no driver for a test DSN: the build is checked file by file,
+      ##without the start check
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        run: python packaging/build.py
+      - name: Upload the Linux package
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: Luck-linux-x86_64
+          path: dist/Luck-*-linux-*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+      - name: Upload the Windows folder
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: Luck-windows-x64-unsigned
+          path: dist/Luck
+          if-no-files-found: error

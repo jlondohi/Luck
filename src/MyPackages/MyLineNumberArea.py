@@ -1,3 +1,4 @@
+"""The line numbers shown beside the editor."""
 from PyQt6.QtWidgets import QWidget
 from PyQt6.QtCore import QSize
 
@@ -36,7 +37,8 @@ class MyLineNumberArea(QWidget):
         Returns:
             QSize: The recommended size.
         """
-        return QSize(self.editor.lineNumberAreaWidth(), 0)
+        #The editor is kept as codeEditor; self.editor does not exist
+        return QSize(self.codeEditor.lineNumberAreaWidth(), 0)
 
     def paintEvent(self, event, *args):
         """
