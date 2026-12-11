@@ -205,7 +205,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-140 | The autocompletion list is one key behind: it appears at the fourth letter, filtered by the first three | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-141 | Tab does not complete the word chosen in the autocompletion list: it inserts the spaces of a tab | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-142 | The session is only saved on a few events: text typed since the last query is lost if LUCK is closed by force | Files and paths | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
-| LUCK-143 | The text cursor of the editor stops being drawn after intensive use, while the editor keeps working | Interface | To verify | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-143 | The text cursor of the editor stops being drawn after intensive use, while the editor keeps working | Interface | Confirmed (test) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-144 | The tooltip of a tab never says whether its result is partial or full | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-145 | Dropping several parameter files and not combining them fails | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 
@@ -2602,7 +2602,7 @@ Discarded tasks are not counted in "Verified / total".
   - **Verified (2026-12-11):** the developer checked on Windows and on Linux (WSL, xcb): text typed without executing is restored after LUCK is ended by force (on Windows from the Task Manager; on Linux with `kill -9`, run at the developer's request), typing with a large result does not freeze, and the result is kept after a normal close and start. Everything worked.
 
 #### LUCK-143 — The text cursor of the editor stops being drawn after intensive use, while the editor keeps working
-- **Type:** To verify · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
 - **Registered (2026-12-11):** reported by the developer, who could not reproduce it; registered at the developer's request.
 - **Problem (as reported):** after working in an editor for a while with every tool, several cursors included, the text cursor is no longer drawn. With several cursors, their cursors are drawn; when they are stopped, the single cursor is still not drawn. A click moves the cursor and typing continues from there, and a double click selects as usual: only the drawing of the single cursor is missing.
 - **Analysis (2026-12-11):**
@@ -2615,6 +2615,12 @@ Discarded tasks are not counted in "Verified / total".
 - **Recommended solution:** first reproduce it, with the information above, on a desktop (Windows and Linux). If it is the missed focus-in, a possible protection is to restore the visibility of the cursor when the editor gets the focus or several cursors stop (for example, a focus-out and focus-in of the text control, or `setCursorWidth` again). Do not change the code before it is reproduced.
 - **Dependencies:** none. Related to LUCK-140 and LUCK-141 (autocompletion).
 - **Completion criteria:** reproduction steps recorded; a test that fails before the change; manual check on Windows and Linux with the steps found. If it cannot be reproduced after the information is collected, a decision with the developer.
+- **Reproduced (2026-12-11, Windows):** it happened again to the developer during the manual check of LUCK-145, right after dragging two parameter files (`.sqlp`) from the Downloads folder. Observed then: a caret that does not blink stays drawn at a fixed place; Enter typed before it moves it down with the text, while the real cursor, not drawn, is elsewhere; the debug log has no error. Reproduced on purpose by the developer in the same session:
+  1. In a tab, click the editor: the cursor is drawn and blinks.
+  2. Drag a `.sqlp` file from the file explorer and drop it on the text of the editor (not on the parameter bar): a fixed caret stays where it was dropped, and the real cursor is no longer drawn.
+  3. Dropping a `.sql` file on the editor opens it in a new tab, but the editor where it was dropped keeps the fixed caret.
+- **Cause (confirmed by the reproduction and the code):** the fixed caret is the drop indicator of Qt, not the text cursor. While something is dragged over a `QPlainTextEdit`, its `dragMoveEvent` creates an indicator at the drop position (a text cursor of its own, which follows the text as it changes) and the real cursor is not drawn while it exists; Qt removes it in its own `dragLeaveEvent` or `dropEvent`. In `plain_text_edit_methods.newScriptTab`, the editor's `dragEnterEvent` and `dropEvent` are replaced by those of the main window (`window_methods.dragEnterEvent`, `window_methods.dropEvent`), which open `.sql` files and never call the handlers of Qt; `dragMoveEvent` is not replaced. A drop on the editor (accepted for a `.sql` file, ignored otherwise) therefore leaves the indicator forever. The several cursors are drawn by `MyPlainTextEdit.paintEvent`, so they are still drawn. The parameter bar is a `QWidget` and has no such indicator. The parameter typed before (the closing brace added by the editor) is not involved.
+- **Recommended solution (updated):** the editor does not insert dropped content (dragging text inside it is already refused by `dragEnterEvent`), so it should not show the indicator: give the editor a `dragMoveEvent` that accepts the files that `dragEnterEvent` accepts without calling the handler of Qt, so no indicator is created. Alternative: after the drop, clear the indicator through the handler of Qt (`QPlainTextEdit.dragLeaveEvent`). A test with the real window that sends drag enter, drag move and drop events with a file to the editor and checks that its cursor is drawn again; it must fail before the change. Manual check on Windows and Linux with the steps above.
 
 #### LUCK-144 — The tooltip of a tab never says whether its result is partial or full
 - **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED

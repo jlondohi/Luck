@@ -4303,3 +4303,14 @@
 - **Files modified:** `src/MyPackages/utils/window_methods.py`, `src/MyPackages/utils/execute_methods.py`, `src/MyPackages/MainWindow.py`, `src/MyPackages/MyResultTable.py` (comments only); `tests/unit/test_tabTooltip.py` (new), `tests/gui/test_abandonQuery.py`, `tests/gui/test_statusTableMenu.py`; the roadmap and this log.
 - **Manual check (2026-12-11):** done by the developer on Windows and on Linux (WSL, xcb) after the correction: partial and full result lines after the queries, name, path and saved state first in a tab with a file, no result line for a status table, no untranslated label.
 - **Final status:** LUCK-144 VERIFIED. No commit: single task.
+
+
+## 2026-12-11 — LUCK-143 — Reproduced: the drop indicator of the editor stays after a file is dropped on it
+
+- **Task:** LUCK-143, record of the reproduction; no code changed.
+- **Report:** the defect happened again to the developer during the manual check of LUCK-145, after dragging two parameter files: a fixed caret that does not blink, moved by Enter typed before it, while the real cursor is not drawn; no error in the debug log.
+- **Reproduction (developer, Windows):** dropping a `.sqlp` file on the text of an editor leaves a fixed caret where it was dropped and the cursor is no longer drawn; dropping a `.sql` file on the editor opens it in a new tab and the editor keeps the fixed caret.
+- **Cause:** the fixed caret is Qt's drop indicator. The editor's `dragEnterEvent` and `dropEvent` are replaced by the main window's (`plain_text_edit_methods.newScriptTab`), which never call the handlers of Qt, while Qt's `dragMoveEvent` still creates the indicator; only Qt's own drop or leave handling removes it.
+- **Recorded in the roadmap:** type changed from To verify to Confirmed (test), the reproduction steps, the cause and an updated recommended solution (an editor `dragMoveEvent` that accepts the files without creating the indicator, and a test with the real window).
+- **Files modified:** the roadmap and this log.
+- **Final status:** LUCK-143 PENDING, ready to be implemented with authorization.
