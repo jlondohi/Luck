@@ -4113,3 +4113,15 @@
 - **Roadmap totals:** while integrating the branch, the totals were recounted from the task table. The P3 "Verified / total" said 69, but discarded tasks are not counted and P3 had 68 tasks that are not discarded; the error was older than this batch. The totals are now counted from the table.
 - **Files modified:** `tests/gui/test_tabShortcuts.py` (new); the roadmap and this log.
 - **Final status:** LUCK-011 DISCARDED.
+
+## 2026-12-10 — LUCK-019, LUCK-103 — Verified after the integration with dev_1.2.0
+
+- **Task:** batch LUCK-011, LUCK-019, LUCK-103 and LUCK-104 (branch `feat/batch-LUCK-011-019-103-104`).
+- **Integration:** the branch was rebased on `dev_1.2.0` and pushed again with `--force-with-lease` (decision of the developer: "Rebase + force push"); the commit of LUCK-011 was dropped (LUCK-011 DISCARDED, see its entry).
+- **Check:**
+  - LUCK-019: LUCK started from the branch on Windows ("Todo funcionó en Windows") and on Linux, WSL with X11 ("Todo funcionó en Linux"); the SQL menu no longer has the upload option.
+  - LUCK-103: with the authorization of the developer, `requirements-build.txt` was checked in the WSL environment (PyInstaller 6.20.0 was already installed; only `setuptools` was set to the version of `constraints.txt`, 82.0.1). Package built again (`build.py --smoke-test --package`, 197.7 MiB, start check passed), extracted, menu entry installed and removed in a temporary `XDG_DATA_HOME`, LUCK started with the command of the entry and a query run by the developer ("Todo funcionó en Linux"). The entry was not seen in the menu of a Linux desktop (WSL has none); the developer marked the task as verified with that limitation.
+  - Full suite: Windows 1431 passed, 5 skipped; Linux (WSL) 1434 passed, 2 skipped.
+- **LUCK-104:** stays IMPLEMENTED: its completion criteria need a run of the workflow on GitHub with the suite passing on both systems and the packages built (a `v*` tag, or a manual run once the workflow is on `main`).
+- **Files modified:** the roadmap and this log.
+- **Final status:** LUCK-019 and LUCK-103 VERIFIED; LUCK-104 IMPLEMENTED; LUCK-011 DISCARDED.

@@ -81,7 +81,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-016 | `MyLineNumberArea.sizeHint` uses a nonexistent attribute | PyQt6 | Confirmed (code reading), latent | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-017 | `MyTitleBar.nativeEvent` never runs (str vs bytes) | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-018 | `MyResultTable.cellMenu` replaces the method of the same name | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-019 | `UploadDBWidget` broken (feature disabled) | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | 🟨 IMPLEMENTED |
+| LUCK-019 | `UploadDBWidget` broken (feature disabled) | PyQt6 | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-020 | Parameters restored in the wrong tab | Interface | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-021 | `MyTooltip` does not escape HTML | Interface | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-022 | Hidden numeric filters (between, top 10, average) | Interface | Confirmed (code reading) | 🟡 P2 | LUCK-032 | 🟩 VERIFIED |
@@ -165,7 +165,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-100 | The PyInstaller build is not in the repository and no longer matches the resources layout | Distribution | Confirmed (code review) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-101 | MSIX package and its local test installation built by hand and with an unsafe test certificate | Distribution | Confirmed (code review) | 🟡 P2 | LUCK-100 | ⬜ PENDING |
 | LUCK-102 | No development guide: environment, run, Qt Designer, tests, documentation and build | Distribution | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-103 | No distribution format for Linux | Distribution | Decision | 🔵 P3 | LUCK-100 | 🟨 IMPLEMENTED |
+| LUCK-103 | No distribution format for Linux | Distribution | Decision | 🔵 P3 | LUCK-100 | 🟩 VERIFIED |
 | LUCK-104 | No continuous integration: tests and packages are only built by hand | Distribution | Improvement | 🔵 P3 | LUCK-100 | 🟨 IMPLEMENTED |
 | LUCK-105 | The Windows build is not code-signed: Smart App Control and corporate policies block it | Distribution | Confirmed (test) | 🟠 P1 | LUCK-100 | ⬜ PENDING |
 | LUCK-106 | No portable zip package for Windows, the main distribution channel | Distribution | Improvement | 🟠 P1 | LUCK-100, LUCK-105 | ⬜ PENDING |
@@ -205,8 +205,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 2 | 0 | 30 | 0 | 30/32 |
-| 🔵 P3 | 1 | 6 | 60 | 4 | 60/67 |
-| **Total** | **5** | **6** | **120** | **4** | **120/131** |
+| 🔵 P3 | 1 | 4 | 62 | 4 | 62/67 |
+| **Total** | **5** | **4** | **122** | **4** | **122/131** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -652,7 +652,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** the cell context menu opens and its actions work (manual test or with `pytest-qt`). ✅ automated (2026-12-07: new `tests/gui/test_ResultTableCellMenu.py`, 4 tests with a real `MyResultTable` and the English texts: `cellMenu` stays a method, the menu has its four actions, a right-click shows it at the click position, and the copy table action copies the table; the 4 fail without the change. Full suite: Windows and Linux 519 passed, 2 skipped). Manual check on Windows ✅ (2026-12-07: the cell menu opens at the click position and its four copy actions work; confirmed by the developer in the batch review).
 
 #### LUCK-019 — `UploadDBWidget` broken (feature disabled)
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10; manual check on Windows and Linux pending)
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10, Windows and Linux)
 - **Problem:**
   - It passes a `CssHandler` object to `setStyleSheet` (`TypeError` when opening the window).
   - It calls `self.quit()` on a `QMainWindow`, which has no such method.
@@ -673,7 +673,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:**
   - Decision recorded. ✅ (2026-12-10)
   - Tests: the module, the `.ui` file, the menu action, its function, its texts and its shortcut are gone. ✅ (2026-12-10, new test in `tests/gui/test_placeholders.py`. Full suite: Windows 1034 passed, 1 skipped; Linux 1033 passed, 2 skipped)
-  - Manual check on Windows and Linux: LUCK starts and the SQL menu no longer shows the upload option. ⬜
+  - Manual check on Windows and Linux: LUCK starts and the SQL menu no longer shows the upload option. ✅ (2026-12-10, after the rebase on `dev_1.2.0`: the developer checked LUCK started from the branch on Windows, "Todo funcionó en Windows", and on Linux, WSL with X11, "Todo funcionó en Linux". Full suite: Windows 1431 passed, 5 skipped; Linux 1434 passed, 2 skipped)
 
 #### LUCK-055 — `PolarsModel` row/column counts ignore the parent index
 - **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-07, Windows)
@@ -2224,7 +2224,7 @@ Discarded tasks are not counted in "Verified / total".
   - Reviewed by the developer. ✅ (2026-12-09: "Todo se ve bien, apruebo la guía")
 
 #### LUCK-103 — No distribution format for Linux
-- **Type:** Decision · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10; manual check of the menu entry and of a query in the GUI pending)
+- **Type:** Decision · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10, Linux in WSL; the menu entry on a Linux desktop not checked, by decision of the developer)
 - **Registered (2026-12-09):** at the developer's request. LUCK supports Linux, but the packaging scripts only build for Windows.
 - **Problem:** a Linux user can only run LUCK from the source code.
 - **Recommended solution:** choose a format: the PyInstaller folder of LUCK-100 in a `.tar.gz` with a `.desktop` file and the icon (simplest), an AppImage (one file, no installation), or a Flatpak (sandboxed, store; the ODBC drivers of the system must be reachable). The ODBC requirements of LUCK-054 apply to all of them.
@@ -2238,7 +2238,7 @@ Discarded tasks are not counted in "Verified / total".
   - Tests: `tests/unit/test_packaging.py`, 11 new tests: the template, the icon, the package name, a package built from a fake build folder (layout, modes, owners, line ends), the check of a broken archive; on Linux only, the script run on an extracted package in a folder with spaces and `&` (entry written with the absolute path, removal, unknown option, rejected path).
 - **Completion criteria:**
   - Format chosen by the developer. ✅ (2026-12-10: `.tar.gz` + `.desktop`)
-  - The package starts on Linux (WSL) from an empty user folder and connects through ODBC. Automated part ✅ (2026-12-10: `build.py --package` in WSL, 197 MiB archive, check without problems; the archive extracted in a temporary folder, the script installed the entry in a temporary `XDG_DATA_HOME`, and `smokeTest` of the extracted folder passed: started with an empty user folder and the `offscreen` platform, still running after 20 s, no error in its log, including its startup connection through the unixODBC of the system). The default DSN `dsn_impala` did not answer on Windows or WSL that day (Cloudera error 1110, the test VM), so the check ran with a temporary `ODBCINI` where `dsn_impala` pointed to the SQLite test database of `LUCK_TEST`; nothing of the developer's ODBC settings was changed. Manual check pending: the menu entry on a Linux desktop and a query in the GUI of the packaged LUCK.
+  - The package starts on Linux (WSL) from an empty user folder and connects through ODBC. Automated part ✅ (2026-12-10: `build.py --package` in WSL, 197 MiB archive, check without problems; the archive extracted in a temporary folder, the script installed the entry in a temporary `XDG_DATA_HOME`, and `smokeTest` of the extracted folder passed: started with an empty user folder and the `offscreen` platform, still running after 20 s, no error in its log, including its startup connection through the unixODBC of the system). The default DSN `dsn_impala` did not answer on Windows or WSL that day (Cloudera error 1110, the test VM), so the check ran with a temporary `ODBCINI` where `dsn_impala` pointed to the SQLite test database of `LUCK_TEST`; nothing of the developer's ODBC settings was changed. Manual check ✅ (2026-12-10, after the rebase on `dev_1.2.0`): the package built again in WSL (`build.py --smoke-test --package`, `Luck-1.1.0-linux-x86_64.tar.gz`, 197.7 MiB, start check passed), extracted in a temporary folder; `install-desktop-entry.sh` wrote the entry in a temporary `XDG_DATA_HOME` (its `Exec` is the extracted executable, its `Icon` exists) and `--uninstall` removed it; LUCK started with the `Exec` command of the entry and the developer ran a query against `LUCK_TEST` in its window: "Todo funcionó en Linux". Not checked: the entry in the menu of a Linux desktop, because WSL has none (`desktop-file-validate` is not installed there either); the developer marked the task as verified with that limitation ("márcalas como verificadas"). The temporary folders and the build were removed afterwards.
   - Full suite on Windows and Linux. ✅ (2026-12-10: Windows 1041 passed, 5 skipped; Linux 1044 passed, 2 skipped)
 
 #### LUCK-104 — No continuous integration: tests and packages are only built by hand
