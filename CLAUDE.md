@@ -240,10 +240,10 @@ Integration flow:
 1. Work on a local task branch when the task benefits from isolation.
 2. Validate the task and run its tests.
 3. Integrate the completed task into the release branch. The default is a fast-forward merge, which keeps the history of the release branch linear; then delete the task branch.
-4. Before the Pull Request, set the version and its date in `src/resources/settings/version.yaml`: the update check of LUCK compares it with the tags of GitHub.
+4. Before the Pull Request, set the version and its date in `src/resources/settings/version.yaml`: the update check of LUCK compares it with the latest published release of GitHub. Write the notes of the release in `docs/releases/<version>.md`.
 5. Open a Pull Request from the release (or hotfix) branch into `main`.
 6. Merge the Pull Request. The default is a squash merge (as for v1.1.0 and v1.2.0), so that `main` receives one consolidated commit per version. Do not delete the source branch.
-7. Tag the new commit of `main` (`v<version>`); the tag builds the packages of the release.
+7. Tag the new commit of `main` (`v<version>`); the tag builds the packages and drafts the GitHub release with them and its notes. Review the draft and publish it: users and the update check only see published releases.
 8. Create the next release branch from the new `main`, never from the previous release branch: after a squash merge their histories differ. After a hotfix, merge `main` into the release branch in progress, so that the fix is not lost.
 
 These defaults are not automatic: when the characteristics of the changes or the desired history call for another strategy (merge commit or rebase), propose it to the developer and explain the trade-offs.
@@ -296,7 +296,7 @@ The project keeps a permanent record of pending work and completed work. These f
 - `docs/DEVELOPMENT_ROADMAP.md` is the primary source for pending tasks (LUCK-XXX identifiers, priorities P0–P3, dependencies, completion criteria, and status). It is public: write its entries so that a reader outside the project understands the objective and the progress of each task.
 - `docs/DEVELOPMENT_LOG.md` is the detailed, chronological record of every intervention (files, tests run, results, commits). It is an internal development record, kept as a local copy in the working tree: it is listed in `.gitignore` and is not tracked by Git, so new commits and what is merged into `main` do not include it. Never add it back to Git, and do not link to it from public documentation (wiki, README, development guide, roadmap). Git does not back it up, so a copy must be kept outside the repository. Versions committed before it was untracked remain in the earlier Git history of the release branches, such as `release/1.2.0` (see section 13). It remains the place where every intervention is recorded; if it is not present in the working tree, ask the developer where to record the intervention instead of creating it.
 - `docs/audits/` preserves the original audit reports. Do not edit or alter their conclusions; add new audits as new files. New audits state the status of each finding: **Confirmed** (verified, with evidence), **Needs verification** (possible issue not yet confirmed), **Recommendation** (suggested improvement, not necessarily a defect), or **Resolved** (a confirmed issue that was corrected and verified). A finding of an existing audit becomes Resolved through the status of its roadmap task (VERIFIED), never by editing the audit.
-- Other documentation: `docs/DEVELOPMENT.md` (development setup, tests, builds), `docs/wiki/` (user and contributor wiki), `docs/source/` (API documentation built with Sphinx), and `docs/AI_USAGE.md` (use of AI assistance in the project).
+- Other documentation: `docs/DEVELOPMENT.md` (development setup, tests, builds), `docs/wiki/` (user and contributor wiki), `docs/source/` (API documentation built with Sphinx), `docs/releases/` (the notes of each GitHub release), and `docs/AI_USAGE.md` (use of AI assistance in the project).
 
 If any of these files is moved or removed, update this section in the same change so that it never points to files that do not exist.
 

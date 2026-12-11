@@ -9,7 +9,7 @@ Install LUCK only from its official sources: the [releases page](https://github.
 ## Windows
 
 1. Open the [releases page](https://github.com/jlondohi/Luck/releases) and download the Windows file of the latest version.
-2. Extract it to a folder of your own, for example inside your user folder. The folder holds `Luck.exe` and an `_internal` folder: keep them together.
+2. Extract it to a folder of your own, for example inside your user folder. It creates a `Luck` folder that holds `Luck.exe` and an `_internal` folder: keep them together.
 3. Start `Luck.exe`.
 
 The build is not code-signed yet. Windows SmartScreen may warn about it the first time it starts, and where Smart App Control is enforced Windows may block it. Run it only if you downloaded it from the releases page.

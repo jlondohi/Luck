@@ -9,7 +9,7 @@ Instala LUCK solo desde sus fuentes oficiales: la [página de versiones](https:/
 ## Windows
 
 1. Abre la [página de versiones](https://github.com/jlondohi/Luck/releases) y descarga el archivo para Windows de la versión más reciente.
-2. Extráelo en una carpeta tuya, por ejemplo dentro de tu carpeta de usuario. La carpeta contiene `Luck.exe` y una carpeta `_internal`: mantenlas juntas.
+2. Extráelo en una carpeta tuya, por ejemplo dentro de tu carpeta de usuario. Crea una carpeta `Luck` que contiene `Luck.exe` y una carpeta `_internal`: mantenlas juntas.
 3. Inicia `Luck.exe`.
 
 La compilación todavía no está firmada digitalmente. Windows SmartScreen puede advertir sobre ella la primera vez que se inicia, y donde Control inteligente de aplicaciones está activo Windows puede bloquearla. Ejecútala solo si la descargaste de la página de versiones.

@@ -215,6 +215,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-149 | No backup copy of the editor session in a folder chosen by the user | Files and paths | Improvement | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-150 | No menu to convert permanently the keywords the editor shows in uppercase | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-151 | The resize cursors of the window edges stay on after the pointer leaves the edge | Interface | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
+| LUCK-152 | The GitHub release of a version is made by hand from the artifacts of its workflow run | Distribution | Improvement | 🔵 P3 | LUCK-104 | 🟨 IMPLEMENTED |
 
 **Totals**
 
@@ -223,8 +224,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 23 | 0 | 23/25 |
 | 🟡 P2 | 2 | 0 | 34 | 0 | 34/36 |
-| 🔵 P3 | 0 | 1 | 78 | 4 | 78/79 |
-| **Total** | **4** | **1** | **143** | **4** | **143/148** |
+| 🔵 P3 | 0 | 2 | 78 | 4 | 78/80 |
+| **Total** | **4** | **2** | **143** | **4** | **143/149** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2399,6 +2400,30 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:**
   - The zip and its SHA-256 are produced by `build.py` with the version of `version.yaml`.
   - The zip, downloaded or copied with the mark of the web, extracted in Windows Sandbox with Smart App Control enforced: LUCK starts from an empty user folder (manual check recorded).
+
+#### LUCK-152 — The GitHub release of a version is made by hand from the artifacts of its workflow run
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-11; verified with the tag of the next version)
+- **Registered (2026-12-11):** at the developer's request, after the integration of version 1.2.0 ("se puede crear un action que crear el Release v1.2.0?").
+- **Problem:** for a version tag, the CI workflow (LUCK-104) builds the packages but only keeps them as artifacts of the run. The GitHub release, where the installation page of the wiki sends users and where the update check of LUCK (`Updater.py`, `releases/latest`) looks for new versions, is made by hand: download both artifacts, compress the Windows folder, upload the files and write the notes. A step can be forgotten, or a file of another run attached.
+- **Evidence:** `.github/workflows/ci.yml` (job `packages`, "nothing is published"); version 1.2.0: the tag `v1.2.0` built its packages in run 48857555015, and its release is made by hand.
+- **Recommended solution:**
+  - A `release` job in `ci.yml`, only for `v*` tags and after `packages`: it downloads both artifacts of the same run, checks that the tag is the version of `version.yaml`, compresses the Windows folder into `Luck-<version>-windows-x64-unsigned.zip` (with a `Luck` folder inside, like the Linux package), writes `SHA256SUMS.txt`, and creates the release as a **draft** with `gh release create`, its notes read from `docs/releases/<version>.md`.
+  - The release stays a draft: the developer reviews it and publishes it. Drafts are not visible to the update check.
+  - Only this job gets `contents: write`; the rest of the workflow keeps `contents: read`. No secret: the token of the run (`github.token`). The download action pinned to the commit of its release.
+  - Not part of this task: signing (LUCK-105), the zip of `build.py` (LUCK-106: when it exists, the job attaches it instead of compressing the folder), the MSIX (LUCK-101).
+  - Version 1.2.0: its tag already exists and tags are never moved, so its release is made by hand by the developer.
+- **Dependencies:** depends on LUCK-104 ✅. Related to LUCK-105 and LUCK-106.
+- **Completion criteria:**
+  - The unit tests of the workflow pass on Windows and Linux.
+  - The tag of the next version creates a draft release with the Windows zip, the Linux package, `SHA256SUMS.txt` and the notes of that version (run recorded).
+  - The downloaded zip and package start, and their checksums match (manual check recorded).
+- **Implementation (2026-12-11, branch `feat/LUCK-152-draft-release`):** the recommended solution, approved by the developer ("si apruebo las recomendaciones"); the release of 1.2.0 is made by hand by the developer.
+  - `.github/workflows/ci.yml`: new job `release` (`ubuntu-24.04`), only for `v*` tags, after `packages`, with `permissions: contents: write`. It downloads both artifacts (`actions/download-artifact` v8.0.2, pinned to its commit), stops if the tag is not the version of `version.yaml` or if `docs/releases/<version>.md` is missing, compresses the Windows folder into `Luck-<version>-windows-x64-unsigned.zip` with a `Luck` folder inside, copies the Linux package, writes `SHA256SUMS.txt`, and runs `gh release create <tag> --draft --verify-tag` with the notes file, using the token of the run (`github.token`). The header of the workflow describes it.
+  - `docs/releases/1.2.0.md`: the notes of version 1.2.0, the ones of its release made by hand; the first file of the folder.
+  - `tests/unit/test_ciWorkflow.py` (13 tests, 3 new): only the release job may write, only a version tag drafts it and after the packages, it attaches the artifacts of the packages job and checks `version.yaml`, and the notes of the version of `version.yaml` exist (so a missing notes file fails the suite before the tag).
+  - Documentation: `docs/DEVELOPMENT.md` (continuous integration section), `CLAUDE.md` (integration flow: notes before the Pull Request, the draft after the tag; `docs/releases/` in the list of documentation; the update check compares with the latest published release, not with the tags), and the installation pages of the wiki (EN and ES: the zip creates a `Luck` folder).
+  - Checked in WSL with simulated artifacts (no release created): with the tag `v1.2.0`, the step wrote the zip (with `Luck/Luck.exe` and `Luck/_internal`), the Linux package and `SHA256SUMS.txt`; with `v1.3.0` it stopped with the error that the tag is not the version of `version.yaml`. `zip` is not installed in WSL, so a stand-in was used there; the runner image of GitHub includes it. The job itself has not run on GitHub: it needs the next version tag.
+  - Full suite: Windows 1615 passed, 5 skipped; Linux (WSL) 1618 passed, 2 skipped.
 
 ---
 

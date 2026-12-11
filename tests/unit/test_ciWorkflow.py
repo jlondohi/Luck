@@ -2,8 +2,8 @@
 
 ``.github/workflows/ci.yml`` runs on GitHub, so these tests read it and check what
 can be checked here: when it runs, on which systems, with which Python, that the
-packages are only built for version tags or by hand, that it uses no secret, and that
-the files and options it names exist.
+packages are only built for version tags or by hand, that only a version tag drafts a
+release, that it uses no secret, and that the files and options it names exist.
 """
 import re
 from pathlib import Path
@@ -92,9 +92,42 @@ def testTheRequirementFilesOfTheWorkflowExist(workflow, job):
     assert all((repoDir / name).is_file() for name in files)
 
 
-def testTheWorkflowUsesNoSecretAndOnlyReadsTheRepository(workflow, workflowText):
+def testTheWorkflowUsesNoSecretAndOnlyTheReleaseWrites(workflow, workflowText):
     assert 'secrets.' not in workflowText
     assert workflow['permissions'] == {'contents': 'read'}
+    assert {name: job.get('permissions') for name, job in workflow['jobs'].items()} == {
+        'tests': None, 'packages': None, 'release': {'contents': 'write'}}
+
+
+def testOnlyAVersionTagDraftsAReleaseAfterThePackages(workflow):
+    release = workflow['jobs']['release']
+    commands = stepsRun(release)
+
+    assert release['if'] == "startsWith(github.ref, 'refs/tags/v')"
+    assert release['needs'] == 'packages'
+    assert 'gh release create "$GITHUB_REF_NAME" --draft' in commands
+    assert release['steps'][-1]['env'] == {'GH_TOKEN': '${{ github.token }}'}
+
+
+def testTheReleaseAttachesThePackagesOfTheRun(workflow):
+    uploads = [step['with']['name'] for step in workflow['jobs']['packages']['steps']
+               if step.get('uses', '').startswith('actions/upload-artifact@')]
+    commands = stepsRun(workflow['jobs']['release'])
+
+    assert any(step.get('uses', '').startswith('actions/download-artifact@')
+               for step in workflow['jobs']['release']['steps'])
+    assert sorted(uploads) == ['Luck-linux-x86_64', 'Luck-windows-x64-unsigned']
+    assert all(name in commands for name in uploads)
+    assert 'src/resources/settings/version.yaml' in commands
+    assert 'SHA256SUMS.txt' in commands
+
+
+def testTheReleaseNotesOfTheVersionExist():
+    versionData = yaml.safe_load((repoDir / 'src' / 'resources' / 'settings' / 'version.yaml').read_text(encoding='utf-8'))
+    notes = repoDir / 'docs' / 'releases' / f"{versionData['version']}.md"
+
+    assert notes.is_file()
+    assert notes.read_text(encoding='utf-8').startswith(f"## LUCK {versionData['version']}")
 
 
 def testEveryActionIsPinnedToACommit(workflowText):

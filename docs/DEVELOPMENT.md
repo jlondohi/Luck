@@ -300,7 +300,7 @@ for every push and pull request. For a version tag (`v*`), or when the workflow 
 started by hand from the Actions tab (only for workflows of the default branch),
 it also builds the packages and keeps them as artifacts of the run:
 `Luck-windows-x64-unsigned` (the `dist/Luck` folder) and `Luck-linux-x86_64`
-(the `.tar.gz`). They are not signed and nothing is published. The
+(the `.tar.gz`). They are not signed. The
 Linux build runs the start check with its default DSN mapped to an empty SQLite
 database:
 
@@ -311,6 +311,17 @@ python packaging/build.py --smoke-test --package
 The Windows runner has no ODBC driver for such a database, so the Windows build is
 only checked file by file. The workflow uses no secret, and its actions are pinned
 to the commit of their release.
+
+For a version tag, a last job drafts the GitHub release. It checks that the tag is
+the version of `src/resources/settings/version.yaml`, attaches the Windows folder
+compressed as `Luck-<version>-windows-x64-unsigned.zip` (with a `Luck` folder
+inside), the Linux package and `SHA256SUMS.txt`, and takes the notes from
+`docs/releases/<version>.md`. Write that file before the tag:
+`tests/unit/test_ciWorkflow.py` fails without the notes of the version of
+`version.yaml`. The release stays a draft until the maintainer reviews it and
+publishes it on GitHub; users and the update check of LUCK only see published
+releases. This job is the only one that may write to the repository, with the
+token of the run.
 
 ## 9. Before committing
 
