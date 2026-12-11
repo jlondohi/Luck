@@ -197,7 +197,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-132 | 40 modules have no description, and nothing keeps the docstrings from decreasing | Documentation | Improvement | 🔵 P3 | LUCK-130 | 🟩 VERIFIED |
 | LUCK-133 | The Sphinx reference is only built by hand: nobody can read it without building it | Documentation | Decision | 🔵 P3 | LUCK-131 | 🟨 IMPLEMENTED |
 | LUCK-134 | About 260 classes and functions have no docstring | Documentation | Improvement | 🔵 P3 | LUCK-132 | ⬜ PENDING |
-| LUCK-135 | `Updater.checkForUpdate_render` and `server_url` are never used | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-135 | `Updater.checkForUpdate_render` and `server_url` are never used | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 
 **Totals**
 
@@ -206,8 +206,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 2 | 0 | 30 | 0 | 30/32 |
-| 🔵 P3 | 2 | 4 | 62 | 4 | 62/68 |
-| **Total** | **6** | **4** | **122** | **4** | **122/132** |
+| 🔵 P3 | 1 | 4 | 63 | 4 | 63/68 |
+| **Total** | **5** | **4** | **123** | **4** | **123/132** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2445,13 +2445,19 @@ Discarded tasks are not counted in "Verified / total".
 - **Remaining (203):** `utils/window_methods.py` (59), `MyResultTable.py` (43), `utils/execute_methods.py` (36), `MyPlainTextEdit.py` (34), `utils/plain_text_edit_methods.py` (31). One module per round.
 
 #### LUCK-135 — `Updater.checkForUpdate_render` and `server_url` are never used
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10, Windows)
 - **Registered (2026-12-10):** found during the first round of LUCK-134.
 - **Problem:** `Updater.checkForUpdate_render` asks a server for `<server_url>/api/latest`, an update check older than the one of GitHub (`checkForUpdate`), and nothing calls it. `window_methods.py` still sets `updater.server_url` from `github_url` of `version.yaml` in two places, only for that method; the method also reads `self.parent.i18nNes` into a variable it never uses.
 - **Evidence:** `src/MyPackages/Updater.py` (`checkForUpdate_render`, `server_url`); `src/MyPackages/utils/window_methods.py` (two assignments of `updater.server_url`); no other reference in `src` or `tests` (2026-12-10).
 - **Recommended solution:** developer decision: remove the method and `server_url` (and the two assignments), keeping `github_url` of `version.yaml` if something else reads it; or keep it, documented as unused.
 - **Dependencies:** none. Related to LUCK-034 and LUCK-108.
 - **Completion criteria:** decision recorded; if removed, the full suite passes and the update check still works (`tests/unit/test_Updater.py`, `test_automaticUpdateCheck.py`).
+- **Decision of the developer (2026-12-10):** remove the method and `server_url`; keep `github_url` in `version.yaml`, as metadata of the version file ("Sí, implementa LUCK-135").
+- **Implementation (2026-12-10, branch `fix/LUCK-135-unused-update-check`):**
+  - `src/MyPackages/Updater.py`: `checkForUpdate_render`, the attribute `server_url` and the `os` import, used only by the method, removed.
+  - `src/MyPackages/utils/window_methods.py`: the two assignments `updater.server_url = ...` removed (manual check and automatic check).
+  - `tests/unit/test_Updater.py`: new `testTheOnlyUpdateCheckIsTheOneOfGitHub` (no `checkForUpdate_render`, no `server_url` attribute nor any mention of it in `src`); it fails without the change.
+- **Completion criteria status:** decision recorded ✅; full suite and the update check tests ✅ (2026-12-10: `test_Updater.py` 19 passed, `test_automaticUpdateCheck.py` passed; full suite Windows 1432 passed, 5 skipped; Linux 1435 passed, 2 skipped). Manual check ✅ (2026-12-10: the developer ran Help > Update in LUCK started from the branch on Windows, "Todo funcionó en Windows", and confirmed the verification).
 
 ## 4. Recorded observations (no associated task)
 

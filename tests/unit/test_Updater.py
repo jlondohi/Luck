@@ -115,6 +115,15 @@ def testTheUpdaterNoLongerDownloadsOrRunsUpdateScripts(srcPath):
     assert not (srcPath / 'Update.py').exists()
 
 
+def testTheOnlyUpdateCheckIsTheOneOfGitHub(srcPath):
+    #The check against a server of its own was never called, and requested without the
+    ##certificate store of the system (LUCK-135)
+    assert not hasattr(updaterModule.Updater, 'checkForUpdate_render')
+    assert not hasattr(updaterModule.Updater(MagicMock()), 'server_url')
+    for path in srcPath.rglob('*.py'):
+        assert 'server_url' not in path.read_text(encoding='utf-8'), path.name
+
+
 @pytest.fixture
 def updateWindow(monkeypatch):
     """Fake MainWindow of version 1.1.0, outside MSIX, whose dialogs answer `answer`."""

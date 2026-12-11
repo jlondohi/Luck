@@ -1261,7 +1261,6 @@ def startUpdate(self, silent=False, *args):
     #--------------
     #Instantiating updater
     updater = Updater(self)
-    updater.server_url = self.version.index.get('github_url')
     current_version = self.version.index.get('version')
     
     #Requesting official version in repo (web)
@@ -1383,7 +1382,6 @@ def startAutomaticUpdateCheck(self, policy: AdminPolicy | None = None, today: da
     self.cfg_session.save()
     logging.info(f"Automatic update check (every {days} days, {source})")
     updater = Updater(self)
-    updater.server_url = self.version.index.get('github_url')
     threading.Thread(target=runAutomaticUpdateCheck, args=(self, updater), daemon=True).start()
 
 def runAutomaticUpdateCheck(self, updater, *args):

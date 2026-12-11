@@ -4134,3 +4134,18 @@
 - **Tests:** `tests/unit/test_docstrings.py` (the count fell to 203) and `tests/unit/test_sphinxDocs.py` (build with `-W`). Full suite: Windows 1431 passed, 5 skipped; Linux (WSL) 1434 passed, 2 skipped.
 - **Files modified:** the 12 modules (docstrings only); `tests/unit/test_docstrings.py`; the roadmap and this log.
 - **Final status:** LUCK-134 PENDING (203 left, one module per round); LUCK-135 registered, PENDING. No commit: single task.
+
+## 2026-12-10 — LUCK-135 — The unused update check against a server removed
+
+- **Task:** LUCK-135 (branch `fix/LUCK-135-unused-update-check`), single task.
+- **Decision of the developer:** remove the unused check; keep `github_url` in `version.yaml`.
+- **Change:** `Updater.py`: `checkForUpdate_render`, `server_url` and the `os` import removed; `window_methods.py`: the two assignments of `updater.server_url` removed. The update check of GitHub (`checkForUpdate`) does not change.
+- **Tests:** new `testTheOnlyUpdateCheckIsTheOneOfGitHub` in `tests/unit/test_Updater.py` (fails without the change). Full suite: Windows 1432 passed, 5 skipped; Linux (WSL) 1435 passed, 2 skipped.
+- **Files modified:** `src/MyPackages/Updater.py`, `src/MyPackages/utils/window_methods.py`; `tests/unit/test_Updater.py`; the roadmap and this log.
+- **Final status:** LUCK-135 IMPLEMENTED (manual check pending). No commit: single task.
+
+## 2026-12-10 — LUCK-135 — Verified: the update check works without the removed code
+
+- **Task:** LUCK-135 (branch `fix/LUCK-135-unused-update-check`), single task.
+- **Check:** manual check by the developer on Windows (LUCK started from the task branch, Help > Update): "Todo funcionó en Windows". The developer confirmed the verification ("márcala como verificada"). Automated: full suite on Windows 1432 passed, 5 skipped; Linux (WSL) 1435 passed, 2 skipped.
+- **Final status:** LUCK-135 VERIFIED. No commit: single task.

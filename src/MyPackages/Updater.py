@@ -3,7 +3,7 @@ The check for a newer version of LUCK on GitHub. Its HTTPS requests validate the
 certificates with the certificate store of the operating system
 (``SystemTrustAdapter``).
 """
-import logging, os, ssl
+import logging, ssl
 import requests
 import truststore
 from requests.adapters import HTTPAdapter
@@ -64,37 +64,12 @@ class Updater(QObject):
         """
         super().__init__()
         self.parent = parent
-        self.server_url = ''
         self.version = 'v0.0.0'
         self.latest = None
 
         self.OWNER = 'jlondohi'
         self.REPO = 'Luck'
         
-    #Function to know what is the last release (RENDER)
-    def checkForUpdate_render(self, *args):
-        """
-        Not called anywhere (LUCK-135): asks a server that answers ``<server_url>/api/latest``
-        for the latest version, a check older than the one of GitHub (``checkForUpdate``).
-
-        Returns:
-            str: The version, or 'error: ...' when the request failed.
-        """
-        nested = self.parent.i18nNes
-        version = 'v0.0.0'
-        try:
-            path = os.path.join(self.server_url, 'api/latest')
-            r = requests.get(path, timeout=10)
-            r.raise_for_status()
-            data = r.json()
-            web_version = data['version']
-            version = web_version
-        except Exception as e:
-            version = f'error: {e}'
-        else:
-            self.version = version
-        return version
-    
     #Function to know what is the last release (GITHUB)
     def checkForUpdate(self, *args):
         """
