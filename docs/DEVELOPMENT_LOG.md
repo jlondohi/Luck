@@ -4221,3 +4221,11 @@
 - **Files modified:** the five source files above; `tests/unit/test_SessionHandler.py`, `tests/gui/test_autosave.py` (new), `tests/gui/test_closeThreads.py`, `tests/gui/test_restartApp.py`, `tests/sql/test_connectionLifecycle.py`; the roadmap and this log.
 - **Manual check (2026-12-11):** done by the developer on Windows and on Linux (WSL, xcb): the text typed without executing came back after LUCK was ended by force (Task Manager on Windows; `kill -9` on Linux, run by Claude at the developer's request, after checking the process was the LUCK started for the test), typing with a large result did not freeze, and the result was kept after a normal close and start.
 - **Final status:** LUCK-142 VERIFIED. No commit: single task.
+
+## 2026-12-11 — LUCK-143 — Registered: the text cursor of the editor stops being drawn
+
+- **Task:** LUCK-143, registration only; reported by the developer, who could not reproduce it, and registered at the developer's request as To verify, P2.
+- **Report:** after intensive use of an editor, several cursors included, the single cursor is no longer drawn, although clicking and typing still work; the cursors of several cursors are drawn.
+- **Investigation:** 13 scenarios tried with the real window (offscreen, a temporary probe that compared the painted cursor area over a blink period, removed afterwards): every way of leaving several cursors, autocompletion while several cursors type, the Insert key and the search window. The cursor was drawn in all of them, except right after closing the autocompletion list with Escape, when no widget had the focus; the popup does not behave there as on a desktop, so it is a lead, not a confirmation. The debug log of the developer has no uncaught exception from the editor.
+- **Files modified:** the roadmap and this log. No code changed.
+- **Final status:** LUCK-143 PENDING (To verify, P2).

@@ -205,6 +205,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-140 | The autocompletion list is one key behind: it appears at the fourth letter, filtered by the first three | Interface | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-141 | Tab does not complete the word chosen in the autocompletion list: it inserts the spaces of a tab | Interface | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-142 | The session is only saved on a few events: text typed since the last query is lost if LUCK is closed by force | Files and paths | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
+| LUCK-143 | The text cursor of the editor stops being drawn after intensive use, while the editor keeps working | Interface | To verify | 🟡 P2 | — | ⬜ PENDING |
 
 **Totals**
 
@@ -212,9 +213,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 23 | 0 | 23/25 |
-| 🟡 P2 | 3 | 0 | 30 | 0 | 30/33 |
+| 🟡 P2 | 4 | 0 | 30 | 0 | 30/34 |
 | 🔵 P3 | 4 | 4 | 65 | 4 | 65/73 |
-| **Total** | **9** | **4** | **126** | **4** | **126/139** |
+| **Total** | **10** | **4** | **126** | **4** | **126/140** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2565,6 +2566,21 @@ Discarded tasks are not counted in "Verified / total".
   - Tests: 5 new in `tests/unit/test_SessionHandler.py` (a result that did not change keeps its file; a new result gets a new file and the old one is removed; the first save after loading keeps the result files; an equal session is not written again, and a value changed in place is; a removed session file is written again) and new `tests/gui/test_autosave.py` (10, real window: started with the window and its intervals, save after typing stops, periodic save only with changes, new tab, LUCK not active, end of the user's session, text restored after a forced end, nothing saved while the session is restored, close stops the autosave, saving a script). Three of the unit tests and the 10 window tests fail without the change (checked). The fake windows of `test_closeThreads.py`, `test_restartApp.py` and `tests/sql/test_connectionLifecycle.py` got `stopAutosave`, and the order of the close steps of `test_restartApp.py` includes it (after the last save, before the new process).
   - Full suite: Windows 1452 passed, 5 skipped; Linux 1455 passed, 2 skipped.
   - **Verified (2026-12-11):** the developer checked on Windows and on Linux (WSL, xcb): text typed without executing is restored after LUCK is ended by force (on Windows from the Task Manager; on Linux with `kill -9`, run at the developer's request), typing with a large result does not freeze, and the result is kept after a normal close and start. Everything worked.
+
+#### LUCK-143 — The text cursor of the editor stops being drawn after intensive use, while the editor keeps working
+- **Type:** To verify · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Registered (2026-12-11):** reported by the developer, who could not reproduce it; registered at the developer's request.
+- **Problem (as reported):** after working in an editor for a while with every tool, several cursors included, the text cursor is no longer drawn. With several cursors, their cursors are drawn; when they are stopped, the single cursor is still not drawn. A click moves the cursor and typing continues from there, and a double click selects as usual: only the drawing of the single cursor is missing.
+- **Analysis (2026-12-11):**
+  - The single cursor is drawn by Qt (`QWidgetTextControl`), which hides it when the editor loses the focus and shows it again when the editor gets it back. The cursors of several cursors are drawn by `MyPlainTextEdit.paintEvent` with its own timer (`blinkCursors`), which explains why they are still drawn. The report fits a state where Qt keeps its cursor hidden while the editor has the keyboard focus, as if a focus-in were missed.
+  - Ruled out with the real window (offscreen, a temporary probe that compared the painted cursor area over a blink period, removed afterwards): leaving several cursors with Escape, with Up and Down until one cursor is left, with Ctrl+click and a click, with two Escape after adding cursors from the menu, after Add next occurrence and after cursors at the line borders; typing with several cursors while the autocompletion list opens; the Insert key; opening the search window and coming back. In all of them the cursor was drawn.
+  - The debug log of the developer has no uncaught exception from the editor (only old ones from a build), so it is not an error that stopped a method halfway.
+  - Lead, not confirmed: closing the autocompletion list with Escape left no widget with the focus in the offscreen probe. The popup does not take the keys there as it does in the real application, so this may not happen on a desktop.
+  - Code to review: `MyPlainTextEdit.startMultiCursor` and `plain_text_edit_methods.addCursorToAboveBelow` set a null cursor (`setTextCursor(QTextCursor())`) while several cursors are active; `focusInEvent` / `focusOutEvent` of the editor; the autocompletion popup (`manageAutocomplete`).
+- **Information to collect when it happens again:** whether the cursor comes back after changing the tab and back, or after switching to another application (Alt+Tab) and back; the last action before noticing it (autocompletion list, search window, leaving several cursors with Escape or a click); whether it happens only in that tab.
+- **Recommended solution:** first reproduce it, with the information above, on a desktop (Windows and Linux). If it is the missed focus-in, a possible protection is to restore the visibility of the cursor when the editor gets the focus or several cursors stop (for example, a focus-out and focus-in of the text control, or `setCursorWidth` again). Do not change the code before it is reproduced.
+- **Dependencies:** none. Related to LUCK-140 and LUCK-141 (autocompletion).
+- **Completion criteria:** reproduction steps recorded; a test that fails before the change; manual check on Windows and Linux with the steps found. If it cannot be reproduced after the information is collected, a decision with the developer.
 
 ## 4. Recorded observations (no associated task)
 
