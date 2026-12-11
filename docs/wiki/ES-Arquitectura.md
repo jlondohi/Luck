@@ -2,7 +2,7 @@
 
 [English](EN-Architecture)
 
-LUCK es una aplicación PyQt6 escrita en Python. Esta página es un mapa del código para quien empieza a trabajar en él. La referencia de cada módulo, generada con Sphinx, se describe en [Entorno de desarrollo y pruebas](ES-Entorno-de-desarrollo-y-pruebas).
+LUCK es una aplicación PyQt6 escrita en Python. Esta página es un mapa del código para quien empieza a trabajar en él. La [referencia del código](ES-Entorno-de-desarrollo-y-pruebas#referencia-del-código), generada con Sphinx, tiene una página para cada módulo, agrupadas en las mismas áreas de esta página.
 
 ## Estructura del repositorio
 

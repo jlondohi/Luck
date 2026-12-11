@@ -197,8 +197,17 @@ python -m sphinx -W -b html docs/source docs/build/html
 Open `docs/build/html/index.html`. `-W` turns warnings into errors, so the build
 stops on a broken reference. Git ignores `docs/build`.
 
+The home page (`docs/source/index.rst`) presents LUCK and links to the wiki, this
+guide and the other documents of the repository. `docs/source/reference` has one
+page for each module of `src`, listed by area in `reference/index.rst`; the areas
+are those of the architecture page of the wiki. The build imports the modules with
+the names the code uses (`Luck`, `MyPackages.*`) and points the user folder to a
+temporary folder, so it never touches your own LUCK folder.
+
 The `.rst` files of `docs/source` are kept in the repository and edited by hand.
-Do not run `sphinx-apidoc`: it overwrites them.
+Do not run `sphinx-apidoc`: it overwrites them. A new module needs its page in
+`docs/source/reference` and a line in `reference/index.rst`:
+`tests/unit/test_sphinxDocs.py` fails otherwise.
 
 ## 8. Packages (PyInstaller)
 

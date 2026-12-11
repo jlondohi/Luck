@@ -4032,3 +4032,13 @@
 - **Tests:** `tests/unit/test_sphinxDocs.py`, 3 new tests (7 in all), shown to fail with a page removed and without the handler. Full suite: Windows 1358 passed, 1 skipped; Linux (WSL) 1354 passed, 5 skipped (the three build tests: Sphinx is not installed there).
 - **Files modified:** `docs/source/conf.py`, `docs/source/index.rst`; `docs/source/reference/` (new, 43 files); `docs/source/src.rst`, `src.MyPackages.rst`, `modules.rst` (removed); `tests/unit/test_sphinxDocs.py`; the roadmap and this log.
 - **Final status:** LUCK-130 IMPLEMENTED (review of the pages by the developer pending).
+
+## 2026-12-10 — LUCK-131 — The Sphinx reference is connected to the rest of the documentation
+
+- **Task:** LUCK-131 (branch `feat/batch-LUCK-129-133`), batch LUCK-129 to LUCK-133.
+- **Change:**
+  - `docs/source/index.rst`: the text of `sphinx-quickstart` replaced by a presentation of LUCK and of the reference, links to the wiki, the README, `docs/DEVELOPMENT.md`, `docs/ODBC_REQUIREMENTS.md` and `tests/README.md`, and a table of contents with the seven areas.
+  - Wiki: `EN-Architecture` and `ES-Arquitectura` link to the section on the code reference; `EN-Development-setup-and-tests` and `ES-Entorno-de-desarrollo-y-pruebas` describe the home page and `docs/source/reference`, and say that a new module needs its page. `docs/DEVELOPMENT.md`, section 7, the same.
+- **Tests:** `tests/unit/test_sphinxDocs.py`, 4 new tests (11 in all). Full suite: Windows 1362 passed, 1 skipped; Linux (WSL) 1357 passed, 6 skipped (the four build tests: Sphinx is not installed there).
+- **Files modified:** `docs/source/index.rst`; `docs/DEVELOPMENT.md`; `docs/wiki/EN-Architecture.md`, `ES-Arquitectura.md`, `EN-Development-setup-and-tests.md`, `ES-Entorno-de-desarrollo-y-pruebas.md`; `tests/unit/test_sphinxDocs.py`; the roadmap and this log.
+- **Final status:** LUCK-131 IMPLEMENTED (review by the developer pending).

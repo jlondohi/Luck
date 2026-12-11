@@ -1,4 +1,4 @@
-"""The code reference of LUCK, built by Sphinx from docs/source (LUCK-129, LUCK-130).
+"""The code reference of LUCK, built by Sphinx from docs/source (LUCK-129 to LUCK-131).
 
 The reference documents each module with the name the code imports it with
 ('Luck', 'MyPackages.*'), so every module is imported once and the type hints link
@@ -6,7 +6,9 @@ to the documented objects. The build must end without warnings, and it must not
 create the folders of LUCK in the user folder of whoever builds it, because
 importing Luck.py creates them. Every module of src has its own page, listed in the
 index of the reference, and the functions bound to MainWindow are documented in their
-modules, not again as members of the class.
+modules, not again as members of the class. The home page presents LUCK, leads to
+every area of the reference and links to the rest of the documentation, and the
+guides link to the reference.
 
 The build needs the packages of requirements-docs.txt: without them the build test
 is skipped.
@@ -23,6 +25,9 @@ repoDir = Path(__file__).resolve().parents[2]
 docsSourceDir = repoDir / 'docs' / 'source'
 referenceDir = docsSourceDir / 'reference'
 srcDir = repoDir / 'src'
+repoAddress = 'https://github.com/jlondohi/Luck/'
+#Documents the home page links to, besides the wiki
+linkedDocuments = ['README.md', 'docs/DEVELOPMENT.md', 'docs/ODBC_REQUIREMENTS.md', 'tests/README.md']
 
 
 def automoduleNames():
@@ -118,3 +123,41 @@ def testMainWindowListsOnlyTheMembersOfItsModule(docsBuild):
     assert 'MyPackages.MainWindow.MainWindow.restartApp' in mainWindowIds
     assert 'MyPackages.MainWindow.MainWindow.runQueries' not in mainWindowIds
     assert 'MyPackages.utils.execute_methods.runQueries' in objectIds(outputDir, 'MyPackages.utils.execute_methods')
+
+
+def homeText():
+    return (docsSourceDir / 'index.rst').read_text(encoding='utf-8')
+
+
+def testTheHomePageIsNotTheQuickstartText():
+    text = homeText()
+    assert 'sphinx-quickstart' not in text
+    assert 'Add your content' not in text
+    assert 'LUCK' in text.splitlines()[0]
+
+
+def testTheHomePageLinksToTheRestOfTheDocumentation():
+    links = re.findall(r'<(https://[^>]+)>`_', homeText())
+    assert repoAddress + 'wiki' in links
+    for document in linkedDocuments:
+        assert repoAddress + 'blob/main/' + document in links, document
+    for link in links:
+        if link.startswith(repoAddress + 'blob/main/'):
+            assert (repoDir / link.removeprefix(repoAddress + 'blob/main/')).is_file(), link
+
+
+def testTheHomePageLeadsToEveryArea(docsBuild):
+    result, userDir, outputDir = docsBuild
+    areas = re.findall(r'^(.+)\n-+\n', (referenceDir / 'index.rst').read_text(encoding='utf-8'), flags=re.M)
+    homeLinks = re.findall(r'href="reference/index\.html#[^"]+">([^<]+)<', (outputDir / 'index.html').read_text(encoding='utf-8'))
+    assert len(areas) == 7
+    assert homeLinks == areas
+
+
+def testTheGuidesLinkToTheReference():
+    wikiDir = repoDir / 'docs' / 'wiki'
+    assert '(EN-Development-setup-and-tests#code-reference)' in (wikiDir / 'EN-Architecture.md').read_text(encoding='utf-8')
+    assert '(ES-Entorno-de-desarrollo-y-pruebas#referencia-del-código)' in (wikiDir / 'ES-Arquitectura.md').read_text(encoding='utf-8')
+    for page in ('EN-Development-setup-and-tests.md', 'ES-Entorno-de-desarrollo-y-pruebas.md'):
+        assert 'docs/source/reference' in (wikiDir / page).read_text(encoding='utf-8'), page
+    assert 'docs/source/reference' in (repoDir / 'docs' / 'DEVELOPMENT.md').read_text(encoding='utf-8')

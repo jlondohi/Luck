@@ -193,7 +193,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-128 | "Go to line, block" calls the column a block | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-129 | The Sphinx build writes to the user folder, imports every module twice and fails with -W | Documentation | Confirmed (test) | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-130 | The Sphinx reference lacks 17 modules and repeats the functions of utils in MainWindow | Documentation | Confirmed (test) | 🔵 P3 | LUCK-129 | 🟨 IMPLEMENTED |
-| LUCK-131 | The Sphinx reference is not connected to the rest of the documentation | Documentation | Improvement | 🔵 P3 | LUCK-130 | ⬜ PENDING |
+| LUCK-131 | The Sphinx reference is not connected to the rest of the documentation | Documentation | Improvement | 🔵 P3 | LUCK-130 | 🟨 IMPLEMENTED |
 | LUCK-132 | 40 modules have no description, and nothing keeps the docstrings from decreasing | Documentation | Improvement | 🔵 P3 | LUCK-130 | ⬜ PENDING |
 | LUCK-133 | The Sphinx reference is only built by hand: nobody can read it without building it | Documentation | Decision | 🔵 P3 | LUCK-131 | ⬜ PENDING |
 | LUCK-134 | About 260 classes and functions have no docstring | Documentation | Improvement | 🔵 P3 | LUCK-132 | ⬜ PENDING |
@@ -205,8 +205,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 2 | 0 | 30 | 0 | 30/32 |
-| 🔵 P3 | 8 | 4 | 56 | 3 | 56/69 |
-| **Total** | **12** | **4** | **116** | **3** | **116/133** |
+| 🔵 P3 | 7 | 5 | 56 | 3 | 56/69 |
+| **Total** | **11** | **5** | **116** | **3** | **116/133** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2355,12 +2355,17 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria status:** every module in the reference, the tests and the build with `-W` ✅ (2026-12-10, Windows: full suite 1358 passed, 1 skipped). Linux: full suite 1354 passed, 5 skipped (the three build tests, because Sphinx is not installed in WSL). Review of the pages by the developer ⏳.
 
 #### LUCK-131 — The Sphinx reference is not connected to the rest of the documentation
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED
 - **Registered (2026-12-10):** see LUCK-129.
 - **Problem:** the home page of the Sphinx documentation still has the text of `sphinx-quickstart` ("Add your content using reStructuredText syntax"); it does not say what LUCK is or how the reference is organized, and it does not link to the wiki, the README, `docs/DEVELOPMENT.md`, `docs/ODBC_REQUIREMENTS.md` or `tests/README.md`. Nothing links to the reference either.
 - **Recommended solution:** a home page with a short presentation, the map of the reference and the links to the rest of the documentation; the guides stay in the wiki and the repository, not repeated; links to the reference from the architecture page of the wiki and from `docs/DEVELOPMENT.md`.
 - **Dependencies:** depends on LUCK-130.
 - **Completion criteria:** the home page and the links, checked by tests; the build with `-W` passes.
+- **Implementation (2026-12-10, branch `feat/batch-LUCK-129-133`):**
+  - `docs/source/index.rst` rewritten: what LUCK is, what the reference holds, links to the wiki, the README, `docs/DEVELOPMENT.md`, `docs/ODBC_REQUIREMENTS.md` and `tests/README.md` (on `main` in GitHub, so they also work from a published copy), and a table of contents that leads to the seven areas of the reference.
+  - `EN-Architecture` / `ES-Arquitectura` link to the section on the code reference of `EN-Development-setup-and-tests` / `ES-Entorno-de-desarrollo-y-pruebas`, which now says what the home page and `docs/source/reference` hold and that a new module needs its page. `docs/DEVELOPMENT.md` (section 7) says the same, and that the build does not touch the user folder.
+  - `tests/unit/test_sphinxDocs.py`, 4 new tests: the home page is not the text of `sphinx-quickstart`; it links to the wiki and the four documents, and every repository link leads to a file that exists; in the built reference, the home page leads to each of the seven areas; the wiki pages and the guide link to the reference. The wiki tests already check the anchors of the wiki links. Two of them were shown to fail with a wrong link and a shallower table of contents.
+- **Completion criteria status:** home page, links, tests and the build with `-W` ✅ (2026-12-10, Windows: full suite 1362 passed, 1 skipped). Linux: full suite 1357 passed, 6 skipped (the four build tests, because Sphinx is not installed in WSL). Review by the developer ⏳.
 
 #### LUCK-132 — 40 modules have no description, and nothing keeps the docstrings from decreasing
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING

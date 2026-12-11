@@ -42,7 +42,9 @@ python -m pip install -r requirements-docs.txt
 python -m sphinx -W -b html docs/source docs/build/html
 ```
 
-The `.rst` files of `docs/source` are edited by hand: do not run `sphinx-apidoc`, which overwrites them.
+Open the `index.html` it generates. Its home page links to the rest of the documentation, and `docs/source/reference` has one page for each module of `src`, listed by area in `reference/index.rst`.
+
+The `.rst` files of `docs/source` are edited by hand: do not run `sphinx-apidoc`, which overwrites them. A new module needs its page in `docs/source/reference` and a line in `reference/index.rst`: `tests/unit/test_sphinxDocs.py` fails otherwise.
 
 ## Packages
 
