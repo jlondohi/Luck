@@ -4229,3 +4229,13 @@
 - **Investigation:** 13 scenarios tried with the real window (offscreen, a temporary probe that compared the painted cursor area over a blink period, removed afterwards): every way of leaving several cursors, autocompletion while several cursors type, the Insert key and the search window. The cursor was drawn in all of them, except right after closing the autocompletion list with Escape, when no widget had the focus; the popup does not behave there as on a desktop, so it is a lead, not a confirmation. The debug log of the developer has no uncaught exception from the editor.
 - **Files modified:** the roadmap and this log. No code changed.
 - **Final status:** LUCK-143 PENDING (To verify, P2).
+
+## 2026-12-11 — LUCK-138 — Ctrl+V with no text in the clipboard does nothing
+
+- **Task:** LUCK-138 (branch `fix/LUCK-138-empty-clipboard-paste`), single task; authorized by the developer ("Sí, implementa LUCK-138").
+- **Problem:** Ctrl+V in the editor read the last character of the clipboard text to remove a final line feed; with no text (empty clipboard, an image or a file copied) it raised `IndexError`, which LUCK logged and showed to the user, and nothing was pasted.
+- **Change (`src/MyPackages/MyPlainTextEdit.py`):** the check uses `endswith('\n')`; with no text Ctrl+V inserts nothing, with one cursor or several. Docstring of `keyPressEvent` updated (a wrong indentation of a first version broke the Sphinx build with `-W` and was fixed before the full suite).
+- **Tests:** new `tests/gui/test_editorPaste.py`, 4 tests with the real window; the three about the defect fail without the change (checked). Full suite: Windows 1456 passed, 5 skipped; Linux (WSL) 1459 passed, 2 skipped.
+- **Files modified:** `src/MyPackages/MyPlainTextEdit.py`; `tests/gui/test_editorPaste.py` (new); the roadmap and this log.
+- **Manual check (2026-12-11):** done by the developer on Windows and on Linux (WSL, xcb): an image copied and Ctrl+V, with one cursor and with several, without an error message and without changing the text; a text that ends in a line feed pasted without it.
+- **Final status:** LUCK-138 VERIFIED. No commit: single task.

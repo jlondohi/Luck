@@ -200,7 +200,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-135 | `Updater.checkForUpdate_render` and `server_url` are never used | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-136 | The search window: Replace opens in another editor's window, and a selection of several lines becomes the text to find | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-137 | Go > Previous block does not wrap: with no block heading before the cursor, nothing is found | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-138 | Ctrl+V in the editor with no text in the clipboard raises an error | Interface | Confirmed (test) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-138 | Ctrl+V in the editor with no text in the clipboard raises an error | Interface | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-139 | Shift+Tab on selected lines removes one space more than a tab | Interface | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-140 | The autocompletion list is one key behind: it appears at the fourth letter, filtered by the first three | Interface | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-141 | Tab does not complete the word chosen in the autocompletion list: it inserts the spaces of a tab | Interface | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
@@ -213,9 +213,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 23 | 0 | 23/25 |
-| 🟡 P2 | 4 | 0 | 30 | 0 | 30/34 |
+| 🟡 P2 | 3 | 0 | 31 | 0 | 31/34 |
 | 🔵 P3 | 4 | 4 | 65 | 4 | 65/73 |
-| **Total** | **10** | **4** | **126** | **4** | **126/140** |
+| **Total** | **9** | **4** | **127** | **4** | **127/140** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2505,13 +2505,18 @@ Discarded tasks are not counted in "Verified / total".
   - **Verified (2026-12-11):** the developer checked, with two files opened in a block, Previous block from the start (it goes to the last heading), Previous and Next block in both directions, and Previous and Next query, on Windows and on Linux (WSL, xcb): everything worked.
 
 #### LUCK-138 — Ctrl+V in the editor with no text in the clipboard raises an error
-- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED
 - **Registered (2026-12-11):** found during the third round of LUCK-134.
 - **Problem:** `MyPlainTextEdit.keyPressEvent` removes the final line feed of the clipboard with `clipboard_mod[-1] == '\n'`. When the clipboard has no text (empty, or after copying an image or a file), that raises `IndexError: string index out of range`; the global error handler of LUCK (LUCK-078) writes it to the debug log and shows the user an error message, and nothing is pasted.
 - **Evidence:** `src/MyPackages/MyPlainTextEdit.py` → `keyPressEvent`, block "Trim newline at the end of clipboard text". Reproduced on 2026-12-11 with the real editor (offscreen): empty clipboard, Ctrl+V → `IndexError('string index out of range')`, text unchanged.
 - **Recommended solution:** check the end with `clipboard_mod.endswith('\n')`; with no text, Ctrl+V does nothing (one cursor and several cursors).
 - **Dependencies:** none.
 - **Completion criteria:** a test with the real editor that fails before the change (empty clipboard, one cursor and several cursors); manual check on Windows and Linux.
+- **Implementation (2026-12-11, branch `fix/LUCK-138-empty-clipboard-paste`):** authorized by the developer ("Sí, implementa LUCK-138").
+  - `MyPlainTextEdit.keyPressEvent` checks the final line feed with `clipboard_mod.endswith('\n')`. With no text in the clipboard the text is empty: Ctrl+V inserts nothing, with one cursor or several, and no error is raised. A text is still pasted without its final line feed. The docstring of `keyPressEvent` says so, and its note about this task was removed.
+  - New `tests/gui/test_editorPaste.py` (4 tests, real window; the uncaught errors are collected from `sys.excepthook`): empty clipboard and an image copied, with one cursor; empty clipboard with several cursors; a text that ends in a line feed is pasted without it. The three about the defect fail without the change with `IndexError` (checked); the last passes before and after.
+  - Full suite: Windows 1456 passed, 5 skipped; Linux 1459 passed, 2 skipped.
+  - **Verified (2026-12-11):** the developer checked on Windows and on Linux (WSL, xcb): Ctrl+V with an image copied, with one cursor and with several, shows no error and leaves the text unchanged; a text that ends in a line feed is pasted without it. Everything worked.
 
 #### LUCK-139 — Shift+Tab on selected lines removes one space more than a tab
 - **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING

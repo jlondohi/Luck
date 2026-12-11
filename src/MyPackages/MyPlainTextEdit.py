@@ -574,11 +574,10 @@ class MyPlainTextEdit(QPlainTextEdit):
           drop the cursors that cannot move, and stop several cursors when one is left.
         - With one cursor: Escape clears the selection (the cursor goes to its end), Enter keeps
           the indentation of the line, Tab and Shift+Tab indent and unindent the line or the
-          selected lines, and Ctrl+V pastes the clipboard without its final line feed.
+          selected lines, and Ctrl+V pastes the clipboard without its final line feed (nothing
+          when the clipboard has no text).
         - Quotes, parentheses, brackets and braces are closed as they are opened (or wrap the
           selection), and a closing one already next to the cursor is skipped.
-
-        Note: Ctrl+V with no text in the clipboard raises an error (LUCK-138).
         """
         mods = event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
         keyCombo = (event.modifiers(), event.key())
@@ -599,7 +598,8 @@ class MyPlainTextEdit(QPlainTextEdit):
         #Trim newline at the end of clipboard text
         if event.modifiers() == Qt.KeyboardModifier.ControlModifier and key == Qt.Key.Key_V:
             clipboard_mod = self.app.clipboard().text()
-            if clipboard_mod[-1] == '\n':
+            #With no text in the clipboard (an image, a file) the text is empty (LUCK-138)
+            if clipboard_mod.endswith('\n'):
                 clipboard_mod = clipboard_mod[:-1]
         
         #Defining autocomplete
