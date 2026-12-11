@@ -1,3 +1,7 @@
+"""
+Worker that opens the ODBC connection to a DSN in its own thread, so the interface does
+not wait for the database.
+"""
 import pyodbc
 import logging
 from PyQt6.QtCore import QThread, pyqtSignal

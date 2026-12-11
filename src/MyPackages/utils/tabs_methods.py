@@ -1,3 +1,8 @@
+"""
+Closing and switching the tabs of the main window, and saving their changes before
+closing. Its functions are bound to ``MainWindow`` as methods, so they take the window
+as ``self``.
+"""
 import logging, os
 #Importing PyQt6 packages
 from PyQt6.QtWidgets import QMessageBox

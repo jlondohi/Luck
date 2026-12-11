@@ -194,7 +194,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-129 | The Sphinx build writes to the user folder, imports every module twice and fails with -W | Documentation | Confirmed (test) | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-130 | The Sphinx reference lacks 17 modules and repeats the functions of utils in MainWindow | Documentation | Confirmed (test) | 🔵 P3 | LUCK-129 | 🟨 IMPLEMENTED |
 | LUCK-131 | The Sphinx reference is not connected to the rest of the documentation | Documentation | Improvement | 🔵 P3 | LUCK-130 | 🟨 IMPLEMENTED |
-| LUCK-132 | 40 modules have no description, and nothing keeps the docstrings from decreasing | Documentation | Improvement | 🔵 P3 | LUCK-130 | ⬜ PENDING |
+| LUCK-132 | 40 modules have no description, and nothing keeps the docstrings from decreasing | Documentation | Improvement | 🔵 P3 | LUCK-130 | 🟨 IMPLEMENTED |
 | LUCK-133 | The Sphinx reference is only built by hand: nobody can read it without building it | Documentation | Decision | 🔵 P3 | LUCK-131 | ⬜ PENDING |
 | LUCK-134 | About 260 classes and functions have no docstring | Documentation | Improvement | 🔵 P3 | LUCK-132 | ⬜ PENDING |
 
@@ -205,8 +205,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 2 | 0 | 30 | 0 | 30/32 |
-| 🔵 P3 | 7 | 5 | 56 | 3 | 56/69 |
-| **Total** | **11** | **5** | **116** | **3** | **116/133** |
+| 🔵 P3 | 6 | 6 | 56 | 3 | 56/69 |
+| **Total** | **10** | **6** | **116** | **3** | **116/133** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2368,12 +2368,16 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria status:** home page, links, tests and the build with `-W` ✅ (2026-12-10, Windows: full suite 1362 passed, 1 skipped). Linux: full suite 1357 passed, 6 skipped (the four build tests, because Sphinx is not installed in WSL). Review by the developer ⏳.
 
 #### LUCK-132 — 40 modules have no description, and nothing keeps the docstrings from decreasing
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED
 - **Registered (2026-12-10):** see LUCK-129.
 - **Problem:** 40 modules of `src` have no module docstring, so their page of the reference starts without saying what they hold; 260 of the 576 classes and functions have no docstring (LUCK-134), and nothing stops new code from adding more.
 - **Recommended solution:** a docstring for every module; a test that fails when a module has no docstring or when the number of classes and functions without one grows.
 - **Dependencies:** depends on LUCK-130. LUCK-134 depends on it.
 - **Completion criteria:** every module with a docstring; the test; the build with `-W` passes.
+- **Implementation (2026-12-10, branch `feat/batch-LUCK-129-133`):**
+  - A module docstring in the 40 modules that had none (`src/__init__.py`, `Luck.py`, `MyPackages/__init__.py`, 24 modules of `MyPackages` and the 13 of `utils`): what the module holds, written from the code. The modules of `utils` bound to `MainWindow` say so; `UploadDBWidget` says that it is disabled and does not work (LUCK-019), and `ai_methods` that it is empty (LUCK-003). In `Luck.py` and `window_frames.py` the docstring follows the header comment. No code changed.
+  - New `tests/unit/test_docstrings.py`, 45 tests: each module of `src` has a docstring (one test per module, 40 of them fail without the change), and the classes and functions without a docstring are exactly `undocumentedLimit` = 260: more fails (write the docstring), fewer fails too, asking to lower the limit, so it only goes down (LUCK-134).
+- **Completion criteria status:** every module with a docstring, the test and the build with `-W` ✅ (2026-12-10, Windows: full suite 1406 passed, 1 skipped). Linux: full suite 1401 passed, 6 skipped (the build tests, because Sphinx is not installed in WSL). Review of the texts by the developer ⏳.
 
 #### LUCK-133 — The Sphinx reference is only built by hand: nobody can read it without building it
 - **Type:** Decision · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING

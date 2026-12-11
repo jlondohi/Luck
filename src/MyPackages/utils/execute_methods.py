@@ -1,3 +1,12 @@
+"""
+Running queries from the main window: the connection to the DSN, the preparation and
+splitting of the SQL, block execution and its status table, cancelling a query, the
+assistants and templates, the query history, the exports and the query log.
+
+Its functions are bound to ``MainWindow`` as methods, so they take the window as
+``self``. Silent mode also uses ``cleanQ``, ``splitSqlStatements`` and
+``defaultCsvSeparator``.
+"""
 #Importing native packages
 import re, os, sys, yaml, platform \
     , subprocess , ctypes, locale \

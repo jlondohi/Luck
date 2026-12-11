@@ -1,3 +1,7 @@
+"""
+SQL syntax highlighting of the editor, with the colors of the style profile and colored
+parentheses.
+"""
 #Importing own PyQt6 packages
 from PyQt6.QtGui import (QTextCharFormat, QColor
     , QFont, QSyntaxHighlighter)

@@ -1,3 +1,9 @@
+"""
+Parenthesis matching of the editor, outside the interface thread.
+
+``AsyncEditor`` finds the pairs of parentheses of the text and keeps them in each block
+of the document as ``ParenthesisBlockData``, which the editor uses to color them.
+"""
 import re, logging
 from itertools import accumulate
 from dataclasses import dataclass

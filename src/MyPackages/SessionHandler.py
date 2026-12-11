@@ -1,3 +1,8 @@
+"""
+Saving and loading the session: the tabs, the tree and the query history, in the
+``Sessions`` folder of the user (JSON, and Arrow IPC for the tables). Each file is
+written to a temporary file and then moved over the previous one.
+"""
 import os, json, uuid
 import io
 import logging

@@ -1,3 +1,7 @@
+"""
+The fonts of LUCK: registers the fonts distributed with LUCK with Qt and chooses the
+fonts of the font menus.
+"""
 import logging
 from pathlib import Path
 

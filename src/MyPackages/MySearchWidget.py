@@ -1,3 +1,4 @@
+"""The find and replace window of the editor."""
 from PyQt6 import uic
 from PyQt6.QtWidgets import QMainWindow
 from PyQt6.QtCore import Qt, pyqtSignal

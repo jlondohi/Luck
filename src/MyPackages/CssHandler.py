@@ -1,3 +1,7 @@
+"""
+Style sheets of LUCK: reads a CSS file and replaces its ``var(--name)`` variables with
+the values of its ``:root`` block or of the settings (for example, the fonts).
+"""
 import os, re
 import logging
 

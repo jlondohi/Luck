@@ -1,3 +1,4 @@
+"""The About window of LUCK, with the version and the information of the application."""
 from PyQt6 import uic
 from PyQt6.QtWidgets import QMainWindow, QFrame
 from PyQt6.QtCore import Qt

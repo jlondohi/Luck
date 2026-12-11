@@ -1,3 +1,11 @@
+"""
+The main window of LUCK.
+
+``MainWindow`` builds the interface from the Qt Designer files and holds the state of
+the session: the tabs, the connection, the settings and the workers. Most of its methods
+are functions of the modules of ``MyPackages.utils``, bound to the class at the end of
+this module.
+"""
 #Importing native packages
 import os, sys, getpass, ctypes, shutil, subprocess, copy
 import polars as pl

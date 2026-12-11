@@ -1,3 +1,10 @@
+"""
+The application package of LUCK: windows, widgets, workers and handlers.
+
+The main classes can be imported from the package (for example ``from MyPackages import
+YamlHandler``). The functions bound to the main window are in the modules of
+``MyPackages.utils``.
+"""
 
 from .AboutWidget import AboutWidget
 from .MySearchWidget import MySearchWidget

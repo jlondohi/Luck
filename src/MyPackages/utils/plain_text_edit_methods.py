@@ -1,3 +1,8 @@
+"""
+The editor functions of the main window: script tabs, font and tab size, parameters,
+find and replace, comments, moving between queries and several cursors. Its functions
+are bound to ``MainWindow`` as methods, so they take the window as ``self``.
+"""
 #Importing native packages
 import re, os, json, logging
 from functools import partial

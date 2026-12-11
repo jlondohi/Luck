@@ -1,3 +1,7 @@
+"""
+The parameter bar of a tab: a field for each ``{parameter}`` of the script, with the
+values remembered by the tab, laid out by ``MyFlowLayout``.
+"""
 import json
 from functools import partial
 from collections import OrderedDict

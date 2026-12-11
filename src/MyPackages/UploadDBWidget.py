@@ -1,3 +1,7 @@
+"""
+Window that uploads CSV and Excel files to a table through the optional ``sparky_bc``
+package. The feature is disabled in the menu and does not work (LUCK-019).
+"""
 
 try:
     from sparky_bc import Sparky

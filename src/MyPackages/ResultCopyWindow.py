@@ -1,3 +1,4 @@
+"""A window with a copy of the results of a tab, kept when other queries run."""
 from datetime import datetime
 
 import polars as pl

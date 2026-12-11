@@ -4042,3 +4042,11 @@
 - **Tests:** `tests/unit/test_sphinxDocs.py`, 4 new tests (11 in all). Full suite: Windows 1362 passed, 1 skipped; Linux (WSL) 1357 passed, 6 skipped (the four build tests: Sphinx is not installed there).
 - **Files modified:** `docs/source/index.rst`; `docs/DEVELOPMENT.md`; `docs/wiki/EN-Architecture.md`, `ES-Arquitectura.md`, `EN-Development-setup-and-tests.md`, `ES-Entorno-de-desarrollo-y-pruebas.md`; `tests/unit/test_sphinxDocs.py`; the roadmap and this log.
 - **Final status:** LUCK-131 IMPLEMENTED (review by the developer pending).
+
+## 2026-12-10 — LUCK-132 — Every module has a docstring, and the undocumented count can only go down
+
+- **Task:** LUCK-132 (branch `feat/batch-LUCK-129-133`), batch LUCK-129 to LUCK-133.
+- **Change:** a module docstring in the 40 modules of `src` that had none, written from the code (two first drafts were corrected after reading the code: `CssHandler` takes its variables from the `:root` block of the CSS and from the settings, not from a theme; silent mode uses `cleanQ`, `splitSqlStatements` and `defaultCsvSeparator` of `execute_methods`). Only docstrings were added.
+- **Tests:** new `tests/unit/test_docstrings.py`, 45 tests (one per module, and the count of classes and functions without a docstring fixed at 260). Without the change, the 40 module tests fail. Full suite: Windows 1406 passed, 1 skipped; Linux (WSL) 1401 passed, 6 skipped.
+- **Files modified:** the 40 modules (docstrings only); `tests/unit/test_docstrings.py` (new); the roadmap and this log.
+- **Final status:** LUCK-132 IMPLEMENTED (review of the texts by the developer pending).

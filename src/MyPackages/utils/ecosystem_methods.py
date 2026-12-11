@@ -1,3 +1,8 @@
+"""
+The Ecosystem tab and its tree: reading the databases and tables with ``AsynTree`` and
+opening the tab. Its functions are bound to ``MainWindow`` as methods, so they take the
+window as ``self``.
+"""
 #Importing native packages
 from datetime import datetime, timedelta
 

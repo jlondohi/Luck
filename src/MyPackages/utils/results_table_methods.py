@@ -1,3 +1,8 @@
+"""
+The font and the fetch limit of the results tables; the table itself is
+``MyPackages.MyResultTable``. Its functions are bound to ``MainWindow`` as methods, so
+they take the window as ``self``.
+"""
 #Importing native packages
 from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import QInputDialog, QLineEdit

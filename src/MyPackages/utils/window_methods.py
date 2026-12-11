@@ -1,3 +1,9 @@
+"""
+The window functions of the main window: the window and its frames, the icons and
+tooltips of the tabs, styles and profiles, languages, opening and saving files, drag and
+drop, the copies of the results, closing LUCK and the update check. Its functions are
+bound to ``MainWindow`` as methods, so they take the window as ``self``.
+"""
 
 #Importing native packages
 import os, sys, platform, subprocess, tempfile \

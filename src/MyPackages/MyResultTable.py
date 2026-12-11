@@ -1,3 +1,11 @@
+"""
+The results table.
+
+``MyResultTable`` shows a Polars DataFrame through ``PolarsModel`` and
+``CustomDelegate``, with filters, copy formats and the summary of the selection. The
+functions at module level hold the logic of the filters, the copy and the summary,
+without widgets.
+"""
 from operator import index
 import polars as pl
 from decimal import Decimal, InvalidOperation, ROUND_CEILING, ROUND_FLOOR, localcontext

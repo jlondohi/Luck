@@ -1,3 +1,7 @@
+"""
+Worker that reads the databases and tables of the data source for the tree of the
+Ecosystem tab, in its own thread.
+"""
 #Importing native packages
 import logging
 from datetime import datetime

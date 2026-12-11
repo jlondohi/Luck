@@ -1,3 +1,8 @@
+"""
+The check for a newer version of LUCK on GitHub. Its HTTPS requests validate the
+certificates with the certificate store of the operating system
+(``SystemTrustAdapter``).
+"""
 import logging, os, ssl
 import requests
 import truststore

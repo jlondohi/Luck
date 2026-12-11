@@ -1,3 +1,4 @@
+"""The splash screen shown while LUCK starts."""
 import os, sys
 from pathlib import Path
 #Importing PyQt6 packages

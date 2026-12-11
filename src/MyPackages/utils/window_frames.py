@@ -1,6 +1,10 @@
 #==================================================================
 #Frames of the secondary windows of LUCK (LUCK-114)
 #==================================================================
+"""
+Frames of the secondary windows of LUCK (LUCK-114): ``buildWindowFrames`` gives a window
+the frames that the theme styles in the main window.
+"""
 #The theme styles the main window by the names of its frames: a bordered
 ##'centralFrame' that holds the title bar 'fm_title', the work area 'fm_principal'
 ##and the status bar 'fm_bar', as siblings. The title bar must not be inside

@@ -6,6 +6,18 @@
 # RIP: 2024-03-13
 # Version:
 #================================================================== 
+"""
+Entry point of LUCK.
+
+Reads the command-line options, sets up the debug log and prepares the user folder:
+copies the default settings on the first start, merges the new keys into them when the
+version changes and restores a settings file that cannot be read. Then it shows the
+splash screen and opens the main window. With ``--silent`` it runs a ``.sql`` file
+through ``MyPackages.SilentRun`` instead, without any window.
+
+Importing this module creates the ``Settings``, ``Sessions`` and ``Logs`` folders of the
+user folder.
+"""
 
 import argparse
 import ctypes

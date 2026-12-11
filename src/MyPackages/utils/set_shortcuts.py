@@ -1,3 +1,8 @@
+"""
+The keyboard shortcuts of the main window (``setShortcuts``), read from the shortcut
+settings of the user. Its functions are bound to ``MainWindow`` as methods, so they take
+the window as ``self``.
+"""
 #Importing PyQt6 packages
 from PyQt6.QtGui import (QKeySequence, QShortcut, QCursor)
 

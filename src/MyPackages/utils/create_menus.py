@@ -1,3 +1,8 @@
+"""
+The menus of the main window (``createPMenu``): their actions and the lists of data
+sources, fonts, languages and style profiles. Its functions are bound to ``MainWindow``
+as methods, so they take the window as ``self``.
+"""
 import logging
 import pyodbc
 from functools import partial

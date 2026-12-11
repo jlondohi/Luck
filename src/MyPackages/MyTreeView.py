@@ -1,3 +1,7 @@
+"""
+The database tree of the Ecosystem tab, with its filter and its context menus, which
+write queries for a table (for example "Count by ingestion").
+"""
 #Importing native packages
 import polars as pl
 from functools import partial

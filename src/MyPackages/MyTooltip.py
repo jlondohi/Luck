@@ -1,3 +1,4 @@
+"""The tooltip window of LUCK, which can blink, be copied and be pinned."""
 #Importing PyQt6 packages
 import html
 import math

@@ -1,3 +1,7 @@
+"""
+The SQL editor of LUCK: line numbers, syntax highlighting, autocompletion and several
+cursors.
+"""
 #Importing native packages
 import time
 

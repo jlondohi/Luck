@@ -1,3 +1,7 @@
+"""
+The title bar of the frameless windows of LUCK: menu buttons, window buttons, and moving
+and resizing the window, done by the system on Wayland.
+"""
 import ctypes
 from functools import partial
 from pathlib import Path

@@ -1,3 +1,4 @@
+"""Reading and writing the YAML settings files, with access to nested values."""
 import yaml, os
 import logging
 

@@ -1,3 +1,7 @@
+"""
+The second window that shows the results of the tabs while the main window shows the
+code.
+"""
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QLabel, QMainWindow, QStackedWidget, QTabBar
 

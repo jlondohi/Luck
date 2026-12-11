@@ -1,3 +1,10 @@
+"""
+Worker that runs the queries of a tab, one after another, in its own thread, and reports
+the status and the results of each one with signals.
+
+The functions at module level (``applyParams``, ``rowsToFrame``, ``formatLogEntry``) are
+shared with silent mode, so both write the same results and log entries.
+"""
 import re, yaml, gc, pyodbc, logging, threading
 import polars as pl
 from datetime import datetime

@@ -1,3 +1,7 @@
+"""
+Worker for the quick metadata queries of the interface (``DESCRIBE``, ``SHOW TABLES``),
+with a connection of its own in its own thread.
+"""
 #Importing native packages
 import logging
 import pyodbc

@@ -1,3 +1,7 @@
+"""
+Paths of the files distributed with LUCK (the ``resources`` folder and its folders), the
+same from the source code and from the PyInstaller build.
+"""
 from pathlib import Path
 
 
