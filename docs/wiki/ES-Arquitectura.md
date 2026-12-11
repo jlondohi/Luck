@@ -40,6 +40,8 @@ La mayoría de sus métodos se escriben como funciones en `src/MyPackages/utils/
 
 Las funciones reciben la ventana como `self`, así que una prueba puede llamarlas con una ventana falsa (ver `tests/README.md`).
 
+Las ventanas de LUCK no tienen el marco del sistema. `MyTitleBar` les da su barra de título, que mueve la ventana, y `WindowEdges` (`src/MyPackages/WindowEdges.py`) sus bordes: un filtro de eventos sobre la ventana nativa de cada una (la ventana principal, las copias de resultados y la ventana de los resultados desvinculados) muestra el cursor de redimensionar en los bordes y las esquinas y pide al sistema que redimensione la ventana, con un redimensionado hecho por LUCK cuando el sistema lo rechaza.
+
 ## Hilos
 
 La interfaz nunca espera a la base de datos ni a la red. Cada tarea lenta se ejecuta en un worker que informa con señales, y solo el hilo de la interfaz toca los widgets.
@@ -52,6 +54,7 @@ La interfaz nunca espera a la base de datos ni a la red. Cada tarea lenta se eje
 | `AsynTree` | `QThread` | Lee las bases de datos y las tablas del árbol |
 | `AsyncEditor` | `QObject` en su propio `QThread` | Empareja los paréntesis del editor |
 | `Updater` | `QObject` | Pregunta a GitHub por la versión más reciente |
+| `SessionBackupWriter` | Hilo de Python | Escribe la copia de respaldo de la sesión en la carpeta que eligió el usuario |
 
 `AsyncExecute` guarda las tareas de un bloque en una cola protegida por un lock, así que el menú de la tabla de estatus puede agregar consultas mientras el bloque se ejecuta. Cancelar una consulta se hace en un hilo de Python de corta vida, porque la llamada ODBC se bloquea hasta que el servidor responde.
 
@@ -66,6 +69,8 @@ Ver [Agregar un idioma o un perfil de estilo](ES-Agregar-un-idioma-o-un-perfil-d
 ## Sesiones e historial
 
 `SessionHandler` guarda las pestañas, el árbol y el historial en la carpeta `Sessions`: JSON para los datos y Arrow IPC para las tablas polars de los resultados y del historial. Cada archivo se escribe en un archivo temporal y luego reemplaza al anterior, y nada de lo que se lee ejecuta código.
+
+Cuando el usuario elige una carpeta de respaldo (`session-backup-folder` de `config_app.yaml`), cada guardado de la sesión copia también allí su archivo JSON, en un hilo propio para que una carpeta lenta de red o de la nube nunca bloquee la interfaz; los resultados, el árbol y el historial se quedan en la carpeta local. Una restauración desde esa copia se deja en la carpeta `Sessions` y se aplica en el siguiente inicio, conservando la sesión reemplazada como `session_previous.json`.
 
 ## Modo silencioso
 

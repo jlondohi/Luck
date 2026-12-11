@@ -6,6 +6,7 @@
 
 - **Created:** 2026-12-02
 - **Basis:** technical audit of 2026-12-02 on branch `dev_1.2.0` (commit `cde5219`).
+- **Branch names:** the development branch of version 1.2.0, `dev_1.2.0`, was renamed `release/1.2.0` on 2026-12-11; the entries written before keep the old name, and the commits they cite are in that branch.
 - **Original reports:**
   - [audits/2026-12-02_audit_part1_architecture.md](audits/2026-12-02_audit_part1_architecture.md) (hereafter **A1**)
   - [audits/2026-12-02_audit_part2_pending_modules.md](audits/2026-12-02_audit_part2_pending_modules.md) (hereafter **A2**)

@@ -40,6 +40,8 @@ Most of its methods are written as functions in `src/MyPackages/utils/*_methods.
 
 The functions take the window as `self`, so a test can call them with a fake window (see `tests/README.md`).
 
+The windows of LUCK have no system frame. `MyTitleBar` gives them their title bar, which moves the window, and `WindowEdges` (`src/MyPackages/WindowEdges.py`) their edges: an event filter on the native window of each one (the main window, the copies of results and the window of the unlinked results) shows the resize cursor on the edges and corners and asks the system to resize the window, with a resize done by LUCK when the system refuses.
+
 ## Threads
 
 The interface never waits for the database or the network. Each slow task runs in a worker that reports back with signals, and only the interface thread touches widgets.
@@ -52,6 +54,7 @@ The interface never waits for the database or the network. Each slow task runs i
 | `AsynTree` | `QThread` | Reads the databases and tables of the tree |
 | `AsyncEditor` | `QObject` in its own `QThread` | Matches the parentheses of the editor |
 | `Updater` | `QObject` | Asks GitHub for the latest version |
+| `SessionBackupWriter` | Python thread | Writes the backup copy of the session in the folder chosen by the user |
 
 `AsyncExecute` keeps the tasks of a block in a queue guarded by a lock, so the menu of the status table can add queries while the block runs. Cancelling a query runs in a short-lived Python thread, because the ODBC call blocks until the server answers.
 
@@ -66,6 +69,8 @@ See [Adding a language or a style profile](EN-Adding-a-language-or-a-style-profi
 ## Sessions and history
 
 `SessionHandler` saves the tabs, the tree and the history in the `Sessions` folder: JSON for the data and Arrow IPC for the polars tables of the results and the history. Each file is written to a temporary file and then moved over the previous one, and nothing that is read runs code.
+
+When the user chooses a backup folder (`session-backup-folder` of `config_app.yaml`), each save of the session also copies its JSON file there, in a thread of its own so that a slow network or cloud folder never blocks the interface; the results, the tree and the history stay in the local folder. A restore from that copy is left in the `Sessions` folder and applied at the next start, keeping the replaced session as `session_previous.json`.
 
 ## Silent mode
 
