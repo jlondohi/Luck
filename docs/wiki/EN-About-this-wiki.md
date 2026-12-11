@@ -14,7 +14,7 @@ The wiki has no folders, so each page name starts with its language: `EN-` for E
 
 - `Home.md` is the home page, in both languages.
 - `_Sidebar.md` and `_Footer.md` are the sidebar and the footer of every page.
-- `images/` holds the screenshots of the user guide.
+- `images/en/` and `images/es/` hold the screenshots of the user guide, with the interface in each language and the same file names. `tests/manual/wikiScreenshots.py` generates them again.
 
 ## Adding or changing a page
 

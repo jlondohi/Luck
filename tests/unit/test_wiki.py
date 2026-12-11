@@ -68,7 +68,11 @@ def testBothLanguagesHaveTheSameSectionsAndImages(page):
 
     for pattern in (r'^#{1,6} ', r'!\[[^\]]*\]\((images/[^)]+)\)'):
         assert len(re.findall(pattern, english, re.M)) == len(re.findall(pattern, spanish, re.M)), pattern
-    assert re.findall(r'\]\((images/[^)]+)\)', english) == re.findall(r'\]\((images/[^)]+)\)', spanish)
+    #Each language has its own set of captures (LUCK-126), with the same names
+    images = {language: re.findall(r'\]\((images/[^)]+)\)', text) for language, text in (('en', english), ('es', spanish))}
+    for language, paths in images.items():
+        assert all(path.startswith(f'images/{language}/') for path in paths), paths
+    assert [path.split('/', 2)[2] for path in images['en']] == [path.split('/', 2)[2] for path in images['es']]
 
 
 def sidebarGroups():
@@ -133,8 +137,17 @@ def testEveryLinkLeadsToSomethingThatExists(name):
 def testEveryImageIsUsed():
     used = {target for name in set(pageNames) | specialPages for target in linksOf(pageText(name))}
 
-    for image in (wikiDir / 'images').glob('*'):
-        assert f'images/{image.name}' in used, image.name
+    for image in (wikiDir / 'images').rglob('*'):
+        if image.is_file():
+            assert image.relative_to(wikiDir).as_posix() in used, image.name
+
+
+def testBothLanguagesHaveTheSameCaptures():
+    names = {language: sorted(path.name for path in (wikiDir / 'images' / language).glob('*'))
+             for language in ('en', 'es')}
+
+    assert names['en'] == names['es']
+    assert {path.name for path in (wikiDir / 'images').iterdir()} <= {'en', 'es'}
 
 
 def headingAnchor(heading):
@@ -376,3 +389,17 @@ def testEveryClassNamedByTheDeveloperGuideExists(name, codeNames):
     classes = {span for span in codeSpans(pageText(name)) if re.fullmatch(r'(?:[A-Z][a-z]+){2,}\w*', span)}
 
     assert classes <= codeNames, f'{name}: {sorted(classes - codeNames)}'
+
+
+# --- Screenshots (LUCK-126) ----------------------------------------------------------------
+
+def testEveryCaptureIsMadeByTheScript():
+    """The images can be generated again for each version: tests/manual/wikiScreenshots.py makes them all."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('wikiScreenshots', repoDir / 'tests' / 'manual' / 'wikiScreenshots.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    assert set(module.languages) == {'en', 'es'}
+    for language in module.languages:
+        assert sorted(path.name for path in (wikiDir / 'images' / language).glob('*')) == sorted(module.captureNames)

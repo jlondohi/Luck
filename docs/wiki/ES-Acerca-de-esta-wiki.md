@@ -14,7 +14,7 @@ La wiki no tiene carpetas, así que el nombre de cada página empieza con su idi
 
 - `Home.md` es la página de inicio, en los dos idiomas.
 - `_Sidebar.md` y `_Footer.md` son la barra lateral y el pie de cada página.
-- `images/` contiene las capturas de pantalla de la guía de usuario.
+- `images/en/` e `images/es/` contienen las capturas de pantalla de la guía de usuario, con la interfaz en cada idioma y los mismos nombres de archivo. `tests/manual/wikiScreenshots.py` las genera de nuevo.
 
 ## Agregar o cambiar una página
 

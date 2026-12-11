@@ -50,6 +50,8 @@ The **Open downloads folder** button of the title bar opens that folder.
 
 ## Buttons of the title bar
 
+![A copy of the results in its own window, with its note](images/en/results-copy.png)
+
 | Button | What it does |
 |---|---|
 | **Copy the results to a separate window** | Opens a copy of the current results in their own window, with a note to remember what they are. **Keep this window above LUCK** pins it over the main window. The copy stays while you run other queries. |

@@ -4,6 +4,8 @@
 
 **Ejecutar todo**, **Ejecutar selección**, **Ejecutar consultas anteriores** y **Ejecutar consulta y siguientes** pueden enviar varias consultas a la vez. Se ejecutan una tras otra, como un bloque, y los resultados de la pestaña muestran una tabla de estatus en lugar de filas: una línea por consulta, con su estado, su texto, sus parámetros, su tiempo y su error, si lo tiene.
 
+![La tabla de estatus de un bloque de dos consultas](images/es/block-status.png)
+
 El bloque se detiene en la primera consulta que falla; las siguientes no se ejecutan. Para ver las filas de una consulta, ejecútala sola con **Ejecutar consulta** (`F9`).
 
 ## El menú de la tabla de estatus

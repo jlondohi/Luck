@@ -44,7 +44,7 @@ also works over SSH or in CI). To watch widgets on screen, set
 | `tests/gui/` | `gui` | PyQt6 widgets and models driven by pytest-qt. |
 | `tests/integration/` | `integration` | Several real components working together. |
 | `tests/helpers/` | — | Shared test doubles (`fakes.py`). |
-| `tests/manual/` | — | Files for manual checks and screenshots; pytest does not run them. `LuckShowcase.sql`: three demo tables and one query per major SQL reading technique (see its header). |
+| `tests/manual/` | — | Files for manual checks and screenshots; pytest does not run them. `LuckShowcase.sql`: three demo tables and one query per major SQL reading technique (see its header). `wikiScreenshots.py`: the screenshots of the wiki (see its header). |
 
 Markers are assigned automatically from the folder (`tests/conftest.py`). The
 extra marker `windows_only` skips a test on other platforms.

@@ -4,6 +4,8 @@
 
 Cada pestaña de LUCK contiene un script SQL: un editor arriba y sus resultados abajo. Las consultas de un script se separan con `;`.
 
+![El editor con un script, su parámetro y las filas de una consulta](images/es/main-window.png)
+
 ## Archivos
 
 | Menú | Atajo | Qué hace |
@@ -29,7 +31,7 @@ Primero LUCK debe estar conectado a un DSN (ver [Orígenes de datos ODBC](ES-Ori
 | **SQL** > **Ejecutar consultas anteriores** | | Las consultas antes del cursor |
 | **SQL** > **Ejecutar consulta y siguientes** | | La consulta del cursor y las siguientes |
 
-Los comentarios (`--` y `/* */`) se quitan antes de ejecutar una consulta, y un `;` dentro de comillas o comentarios no la divide. Una consulta sola muestra sus filas en los resultados. Varias consultas se ejecutan como un bloque: ver [Ejecución en bloque](ES-Ejecucion-en-bloque).
+Los comentarios (`--` y `/* */`) se quitan antes de ejecutar una consulta, y un `;` dentro de comillas o comentarios no la divide. **Ejecutar todo** pide confirmación antes. Una consulta sola muestra sus filas en los resultados. Varias consultas se ejecutan como un bloque: ver [Ejecución en bloque](ES-Ejecucion-en-bloque).
 
 Mientras una consulta se ejecuta:
 

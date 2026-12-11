@@ -14,6 +14,8 @@ WHERE year = {year} AND region = '{region}';
 
 When you write a parameter, LUCK adds a field for it to the parameter panel of the tab. Write its value there: `2026` for `{year}` and `North` for `{region}`, and the query runs as `WHERE year = 2026 AND region = 'North'`. The value is written exactly as you type it, so quotes go in the script, as in the example, or in the value.
 
+![The parameter panel below the editor, with the value of {min_weight}](images/en/parameters.png)
+
 If a parameter of the query has no value, LUCK does not run the query and lists the parameters that are missing.
 
 Each tab remembers the values of its parameters: if you delete a parameter from the script and write it again, its field starts with its last value.

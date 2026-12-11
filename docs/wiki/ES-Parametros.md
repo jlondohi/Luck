@@ -14,6 +14,8 @@ WHERE year = {year} AND region = '{region}';
 
 Cuando escribes un parámetro, LUCK agrega un campo para él en el panel de parámetros de la pestaña. Escribe ahí su valor: `2026` para `{year}` y `North` para `{region}`, y la consulta se ejecuta como `WHERE year = 2026 AND region = 'North'`. El valor se escribe tal como lo tecleas, así que las comillas van en el script, como en el ejemplo, o en el valor.
 
+![El panel de parámetros debajo del editor, con el valor de {min_weight}](images/es/parameters.png)
+
 Si un parámetro de la consulta no tiene valor, LUCK no ejecuta la consulta y lista los parámetros que faltan.
 
 Cada pestaña recuerda los valores de sus parámetros: si borras un parámetro del script y lo vuelves a escribir, su campo empieza con su último valor.

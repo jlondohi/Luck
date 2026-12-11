@@ -188,7 +188,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-123 | No wiki: structure, languages and publishing of the GitHub wiki | Documentation | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-124 | No user guide | Documentation | Improvement | 🔵 P3 | LUCK-123 | 🟨 IMPLEMENTED |
 | LUCK-125 | No guide for other developers beyond the setup guide | Documentation | Improvement | 🔵 P3 | LUCK-123 | 🟨 IMPLEMENTED |
-| LUCK-126 | The user guide has no screenshots | Documentation | Improvement | 🔵 P3 | LUCK-124 | ⬜ PENDING |
+| LUCK-126 | The user guide has no screenshots | Documentation | Improvement | 🔵 P3 | LUCK-124 | 🟨 IMPLEMENTED |
 | LUCK-127 | "Open in block" writes the heading of each file in Spanish | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-128 | "Go to line, block" calls the column a block | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
 
@@ -199,8 +199,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 2 | 0 | 30 | 0 | 30/32 |
-| 🔵 P3 | 7 | 4 | 51 | 3 | 51/63 |
-| **Total** | **11** | **4** | **111** | **3** | **111/127** |
+| 🔵 P3 | 6 | 5 | 51 | 3 | 51/63 |
+| **Total** | **10** | **5** | **111** | **3** | **111/127** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2294,12 +2294,19 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria status:** every page in both languages, with the tests passing ✅ (2026-12-10: full suite Windows 1333 passed, 1 skipped; Linux 1332 passed, 2 skipped). Review by the developer: pending.
 
 #### LUCK-126 — The user guide has no screenshots
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10; review by the developer pending)
 - **Registered (2026-12-10):** at the developer's request: screenshots generated automatically, with fictitious data.
 - **Problem:** the user guide (LUCK-124) is text only.
 - **Recommended solution:** a development script that opens LUCK with an empty, temporary user folder, runs queries on the fictitious test database (`LUCK_TEST`) and saves captures of the main parts of the window in `docs/wiki/images`, so they can be generated again for each version; the pages of the user guide show them.
 - **Dependencies:** depends on LUCK-124.
 - **Completion criteria:** the script and the images in the repository, generated with fictitious data only; the pages show them; review by the developer.
+- **Developer decision (2026-12-10):** one set of captures for each language: the English pages show LUCK in English and the Spanish pages LUCK in Spanish.
+- **Implementation (2026-12-10, branch `feat/batch-LUCK-123-126`):**
+  - New `tests/manual/wikiScreenshots.py` (not run by pytest): starts `MainWindow` on the Qt `offscreen` platform, without showing it, with a new temporary user folder (`LOCALAPPDATA` and `XDG_DATA_HOME` point to it, so the user's own folder is never touched), connects to the DSN given with `--dsn`, runs a read-only script on the tables `dogs` and `orders` of the Linux test DSN `LUCK_TEST` (fictitious data) and saves four captures per language in `docs/wiki/images/<en|es>/`: the main window with a parameter and the rows of a query (`main-window.png`), the editor with its parameter panel (`parameters.png`), a copy of the results (`results-copy.png`) and the status table of a block (`block-status.png`). Each language runs in its own process; the confirmation of "Run all" is answered by the script. The temporary folder is deleted at the end.
+  - The images were generated on 2026-12-10 in WSL (Ubuntu 24.04, `LUCK_TEST`) and reviewed; they show only fictitious data and no user name or path. Shown in `EN-/ES-Editor-and-queries`, `Parameters`, `Results` and `Block-execution`. `EN-/ES-About-this-wiki` and `tests/README.md` mention the script.
+  - `tests/unit/test_wiki.py`: the images of an English page are under `images/en/` and those of its Spanish page under `images/es/`, with the same names in the same order; both folders hold the same files and `images/` holds nothing else; every image is one that the script makes. Each check was shown to fail on an image of the wrong language or the wrong name.
+  - The guide now says that "Run all" asks for confirmation (found while writing the script).
+- **Completion criteria status:** script and images in the repository, fictitious data only, shown by the pages ✅ (2026-12-10: full suite Windows 1335 passed, 1 skipped; Linux 1334 passed, 2 skipped). Review by the developer: pending.
 
 ## 4. Recorded observations (no associated task)
 

@@ -4,6 +4,8 @@
 
 **Run all**, **Run selected**, **Run queries above** and **Run query and below** can send several queries at once. They run one after another, as a block, and the results of the tab show a status table instead of rows: one line for each query, with its state, its text, its parameters, its time and its error, if it has one.
 
+![The status table of a block of two queries](images/en/block-status.png)
+
 The block stops at the first query that fails; the following ones do not run. To see the rows of a query, run it alone with **Run query** (`F9`).
 
 ## The status table menu

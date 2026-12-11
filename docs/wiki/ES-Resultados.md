@@ -50,6 +50,8 @@ El botón **Abrir carpeta de descargas** de la barra de título abre esa carpeta
 
 ## Botones de la barra de título
 
+![Una copia de los resultados en su propia ventana, con su nota](images/es/results-copy.png)
+
 | Botón | Qué hace |
 |---|---|
 | **Copiar los resultados a una ventana aparte** | Abre una copia de los resultados actuales en su propia ventana, con una nota para recordar qué son. **Mantener esta ventana encima de LUCK** la fija sobre la ventana principal. La copia se conserva mientras ejecutas otras consultas. |
