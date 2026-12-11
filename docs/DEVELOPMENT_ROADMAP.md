@@ -213,7 +213,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-148 | The `^` that points to the position of an SQL error is not highlighted in the cell window | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-149 | No backup copy of the editor session in a folder chosen by the user | Files and paths | Improvement | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-150 | No menu to convert permanently the keywords the editor shows in uppercase | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
-| LUCK-151 | The resize cursors of the window edges stay on after the pointer leaves the edge | Interface | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-151 | The resize cursors of the window edges stay on after the pointer leaves the edge | Interface | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 
 **Totals**
 
@@ -221,9 +221,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 23 | 0 | 23/25 |
-| 🟡 P2 | 3 | 0 | 33 | 0 | 33/36 |
+| 🟡 P2 | 2 | 0 | 34 | 0 | 34/36 |
 | 🔵 P3 | 2 | 4 | 73 | 4 | 73/79 |
-| **Total** | **7** | **4** | **137** | **4** | **137/148** |
+| **Total** | **6** | **4** | **138** | **4** | **138/148** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1240,7 +1240,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** tests with the real editor: keywords converted in the whole text and only in a selection; strings, comments and parameters unchanged; one undo step restores the text. Manual check on Windows and Linux.
 
 #### LUCK-151 — The resize cursors of the window edges stay on after the pointer leaves the edge
-- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED
 - **Registered (2026-12-11):** reported by the developer, who asked for a thorough review and authorized a full refactor of the window edge handling if needed.
 - **Problem (reported):** when the pointer gets near an edge of the window, the resize arrows appear, but they stay on after the pointer leaves the edge.
 - **Cause (code reading):**
@@ -1253,6 +1253,13 @@ Discarded tasks are not counted in "Verified / total".
   - A press in the edge zone asks the system to resize (`QWindow.startSystemResize`, available on Windows, X11 and Wayland), with the current manual resize as the fallback when the system refuses; the four corners enabled; a minimum size respected.
   - Remove the functions that the component replaces (`mouseMoveEvent_fmBarra`, `mouseMoveEvent_fmPrincipal`, `getResizingEdge`, `changeSizeWindow` and the cursor parts of `leaveEvent`, `focusOutEvent` and `mousePressEvent`), keeping the window move by dragging and the save of the geometry (`mouseReleaseEvent`).
   - This changes how the windows are built (a component instead of bound functions): the design is presented to the developer before it is implemented.
+- **Design review (2026-12-11):** before implementing, the code also showed that `focusOutEvent` of `window_methods` was never bound (only `leaveEvent` reset the cursor), that the top edge could not resize because the title bar takes the press to drag the window, and that `draggable`, `dragPosition` and `clickPosition` of the windows were set but never read. The design was approved by the developer ("si").
+- **Implementation (2026-12-11, branch `fix/LUCK-151-window-edges`):**
+  - New module `src/MyPackages/WindowEdges.py`: `WindowEdges` filters the events of the native window (`QWindow`) of a frameless window, which receives every mouse event before its widgets. The resize cursor is set only while the pointer is in the edge zone (5 px; 10 px along each edge for the corners) and removed when it leaves it, leaves the window, and when the window is maximized, hidden or deactivated or a resize ends. A left press in the zone is not given to the widgets (so the top edge works under the title bar) and asks `QWindow.startSystemResize` on every platform; when the system refuses, LUCK resizes the window while the button is held, never below its minimum size (that of the window or its layout, or 400×300). A system resize that ends without a release (Windows) ends at the next move without buttons. The four corners resize.
+  - The main window, the copies of results and the window of the unlinked results create a `WindowEdges`; the main window passes `rememberGeometry` (taken out of `mouseReleaseEvent`, which still calls it after a move by the title bar) to keep its geometry after a resize. `window_frames.buildWindowFrames` no longer binds the frames.
+  - Removed: `mousePressEvent`, `getResizingEdge`, `changeSizeWindow`, `focusOutEvent`, `leaveEvent`, `mouseMoveEvent_fmBarra`, `mouseMoveEvent_fmPrincipal` and `systemResizeEdges` of `window_methods` and their bindings; the unused state of the windows; the `mouseReleaseEvent` of the two secondary windows; `MyTitleBar.startSystemResize`, used only by the removed code.
+  - Tests: new `tests/gui/test_windowEdges.py` (73 tests: the edges under each position, the geometry of a resize, and on the three real windows the cursor of each edge and corner and its removal over a widget, on leaving and when maximized, the system resize asked from each edge and its end, the top edge not dragging the title bar, the resize by LUCK and its minimum, and the geometry kept only by the main window); adapted `tests/gui/test_systemWindowMoves.py` and `tests/gui/test_resultCopyWindow.py`; Sphinx page of the new module. Full suite: Windows 1601 passed, 5 skipped; Linux (WSL) 1604 passed, 2 skipped.
+  - Manual check (2026-12-11): done by the developer on Windows and on Linux (WSL, X11), all passed, on the main window, a copy of results and the window of the unlinked results: the resize cursor on each edge and corner and back to normal over a widget, the resize from the four edges (the top one included) and the four corners with the cursor back to normal after it, the title bar still moving and maximizing the window, no edges when maximized, and the size of the main window kept after a restart.
 - **Dependencies:** none (related to LUCK-045, the system moves and resizes on Wayland, and LUCK-111 and LUCK-112, the secondary windows).
 - **Completion criteria:** tests with the real windows: the cursor shows the right arrows on each edge and corner and goes back to normal when the pointer moves from the edge to a child widget, leaves the window or a resize ends; a press on each edge starts a resize. Manual check on Windows and Linux (X11 and Wayland when available) on the main window and the two secondary windows.
 

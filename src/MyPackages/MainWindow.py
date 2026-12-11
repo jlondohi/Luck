@@ -18,12 +18,13 @@ from PyQt6 import uic
 from PyQt6.QtWidgets import (QMainWindow, QApplication
     , QMenu, QSystemTrayIcon, QFrame)
 from PyQt6.QtGui import (QAction, QIcon, QGuiApplication)
-from PyQt6.QtCore import (Qt , QPoint, QTimer, pyqtSignal
+from PyQt6.QtCore import (Qt , QTimer, pyqtSignal
                           , QEvent, QThread)
 #Importing custom classes and methods
 from MyPackages.AppPaths import AppPaths
 from MyPackages.ResultCopyWindow import ResultCopyWindow
 from MyPackages.UnlinkedResultsWindow import UnlinkedResultsWindow
+from MyPackages.WindowEdges import WindowEdges
 from MyPackages import (YamlHandler, SessionHandler, AsyncExecute
     , AsyncConnectionManager, MyTitleBar, CssHandler
     , AsynTree, AsyncEditor, AsyncMetadata)
@@ -112,10 +113,7 @@ class MainWindow(QMainWindow):
         stoppingQuery (bool): A stop of the running query was requested and has not ended yet.
         retiredConnections (list): Shared connections replaced during a query, closed when it ends.
         fetch (int): Fetch limit for queries.
-        draggable (bool): Window draggable flag.
-        dragPosition (QPoint): Position for dragging.
-        onResizing (bool): Window resizing flag.
-        resizing_edge (object): Edge for resizing.
+        windowEdges (WindowEdges): Resize cursor and resize from the edges and corners of the window.
         iconTimer (QTimer): Timer for restoring icon.
         timerDsn (QTimer): Timer for DSN reconnection.
         timerDsgs (QTimer): Timer for disguise frame off.
@@ -469,12 +467,6 @@ class MainWindow(QMainWindow):
         self.stoppingQuery = False
         self.fetch = self.cfg_session.index.get('fetch-limit', 1000)
         
-        #Rescaling Settings
-        self.draggable     = False
-        self.dragPosition  = QPoint()
-        self.onResizing    = False
-        self.resizing_edge = None
-
         #Setting timers
         #-------------------------------
         ##Setting the icon restore timer
@@ -570,11 +562,8 @@ class MainWindow(QMainWindow):
                     Qt.WindowType.WindowSystemMenuHint | 
                     Qt.WindowType.WindowMinMaxButtonsHint)
         self.setWindowOpacity(1)
-        #Setting the resize option
-        self.draggable = False
-        self.dragPosition = QPoint()
-        self.onResizing = False
-        self.grip_size = 8
+        #The edges and corners resize the window; the geometry is kept after a resize
+        self.windowEdges = WindowEdges(self, onResizeFinished=self.rememberGeometry)
 
         #----------------------------
         #Second thread connections
@@ -653,11 +642,6 @@ class MainWindow(QMainWindow):
         #Setting shortcuts
         self.setShortcuts()
 
-
-        self.fm_bar.setMouseTracking(True)
-        self.fm_bar.mouseMoveEvent = self.mouseMoveEvent_fmBarra
-        self.fm_principal.setMouseTracking(True)
-        self.fm_principal.mouseMoveEvent = self.mouseMoveEvent_fmPrincipal
 
         self.clickLabelCount = 0
         self.fm_title.lbl_title.mousePressEvent = self.labelTitleClicked
@@ -812,8 +796,8 @@ MainWindow.dropEventParam = window_methods.dropEventParam
 MainWindow.dragEnterEvent = window_methods.dragEnterEvent
 MainWindow.editorDragMoveEvent = window_methods.dragMoveEvent
 MainWindow.dropEvent = window_methods.dropEvent
-MainWindow.mousePressEvent = window_methods.mousePressEvent
 MainWindow.mouseReleaseEvent = window_methods.mouseReleaseEvent
+MainWindow.rememberGeometry = window_methods.rememberGeometry
 MainWindow.closeEvent = window_methods.closeEvent
 MainWindow.startAutosave = window_methods.startAutosave
 MainWindow.stopAutosave = window_methods.stopAutosave
@@ -825,7 +809,6 @@ MainWindow.restoreSessionBackup = window_methods.restoreSessionBackup
 MainWindow.updateSessionBackupActions = window_methods.updateSessionBackupActions
 MainWindow.reportSessionBackupFailure = window_methods.reportSessionBackupFailure
 MainWindow.askCloseWithRunningQuery = window_methods.askCloseWithRunningQuery
-MainWindow.leaveEvent = window_methods.leaveEvent
 
 MainWindow.prepareFramework = window_methods.prepareFramework
 MainWindow.prepareUrlsDrop = window_methods.prepareUrlsDrop
@@ -842,10 +825,6 @@ MainWindow.disguiseFrameOff = window_methods.disguiseFrameOff
 MainWindow.lightenFrame = window_methods.lightenFrame
 MainWindow.openDownloadsFolder = window_methods.openDownloadsFolder
 
-MainWindow.getResizingEdge = window_methods.getResizingEdge
-MainWindow.changeSizeWindow = window_methods.changeSizeWindow
-MainWindow.mouseMoveEvent_fmBarra = window_methods.mouseMoveEvent_fmBarra
-MainWindow.mouseMoveEvent_fmPrincipal = window_methods.mouseMoveEvent_fmPrincipal
 MainWindow.showMenu = window_methods.showMenu
 MainWindow.openFile = window_methods.openFile
 MainWindow.openFileP = window_methods.openFileP
@@ -866,24 +845,6 @@ MainWindow.endAutomaticUpdateCheck = window_methods.endAutomaticUpdateCheck
 MainWindow.labelTitleClicked = window_methods.labelTitleClicked
 MainWindow.createPMenu = create_menus.createPMenu
 MainWindow.setShortcuts = set_shortcuts.setShortcuts
-
-#==================================================================
-#Binding the resize functions of the main window to the copies of results
-#They are bound here, as for MainWindow: ResultCopyWindow does not import window_methods,
-##which imports ResultCopyWindow
-#==================================================================
-ResultCopyWindow.mousePressEvent = window_methods.mousePressEvent
-ResultCopyWindow.leaveEvent = window_methods.leaveEvent
-ResultCopyWindow.getResizingEdge = window_methods.getResizingEdge
-ResultCopyWindow.changeSizeWindow = window_methods.changeSizeWindow
-ResultCopyWindow.mouseMoveEvent_fmPrincipal = window_methods.mouseMoveEvent_fmPrincipal
-#The same for the window of the unlinked results
-UnlinkedResultsWindow.mousePressEvent = window_methods.mousePressEvent
-UnlinkedResultsWindow.leaveEvent = window_methods.leaveEvent
-UnlinkedResultsWindow.getResizingEdge = window_methods.getResizingEdge
-UnlinkedResultsWindow.changeSizeWindow = window_methods.changeSizeWindow
-UnlinkedResultsWindow.mouseMoveEvent_fmPrincipal = window_methods.mouseMoveEvent_fmPrincipal
-UnlinkedResultsWindow.mouseMoveEvent_fmBarra = window_methods.mouseMoveEvent_fmBarra
 
 #==================================================================
 #Binding functions related to the database structure

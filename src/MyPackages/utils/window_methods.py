@@ -23,7 +23,6 @@ from PyQt6.QtCore import (Qt, QUrl, QMetaObject, QDateTime, QLocale)
 from MyPackages import (AboutWidget, Updater, YamlHandler
     , MyResultTable, MyPlainTextEdit, MyParamsManager
     , MyTooltip, MySearchWidget)
-from MyPackages.MyTitleBar import startSystemResize
 from MyPackages.MyTooltip import errorPointerKey
 from MyPackages.AdminPolicy import AdminPolicy
 from MyPackages.ResultCopyWindow import ResultCopyWindow
@@ -2041,206 +2040,37 @@ def labelTitleClicked(self, event, *args):
 #-------------------------------------------------
 # Functions focused on moving or rescaling window
 #-------------------------------------------------
-#Click position grabber
-def mousePressEvent(self, event, *args):
-    """
-    Starts moving or resizing the window with the left button. On an edge it resizes, by the
-    system when it can (Wayland); elsewhere the window can be dragged.
-
-    Args:
-        event (QMouseEvent): The click.
-    """
-    #Capturing the mouse position. Globally
-    self.clickPosition = event.globalPosition().toPoint()
-    #Identifying if there is a click
-    if event.button() == Qt.MouseButton.LeftButton:
-        #Wondering if we're on the edge
-        edge, _ = self.getResizingEdge(event.pos())
-        if edge:
-            #On Wayland the system resizes the window until the button is released
-            if startSystemResize(self, systemResizeEdges[edge]):
-                super(self.__class__, self).mousePressEvent(event)
-                return
-            #activating window resizing
-            self.onResizing = True
-            self.resizing_edge = edge
-        else:
-            self.draggable = True
-            self.dragPosition = event.globalPosition().toPoint() - self.pos()
-    super(self.__class__, self).mousePressEvent(event)
-
-#Edges that the system moves for each edge or corner of getResizingEdge
-systemResizeEdges = {
-    Qt.Edge.LeftEdge: Qt.Edge.LeftEdge,
-    Qt.Edge.RightEdge: Qt.Edge.RightEdge,
-    Qt.Edge.TopEdge: Qt.Edge.TopEdge,
-    Qt.Edge.BottomEdge: Qt.Edge.BottomEdge,
-    Qt.Corner.TopLeftCorner: Qt.Edge.TopEdge | Qt.Edge.LeftEdge,
-    Qt.Corner.TopRightCorner: Qt.Edge.TopEdge | Qt.Edge.RightEdge,
-    Qt.Corner.BottomLeftCorner: Qt.Edge.BottomEdge | Qt.Edge.LeftEdge,
-    Qt.Corner.BottomRightCorner: Qt.Edge.BottomEdge | Qt.Edge.RightEdge,
-}
-
-#Resetting variables when the click is released when changing size
+#The edges and corners of the frameless windows are handled by WindowEdges
+#Saving the geometry when the click is released after moving the window
 def mouseReleaseEvent(self, event, *args):
     """
-    Ends moving or resizing the window and, when it is not maximized, saves its position and
-    size in the session settings as fractions of the screen (at most 0.3 for the position and
-    0.7 for the size).
+    Ends moving the window by its title bar and saves its position and size
+    (``rememberGeometry``).
 
     Args:
         event (QMouseEvent): The release.
     """
-    self.draggable = False
-    self.onResizing = False
-    if not self.parentWindow.isMaximized():
-        #Getting current window position
-        x = self.geometry().x()/self.screen_width
-        y = self.geometry().y()/self.screen_height
-        #Getting current window size
-        width = self.geometry().width()/self.screen_width
-        height = self.geometry().height()/self.screen_height
-        #Saving the geometry in the session config
-        #It is important to respect the limits
-        self.cfg_session.index.get('prede_geo')[0] = min(abs(round(x, 4)), 0.3)
-        self.cfg_session.index.get('prede_geo')[1] = min(abs(round(y, 4)), 0.3)
-        self.cfg_session.index.get('prede_geo')[2] = min(abs(round(width, 4)), 0.7)
-        self.cfg_session.index.get('prede_geo')[3] = min(abs(round(height, 4)), 0.7)
+    self.rememberGeometry()
     super(self.__class__, self).mouseReleaseEvent(event)
 
-#Function to identify the edge of an object
-def getResizingEdge(self, pos, *args):
+def rememberGeometry(self, *args):
     """
-    Edge or corner of the window under a position, and the cursor for it. Only the bottom right
-    corner resizes; the other corners do not.
-
-    Args:
-        pos (QPoint): The position in the window.
-
-    Returns:
-        tuple: The edge or corner (None for none) and the cursor shape.
+    When the window is not maximized, keeps its position and size in the session settings
+    as fractions of the screen (at most 0.3 for the position and 0.7 for the size). Called
+    after the window is moved or resized.
     """
-    grip_size = 5
-    rect = self.rect()
-
-    left = pos.x() <= grip_size
-    right = pos.x() >= rect.width() - grip_size
-    top = pos.y() <= grip_size
-    bottom = pos.y() >= rect.height() - grip_size
-
-    if left and top:
-        #return Qt.TopLeftCorner, Qt.SizeFDiagCursor
-        return None, Qt.CursorShape.ArrowCursor
-    elif left and bottom:
-        #return Qt.BottomLeftCorner, Qt.SizeBDiagCursor
-        return None, Qt.CursorShape.ArrowCursor
-    elif right and top:
-        #return Qt.TopRightCorner, Qt.SizeBDiagCursor
-        return None, Qt.CursorShape.ArrowCursor
-    elif right and bottom:
-        return Qt.Corner.BottomRightCorner, Qt.CursorShape.SizeFDiagCursor
-    elif left:
-        return Qt.Edge.LeftEdge, Qt.CursorShape.SizeHorCursor
-    elif right:
-        return Qt.Edge.RightEdge, Qt.CursorShape.SizeHorCursor
-    elif top:
-        return Qt.Edge.TopEdge, Qt.CursorShape.SizeVerCursor
-    elif bottom:
-        return Qt.Edge.BottomEdge, Qt.CursorShape.SizeVerCursor
-    else:
-        return None, Qt.CursorShape.ArrowCursor
-
-#Function to change the size of the main window
-def changeSizeWindow(self, global_pos, *args):
-    """
-    Resizes the window by moving the edge or corner being dragged to a position.
-
-    Args:
-        global_pos (QPoint): The position of the mouse on the screen.
-    """
-    rect = self.geometry()
-    #Simple movements: left, right, up, down
-    if self.resizing_edge == Qt.Edge.LeftEdge:
-        rect.setLeft(global_pos.x())
-    elif self.resizing_edge == Qt.Edge.RightEdge:
-        rect.setRight(global_pos.x())
-    elif self.resizing_edge == Qt.Edge.TopEdge:
-        rect.setTop(global_pos.y())
-    elif self.resizing_edge == Qt.Edge.BottomEdge:
-        rect.setBottom(global_pos.y())
-    
-    #Combined movements
-    elif self.resizing_edge == Qt.Corner.TopLeftCorner:
-        rect.setTopLeft(global_pos)
-    elif self.resizing_edge == Qt.Corner.TopRightCorner:
-        rect.setTopRight(global_pos)
-    elif self.resizing_edge == Qt.Corner.BottomLeftCorner:
-        rect.setBottomLeft(global_pos)
-    elif self.resizing_edge == Qt.Corner.BottomRightCorner:
-        rect.setBottomRight(global_pos)
-    self.setGeometry(rect)
-
-#Overriding system stop event
-def focusOutEvent(self, event, *args):
-    """
-    Restores the arrow cursor when the window loses the focus.
-
-    Args:
-        event (QFocusEvent): The focus event.
-    """
-    self.setCursor(Qt.CursorShape.ArrowCursor)
-    super(self.__class__, self).focusOutEvent(event)
-
-#Overriding system focus exit event
-def leaveEvent(self, event, *args):
-    """
-    Restores the arrow cursor when the mouse leaves the window.
-
-    Args:
-        event (QEvent): The leave event.
-    """
-    self.setCursor(Qt.CursorShape.ArrowCursor)
-    super(self.__class__, self).leaveEvent(event)
-
-#Function to move or stop when the window is moved (fmBar)
-def mouseMoveEvent_fmBarra(self, event, *args):
-    """
-    Mouse moves over the bar frame: without buttons, shows the resize cursor on the edges; with
-    the left button, resizes the window while resizing.
-
-    Args:
-        event (QMouseEvent): The move.
-    """
-    if event.buttons() == Qt.MouseButton.NoButton:
-        #Wondering if we're on the edge
-        window_pos = self.mapFromGlobal( event.globalPosition().toPoint() )
-        edge, cursor_shape = self.getResizingEdge(window_pos)
-        self.setCursor(cursor_shape)
-    #We only activate the move when the left click is pressed
-    elif event.buttons() & Qt.MouseButton.LeftButton:
-        #Resizing window in case of edge event
-        if self.onResizing:
-            self.changeSizeWindow(event.globalPosition().toPoint())
-            return
-
-#Function to move or stop when the window is moved (fmBar)
-def mouseMoveEvent_fmPrincipal(self, event, *args):
-    """
-    Mouse moves over the main frame: without buttons, shows the resize cursor on the edges; with
-    the left button, resizes the window while resizing.
-
-    Args:
-        event (QMouseEvent): The move.
-    """
-    if event.buttons() == Qt.MouseButton.NoButton:
-        #Wondering if we're on the edge
-        window_pos = self.mapFromGlobal(event.globalPosition().toPoint())
-        edge, cursor_shape = self.getResizingEdge(window_pos)
-        self.setCursor(cursor_shape)
-    #We only activate the move when the left click is pressed
-    elif event.buttons() & Qt.MouseButton.LeftButton:
-        #Resizing window in case of edge event
-        if self.onResizing:
-            self.changeSizeWindow(event.globalPosition().toPoint())
-            return
+    if self.parentWindow.isMaximized():
+        return
+    #Getting current window position
+    x = self.geometry().x()/self.screen_width
+    y = self.geometry().y()/self.screen_height
+    #Getting current window size
+    width = self.geometry().width()/self.screen_width
+    height = self.geometry().height()/self.screen_height
+    #Saving the geometry in the session config
+    #It is important to respect the limits
+    self.cfg_session.index.get('prede_geo')[0] = min(abs(round(x, 4)), 0.3)
+    self.cfg_session.index.get('prede_geo')[1] = min(abs(round(y, 4)), 0.3)
+    self.cfg_session.index.get('prede_geo')[2] = min(abs(round(width, 4)), 0.7)
+    self.cfg_session.index.get('prede_geo')[3] = min(abs(round(height, 4)), 0.7)
 

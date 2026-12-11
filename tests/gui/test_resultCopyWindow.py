@@ -112,16 +112,14 @@ def testClosingTheCopyDoesNotChangeTheSavedGeometry(mainWindow):
     showResults(mainWindow, pl.DataFrame({'id': [1]}))
     copyWindow = mainWindow.copyResultsToWindow()
     geometry = list(mainWindow.cfg_session.index.get('prede_geo'))
-    copyWindow.onResizing = True
-    copyWindow.draggable = True
     copyWindow.resize(copyWindow.width() + 50, copyWindow.height() + 50)
 
     point = QPointF(10, 10)
     copyWindow.mouseReleaseEvent(QMouseEvent(QEvent.Type.MouseButtonRelease, point, point,
                                              Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton,
                                              Qt.KeyboardModifier.NoModifier))
+    copyWindow.close()
 
-    assert not copyWindow.onResizing and not copyWindow.draggable
     assert mainWindow.cfg_session.index.get('prede_geo') == geometry
 
 

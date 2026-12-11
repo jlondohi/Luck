@@ -66,6 +66,7 @@ The editor, the results tables and the other widgets and secondary windows.
    MyPackages.UnlinkedResultsWindow
    MyPackages.MyTreeView
    MyPackages.MyTitleBar
+   MyPackages.WindowEdges
    MyPackages.MyTooltip
    MyPackages.MySplashScreen
    MyPackages.AboutWidget

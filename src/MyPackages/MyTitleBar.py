@@ -1,6 +1,6 @@
 """
 The title bar of the frameless windows of LUCK: menu buttons, window buttons, and moving
-and resizing the window, done by the system on Wayland.
+the window, done by the system on Wayland. The edges resize the window (``WindowEdges``).
 """
 import ctypes
 from functools import partial
@@ -12,13 +12,13 @@ from PyQt6.QtGui import (QGuiApplication, QIcon
     , QPixmap)
 
 #==================================================================
-### Moving and resizing frameless windows through the system
+### Moving frameless windows through the system
 #==================================================================
 #On Wayland an application cannot place its windows: move() is ignored and setGeometry()
-##can only change the size. The compositor moves or resizes the window when it is asked
-##to. On Windows and X11 the windows keep being moved by LUCK itself.
+##can only change the size. The compositor moves the window when it is asked to. On
+##Windows and X11 the windows keep being moved by LUCK itself.
 def usesSystemWindowMoves() -> bool:
-    """Return True when the windows must be moved and resized by the system (Wayland)."""
+    """Return True when the windows must be moved by the system (Wayland)."""
     return QGuiApplication.platformName().startswith('wayland')
 
 def startSystemMove(widget) -> bool:
@@ -33,20 +33,6 @@ def startSystemMove(widget) -> bool:
     """
     handle = widget.window().windowHandle()
     return usesSystemWindowMoves() and handle is not None and handle.startSystemMove()
-
-def startSystemResize(widget, edges) -> bool:
-    """
-    Ask the system to resize the window of `widget` from the given edges.
-
-    Args:
-        widget (QWidget): Any widget of the window to resize.
-        edges (Qt.Edge): The edges to move, combined with | for a corner.
-
-    Returns:
-        bool: True if the system resizes the window; False if LUCK must resize it.
-    """
-    handle = widget.window().windowHandle()
-    return usesSystemWindowMoves() and handle is not None and handle.startSystemResize(edges)
 
 #==================================================================
 ### Creating a custom QFrame class to serve as a title bar

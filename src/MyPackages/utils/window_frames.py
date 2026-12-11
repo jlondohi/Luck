@@ -24,9 +24,6 @@ def buildWindowFrames(window, titleBar, statusBar: bool = False):
     """
     Builds in `window` the frames of the main window and returns where the content goes.
 
-    The window must have ``mouseMoveEvent_fmPrincipal`` and, with a status bar,
-    ``mouseMoveEvent_fmBarra`` (the resize helpers of ``window_methods``).
-
     Args:
         window (QMainWindow): The secondary window.
         titleBar (MyTitleBar): Its title bar, which gets the name 'fm_title'.
@@ -47,8 +44,6 @@ def buildWindowFrames(window, titleBar, statusBar: bool = False):
 
     workArea = QFrame()
     workArea.setObjectName('fm_principal')
-    workArea.setMouseTracking(True)
-    workArea.mouseMoveEvent = window.mouseMoveEvent_fmPrincipal
     workLayout = QVBoxLayout(workArea)
     left, top, right, bottom = workAreaMargins
     workLayout.setContentsMargins(left, top, right, bottom if statusBar else bottomMarginWithoutStatusBar)
@@ -60,8 +55,6 @@ def buildWindowFrames(window, titleBar, statusBar: bool = False):
         bar = QFrame()
         bar.setObjectName('fm_bar')
         bar.setFixedHeight(statusBarHeight)
-        bar.setMouseTracking(True)
-        bar.mouseMoveEvent = window.mouseMoveEvent_fmBarra
         statusLayout = QHBoxLayout(bar)
         statusLayout.setContentsMargins(10, 0, 10, 0)
         centralLayout.addWidget(bar)

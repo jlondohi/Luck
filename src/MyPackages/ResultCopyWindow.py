@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import QLineEdit, QMainWindow
 
 from MyPackages.MyResultTable import MyResultTable
 from MyPackages.MyTitleBar import MyTitleBar, TitleWindowButton
+from MyPackages.WindowEdges import WindowEdges
 from MyPackages.utils.window_frames import buildWindowFrames
 
 #==============================================================================
@@ -22,9 +23,8 @@ class ResultCopyWindow(QMainWindow):
     table with the usual features (sort, filter, copy, cell content). The copy is a
     Polars DataFrame, which is never changed by later queries.
 
-    The resize helpers of the main window (``window_methods``: ``mousePressEvent``,
-    ``getResizingEdge``, ``changeSizeWindow``, ``leaveEvent`` and
-    ``mouseMoveEvent_fmPrincipal``) are bound to this class in ``MainWindow.py``.
+    Its edges and corners resize it (``WindowEdges``); the geometry of the main window in
+    the session is not changed.
 
     Attributes:
         parent (MainWindow): The main window, which gives settings, styles and texts.
@@ -34,6 +34,7 @@ class ResultCopyWindow(QMainWindow):
         qle_note (QLineEdit): The note of the user.
         bt_pin (TitleWindowButton): Keeps the copy above the windows of LUCK.
         result (MyResultTable): Table with the copied results.
+        windowEdges (WindowEdges): Resize cursor and resize from the edges and corners.
     """
 
     def __init__(self, parent, data: pl.DataFrame, rType: str, sourceName: str):
@@ -52,12 +53,9 @@ class ResultCopyWindow(QMainWindow):
         self.i18nNes = parent.i18nNes
         self.cfg_shortcut = parent.cfg_shortcut
         self.paths = parent.paths
-        #Attributes of the resize helpers of window_methods
-        self.draggable = False
-        self.dragPosition = None
-        self.onResizing = False
-        self.resizing_edge = None
         self.parentWindow = self.window()
+        #The edges and corners resize the window
+        self.windowEdges = WindowEdges(self)
 
         #The copy is destroyed with its table when the window closes
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
@@ -196,9 +194,3 @@ class ResultCopyWindow(QMainWindow):
         """Uses the note as the window title; the default title while it is empty."""
         note = text.strip()
         self.setWindowTitle(note if note else self.baseTitle)
-
-    def mouseReleaseEvent(self, event, *args):
-        """Ends a resize. The geometry of the main window in the session is not changed."""
-        self.draggable = False
-        self.onResizing = False
-        super().mouseReleaseEvent(event)

@@ -6,6 +6,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QLabel, QMainWindow, QStackedWidget, QTabBar
 
 from MyPackages.MyTitleBar import MyTitleBar
+from MyPackages.WindowEdges import WindowEdges
 from MyPackages.utils.window_frames import buildWindowFrames
 
 #==============================================================================
@@ -31,8 +32,8 @@ class UnlinkedResultsWindow(QMainWindow):
     that go through the result tables of the central widget (fonts, profiles) still
     find the tables that are here.
 
-    The resize helpers of the main window (``window_methods``) are bound to this class
-    in ``MainWindow.py``.
+    Its edges and corners resize it (``WindowEdges``); the geometry of the main window in
+    the session is not changed.
 
     Attributes:
         mainWindow (MainWindow): The main window.
@@ -41,6 +42,7 @@ class UnlinkedResultsWindow(QMainWindow):
         lbl_message (QLabel): Message for a tab without results.
         lbl_rowsCols (QLabel): Rows and columns of the results, as in the main window.
         bt_collapse (TitleWindowButton): The collapse button (``fm_title.bt_panelize``); links the results again.
+        windowEdges (WindowEdges): Resize cursor and resize from the edges and corners.
     """
 
     #Buttons of the title bar: those whose state comes from the main window,
@@ -67,12 +69,9 @@ class UnlinkedResultsWindow(QMainWindow):
         self.i18nNes = mainWindow.i18nNes
         self.cfg_shortcut = mainWindow.cfg_shortcut
         self.paths = mainWindow.paths
-        #Attributes of the resize helpers of window_methods
-        self.draggable = False
-        self.dragPosition = None
-        self.onResizing = False
-        self.resizing_edge = None
         self.parentWindow = self
+        #The edges and corners resize the window
+        self.windowEdges = WindowEdges(self)
         self.setWindowIcon(mainWindow.icon)
         self.setWindowTitle(f"{mainWindow.windowTitle()} - {self.i18nNes('tab-result', 'unlinked', 'title')}")
 
@@ -238,9 +237,3 @@ class UnlinkedResultsWindow(QMainWindow):
         if self.mainWindow.unlinkedWindow is self:
             self.mainWindow.relinkResults()
         super().closeEvent(event)
-
-    def mouseReleaseEvent(self, event, *args):
-        """Ends a resize. The geometry of the main window in the session is not changed."""
-        self.draggable = False
-        self.onResizing = False
-        super().mouseReleaseEvent(event)
