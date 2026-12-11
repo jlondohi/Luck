@@ -28,13 +28,14 @@ def writeProfile(folder, name, text):
     (folder / f'{name}.yaml').write_text(text, encoding='utf-8')
 
 
-def testEveryDistributedProfileIsValidAndHasExactlyTheRequiredKeys(srcPath):
+def testEveryDistributedProfileIsValidAndHasExactlyTheKnownKeys(srcPath):
     profiles = distributedProfiles(srcPath)
 
     assert window_methods.defaultProfileName in profiles
     for name, profile in profiles.items():
         assert window_methods.isValidProfile(profile), name
-        assert set(profile) == set(window_methods.requiredProfileKeys), name
+        #The distributed profiles also have the optional keys, with their own colors
+        assert set(profile) == set(window_methods.requiredProfileKeys) | set(window_methods.optionalProfileKeys), name
         assert set(profile['other_colors']) == set(window_methods.requiredOtherColors), name
 
 
@@ -94,3 +95,12 @@ def testAMissingFolderGivesNoProfiles(tmp_path, caplog):
 ])
 def testChooseProfile(available, session, chosen):
     assert window_methods.chooseProfile(dict.fromkeys(available, {}), session) == chosen
+
+
+def testTheOptionalKeysAreNotRequired(validProfile):
+    #A profile without them is still used: a default value takes their place
+    for key in window_methods.optionalProfileKeys:
+        assert key not in window_methods.requiredProfileKeys
+        profile = dict(validProfile)
+        profile.pop(key, None)
+        assert window_methods.isValidProfile(profile)

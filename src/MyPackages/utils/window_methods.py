@@ -24,6 +24,7 @@ from MyPackages import (AboutWidget, Updater, YamlHandler
     , MyResultTable, MyPlainTextEdit, MyParamsManager
     , MyTooltip, MySearchWidget)
 from MyPackages.MyTitleBar import startSystemResize
+from MyPackages.MyTooltip import errorPointerKey
 from MyPackages.AdminPolicy import AdminPolicy
 from MyPackages.ResultCopyWindow import ResultCopyWindow
 from MyPackages.UnlinkedResultsWindow import UnlinkedResultsWindow
@@ -208,6 +209,8 @@ requiredProfileKeys = (
 requiredOtherColors = (
     'block_format', 'command_format', 'comment_format', 'numbers', 'operator_format',
     'parameter_format', 'parenthesis', 'searching', 'semicolon', 'strings', 'error')
+#Keys that a style profile may have: without them, a default value is used
+optionalProfileKeys = (errorPointerKey,)
 #Profile used when the one of the session cannot be used
 defaultProfileName = 'Clasico'
 

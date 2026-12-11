@@ -2,13 +2,43 @@
 #Importing PyQt6 packages
 import html
 import math
+import re
 from functools import partial
 from PyQt6 import uic
 from PyQt6.QtWidgets import QMainWindow, QApplication
-from PyQt6.QtGui import QFont, QFontDatabase, QFontMetrics, QIcon
+from PyQt6.QtGui import QColor, QFont, QFontDatabase, QFontMetrics, QIcon
 from PyQt6.QtCore import Qt, pyqtSignal, QTimer
 #Importing custom classes and methods
 from MyPackages.MyTitleBar import startSystemMove
+
+#Pointer to the position of an SQL error: a line made only of spaces, tabs and ^
+pointerLinePattern = re.compile(r'[ \t]*\^[ \t^]*')
+#Optional key of the style profiles with the color of that pointer, and the color used
+##when a profile does not have it or its value is not a color
+errorPointerKey = 'result-error-pointer'
+defaultErrorPointerColor = '#FF8A80'
+
+def textToHtml(text: str, pointerColor: str) -> str:
+    """
+    HTML of a text shown literally, line by line. In the lines that point to the position of
+    an SQL error (only spaces, tabs and ^), the ^ are written in bold with `pointerColor`; a
+    ^ in any other line, such as the XOR operator of a query, is left as it is.
+
+    Args:
+        text (str): The text to show.
+        pointerColor (str): The color of the pointer, as a name or #RRGGBB.
+
+    Returns:
+        str: The escaped text, with <br> between the lines.
+    """
+    lines = []
+    for line in text.split('\n'):
+        shown = html.escape(line)
+        if pointerLinePattern.fullmatch(line):
+            shown = re.sub(r'\^+', lambda match: f'<span style="color: {pointerColor}; '
+                           f'font-weight: bold;">{match.group(0)}</span>', shown)
+        lines.append(shown)
+    return '<br>'.join(lines)
 
 #========================================================
 ### Creating the classes to handle ToolTips -For results
@@ -31,6 +61,8 @@ class MyTooltip(QMainWindow):
         iconCerrar (QIcon): Icon for the close button.
         stateClose (bool): Indicates if the tooltip is pinned.
         fixedFamily (str): Monospaced font family of the system, used for the text.
+        mainWindow (QMainWindow): The main window, whose current style profile gives the color
+            of the pointer of the SQL errors.
         text (str): The current text displayed in the tooltip.
         clickPosition (QPoint): Last mouse click position for moving the window.
 
@@ -39,6 +71,7 @@ class MyTooltip(QMainWindow):
         initWindow(self, *args): Initializes window geometry and title.
         myShow(self, cell_rect, *args): Shows the tooltip at the specified cell rectangle.
         setText(self, text, *args): Sets and formats the tooltip text.
+        errorPointerColor(self, *args) -> str: Color of the pointer of the SQL errors.
         toClipBoard(self, *args): Copies the tooltip text to the clipboard.
         leaveEvent(self, event, *args): Handles the event when the mouse leaves the tooltip.
         enterEvent(self, event, *args): Handles the event when the mouse enters the tooltip.
@@ -65,6 +98,7 @@ class MyTooltip(QMainWindow):
         #Language
         self.i18nNes = parent.i18nNes
         
+        self.mainWindow = parent.parent
         uic.loadUi(str(parent.parent.paths.uiDir / 'Tooltip.ui'), self)
         self.setWindowFlags(Qt.WindowType.Tool)
         self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
@@ -137,7 +171,8 @@ class MyTooltip(QMainWindow):
     #Function to enter and format text within the tooltip
     def setText(self, text, *args):
         """
-        Sets and formats the tooltip text, adjusting the window size accordingly.
+        Sets and formats the tooltip text, adjusting the window size accordingly. The ^ that
+        point to the position of an SQL error are highlighted (``textToHtml``).
 
         Args:
             text (str): The text to display.
@@ -146,7 +181,7 @@ class MyTooltip(QMainWindow):
         #The original text is kept to be copied as it is. It is escaped to be shown
         ##literally: values with <, > or & were read as HTML
         self.text = text
-        shownText = html.escape(text).replace('\n', '<br>')
+        shownText = textToHtml(text, self.errorPointerColor())
         #The family is set in the HTML, because the style sheet sets the font of the
         ##QTextEdit; the size of the profile is kept
         self.textContent.setHtml(
@@ -171,6 +206,22 @@ class MyTooltip(QMainWindow):
         value_y = 800 if value_y > 800 else value_y
         self.resize(text_width, value_y)
         self.myShow(self.geometry())
+
+    #Function to read the color of the pointer of the SQL errors
+    def errorPointerColor(self, *args) -> str:
+        """
+        Color of the pointer of the SQL errors in the current style profile of the main window
+        (``result-error-pointer``); the default color when the profile does not have it or its
+        value is not a color.
+
+        Returns:
+            str: The color.
+        """
+        profile = getattr(self.mainWindow, 'profile', None) or {}
+        color = profile.get(errorPointerKey)
+        if isinstance(color, str) and QColor.isValidColorName(color):
+            return color
+        return defaultErrorPointerColor
 
     #Function to copy to clipboard    
     def toClipBoard(self, *args):

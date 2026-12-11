@@ -210,7 +210,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-145 | Dropping several parameter files and not combining them fails | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-146 | The test of debug `print` calls does not check the entry point `src/Luck.py` | Quality | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-147 | Unused Sphinx make files in `docs` build without treating warnings as errors | Documentation | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-148 | The `^` that points to the position of an SQL error is not highlighted in the cell window | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-148 | The `^` that points to the position of an SQL error is not highlighted in the cell window | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-149 | No backup copy of the editor session in a folder chosen by the user | Files and paths | Improvement | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-150 | No menu to convert permanently the keywords the editor shows in uppercase | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-151 | The resize cursors of the window edges stay on after the pointer leaves the edge | Interface | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
@@ -222,8 +222,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 23 | 0 | 23/25 |
 | 🟡 P2 | 4 | 0 | 32 | 0 | 32/36 |
-| 🔵 P3 | 3 | 4 | 72 | 4 | 72/79 |
-| **Total** | **9** | **4** | **135** | **4** | **135/148** |
+| 🔵 P3 | 2 | 4 | 73 | 4 | 73/79 |
+| **Total** | **8** | **4** | **136** | **4** | **136/148** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1206,7 +1206,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria status:** texts in both languages and the user guide ✅ (2026-12-10). Full suite: ✅ (2026-12-10: Windows 1351 passed, 1 skipped; Linux 1350 passed, 2 skipped). Manual check on Windows (status bar, menu, tooltip and the dialog of `Ctrl+G` in English and Spanish): ✅ (2026-12-10, by the developer, LUCK started from the task branch: "Todo funcionó en Windows"). Manual check on Linux: not done, by decision of the developer ("los cambios no son estructurales": only texts changed); the Linux suite passed.
 
 #### LUCK-148 — The `^` that points to the position of an SQL error is not highlighted in the cell window
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-11, Windows and Linux)
 - **Registered (2026-12-11):** requested by the developer; the default colors were chosen by the developer among the proposed options.
 - **Problem:** the error message of a failed query often has a line made of spaces and a `^` under the position of the error. The window that shows the content of a cell (`MyTooltip`) writes it in the same color as the rest of the text, so the pointer is hard to find.
 - **Evidence:** `src/MyPackages/MyTooltip.py` → `setText` already builds HTML (the text is escaped and shown in a monospaced family so that the `^` keeps its column). The background of that text is `result-background-color` of the style profile (`styles/widgets/MyTooltip.css`): white in `Clasico`, `#464646` in the other four profiles.
@@ -1217,6 +1217,15 @@ Discarded tasks are not counted in "Verified / total".
   - The user changes the color by editing the key in the profile file (`resources/styles/profiles`). Decision of the developer: a user who edits it is assumed to have the permissions to do it, or meets the restrictions of the operating system (the installation folder is read-only in some packaged builds); LUCK adds no handling of its own for it.
 - **Dependencies:** none (related to LUCK-093, the validation of the profiles).
 - **Completion criteria:** tests: the `^` of a pointer line is painted with the color of the profile, a `^` in other text is not, a profile without the key uses the default color and is still valid, and the copied text has no HTML. Manual check on Windows and Linux with a failed query in a light and a dark profile.
+- **Implementation (2026-12-11, branch `feat/LUCK-148-error-pointer-color`):** authorized by the developer ("implementemos LUCK-148").
+  - `MyTooltip.py`: new module function `textToHtml`, used by `setText`, which escapes the text line by line and, in the lines made only of spaces, tabs and `^`, wraps the `^` in a bold span of the pointer color. New method `errorPointerColor`: the value of `result-error-pointer` in the current profile of the main window (`mainWindow.profile`, the one `styler` applies, so the light mode of the results gives the color of its own profile), or `#FF8A80` when the key is missing or is not a valid color name. The copied text is the original one.
+  - `window_methods.py`: new `optionalProfileKeys` with `result-error-pointer`; `requiredProfileKeys` and `isValidProfile` unchanged, so a profile without the key stays valid.
+  - The five distributed profiles have the key: `#D32F2F` in `Clasico`, `#FF8A80` in the other four.
+  - Tests: 5 new in `tests/gui/test_MyTooltip.py` (pointer color and bold, default for a missing, invalid or empty value, a `^` outside a pointer line not changed, several pointers and tabs, copy unchanged) and 1 in `tests/unit/test_styleProfiles.py` (the optional keys are not required); the test of the distributed profile keys now accepts the optional keys. Without the change, the 6 new or adapted tests fail (checked).
+  - Full suite: Windows 1493 passed, 5 skipped; Linux 1496 passed, 2 skipped.
+  - Limitation: a cell window already open keeps its colors when the profile changes; the next one opened uses the new profile.
+  - **Manual check on Windows (2026-12-11):** done by the developer: the pointer of an Impala syntax error is shown in bold `#D32F2F` with `Clasico` and `#FF8A80` with a dark profile, the copied error is plain text, and a `^` inside a value is not colored.
+  - **Verified (2026-12-11):** the same checks done by the developer on Linux (WSL, xcb) passed.
 
 #### LUCK-150 — No menu to convert permanently the keywords the editor shows in uppercase
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING

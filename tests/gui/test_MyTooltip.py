@@ -4,7 +4,7 @@ The real ``Tooltip.ui`` file and icons are loaded from src/resources (read-only)
 """
 import pytest
 from PyQt6.QtCore import QEvent, QPointF, Qt
-from PyQt6.QtGui import QFontDatabase, QFontInfo, QFontMetrics, QMouseEvent, QTextCursor
+from PyQt6.QtGui import QFont, QFontDatabase, QFontInfo, QFontMetrics, QMouseEvent, QTextCursor
 from PyQt6.QtWidgets import QApplication
 
 from MyPackages.AppPaths import AppPaths
@@ -151,3 +151,68 @@ def testCaretOfASqlErrorIsUnderTheRightWord(tooltip, needsFonts):
 def testFontFamilyIsUsableInTheHtml(tooltip):
     assert tooltip.fixedFamily
     assert '"' not in tooltip.fixedFamily and "'" not in tooltip.fixedFamily
+
+
+#The ^ that points to the position of an SQL error
+#--------------------------------------------------
+sqlError = "select 'linea 1' char\n                 ^"
+
+
+def formatAt(tooltip, position):
+    """Character format of the shown text just after `position`."""
+    cursor = QTextCursor(tooltip.textContent.document())
+    cursor.setPosition(position + 1)
+    return cursor.charFormat()
+
+
+def caretPosition(tooltip):
+    return tooltip.textContent.toPlainText().rindex('^')
+
+
+def testThePointerOfAnSqlErrorHasTheColorOfTheProfile(tooltip):
+    tooltip.mainWindow.profile = {'result-error-pointer': '#123456'}
+
+    tooltip.setText(sqlError)
+
+    pointer = formatAt(tooltip, caretPosition(tooltip))
+    assert pointer.foreground().color().name() == '#123456'
+    assert pointer.fontWeight() == QFont.Weight.Bold
+    #The rest of the text keeps its own color
+    assert formatAt(tooltip, 0).foreground().color().name() != '#123456'
+
+
+def testAProfileWithoutTheKeyOrWithAnInvalidColorUsesTheDefault(tooltip):
+    from MyPackages.MyTooltip import defaultErrorPointerColor
+    for profile in ({}, {'result-error-pointer': 'not a color'}, {'result-error-pointer': None}):
+        tooltip.mainWindow.profile = profile
+
+        tooltip.setText(sqlError)
+
+        assert formatAt(tooltip, caretPosition(tooltip)).foreground().color().name() == defaultErrorPointerColor.lower()
+
+
+def testACaretOutsideAPointerLineIsNotHighlighted(tooltip):
+    tooltip.mainWindow.profile = {'result-error-pointer': '#123456'}
+
+    tooltip.setText('select 5 ^ 3 from dual')
+
+    assert formatAt(tooltip, tooltip.textContent.toPlainText().index('^')).foreground().color().name() != '#123456'
+
+
+def testSeveralPointersAndTabsInAPointerLine(tooltip):
+    tooltip.mainWindow.profile = {'result-error-pointer': '#123456'}
+
+    tooltip.setText('a b c\n\t^ ^^')
+
+    shown = tooltip.textContent.toPlainText()
+    assert shown == 'a b c\n\t^ ^^'
+    for position in [index for index, char in enumerate(shown) if char == '^']:
+        assert formatAt(tooltip, position).foreground().color().name() == '#123456'
+
+
+def testTheHighlightedErrorIsCopiedAsItIs(tooltip):
+    tooltip.setText(sqlError)
+
+    tooltip.toClipBoard()
+
+    assert QApplication.clipboard().text() == sqlError

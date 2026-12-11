@@ -47,6 +47,7 @@ result-color_string: '#c90076'
 result-color_date: '#4b64a3'
 result-color_cat: '#ff1100'
 result-gridline-color: '#484746'
+result-error-pointer: '#D32F2F'
 result-header-color: '#A6A6A6'
 result-highlight: '#3B9EDF'
 result-trafficlight:
