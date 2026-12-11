@@ -204,16 +204,17 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-139 | Shift+Tab on selected lines removes one space more than a tab | Interface | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-140 | The autocompletion list is one key behind: it appears at the fourth letter, filtered by the first three | Interface | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-141 | Tab does not complete the word chosen in the autocompletion list: it inserts the spaces of a tab | Interface | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-142 | The session is only saved on a few events: text typed since the last query is lost if LUCK is closed by force | Files and paths | Confirmed (code reading) | 🟠 P1 | — | ⬜ PENDING |
 
 **Totals**
 
 | Priority | ⬜ Pending | 🟨 Implemented | 🟩 Verified | ⬛ Discarded | Verified / total |
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
-| 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
+| 🟠 P1 | 3 | 0 | 22 | 0 | 22/25 |
 | 🟡 P2 | 3 | 0 | 30 | 0 | 30/33 |
 | 🔵 P3 | 4 | 4 | 65 | 4 | 65/73 |
-| **Total** | **9** | **4** | **125** | **4** | **125/138** |
+| **Total** | **10** | **4** | **125** | **4** | **125/139** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2538,6 +2539,22 @@ Discarded tasks are not counted in "Verified / total".
 - **Dependencies:** none. Related to LUCK-140 (same code, separate task).
 - **Completion criteria:** a test that fails before the change (Tab with the list open inserts the item); Tab without the list still indents; manual check on Windows and Linux, also with several cursors.
 
+#### LUCK-142 — The session is only saved on a few events: text typed since the last query is lost if LUCK is closed by force
+- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
+- **Registered (2026-12-11):** requested by the developer ("que autoguardar lo haga en más eventos específicos y cada tanto tiempo"); registered with the recommendation below, approved by the developer, and as P1 (risk of loss of data).
+- **Problem:** the session (text, parameters and results of every script tab) is saved only when a query is executed, a tab is closed, an ETL is reloaded from its file, and the window is closed. Text typed since then is lost if LUCK ends without its normal close: a forced close, a power failure, a crash, or a Windows restart for updates. The end of the user's session or the shutdown of the system is not handled either, so the save of the window close may not run. Nothing is saved after typing, after opening or creating a tab, or after saving a file.
+- **Constraint found:** every save writes again the results of every tab to new Arrow files (`SessionHandler.writeSessionFiles`, a new name on every save), in the interface thread. With large results a save is slow, so saving the whole session more often would freeze LUCK periodically. The writes are already atomic (`file_methods.writeAtomically`, LUCK-035, LUCK-095): an interrupted save does not damage the session.
+- **Evidence:** `src/MyPackages/SessionHandler.py` → `saveSession`, `writeSessionFiles`; its only callers: `utils/execute_methods.py` (before executing), `utils/tabs_methods.py` (closing a tab), `utils/window_methods.py` → `reloadETL` and `closeEvent` (2026-12-11).
+- **Recommended solution:** separate the text from the results instead of saving everything more often.
+  1. **Light save of the text:** a save that only writes the JSON session file (small and fast), run:
+     - a few seconds after typing stops (debounced, reusing the text change of the editors);
+     - every N minutes (for example 2) only when something changed since the last save;
+     - on specific events: opening or creating a tab, saving a file, LUCK losing the focus (`QGuiApplication.applicationStateChanged`), and the end of the user's session or the shutdown of the system (`QGuiApplication.commitDataRequest`).
+  2. **Results only when they change:** a tab's result is written after an execution (or when it changes) and its file is reused while it does not change, so any save stays cheap.
+  3. **Optional:** the interval configurable in the settings.
+  - Keep the current saves and the atomic writes; no work blocks the interface noticeably. Windows and Linux: the Qt signals above exist on both; check `commitDataRequest` with the desktop environments of Linux.
+- **Dependencies:** none. Related to LUCK-035 and LUCK-095 (atomic writes).
+- **Completion criteria:** tests for: the light save after typing stops and on the events above; the periodic save only with changes; a result file reused while the result does not change and rewritten after an execution; a session restored after a forced end (the process ended without its close) with the text typed up to the last light save. Full suite on Windows and Linux. Manual check on Windows and Linux: type without executing, end LUCK by force, start it again and find the text; a large result does not freeze the typing.
 
 ## 4. Recorded observations (no associated task)
 

@@ -4197,3 +4197,11 @@
 - **Tests:** `tests/unit/test_docstrings.py` (138) and `tests/unit/test_sphinxDocs.py` (build with `-W`). Full suite: Windows 1437 passed, 5 skipped; Linux (WSL) 1440 passed, 2 skipped.
 - **Files modified:** `src/MyPackages/MyPlainTextEdit.py` (docstrings only); `tests/unit/test_docstrings.py`; the roadmap and this log.
 - **Final status:** LUCK-134 PENDING (138 left); LUCK-138, LUCK-139, LUCK-140 and LUCK-141 registered, PENDING. No commit: single task.
+
+## 2026-12-11 — LUCK-142 — Registered: save the session on more events and periodically
+
+- **Task:** LUCK-142, registration only; requested by the developer ("que autoguardar lo haga en más eventos específicos y cada tanto tiempo"), who approved the recommendation and the priority P1.
+- **Review of the current save:** the session is saved only when a query is executed, a tab is closed, an ETL is reloaded and the window is closed (`SessionHandler.saveSession` and its callers). Every save writes the results of every tab again to new Arrow files, in the interface thread; the writes are atomic (LUCK-035, LUCK-095).
+- **Recommendation registered:** a light save of the text (only the JSON session file) after typing stops, every few minutes when there are changes, and on specific events (new or opened tab, saved file, LUCK losing the focus, end of the user's session or shutdown); the results written only when they change, reusing their files; the interval optionally configurable.
+- **Files modified:** the roadmap and this log. No code changed.
+- **Final status:** LUCK-142 PENDING (P1).
