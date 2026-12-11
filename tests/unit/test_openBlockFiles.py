@@ -1,4 +1,4 @@
-"""The headings that "Open in block" writes before each file (LUCK-127).
+"""The headings that "Open in block" writes before each file.
 
 The heading follows the language of LUCK, and keeps the '--#- ' prefix that "Previous
 block" and "Next block" look for. The files are joined in a temporary folder that

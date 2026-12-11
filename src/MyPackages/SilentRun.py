@@ -1,4 +1,4 @@
-"""Silent mode of LUCK: run a .sql file without the window (LUCK-004).
+"""Silent mode of LUCK: run a .sql file without the window.
 
 Usage::
 
@@ -6,7 +6,7 @@ Usage::
 
 The statements of the file run in order on the DSN, as "Run all" does in the window:
 the comments are removed and the statements are split at the ';' outside quotes and
-comments (LUCK-028), the parameters are replaced, and the run stops at the first
+comments, the parameters are replaced, and the run stops at the first
 statement that fails. Each statement that returns rows is saved as a CSV file in
 ``--output``; without it, its rows are discarded. ``--log`` appends to a file the
 entry of each statement, as the query log recorded from the window. Every statement

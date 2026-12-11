@@ -1,9 +1,9 @@
-"""Optional automatic update check at start, disabled by default (LUCK-075).
+"""Optional automatic update check at start, disabled by default.
 
 When ``update-check-days`` is greater than 0, LUCK checks for a newer version at
 start, at most once every that many days, in a helper thread. The user is only told
 when a newer version exists; a failure is only logged. The setting can be set or
-locked by the administrator's policy (LUCK-088), and nothing is checked in the
+locked by the administrator's policy, and nothing is checked in the
 Microsoft Store version. ``Updater.checkForUpdate`` (the request) and the dialogs are
 mocked: no network is used. The policy files are temporary files.
 """

@@ -119,7 +119,7 @@ the debug log, without its text, and to the console.
 | 3 | The DSN could not be connected |
 | 130 | Stopped with Ctrl+C |
 
-The Windows build (LUCK-100) has no console: its messages are not shown. Read the
+The Windows build has no console: its messages are not shown. Read the
 exit code with `start /wait Luck.exe --silent ...` and `echo %ERRORLEVEL%` in
 `cmd`, or `(Start-Process Luck.exe -ArgumentList ... -Wait -PassThru).ExitCode` in
 PowerShell, and the details in `--log` or the debug log.
@@ -234,13 +234,12 @@ folder; Git ignores both. The specification is
 `packaging/pyinstaller/luck.spec`. Build on each system for that system: a
 Windows build cannot be made on Linux, or the other way round.
 
-Not available yet: the MSIX package (LUCK-101) and the portable zip for Windows
-(LUCK-106).
+Not available yet: the MSIX package and the portable zip for Windows.
 
 ### Linux package
 
 On Linux, `python packaging/build.py --smoke-test --package` also writes
-`dist/Luck-<version>-linux-<machine>.tar.gz` (LUCK-103). It holds one folder,
+`dist/Luck-<version>-linux-<machine>.tar.gz`. It holds one folder,
 `Luck`, with the build, the icon `luck.png`, the menu entry template
 `luck.desktop.in` and the script `install-desktop-entry.sh`; their sources are in
 `packaging/linux`. To use it:
@@ -260,7 +259,7 @@ and the Qt libraries listed in the prerequisites.
 
 ### Testing an unsigned Windows build
 
-The build is not code-signed yet (LUCK-105). Where Smart App Control is enforced,
+The build is not code-signed yet. Where Smart App Control is enforced,
 Windows may block `Luck.exe` ("An Application Control policy has blocked this
 file"); the decision changes from one build to another. A blocked build can be
 tested in [Windows Sandbox](https://learn.microsoft.com/windows/security/application-security/application-isolation/windows-sandbox/),
@@ -296,12 +295,12 @@ a disposable copy of Windows that is erased when it is closed:
 
 ### Continuous integration (GitHub Actions)
 
-`.github/workflows/ci.yml` (LUCK-104) runs the test suite on Windows and Linux
+`.github/workflows/ci.yml` runs the test suite on Windows and Linux
 for every push and pull request. For a version tag (`v*`), or when the workflow is
 started by hand from the Actions tab (only for workflows of the default branch),
 it also builds the packages and keeps them as artifacts of the run:
 `Luck-windows-x64-unsigned` (the `dist/Luck` folder) and `Luck-linux-x86_64`
-(the `.tar.gz`). They are not signed (LUCK-105) and nothing is published. The
+(the `.tar.gz`). They are not signed and nothing is published. The
 Linux build runs the start check with its default DSN mapped to an empty SQLite
 database:
 
@@ -320,4 +319,4 @@ to the commit of their release.
   check that the CI workflow passed.
 - Follow `CLAUDE.md`: English for files, code and commit messages, the project's
   camelCase names, Conventional Commits, and the task's entry in
-  `docs/DEVELOPMENT_ROADMAP.md` and `docs/DEVELOPMENT_LOG.md`.
+  `docs/DEVELOPMENT_ROADMAP.md`.

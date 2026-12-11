@@ -1,4 +1,4 @@
-"""Unit tests for the exact numeric filter helpers of MyPackages.MyResultTable (LUCK-032)."""
+"""Unit tests for the exact numeric filter helpers of MyPackages.MyResultTable."""
 from decimal import Decimal
 
 import polars as pl

@@ -44,7 +44,7 @@ class AsyncEditor(QObject):
     Asynchronous editor processor for parenthesis highlighting in a QTextDocument.
 
     It runs in a second thread and only computes plain Python results; the document
-    belongs to the interface thread, where the results are applied (LUCK-012).
+    belongs to the interface thread, where the results are applied.
 
     Inherits from:
         QObject
@@ -84,7 +84,7 @@ class AsyncEditor(QObject):
         Processes the entire text for parenthesis matching.
 
         The text editor and its document are not used here: they belong to the
-        interface thread (LUCK-012). The editor is only sent back with the results.
+        interface thread. The editor is only sent back with the results.
 
         Args:
             textEditor: The text editor widget containing the document.
@@ -94,7 +94,7 @@ class AsyncEditor(QObject):
         Emits:
             finished (object, object): The text editor and the results when processing is complete.
                 The results are None if they could not be computed: finished is always
-                emitted, because the interface waits for it to send the next text (LUCK-070).
+                emitted, because the interface waits for it to send the next text.
         """
         self.working = True
         try:

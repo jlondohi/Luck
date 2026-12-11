@@ -1,4 +1,4 @@
-"""Exceptions that were silenced without logging (LUCK-005).
+"""Exceptions that were silenced without logging.
 
 Every ``except`` block of ``src`` that neither logs, raises, uses the exception nor
 tells the user must be in the inventory of justified blocks below. The blocks that
@@ -19,11 +19,11 @@ from helpers.fakes import FakeConfig, makeFakeMain
 
 #Silent blocks that are correct as they are: (file, function, caught exception) and why
 justifiedSilentBlocks = {
-    ('AdminPolicy.py', 'load', 'FileNotFoundError'): 'no administrator policy is the normal case (LUCK-088)',
-    ('Luck.py', 'readUserAppSettings', 'FileNotFoundError'): 'first start: the built-in log limits are used (LUCK-088)',
+    ('AdminPolicy.py', 'load', 'FileNotFoundError'): 'no administrator policy is the normal case',
+    ('Luck.py', 'readUserAppSettings', 'FileNotFoundError'): 'first start: the built-in log limits are used',
     ('AsynTree.py', 'downloadTree', 'Exception'):
         'the statistics query is no longer run, so nothing can fail there',
-    ('MyParamsManager.py', 'actionPaste', 'json.JSONDecodeError'): 'the clipboard holds no JSON (LUCK-024)',
+    ('MyParamsManager.py', 'actionPaste', 'json.JSONDecodeError'): 'the clipboard holds no JSON',
     ('MyResultTable.py', 'headerMenuH', 'TypeError'): 'disconnect() without a previous connection',
     ('MyResultTable.py', 'filterNumColumn', 'ValueError'): 'the user is told with showInvalidNumber',
     ('MyTreeView.py', 'showMenu', 'TypeError'): 'disconnect() without a previous connection',
@@ -35,7 +35,7 @@ justifiedSilentBlocks = {
     ('plain_text_edit_methods.py', 'changeSpacePerTab', 'ValueError'): 'the user is told (warnInvalidNumber)',
     ('plain_text_edit_methods.py', 'goToLineBlock', 'ValueError'): 'the user is told (warnInvalidNumber)',
     ('results_table_methods.py', 'changeFetch', 'ValueError'): 'the user is told (warnInvalidNumber)',
-    ('window_methods.py', 'isUpdateCheckDue', 'ValueError'): 'no valid date of the last check: the check is due (LUCK-075)',
+    ('window_methods.py', 'isUpdateCheckDue', 'ValueError'): 'no valid date of the last check: the check is due',
 }
 
 

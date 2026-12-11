@@ -1,4 +1,4 @@
-"""The export button copies the results of the tab to an independent window (LUCK-111).
+"""The export button copies the results of the tab to an independent window.
 
 The copy shows the results as they are shown in the tab (filters and order), keeps
 them when the tab runs other queries, and has a one-line note that is also the window
@@ -137,7 +137,7 @@ def testClosingLuckClosesTheCopies(mainWindow):
 
 
 def testThePinButtonKeepsTheCopyAboveLuckOnly(mainWindow):
-    """The main window owns a pinned copy: above LUCK, not above other applications (LUCK-115).
+    """The main window owns a pinned copy: above LUCK, not above other applications.
 
     The first version changed the transient parent of the shown window, which Windows
     does not apply until the window is shown again: the button did nothing. Now the copy
@@ -188,7 +188,7 @@ def testAPinnedCopyStillClosesWithLuck(mainWindow):
 
 
 def testWithTheResultsUnlinkedAPinnedCopyStaysAboveTheResults(mainWindow):
-    """Unlinked, the user compares values in the window of the results (LUCK-115, LUCK-112)."""
+    """Unlinked, the user compares values in the window of the results."""
     showResults(mainWindow, pl.DataFrame({'id': [1]}))
     pinnedBefore = mainWindow.copyResultsToWindow()
     pinnedBefore.bt_pin.click()
@@ -230,7 +230,7 @@ def testClosingLuckWhileUnlinkedClosesThePinnedCopies(mainWindow):
 
 
 def testTheCopiesFollowTheChangesOfFontProfileAndLight(mainWindow):
-    """Pinned or not, linked or unlinked, the copies follow the main window (LUCK-118)."""
+    """Pinned or not, linked or unlinked, the copies follow the main window."""
     showResults(mainWindow, pl.DataFrame({'id': [1]}))
     free = mainWindow.copyResultsToWindow()
     pinned = mainWindow.copyResultsToWindow()
@@ -266,7 +266,7 @@ def testAClosedCopyIsNoLongerReached(mainWindow):
     mainWindow.fm_title.bt_light.click()
 
 
-#The copy fits small results (LUCK-120)
+#The copy fits small results
 #--------------------------------------
 def initialSize(window):
     geometry = window.geometry()

@@ -1,4 +1,4 @@
-"""Tests for window_methods.buildTabTooltip and its update by reportData (LUCK-144).
+"""Tests for window_methods.buildTabTooltip and its update by reportData.
 
 The tooltip of a tab says whether its result is partial (cut at the fetch limit) or
 full. The window is a fake whose translations return the requested key.

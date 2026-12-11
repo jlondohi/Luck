@@ -1,4 +1,4 @@
-"""The parameters panel lists the shortest names first, then alphabetically (LUCK-113).
+"""The parameters panel lists the shortest names first, then alphabetically.
 
 Before, the parameters were listed only in alphabetical order. A fake MainWindow
 with the real functions of ``plain_text_edit_methods`` is used, as in

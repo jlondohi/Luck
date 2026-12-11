@@ -1,4 +1,4 @@
-"""Context menu of the parameter manager (LUCK-024).
+"""Context menu of the parameter manager.
 
 ``MyParamsManager`` is built on a real widget that stands in for MainWindow, with the
 texts of the bundled languages. Pasting JSON that is not an object is ignored like text

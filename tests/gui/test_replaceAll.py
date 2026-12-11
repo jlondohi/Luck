@@ -1,4 +1,4 @@
-"""The "Replace all" action is a single undo step (LUCK-027).
+"""The "Replace all" action is a single undo step.
 
 ``replaceAll`` is called with a fake window and a real QPlainTextEdit; the search
 widget only provides the two texts.

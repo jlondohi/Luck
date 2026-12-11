@@ -11,7 +11,7 @@ from MyPackages.MyTitleBar import MyTitleBar, TitleWindowButton
 from MyPackages.utils.window_frames import buildWindowFrames
 
 #==============================================================================
-### Creating ResultCopyWindow (independent copy of a result, LUCK-111)
+### Creating ResultCopyWindow (independent copy of a result)
 #==============================================================================
 class ResultCopyWindow(QMainWindow):
     """
@@ -32,7 +32,7 @@ class ResultCopyWindow(QMainWindow):
         baseTitle (str): Window title used while the note is empty.
         fm_title (MyTitleBar): Title bar.
         qle_note (QLineEdit): The note of the user.
-        bt_pin (TitleWindowButton): Keeps the copy above the windows of LUCK (LUCK-115).
+        bt_pin (TitleWindowButton): Keeps the copy above the windows of LUCK.
         result (MyResultTable): Table with the copied results.
     """
 
@@ -72,7 +72,7 @@ class ResultCopyWindow(QMainWindow):
         self.fm_title = MyTitleBar(self, menus=False)
         self.fm_title.bt_file.hide()
         self.fm_title.bt_maximize.setEnabled(True)
-        #Pin button, before the window buttons (LUCK-115)
+        #Pin button, before the window buttons
         self.bt_pin = TitleWindowButton('', str(self.paths.iconsDir / 'pin.png'))
         self.bt_pin.setObjectName('bt_pinCopy')
         self.bt_pin.setCheckable(True)
@@ -80,7 +80,7 @@ class ResultCopyWindow(QMainWindow):
         self.bt_pin.setToolTip(self.i18nNes('tab-result', 'copy-window', 'pin'))
         titleLayout = self.fm_title.layout
         titleLayout.insertWidget(titleLayout.indexOf(self.fm_title.bt_minimize) - 1, self.bt_pin)
-        #The frames of the main window, so that the theme styles them alike (LUCK-114)
+        #The frames of the main window, so that the theme styles them alike
         layout, _ = buildWindowFrames(self, self.fm_title)
 
         #Note of the user
@@ -106,7 +106,7 @@ class ResultCopyWindow(QMainWindow):
 
     def pinOverLuck(self, pinned, *args):
         """
-        Keeps the copy above the windows of LUCK while it is pinned (LUCK-115).
+        Keeps the copy above the windows of LUCK while it is pinned.
 
         Pinned, the copy is a window child of its pin owner (``pinOwner``: the main
         window, or the window of the unlinked results), which becomes its owner (transient
@@ -129,7 +129,7 @@ class ResultCopyWindow(QMainWindow):
         """
         Window that owns the copy while it is pinned, or None when it is not pinned.
 
-        With the results unlinked (LUCK-112) it is the window of the results, where the
+        With the results unlinked it is the window of the results, where the
         user compares the values; otherwise the main window.
         """
         if not self.bt_pin.isChecked():
@@ -163,7 +163,7 @@ class ResultCopyWindow(QMainWindow):
 
     def fitToResults(self, *args):
         """
-        Makes the window smaller when the results need less space than it has (LUCK-120).
+        Makes the window smaller when the results need less space than it has.
 
         Each dimension is reduced to what the table needs, plus the title bar, the note and
         the margins; a dimension where the results need more space keeps its size, and

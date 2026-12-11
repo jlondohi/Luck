@@ -1,4 +1,4 @@
-"""Parenthesis matching of AsyncEditor and its application to the editor (LUCK-012).
+"""Parenthesis matching of AsyncEditor and its application to the editor.
 
 AsyncEditor runs in a second thread. It must only compute plain results; the
 QTextDocument belongs to the interface thread, where paintParentheses applies them.
@@ -163,7 +163,7 @@ def testDocumentIsOnlyChangedOnTheInterfaceThread(qtbot, editor):
 
 
 #------------------------------------------------------------------
-# Lines whose parentheses were deleted (LUCK-069)
+# Lines whose parentheses were deleted
 #------------------------------------------------------------------
 def rehighlightedLines(editor) -> set:
     return {call.args[0].blockNumber() for call in editor.highlighter.rehighlightBlock.call_args_list}

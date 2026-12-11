@@ -1,4 +1,4 @@
-"""The session is saved while LUCK is used, not only on a few events (LUCK-142).
+"""The session is saved while LUCK is used, not only on a few events.
 
 The real window: a few seconds after typing stops, every few minutes, when a tab is
 created, when LUCK stops being the active application, and when the system ends the

@@ -1,4 +1,4 @@
-"""Silent mode: run a .sql file without the window (LUCK-004).
+"""Silent mode: run a .sql file without the window.
 
 ``MyPackages.SilentRun.runSilent`` runs the statements of the file on a connection
 opened by the function it receives, here a fake one, so no database is needed. The

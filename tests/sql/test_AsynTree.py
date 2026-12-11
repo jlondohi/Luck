@@ -1,7 +1,7 @@
 """Database tree download tests for MyPackages.AsynTree with a mocked pyodbc layer.
 
-LUCK-013: a failure reaches the interface instead of raising in the thread.
-LUCK-029: the tree uses its own short-lived connection, never the shared parent.conn.
+A failure reaches the interface instead of raising in the thread.
+The tree uses its own short-lived connection, never the shared parent.conn.
 
 ``run()`` is called directly for the logic; one test starts the real QThread to
 check that the failure reaches the interface thread.
@@ -51,7 +51,7 @@ class FailingCursorConnection(FakeConnection):
 
 
 class SharedConnection:
-    """The shared parent.conn: any use by the tree thread is a failure (LUCK-029)."""
+    """The shared parent.conn: any use by the tree thread is a failure."""
 
     def __getattr__(self, name):
         raise AssertionError(f'AsynTree used the shared connection ({name})')
@@ -193,7 +193,7 @@ def testFailureReachesTheInterfaceThread(qtbot, connect):
 
 
 def testADatabaseWhoseTablesCannotBeListedIsLoggedAndLeftOut(connect, caplog):
-    #LUCK-005: the failure was silent, the database just disappeared from the tree
+    #The failure used to be silent: the database just disappeared from the tree
     connect.return_value = FakeConnection(TreeCursor({'sales': ['orders'], 'hr': ['people']},
                                                      failing={'SHOW TABLES IN hr;'}))
 

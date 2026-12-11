@@ -1,9 +1,8 @@
-"""Pieces without a feature are not shown (LUCK-003).
+"""Pieces without a feature are not shown.
 
 The export and unlink buttons of the title bar were visible and only printed to the
 console, and the AI button was shown disabled. They are now hidden until their
-features exist (LUCK-109 for the two buttons; LUCK-111 and LUCK-112 gave them their
-features); the AI menu is kept. The empty
+features exist (the export and unlink buttons have their features now); the AI menu is kept. The empty
 ``SQLAnalyzer`` module and the empty ``disguisiFrame`` were removed. The real
 MainWindow of test_MainWindow is used (temporary user folder, mocked ODBC).
 """
@@ -16,7 +15,7 @@ from test_MainWindow import connectCalls, mainWindow, userDataDir  # noqa: F401 
 
 @pytest.mark.parametrize('name', ['bt_export', 'bt_unlink'])
 def testTheExportAndUnlinkButtonsHaveTheirFeatureNow(mainWindow, name):
-    """LUCK-111 and LUCK-112 gave the two buttons their features: they are shown and connected."""
+    """The two buttons have their features now: they are shown and connected."""
     button = getattr(mainWindow.fm_title, name)
 
     assert not button.isHidden()
@@ -41,7 +40,7 @@ def testTheEmptyPiecesWereRemoved(mainWindow):
 
 
 def testTheUploadToDatabaseFeatureWasRetired(mainWindow, srcPath):
-    """LUCK-019: the upload window depended on sparky_bc and was broken; it was retired."""
+    """The upload window depended on sparky_bc and was broken; it was retired."""
     import yaml
     from MyPackages.AppPaths import AppPaths
 

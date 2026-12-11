@@ -50,9 +50,9 @@ def frameToClipboardText(frame: pl.DataFrame, withHeader: bool = False, mask: li
     """Text of `frame` for the clipboard: one line per row, values separated by tabs
     and written with str() (a null is 'None'), with the column names first if
     `withHeader`. The rows are converted by polars at once: reading the cells one by
-    one froze the interface with large results (LUCK-050).
+    one froze the interface with large results.
     `mask` (one list of booleans per row, see MyResultTable.selectedCellMask) leaves
-    empty the cells that were not selected (LUCK-026)."""
+    empty the cells that were not selected."""
     if mask is None:
         lines = ['\t'.join(map(str, row)) for row in frame.rows()]
     else:
@@ -66,7 +66,7 @@ def frameToClipboardText(frame: pl.DataFrame, withHeader: bool = False, mask: li
 ### Selection read by ranges
 #========================================
 class SelectionSummary(NamedTuple):
-    """Rows, columns and cells of a selection, computed from its ranges (LUCK-089).
+    """Rows, columns and cells of a selection, computed from its ranges.
 
     Attributes:
         rowSpans: merged (first, last) intervals of the rows with selected cells.
@@ -101,7 +101,7 @@ class SelectionSummary(NamedTuple):
 
 def sqlStringLiteral(value) -> str:
     """SQL text literal of `value`: between single quotes, with its single quotes
-    doubled, so that O'Brien gives 'O''Brien' (LUCK-026)."""
+    doubled, so that O'Brien gives 'O''Brien'."""
     return "'" + str(value).replace("'", "''") + "'"
 
 def mergeSpans(spans) -> list:
@@ -132,7 +132,7 @@ def summarizeSelection(blocks, rowCount: int, columnCount: int, *args) -> Select
     """Summary of the selected (top, bottom, left, right) blocks of a table with
     `rowCount` rows and `columnCount` columns. Asking Qt for the selected indexes,
     rows or columns creates one object per cell, which blocked the interface with
-    large selections (LUCK-089); the blocks are only a few."""
+    large selections; the blocks are only a few."""
     rowSpans, cellCount, fullRowCount = [], 0, 0
     for first, last, columnSpans in sweepSpans(blocks):
         height = last - first + 1
@@ -488,7 +488,7 @@ class PolarsModel(QAbstractTableModel):
         Returns:
             int: The number of rows.
         """
-        #Table model: the cells have no children, as Qt requires (LUCK-055)
+        #Table model: the cells have no children, as Qt requires
         if parent.isValid():
             return 0
         return self.ResultDF.height
@@ -505,7 +505,7 @@ class PolarsModel(QAbstractTableModel):
         Returns:
             int: The number of columns.
         """
-        #Table model: the cells have no children, as Qt requires (LUCK-055)
+        #Table model: the cells have no children, as Qt requires
         if parent.isValid():
             return 0
         return self.ResultDF.width
@@ -664,7 +664,7 @@ class MyResultTable(QTableView):
         self.parent = parent
         self.i18nNes = self.parent.i18nNes
         self.df_bkp = None
-        #Last window opened with the content of a cell (LUCK-110)
+        #Last window opened with the content of a cell
         self.tooltip = None
 
         #Headers
@@ -694,7 +694,7 @@ class MyResultTable(QTableView):
             'greater_equal': self.i18nNes('tab-result', 'filter-value-num', 'greater-equal'),
             'lesser': self.i18nNes('tab-result', 'filter-value-num', 'lesser'),
             'lesser_equal': self.i18nNes('tab-result', 'filter-value-num', 'lesser-equal'),
-            #Without these texts the actions were taken as separators and hidden (LUCK-022)
+            #Without these texts the actions were taken as separators and hidden
             'between': self.i18nNes('tab-result', 'filter-value-num', 'between'),
             'top_10': self.i18nNes('tab-result', 'filter-value-num', 'top-10'),
             'above_avg': self.i18nNes('tab-result', 'filter-value-num', 'above-avg'),
@@ -817,7 +817,7 @@ class MyResultTable(QTableView):
         _copy_table = self.i18nNes('tab-result', 'cell-menu', 'copy-table')
         
         #Creating the context menu. Named apart from the cellMenu method: assigning the
-        ##menu to self.cellMenu replaced that method on the instance (LUCK-018)
+        ##menu to self.cellMenu replaced that method on the instance
         self.cellContextMenu = QMenu(self)
         #Action to copy cell value
         copyValueAction = QAction(_copy_value, self)
@@ -847,7 +847,7 @@ class MyResultTable(QTableView):
     #Function to summarize the current selection from its ranges
     def selectionSummary(self, *args) -> SelectionSummary:
         """
-        Rows, columns and cells of the current selection, read by ranges (LUCK-089).
+        Rows, columns and cells of the current selection, read by ranges.
 
         Returns:
             SelectionSummary: The summary of the selection.
@@ -859,8 +859,8 @@ class MyResultTable(QTableView):
         """
         copySelected returns every selected row crossed with every selected column.
         For a selection that is not a rectangle (an L shape, separate cells), return one
-        list of booleans per copied row telling which of its cells were selected
-        (LUCK-026). Return None when every cell of that rectangle is selected, the usual
+        list of booleans per copied row telling which of its cells were selected.
+        Return None when every cell of that rectangle is selected, the usual
         case, so nothing is computed for it.
         """
         summary = self.selectionSummary()
@@ -885,7 +885,7 @@ class MyResultTable(QTableView):
             selected (QItemSelection): The newly selected ranges.
             deselected (QItemSelection): The newly deselected ranges.
         """
-        #Current total of selected, read by ranges (LUCK-089)
+        #Current total of selected, read by ranges
         count = self.selectionSummary().cellCount
         if count<=1:
             _rows, _cols = self.i18nNes('status-bar', 'rows-cols')
@@ -896,7 +896,7 @@ class MyResultTable(QTableView):
             _cells = self.i18nNes('status-bar', 'cells')
             rowsCols = f'{_cells}: {count:,}'
         self.parent.bt_rowsCols.setText(rowsCols)
-        #Also shown in the window of the unlinked results (LUCK-112)
+        #Also shown in the window of the unlinked results
         self.parent.rowsColsChanged.emit(rowsCols)
     
     #Function to show a window with the cell information
@@ -904,7 +904,7 @@ class MyResultTable(QTableView):
         """
         Shows the full text of a cell in a window below it, with the focus on its text.
 
-        The previous window is closed unless the user pinned it (LUCK-110). Nothing is shown while
+        The previous window is closed unless the user pinned it. Nothing is shown while
         the table is hidden.
 
         Args:
@@ -921,7 +921,7 @@ class MyResultTable(QTableView):
         #Getting the global position of the top left corner of the cell
         global_pos = self.mapToGlobal(cell_rect.bottomLeft())
         #The previous window is closed (and destroyed) unless the user pinned it, so
-        ##windows do not pile up, for example after many failed queries (LUCK-110)
+        ##windows do not pile up, for example after many failed queries
         previous = self.tooltip
         if previous is not None and not sip.isdeleted(previous) and not previous.stateClose:
             previous.close()
@@ -1158,7 +1158,7 @@ class MyResultTable(QTableView):
         Returns:
             pl.DataFrame or None: The data, or None when nothing is selected.
         """
-        #The selection is read by ranges, not by cells (LUCK-089)
+        #The selection is read by ranges, not by cells
         summary = self.selectionSummary()
         if not summary.cellCount:
             return None
@@ -1181,7 +1181,7 @@ class MyResultTable(QTableView):
         """
         data = self.copySelected()
         if data is not None and data.height > 0:
-            #Only the selected cells of each column (LUCK-026)
+            #Only the selected cells of each column
             mask = self.selectedCellMask()
             conditions = []
             for position, key in enumerate(data.columns):
@@ -1222,7 +1222,7 @@ class MyResultTable(QTableView):
             return
 
         #Counting the completely selected columns and rows, read by ranges:
-        ##asking Qt for them created one object per cell (LUCK-089)
+        ##asking Qt for them created one object per cell
         summary = self.selectionSummary()
 
         #Checking if the entire table is selected
@@ -1241,12 +1241,12 @@ class MyResultTable(QTableView):
     def copySelectedValue(self, *args):
         """
         Copies the selected values, separated by tabs and without headers. The cells in the copied
-        area that were not selected stay empty (LUCK-026).
+        area that were not selected stay empty.
         """
         data = self.copySelected()
         if data is not None and data.height > 0:
             #Converts to tabular text (without heading); the cells that were not
-            ##selected stay empty (LUCK-026)
+            ##selected stay empty
             text = frameToClipboardText(data, mask=self.selectedCellMask())
             self.app.clipboard().setText(text)
 
@@ -1274,11 +1274,11 @@ class MyResultTable(QTableView):
         if self.df_bkp is not None and self.sortsAndFilters():
             self.loadData(self.df_bkp, drop_bkp=True)
       
-    #Function to tell whether the table can be sorted and filtered (LUCK-122)
+    #Function to tell whether the table can be sorted and filtered
     def sortsAndFilters(self, *args) -> bool:
         """
         Tables of results are sorted and filtered. A status table is not: its rows are
-        in the order they run, which the status table menu uses (LUCK-121), and each
+        in the order they run, which the status table menu uses, and each
         change of status loads it again. Loading a sorted or filtered status table
         failed, because its columns already had their translated names.
         """
@@ -1311,12 +1311,12 @@ class MyResultTable(QTableView):
     def copySelectedValueH(self, *args):
         """
         Copies the selected values with the headers of their columns, separated by tabs. The cells
-        in the copied area that were not selected stay empty (LUCK-026).
+        in the copied area that were not selected stay empty.
         """
         data = self.copySelected()
         if data is not None and data.height > 0:
             #Selected columns headers and selected rows; the cells that were not
-            ##selected stay empty (LUCK-026)
+            ##selected stay empty
             text = frameToClipboardText(data, withHeader=True, mask=self.selectedCellMask())
             self.app.clipboard().setText(text)
     
@@ -1364,7 +1364,7 @@ class MyResultTable(QTableView):
             return
         #Filters that require a range of values. They are typed as text and checked
         ##like the other numeric filters: getDouble allowed one decimal and values
-        ##up to about 2*10**9 only (LUCK-022)
+        ##up to about 2*10**9 only
         if filter_type == 'between':
             min_value, ok_min = QInputDialog.getText(self, _title_between, f'{_min}:')
             if not ok_min:
@@ -1406,7 +1406,7 @@ class MyResultTable(QTableView):
         Filters the table by a numeric condition on a column.
 
         The values typed are checked first and a warning is shown when one is not a number. The
-        comparisons are made in the column's own type, without losing precision (LUCK-022); the
+        comparisons are made in the column's own type, without losing precision; the
         averages are computed as floats; the top 10 leaves out the nulls. The data before the first
         filter is kept to restore it. A status table is not filtered.
 
@@ -1446,7 +1446,7 @@ class MyResultTable(QTableView):
             #Compared in the column's own type, without losing precision
             mask = numericFilterMask(df[column_name], filter_type, number)
         elif filter_type == 'between':
-            #Both limits included, compared without losing precision (LUCK-022)
+            #Both limits included, compared without losing precision
             min_value, max_value = limits
             mask = (numericFilterMask(df[column_name], 'greater_equal', min_value)
                     & numericFilterMask(df[column_name], 'lesser_equal', max_value))
@@ -1460,7 +1460,7 @@ class MyResultTable(QTableView):
             mean_value = series.mean()
             mask = series < mean_value
         elif filter_type == 'top_10':
-            #The nulls are left out: sorted in descending order they came first (LUCK-022)
+            #The nulls are left out: sorted in descending order they came first
             filtered_df = (df.filter(pl.col(column_name).is_not_null())
                            .sort(column_name, descending=True).head(10))
             self.loadData(filtered_df)
@@ -1494,7 +1494,7 @@ class MyResultTable(QTableView):
     def filterTextColumn(self, column_name, filter_type, value, *args):
         """
         Filters the table by a text condition on a column, ignoring case. The text is searched
-        literally, not as a regular expression (LUCK-033). The data before the first filter is kept
+        literally, not as a regular expression. The data before the first filter is kept
         to restore it. A status table is not filtered.
 
         Args:
@@ -1522,7 +1522,7 @@ class MyResultTable(QTableView):
         elif filter_type == 'end_with':
             mask = series.str.ends_with(value)
         #The text is searched literally, as typed: as a regular expression, '.' matched
-        ##any character and '(', '[' or '*' raised an error (LUCK-033)
+        ##any character and '(', '[' or '*' raised an error
         elif filter_type == 'contains':
             mask = series.str.contains(value, literal=True)
         elif filter_type == 'not_contains':
@@ -1575,14 +1575,14 @@ class MyResultTable(QTableView):
     #Showing contextual menu
     def cellMenu(self, pos, *args):
         """
-        Shows the menu of the cells. A status table of a tab shows its own menu (LUCK-121); a status
+        Shows the menu of the cells. A status table of a tab shows its own menu; a status
         table that is not of a tab has none.
 
         Args:
             pos (QPoint): The position of the click in the table.
         """
         #The copy actions are only for tables of results. A status table of a tab has
-        ##its own menu: go to the query, stop, abandon and run again (LUCK-121); a
+        ##its own menu: go to the query, stop, abandon and run again; a
         ##status table that is not of a tab (a copy of results) has no menu
         if self.rType == 'status':
             statusMenu = None
@@ -1638,7 +1638,7 @@ class MyResultTable(QTableView):
         #Adding general actions to the main menu
         self.headerMenu.addAction(self.copyColumnAction)
         #A status table is not sorted nor filtered: its rows are in the order they run,
-        ##which its menu uses, and each change of status loads it again (LUCK-122)
+        ##which its menu uses, and each change of status loads it again
         if not self.sortsAndFilters():
             self.headerMenu.exec(self.mapToGlobal(pos))
             return

@@ -74,13 +74,13 @@ Applied automatically to every test:
 - Do not import `src/Luck.py` in tests: importing it creates folders in the
   user data directory.
 - **Known defects** are documented with
-  `@pytest.mark.xfail(reason='LUCK-XXX: ...')`. `xfail_strict` is enabled, so
+  `@pytest.mark.xfail(reason='...')`, whose reason describes the defect. `xfail_strict` is enabled, so
   when the defect is fixed the test fails as `XPASS(strict)`: remove the marker
   as part of that task.
 
 ## Known limitations
 
-- The suite gives the same result on Windows and Linux (LUCK-000). The only
+- The suite gives the same result on Windows and Linux. The only
   differences are tests that depend on the platform: `windows_only` tests are
   skipped on Linux, and a few tests skip themselves on the system where their
   check does not apply (for example, file permissions that Windows does not keep).

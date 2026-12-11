@@ -195,7 +195,7 @@ class MyParamsManager(QWidget):
         except json.JSONDecodeError:
             return
         #Only a JSON object holds parameters (a list, a number or a text is ignored, as
-        ##text that is not JSON) (LUCK-024)
+        ##text that is not JSON)
         if not isinstance(params, dict):
             return
 

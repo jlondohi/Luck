@@ -1,4 +1,4 @@
-"""The custom title bar keeps its window actions after removing its dead code (LUCK-017).
+"""The custom title bar keeps its window actions after removing its dead code.
 
 ``nativeEvent`` never ran (Qt only calls it for widgets with a native window, and the bar
 is a child widget) and ``event`` only called the base class, so both were removed. The

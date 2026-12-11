@@ -1,5 +1,5 @@
 #!/bin/sh
-# Add LUCK to the applications menu of the current user (LUCK-103).
+# Add LUCK to the applications menu of the current user.
 #
 # Usage, from the folder where the package was extracted:
 #   ./install-desktop-entry.sh              add or update the menu entry

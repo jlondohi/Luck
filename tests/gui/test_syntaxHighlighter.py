@@ -1,4 +1,4 @@
-"""Defects of the SQL syntax highlighting (LUCK-023).
+"""Defects of the SQL syntax highlighting.
 
 The highlighter runs on a real ``QTextDocument`` with the bundled "Clasico" profile and
 syntax list. The colors of the text are read from the formats the highlighter leaves

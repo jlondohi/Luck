@@ -136,7 +136,7 @@ def splitSqlStatements(text: str) -> list:
     return [statement for statement in statements if statement]
 
 def statementStarts(text: str) -> list:
-    """Return the position in `text` where each statement starts (LUCK-121).
+    """Return the position in `text` where each statement starts.
 
     The position is the first character of the statement that is not a space or
     part of a comment. Statements made only of spaces and comments are skipped, so
@@ -183,7 +183,7 @@ def applySelectedDSN(self, *args):
     self.cfg_session.index['prede_dsn'] = self.dsn
     #Saving the session
     self.cfg_session.save()
-    #Requesting new connection; the previous one is closed (LUCK-030)
+    #Requesting new connection; the previous one is closed
     self.retireConnection(self.conn)
     self.conn = None
     self.asyncConnMan.start()
@@ -221,7 +221,7 @@ def connectedDSN(self, conn, *args):
     self.dsn = self.cfg_session.index.get('prede_dsn')
 
     if conn:
-        #The replaced connection is closed instead of being left open (LUCK-030)
+        #The replaced connection is closed instead of being left open
         if self.conn is not conn:
             self.retireConnection(self.conn)
         self.conn = conn
@@ -231,7 +231,7 @@ def connectedDSN(self, conn, *args):
         self.bt_connect.style().polish(self.bt_connect)
         self.firstConexionSignal.emit()
         #Opening the metadata connection at start and when the DSN changes; the periodic
-        #reconnection to the same DSN does not reopen it (LUCK-031)
+        #reconnection to the same DSN does not reopen it
         if self.dsn != self.metadataDsn:
             self.metadataDsn = self.dsn
             self.openMetadataConnection.emit(self.dsn)
@@ -245,7 +245,7 @@ def connectedDSN(self, conn, *args):
         self.bt_connect.style().unpolish(self.bt_connect)
         self.bt_connect.style().polish(self.bt_connect)
 
-#Function to close a connection that is no longer the shared one (LUCK-030)
+#Function to close a connection that is no longer the shared one
 def retireConnection(self, conn, *args):
     """
     Closes a replaced shared connection. While a query is running, AsyncExecute may
@@ -262,14 +262,14 @@ def retireConnection(self, conn, *args):
     else:
         closeConnection(conn)
 
-#Function to close the connections retired while a query was running (LUCK-030)
+#Function to close the connections retired while a query was running
 def closeRetiredConnections(self, *args):
     """Closes every connection waiting in `retiredConnections`."""
     connections, self.retiredConnections = self.retiredConnections, []
     for conn in connections:
         closeConnection(conn)
 
-#Function to close one connection; a failure is only logged (LUCK-030)
+#Function to close one connection; a failure is only logged
 def closeConnection(conn, *args):
     """
     Closes `conn`. A failure to close is logged and does not stop LUCK.
@@ -357,7 +357,7 @@ def runQueries(self, queries, cls: Literal['console', 'file']='console', saveAs=
         origin (tuple): (editor, text, offset) when the queries come from an editor:
             the editor, the text of it they were taken from, before cleanQ, and the
             position of that text in the editor. Each row of the status table then
-            keeps the place where its query starts, for "Go to query" (LUCK-121).
+            keeps the place where its query starts, for "Go to query".
     """
     _wating  = self.i18nNes('execution', 'status', 'wating')
     _running = self.i18nNes('execution', 'status', 'running')
@@ -392,7 +392,7 @@ def runQueries(self, queries, cls: Literal['console', 'file']='console', saveAs=
         #Internal operation columns
         , 'cls':        ''
         , 'saveAs':     False
-        #Place of the query in its editor, for "Go to query" (LUCK-121)
+        #Place of the query in its editor, for "Go to query"
         , 'anchor':     ''
     }
     
@@ -419,7 +419,7 @@ def runQueries(self, queries, cls: Literal['console', 'file']='console', saveAs=
         new_row['saveAs'] = saveAs
         tasks += [new_row.copy()]
 
-    #Places of the queries in their editor (LUCK-121)
+    #Places of the queries in their editor
     for row, anchor in zip(tasks, self.anchorQueries(origin, statements)):
         row['anchor'] = anchor
     
@@ -427,7 +427,7 @@ def runQueries(self, queries, cls: Literal['console', 'file']='console', saveAs=
     tasks = pl.DataFrame(tasks)
     #Determining whether to send the block or add it to the existing
     if self.cursorIsWorking:
-        #While a stop is pending, new queries would undo it and be lost (LUCK-083)
+        #While a stop is pending, new queries would undo it and be lost
         if self.stoppingQuery:
             msg = QMessageBox(self)
             msg.setStyleSheet(self.dict_styledSheets['QMessageBox'])
@@ -474,7 +474,7 @@ def startAsyncExecute(self, *args):
     """
     self.asyncExecute.fetch = self.fetch
     #Working from now on: queries sent before the thread starts are added to the queue
-    ##instead of replacing the block (LUCK-121)
+    ##instead of replacing the block
     with self.asyncExecute.lock:
         self.asyncExecute.working = True
     self.asyncExecute.start()
@@ -514,14 +514,14 @@ def endAsyncExecute(self, status, *args):
         status (str): The final state, shown by the tray icon.
     """
     #The end of an abandoned query, already queued when it was abandoned, does not
-    ##change the window (LUCK-082)
+    ##change the window
     if isAbandonedSender(self):
         return None
     #Status bar
     self.cursorIsWorking = False
     self.stoppingQuery = False
     self.setAbandonEnabled(False)
-    #Closing the connections replaced while the query was running (LUCK-030)
+    #Closing the connections replaced while the query was running
     self.closeRetiredConnections()
     self.lbl_status.setText(self.i18nNes('status-bar', 'end'))
     #Finishing the working animation
@@ -845,7 +845,7 @@ def runLongTaskBelow(self, *args):
 
 #Function to stop the asyncExecute from executing. The cancel request is sent from a
 ##helper thread: some drivers (Impala) do not return from it until the query ends,
-##which froze the interface (LUCK-083)
+##which froze the interface
 def stopExcWorker(self, *args):
     """
     Asks the running query to stop, once: the cancellation runs in a second thread so the window
@@ -859,7 +859,7 @@ def stopExcWorker(self, *args):
     threading.Thread(target=requestQueryCancel, args=(self,), daemon=True).start()
 
 #------------------------------------------------------------
-#Status table: places of the queries and their menu (LUCK-121)
+#Status table: places of the queries and their menu
 #------------------------------------------------------------
 #Function to keep the place of each query in its editor
 def anchorQueries(self, origin, statements, *args) -> list:
@@ -1013,7 +1013,7 @@ def goToQuery(self, anchor, *args) -> bool:
         target.setPosition(cursor.position())
         editor.setTextCursor(target)
         editor.centerCursor()
-        #The status table may be in the unlinked results window (LUCK-112)
+        #The status table may be in the unlinked results window
         self.activateWindow()
         self.raise_()
         editor.setFocus()
@@ -1058,7 +1058,7 @@ def statusMenu(self, table, row, *args):
                   bool(self.runnableStatusRows(tabName, rows)))
     return menu
 
-#Function to create the query executor and connect it to the window (LUCK-082)
+#Function to create the query executor and connect it to the window
 def newAsyncExecute(self, *args):
     """
     Creates the query executor (AsyncExecute) and connects its signals to the window.
@@ -1076,7 +1076,7 @@ def newAsyncExecute(self, *args):
     worker.toFile.connect(self.toFile)
     return worker
 
-#Function to tell whether the running slot was called by an abandoned executor (LUCK-082)
+#Function to tell whether the running slot was called by an abandoned executor
 def isAbandonedSender(self) -> bool:
     """
     Returns True when the slot that is running was called by a signal of an abandoned
@@ -1084,7 +1084,7 @@ def isAbandonedSender(self) -> bool:
     """
     return getattr(self.sender(), 'abandoned', False) is True
 
-#Function to enable the "Abandon query" actions of the SQL menu and the tray (LUCK-082)
+#Function to enable the "Abandon query" actions of the SQL menu and the tray
 def setAbandonEnabled(self, enabled, *args):
     """
     Enables or disables the Abandon actions of the menu and of the tray icon.
@@ -1095,7 +1095,7 @@ def setAbandonEnabled(self, enabled, *args):
     for action in (self.actionAbandonRun, self.trayAbandonAction):
         action.setEnabled(enabled)
 
-#Function to abandon the running query and keep working with a new connection (LUCK-082)
+#Function to abandon the running query and keep working with a new connection
 def abandonQuery(self, *args):
     """
     Leaves the running query behind. Some engines (Impala) do not cancel a query, so
@@ -1137,7 +1137,7 @@ def abandonQuery(self, *args):
     old._stop = True
 
     #Connections that the abandoned executor may still be using: its own and the ones
-    ##replaced while it was running (LUCK-030). They are closed when it ends
+    ##replaced while it was running. They are closed when it ends
     oldConn = getattr(old, 'conn', None) or self.conn
     connections = self.retiredConnections + [oldConn]
     self.retiredConnections = []
@@ -1172,7 +1172,7 @@ def abandonQuery(self, *args):
     if not self.asyncConnMan.isRunning():
         self.asyncConnMan.start()
 
-#Function to close the connections of the abandoned queries that ended (LUCK-082)
+#Function to close the connections of the abandoned queries that ended
 def endAbandonedQueries(self, *args):
     """
     Closes the connections of every abandoned executor that has ended and releases it.
@@ -1189,7 +1189,7 @@ def endAbandonedQueries(self, *args):
         logging.info("An abandoned query ended; its connection was closed")
     self.abandonedExecutions = running
 
-#Function run in a helper thread to cancel the running query (LUCK-083)
+#Function run in a helper thread to cancel the running query
 def requestQueryCancel(self, *args):
     """
     Asks the database to cancel the running query. Runs in a helper thread, so a
@@ -1202,7 +1202,7 @@ def requestQueryCancel(self, *args):
         logging.warning(f"Unable to cancel the running query: {e}")
         self.queryCancelFailed.emit(str(e))
 
-#Function to tell the user that the database could not cancel the query (LUCK-083)
+#Function to tell the user that the database could not cancel the query
 def showQueryCancelFailed(self, error, *args):
     """
     Tells the user that the running query could not be cancelled, with the error as details.
@@ -1242,7 +1242,7 @@ def runAssist(self, *args):
         return None
     
     #Running queries do not block the assistants: the DESCRIBE goes to the metadata
-    #worker and the other queries are queued by runQueries (LUCK-031)
+    #worker and the other queries are queued by runQueries
     #Verifying connection
     msg = self.verifyConn()
     if not msg:
@@ -1267,7 +1267,7 @@ def runAssist(self, *args):
         return None
 
     #The actions that need the columns of the table continue in finishAssist when the
-    #metadata worker returns the DESCRIBE (LUCK-031)
+    #metadata worker returns the DESCRIBE
     if action.text() in ('Count by ingestion', 'Copy columns'):
         self.requestMetadata('describe', f'DESCRIBE {table};'
             , partial(self.finishAssist, action.text(), table, query))
@@ -1284,7 +1284,7 @@ def runAssist(self, *args):
 def finishAssist(self, actionText, table, query, requestId, describe, error, *args):
     """Continue 'Count by ingestion' or 'Copy columns' with the DESCRIBE of `table`.
 
-    Called on the interface thread by endMetadataRequest (LUCK-031). As before, a
+    Called on the interface thread by endMetadataRequest. As before, a
     failed DESCRIBE ends the assistant without a message.
 
     Args:
@@ -1300,7 +1300,7 @@ def finishAssist(self, actionText, table, query, requestId, describe, error, *ar
 
     #Performing a check if it is count by ingestion and modifying query
     if actionText == 'Count by ingestion':
-        #Built from the ingestion columns, as the tree assistant does (LUCK-071)
+        #Built from the ingestion columns, as the tree assistant does
         query = ingestionCountQuery(describe, table)
         if query is None:
             return None
@@ -1334,7 +1334,7 @@ def finishAssist(self, actionText, table, query, requestId, describe, error, *ar
 
 #Function to send a metadata query to the metadata worker
 def requestMetadata(self, kind, query, callback, *args):
-    """Send a DESCRIBE or SHOW TABLES to AsyncMetadata without blocking the interface (LUCK-031).
+    """Send a DESCRIBE or SHOW TABLES to AsyncMetadata without blocking the interface.
 
     Args:
         kind (str): 'describe' (the result is a DataFrame) or 'tables' (a list of names).
@@ -1359,7 +1359,7 @@ def endMetadataRequest(self, requestId, kind, payload, result, error, *args):
     if callback is not None:
         callback(requestId, result, error)
 
-#Query history: stored with fixed internal names, translated only when shown (LUCK-077)
+#Query history: stored with fixed internal names, translated only when shown
 historyColumns = ('type', 'time', 'query', 'params')
 ##i18n keys (tab-eco > history) of the column headers and of the type values
 historyHeaderKeys = {'type': 'type', 'time': 'time', 'query': 'query', 'params': 'param'}
@@ -1369,7 +1369,7 @@ def emptyHistory() -> pl.DataFrame:
     """Return an empty query history with the internal columns."""
     return pl.DataFrame({column: pl.Series([], dtype=pl.String) for column in historyColumns})
 
-#Function to convert a saved history to the internal format (LUCK-077)
+#Function to convert a saved history to the internal format
 def normalizeHistory(self, history, *args) -> pl.DataFrame:
     """
     Return `history` with the internal column names and type values.
@@ -1405,7 +1405,7 @@ def normalizeHistory(self, history, *args) -> pl.DataFrame:
                 translated[texts[key]] = internal
     return history.with_columns(pl.col('type').replace(translated))
 
-#Function to translate the history to the current language, only to show it (LUCK-077)
+#Function to translate the history to the current language, only to show it
 def historyForDisplay(self, history, *args) -> pl.DataFrame:
     """
     Return a copy of the internal `history` with the headers and type values of the
@@ -1524,7 +1524,7 @@ def reportLog(self, data, *args):
     if not self.recordingLog:
         return
     #No wait here: this slot runs on the interface thread, and the queued signal of
-    ##AsyncExecute already delivers the entries in order (LUCK-049)
+    ##AsyncExecute already delivers the entries in order
     self.log_file.write(data)
     return
 
@@ -1532,8 +1532,8 @@ def reportLog(self, data, *args):
 def reportData(self, data, tab_name, rType, *args):
     """
     Keeps the result of the execution in its tab, shows it in the results table of that tab
-    and updates the tooltips of the tabs, which say whether a result is partial or full
-    (LUCK-144). The results of an abandoned query change nothing.
+    and updates the tooltips of the tabs, which say whether a result is partial or full.
+    The results of an abandoned query change nothing.
 
     Args:
         data (pl.DataFrame): The result.
@@ -1541,7 +1541,7 @@ def reportData(self, data, tab_name, rType, *args):
         rType (str): The type of the result: 'status' (the status table of the execution) or
             'result' (the rows of a query).
     """
-    #Results of an abandoned query, already queued when it was abandoned (LUCK-082)
+    #Results of an abandoned query, already queued when it was abandoned
     if isAbandonedSender(self):
         return None
     #Getting info from the specific tab
@@ -1552,7 +1552,7 @@ def reportData(self, data, tab_name, rType, *args):
         tab_data['rType'] = rType
         result = tab_data['result']
         result.loadData(data, rType)
-        #The tooltip of the tab says whether its result is partial or full (LUCK-144)
+        #The tooltip of the tab says whether its result is partial or full
         self.updateTabTooltips()
 
 #Function to save the file (csv or xlsx)
@@ -1597,7 +1597,7 @@ def toFile(self, data:pl.DataFrame, saveAs=False, *args):
         #Opening save as window
         initial_dir = self.cfg_app.index.get('dataPath')
         file_filter = ';;'.join(dic_clss.keys())
-        #(the name comes completed with the extension of the filter, LUCK-065 and LUCK-068)
+        #(the name comes completed with the extension of the filter)
         fileName, cls = askSaveFileName(self, _save2, initial_dir, file_filter)
         
         if not fileName:
@@ -1631,13 +1631,13 @@ def toFile(self, data:pl.DataFrame, saveAs=False, *args):
                 if code != 0:
                     raise OSError(f'{opener} ended with code {code}')
         except Exception as exc:
-            #The file is saved; the user is told where, to open it by hand (LUCK-005)
+            #The file is saved; the user is told where, to open it by hand
             logging.warning(f'Unable to open the exported file {download_folder}: {type(exc).__name__}: {exc}')
             showOpenExportError(self, download_folder)
 
 #toFile auxiliary function
 def showOpenExportError(self, path, *args):
-    """Tell the user that the exported file was saved but could not be opened (LUCK-005)."""
+    """Tell the user that the exported file was saved but could not be opened."""
     msg = QMessageBox()
     msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
     msg.setWindowIcon(self.icon)
@@ -1819,7 +1819,7 @@ def recLog(self, *args):
     if not self.recordingLog:
         #Starting recording file
         filepath = os.path.join(self.cfg_app.index.get('dataPath'), f'Luck Log-{now}')
-        #(the name comes completed with .log, LUCK-065 and LUCK-068)
+        #(the name comes completed with .log)
         fileName, _ = askSaveFileName(self, _save2, filepath, f'{_toFile5} (*.log)')
         if not fileName:
             return

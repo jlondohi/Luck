@@ -20,7 +20,7 @@ class AsyncConnectionManager(QThread):
     Signals:
         conManFinished (object): Emitted when the connection attempt finishes. Emits the connection object or None on failure.
         conManWorking (): Emitted when the connection attempt starts.
-        conManError (str): Emitted before conManFinished when the connection fails, with the entry for the recorded log. The interface thread writes it (LUCK-076).
+        conManError (str): Emitted before conManFinished when the connection fails, with the entry for the recorded log. The interface thread writes it.
 
     Attributes:
         parent (QObject): The parent object, expected to have a `cfg_session` attribute.
@@ -82,7 +82,7 @@ class AsyncConnectionManager(QThread):
             logging.error(f'Error in connection: {e}')
             #The recorded log is written only on the interface thread (reportLog), and only
             ##while it is being recorded: the file copied when LUCK started was always None,
-            ##and writing it here would race with the interface thread (LUCK-076).
+            ##and writing it here would race with the interface thread.
             ##Same shape as the other entries: a leading line break and no trailing one
             self.conManError.emit(f'\n[DSN]: Error in connection: {e}')
             self.conManFinished.emit(None)

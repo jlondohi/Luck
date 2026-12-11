@@ -1,4 +1,4 @@
-"""Tests for MyResultTable.filterNumColumn (numeric filters of the results grid, LUCK-032).
+"""Tests for MyResultTable.filterNumColumn (numeric filters of the results grid).
 
 The method is called with a fake table (``self``): only the attributes it uses
 are provided, so the whole MainWindow is not needed.
@@ -69,7 +69,7 @@ def testInvalidNumberMessage(qtbot, monkeypatch):
 
 
 #------------------------------------------------------------------
-# Between, top 10 and averages (LUCK-022)
+# Between, top 10 and averages
 #------------------------------------------------------------------
 @pytest.fixture
 def withNulls():

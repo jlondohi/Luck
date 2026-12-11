@@ -69,7 +69,7 @@ def testConnectionFailureEmitsTheLogEntryBeforeNone(monkeypatch, qtbot):
     assert entry.startswith('\n[DSN]: Error in connection: ') and not entry.endswith('\n')
     assert 'Unable to connect' in entry
     assert finished == ('finished', None)
-    #The thread never writes the log file itself (LUCK-076)
+    #The thread never writes the log file itself
     assert logFile.getvalue() == ''
 
 

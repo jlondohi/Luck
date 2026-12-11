@@ -1,4 +1,4 @@
-"""Checks of the language files against the keys used in the code (LUCK-009).
+"""Checks of the language files against the keys used in the code.
 
 Every ``i18nNes(...)`` call whose arguments are all literal strings is read from the
 source with ``ast``; calls with a variable key cannot be checked this way.

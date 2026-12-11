@@ -1,4 +1,4 @@
-"""Text filters of the results grid search the typed text literally (LUCK-033).
+"""Text filters of the results grid search the typed text literally.
 
 "Contains" and "Does not contain" used ``str.contains`` in regular expression mode:
 '.' matched any character, so results were wrong without warning, and '(', '[' or

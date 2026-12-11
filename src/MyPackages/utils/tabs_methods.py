@@ -97,7 +97,7 @@ def unsavedChanges(self, tab_name, *args):
             script_org = file.read()
             file.close()
         except Exception as exc:
-            #The tab is then treated as changed; the reason is logged (LUCK-005)
+            #The tab is then treated as changed; the reason is logged
             logging.warning(f"Unable to read {tab_data['origin']} to compare it with the tab: {type(exc).__name__}: {exc}")
             script_org = ''
         if script_org != script_edit:
@@ -128,7 +128,7 @@ def showDialogSavingChanges(self, *args):
 
 #Showing why a script could not be saved
 def showSaveError(self, exc, path, *args):
-    """Log and show the reason a script could not be written to `path` (LUCK-005)."""
+    """Log and show the reason a script could not be written to `path`."""
     logging.warning(f'Unable to save the script {path}: {type(exc).__name__}: {exc}')
     msg = QMessageBox()
     msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
@@ -184,7 +184,7 @@ def savingChanges(self, tab_name = '', cls = 'save', *args):
             self.updateTabTooltips()
             #Updating tab icons
             self.updateTabIcons()
-            #Saving the session with the saved state of the tab (LUCK-142)
+            #Saving the session with the saved state of the tab
             self.autosaveSession()
             return True
     if (cls == 'saveAs') or (tab_data['origin'] == ''):
@@ -197,7 +197,7 @@ def savingChanges(self, tab_name = '', cls = 'save', *args):
                 file.write(tab_data['text_editor'].toPlainText())
                 file.close()
             except Exception as exc:
-                #Before LUCK-005 the failure was silent and the tab stayed unsaved
+                #The failure is reported to the user instead of leaving the tab silently unsaved
                 showSaveError(self, exc, origin)
                 return False
             else:
@@ -212,7 +212,7 @@ def savingChanges(self, tab_name = '', cls = 'save', *args):
                 self.updateTabTooltips()
                 #Updating tab icons
                 self.updateTabIcons()
-                #Saving the session with the file of the tab (LUCK-142)
+                #Saving the session with the file of the tab
                 self.autosaveSession()
                 return True
 

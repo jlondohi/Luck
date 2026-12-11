@@ -9,7 +9,7 @@ from MyPackages.MyTitleBar import MyTitleBar
 from MyPackages.utils.window_frames import buildWindowFrames
 
 #==============================================================================
-### Creating UnlinkedResultsWindow (results of the tabs in a second window, LUCK-112)
+### Creating UnlinkedResultsWindow (results of the tabs in a second window)
 #==============================================================================
 class UnlinkedResultsWindow(QMainWindow):
     """
@@ -24,7 +24,7 @@ class UnlinkedResultsWindow(QMainWindow):
     window chooses it in both. A tab without results (the ecosystem tab) shows a
     message. The expand button of the main window, and the collapse, expand, unlink and
     close buttons of this window link the results again. The other buttons of its title
-    bar are those of the main window and call its functions (LUCK-117).
+    bar are those of the main window and call its functions.
 
     It is a child of the central widget of the main window, with the ``Window`` flag:
     the theme of the main window applies to it, and the functions of the main window
@@ -43,7 +43,7 @@ class UnlinkedResultsWindow(QMainWindow):
         bt_collapse (TitleWindowButton): The collapse button (``fm_title.bt_panelize``); links the results again.
     """
 
-    #Buttons of the title bar (LUCK-117): those whose state comes from the main window,
+    #Buttons of the title bar: those whose state comes from the main window,
     ##those that link the results again, and the shortcut of each one
     stateButtonNames = ('bt_downloads', 'bt_baseSetter', 'bt_light', 'bt_dark', 'bt_export')
     relinkButtonNames = ('bt_panelize', 'bt_expand', 'bt_unlink')
@@ -76,7 +76,7 @@ class UnlinkedResultsWindow(QMainWindow):
         self.setWindowIcon(mainWindow.icon)
         self.setWindowTitle(f"{mainWindow.windowTitle()} - {self.i18nNes('tab-result', 'unlinked', 'title')}")
 
-        #Title bar of LUCK with the buttons of the main window, without menus (LUCK-117);
+        #Title bar of LUCK with the buttons of the main window, without menus;
         ##the window can be maximized
         self.fm_title = MyTitleBar(self, menus=False, buttons=True)
         self.fm_title.bt_file.hide()
@@ -93,7 +93,7 @@ class UnlinkedResultsWindow(QMainWindow):
             getattr(mainWindow.fm_title, name).clicked.connect(self.syncTitleButtons)
         self.syncTitleButtons()
         #The frames of the main window, with its status bar, so that the theme styles
-        ##them alike (LUCK-114)
+        ##them alike
         layout, statusLayout = buildWindowFrames(self, self.fm_title, statusBar=True)
 
         #Copy of the tab bar of the main window
@@ -135,7 +135,7 @@ class UnlinkedResultsWindow(QMainWindow):
             button.setToolTip(source.toolTip())
         self.fm_title.bt_baseSetter.setProperty('baseSetter', self.mainWindow.fm_title.bt_baseSetter.property('baseSetter'))
 
-    #Functions of the buttons of the title bar: those of the main window (LUCK-117)
+    #Functions of the buttons of the title bar: those of the main window
     #------------------------------------------------------------------------------
     def openDownloadsFolder(self, *args):
         """Opens the downloads folder, as the button of the main window does."""

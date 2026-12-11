@@ -1,4 +1,4 @@
-"""The autocompletion list follows the word being typed (LUCK-140).
+"""The autocompletion list follows the word being typed.
 
 The real editor of the window: the list is updated after the key is applied, so it
 appears at the third letter, filtered by the letters typed up to that key.
@@ -70,7 +70,7 @@ def testAShortcutLeftToTheWindowDoesNotUpdateTheList(editor, monkeypatch):
     assert Qt.Key.Key_E in calls
 
 
-#The keys of the open list (LUCK-141): while the list is open the keys reach it first, and
+#The keys of the open list: while the list is open the keys reach it first, and
 ##the completer gives them to the editor; Tab and Enter insert the selected word
 def openList(editor):
     QTest.keyClicks(editor, 'sele')

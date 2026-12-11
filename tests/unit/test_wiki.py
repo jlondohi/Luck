@@ -1,4 +1,4 @@
-"""The wiki of LUCK, written in docs/wiki (LUCK-123).
+"""The wiki of LUCK, written in docs/wiki.
 
 The pages are published to the GitHub wiki by .github/workflows/wiki.yml. These
 tests check what a reader would find broken: every page exists in English and in
@@ -68,7 +68,7 @@ def testBothLanguagesHaveTheSameSectionsAndImages(page):
 
     for pattern in (r'^#{1,6} ', r'!\[[^\]]*\]\((images/[^)]+)\)'):
         assert len(re.findall(pattern, english, re.M)) == len(re.findall(pattern, spanish, re.M)), pattern
-    #Each language has its own set of captures (LUCK-126), with the same names
+    #Each language has its own set of captures, with the same names
     images = {language: re.findall(r'\]\((images/[^)]+)\)', text) for language, text in (('en', english), ('es', spanish))}
     for language, paths in images.items():
         assert all(path.startswith(f'images/{language}/') for path in paths), paths
@@ -165,7 +165,7 @@ def testEveryAnchorLeadsToAHeading(name):
         assert anchor in {headingAnchor(heading) for heading in headings}, f'{name}: {target}'
 
 
-# --- User guide (LUCK-124) -----------------------------------------------------------------
+# --- User guide ----------------------------------------------------------------------------
 #The user pages name the interface in bold, exactly as LUCK shows it (a menu path is
 ##**File** > **Open**), and the keys and the command-line options in code spans. These
 ##tests check those names against the code, so the guide follows LUCK when it changes.
@@ -353,7 +353,7 @@ def testTheActionsArePinnedToACommit(workflowText):
     assert all(re.fullmatch(r'[\w.-]+/[\w.-]+@[0-9a-f]{40}', action) for action in actions)
 
 
-# --- Developer guide (LUCK-125) ------------------------------------------------------------
+# --- Developer guide -----------------------------------------------------------------------
 #The pages name files of the repository in code spans; a file that is moved or renamed
 ##must take its pages with it. Spans with a pattern (* or <...>) name no single file.
 
@@ -391,7 +391,7 @@ def testEveryClassNamedByTheDeveloperGuideExists(name, codeNames):
     assert classes <= codeNames, f'{name}: {sorted(classes - codeNames)}'
 
 
-# --- Screenshots (LUCK-126) ----------------------------------------------------------------
+# --- Screenshots ---------------------------------------------------------------------------
 
 def testEveryCaptureIsMadeByTheScript():
     """The images can be generated again for each version: tests/manual/wikiScreenshots.py makes them all."""

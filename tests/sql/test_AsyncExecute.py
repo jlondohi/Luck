@@ -101,7 +101,7 @@ def testStatementWithoutResultSetProducesNoFrame(runExecutor):
 
 
 def testNoTasksFinishesWithoutError(runExecutor):
-    """LUCK-060: with zero tasks, run() raised UnboundLocalError and closed the application."""
+    """With zero tasks, run() raised UnboundLocalError and closed the application."""
     cursor = FakeCursor()
 
     _, emitted = runExecutor(cursor, pl.DataFrame())
@@ -122,7 +122,7 @@ def testSeveralQueriesRunInOrderWithoutDownloadingResults(runExecutor):
 
 def testClosingTheCursorOfAClosedConnectionIsTolerated(caplog):
     """When LUCK is closed with a query running, the shared connection may be closed
-    before the queued closeCursor slot runs (LUCK-014)."""
+    before the queued closeCursor slot runs."""
     executor = MagicMock()
     executor.cursor.close.side_effect = pyodbc.ProgrammingError("The cursor's connection has been closed.")
 
@@ -134,7 +134,7 @@ def testClosingTheCursorOfAClosedConnectionIsTolerated(caplog):
 
 class StoppingCursor(FakeCursor):
     """Cursor whose first query is stopped while it runs, as the stop execution button
-    does from the GUI thread (LUCK-083): the engine cancels it and ``execute`` fails."""
+    does from the GUI thread: the engine cancels it and ``execute`` fails."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -149,7 +149,7 @@ class StoppingCursor(FakeCursor):
 
 
 def testStoppedExecutionFinishesAndClosesTheCursor(qtbot):
-    """LUCK-015: a stopped execution still emits executionFinished and closes the cursor."""
+    """A stopped execution still emits executionFinished and closes the cursor."""
     cursor = StoppingCursor(columns=['n'], rows=[(1,)])
     parent = makeFakeMain(conn=FakeConnection(cursor), fetch=100, tabInfo={tabName: {'fetched': None}})
     executor = AsyncExecute(tabName, parent)
@@ -168,7 +168,7 @@ def testStoppedExecutionFinishesAndClosesTheCursor(qtbot):
 
 
 def testTheSameExecutorRunsSeveralExecutions(qtbot):
-    """LUCK-015: the executor is reused for every execution, so finishing one must not
+    """The executor is reused for every execution, so finishing one must not
     destroy it or leave its cursor open."""
     cursor = FakeCursor(columns=['n'], rows=[(1,)])
     parent = makeFakeMain(conn=FakeConnection(cursor), fetch=100, tabInfo={tabName: {'fetched': None}})
@@ -187,7 +187,7 @@ def testTheSameExecutorRunsSeveralExecutions(qtbot):
 
 
 def testQThreadFinishedSignalIsNotHidden(qtbot):
-    """LUCK-015: the custom signal no longer hides QThread.finished, which Qt emits
+    """The custom signal no longer hides QThread.finished, which Qt emits
     without arguments when the thread ends, after executionFinished."""
     cursor = FakeCursor(columns=['n'], rows=[(1,)])
     parent = makeFakeMain(conn=FakeConnection(cursor), fetch=100, tabInfo={tabName: {'fetched': None}})
@@ -221,7 +221,7 @@ class StopWithoutCancelCursor(FakeCursor):
 
 
 def testStoppingABlockWhoseQueryIsNotCancelledEndsTheExecution(qtbot):
-    """LUCK-086: the stop branch used the boolean stop flag as the status text, so run()
+    """The stop branch used the boolean stop flag as the status text, so run()
     raised SchemaError and executionFinished was never emitted."""
     cursor = StopWithoutCancelCursor(columns=['n'], rows=[(1,)])
     parent = makeFakeMain(conn=FakeConnection(cursor), fetch=100, tabInfo={tabName: {'fetched': None}})

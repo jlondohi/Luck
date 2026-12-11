@@ -1,4 +1,4 @@
-"""Life cycle of the shared connection of the query execution (LUCK-030).
+"""Life cycle of the shared connection of the query execution.
 
 The periodic reconnection, the manual reconnection and the DSN change replace
 ``self.conn``; the replaced connection must be closed, but never while a running
@@ -171,7 +171,7 @@ def testClosingLuckClosesTheConnections():
 
 
 def testClosingLuckDuringAQueryThatDoesNotStopDoesNotCloseItsConnection(monkeypatch):
-    """A query thread still running after the time limit keeps its connection (LUCK-014)."""
+    """A query thread still running after the time limit keeps its connection."""
     monkeypatch.setattr(window_methods, 'QApplication', MagicMock())     #no real process exit
     window = makeClosingWindow(askCloseWithRunningQuery=MagicMock(return_value='cancel'),
                                trayIcon=MagicMock())

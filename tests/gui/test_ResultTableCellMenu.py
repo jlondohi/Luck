@@ -1,4 +1,4 @@
-"""The cell context menu of MyResultTable keeps its method and its menu apart (LUCK-018).
+"""The cell context menu of MyResultTable keeps its method and its menu apart.
 
 A real MyResultTable is built with a fake QObject parent and the real language file.
 ``QMenu.exec`` is replaced on the menu instance, so no menu is really shown.
@@ -68,7 +68,7 @@ def testCopyTableActionCopiesTheWholeTable(resultTable):
     assert copied.splitlines() == ['id\tname', '1\ta', '2\tb']
 
 
-#Status tables (LUCK-121)
+#Status tables
 
 def testAStatusTableOfATabShowsOnlyTheStatusMenu(resultTable, monkeypatch):
     statusMenu = QMenu()
@@ -91,7 +91,7 @@ def testAStatusTableOfATabShowsOnlyTheStatusMenu(resultTable, monkeypatch):
 
 
 def testAStatusTableThatIsNotOfATabHasNoMenu(resultTable):
-    #A copy of a status table (LUCK-111)
+    #A copy of a status table
     resultTable.fakeParent.statusMenu = MagicMock(return_value=None)
     resultTable.rType = 'status'
     shown = MagicMock(name='exec')

@@ -1,4 +1,4 @@
-"""Frameless windows are moved and resized by the system on Wayland (LUCK-045).
+"""Frameless windows are moved and resized by the system on Wayland.
 
 On Wayland an application cannot place its windows, so LUCK asks the compositor to
 move or resize them (``QWindow.startSystemMove`` / ``startSystemResize``). On Windows

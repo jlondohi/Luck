@@ -14,7 +14,7 @@ from PyQt6.QtGui import (QIcon, QAction, QStandardItemModel, QStandardItem)
 from MyPackages.utils import polars_methods as pm
 
 #Assistants offered in the context menu of a table of the tree: the ones whose results
-##have few columns and that do not change the table (developer's decision, LUCK-071)
+##have few columns and that do not change the table (a design decision)
 treeAssistants = ('Count', 'Count by ingestion', 'Count by f_analisis', 'Copy columns'
     , 'Describe', 'Show create table')
 
@@ -107,7 +107,7 @@ class MyTreeView(QTreeView):
 
         self.parent = parent
         self.updating = False
-        #Last DESCRIBE requested: older answers are ignored (LUCK-031)
+        #Last DESCRIBE requested: older answers are ignored
         self.describeRequestId = None
         #Creating the data model
         self.tree = None
@@ -170,7 +170,7 @@ class MyTreeView(QTreeView):
             *args: Additional arguments (unused).
         """
         if not text:
-            #Showing every item again before restoring their state (LUCK-025)
+            #Showing every item again before restoring their state
             self.proxyModel.setFilterFixedString('')
             self.restoreState()
             self.expansionState.clear()
@@ -198,7 +198,7 @@ class MyTreeView(QTreeView):
     def saveState(self, *args):
         """
         Saves the current expansion state of the tree, by database name: the indexes
-        of the filtered model are no longer valid when the filter changes (LUCK-025).
+        of the filtered model are no longer valid when the filter changes.
 
         Args:
             *args: Additional arguments (unused).
@@ -331,7 +331,7 @@ class MyTreeView(QTreeView):
                 description (or the error) when the metadata worker answers.
 
         The DESCRIBE runs in the metadata worker with its own connection, so the
-        interface does not wait and a running query does not block it (LUCK-031).
+        interface does not wait and a running query does not block it.
         """
         if table:
             #Creating a temporary Dataframe while the end arrives
@@ -410,7 +410,7 @@ class MyTreeView(QTreeView):
         self.actionCollapse = QAction(self._collapse, self)
 
         self.menu2.addAction(self.actionCopy)
-        #Table assistants, filled for the clicked table when the menu opens (LUCK-071)
+        #Table assistants, filled for the clicked table when the menu opens
         self.menuAssist = QMenu(self.i18nNes('sql', 'assistant'), self)
         self.menu2.addMenu(self.menuAssist)
         self.menu2.addSeparator()
@@ -436,7 +436,7 @@ class MyTreeView(QTreeView):
         if not item:
             return
         #There are two menus, choosing which: databases are the items of the first level,
-        ##also when they have no tables (LUCK-025)
+        ##also when they have no tables
         if self.isDatabaseItem(item):
             try:
                 self.actionUpdate.triggered.disconnect()
@@ -469,7 +469,7 @@ class MyTreeView(QTreeView):
     def fillAssistMenu(self, table, *args):
         """
         Fills the assistants submenu with the tree assistants of config_assistant.yaml,
-        run for `table` (LUCK-071). The submenu is hidden if none is available.
+        run for `table`. The submenu is hidden if none is available.
 
         Args:
             table (str): The clicked table ('database.table').
@@ -487,8 +487,8 @@ class MyTreeView(QTreeView):
     def runAssistOnTable(self, name, table, *args):
         """
         Runs the assistant `name` for `table` in the metadata worker and shows its result
-        in the result table of the ecosystem tab, like the DESCRIBE of a clicked table
-        (LUCK-071). It has its own connection, so a running query does not block it.
+        in the result table of the ecosystem tab, like the DESCRIBE of a clicked table.
+        It has its own connection, so a running query does not block it.
 
         Args:
             name (str): Assistant (key of config_assistant.yaml, one of treeAssistants).
@@ -522,7 +522,7 @@ class MyTreeView(QTreeView):
     def endAssistOnTable(self, name, table, temp, requestId, result, error, *args):
         """
         Shows the answer of a table assistant in the ecosystem tab, limited to the fetch
-        limit, unless a newer request was made (LUCK-071).
+        limit, unless a newer request was made.
 
         Args:
             name (str): Assistant that was run.
@@ -578,7 +578,7 @@ class MyTreeView(QTreeView):
             *args: Additional arguments (unused).
         """
         #Do not execute twice at the same time. A running query does not block it: the
-        #SHOW TABLES goes to the metadata worker with its own connection (LUCK-031)
+        #SHOW TABLES goes to the metadata worker with its own connection
         if self.updating:
             return
         
@@ -598,7 +598,7 @@ class MyTreeView(QTreeView):
     def endUpdateTables(self, databaseName, requestId, result, error, *args):
         """
         Replaces the tables of `databaseName` in the tree with the ones the server has, so
-        deleted tables disappear (LUCK-025). A failure keeps the tables as they were.
+        deleted tables disappear. A failure keeps the tables as they were.
 
         Args:
             databaseName (str): The name of the updated database.

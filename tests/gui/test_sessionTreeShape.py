@@ -1,4 +1,4 @@
-"""The real MainWindow starts with a session tree file of an unexpected shape (LUCK-097).
+"""The real MainWindow starts with a session tree file of an unexpected shape.
 
 The user folder and ODBC are the ones of test_MainWindow: nothing is read from or written
 to the user's real folders, and no database is contacted.
@@ -14,7 +14,7 @@ from test_MainWindow import connectCalls, userDataDir  # noqa: F401  (fixtures)
 @pytest.mark.parametrize('content', ['[]', 'null', '{}', '{"date": "2026-12-06", "tree": [1, 2]}',
                                      '{"date": "2026-12-06", "tree": {"db1": ["t1"]}}'])
 def testTheMainWindowStartsWithATreeOfAnUnexpectedShape(qtbot, srcPath, userDataDir, connectCalls, content):
-    """Before LUCK-097 every one of these files raised AttributeError while the window was built."""
+    """Before the shape of the tree was checked, every one of these files raised AttributeError while the window was built."""
     (userDataDir / 'Sessions' / 'session_tree.json').write_text(content, encoding='utf-8')
 
     window = MainWindow(srcPath, userDataDir)

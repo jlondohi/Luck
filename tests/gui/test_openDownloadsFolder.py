@@ -1,4 +1,4 @@
-"""Tests for window_methods.openDownloadsFolder (downloads button of the title bar, LUCK-064).
+"""Tests for window_methods.openDownloadsFolder (downloads button of the title bar).
 
 The system opener is replaced by a mock: no folder is really opened.
 """

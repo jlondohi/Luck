@@ -1,4 +1,4 @@
-"""Screenshots of the user guide of the wiki (LUCK-126).
+"""Screenshots of the user guide of the wiki.
 
 Starts LUCK without showing it (Qt "offscreen" platform) with a new, temporary user
 folder, connects to a test DSN, runs read-only queries on it and saves the captures in

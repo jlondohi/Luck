@@ -1,4 +1,4 @@
-"""The texts sent to AsyncEditor while it works wait on the interface thread (LUCK-070).
+"""The texts sent to AsyncEditor while it works wait on the interface thread.
 
 AsyncEditor processes one text at a time. ``findSpecialEntries`` keeps the latest
 text of each editor while a text is being processed, and ``paintParentheses`` sends

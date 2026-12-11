@@ -62,8 +62,8 @@ class YamlHandler:
         Saves the current index dictionary to the YAML file.
 
         The data is converted first and written through a temporary file that then
-        replaces the file, so a failed or interrupted save keeps the previous file
-        (LUCK-095). The lines end as in a text file of the system, as before.
+        replaces the file, so a failed or interrupted save keeps the previous file.
+        The lines end as in a text file of the system, as before.
 
         Args:
             *args: Additional arguments (unused).

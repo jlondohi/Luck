@@ -97,7 +97,7 @@ def testQuickExportUsesLocaleSeparatorAndOpensTheFile(exporter, sampleData, tmp_
     uiMocks['openFolder'].assert_called_once()
 
 
-# --- "Save as" CSV filters (LUCK-066) ---------------------------------------------------------
+# --- "Save as" CSV filters --------------------------------------------------------------------
 
 @pytest.mark.parametrize(('labelKey', 'separator'), [('toFile1', ','), ('toFile2', ';'), ('toFile3', '|')])
 def testSaveAsCsvFilterWritesTheSeparatorOfItsLabel(exporter, sampleData, tmp_path, uiMocks,
@@ -137,7 +137,7 @@ def testLabelsNameTheSeparatorTheyWrite(srcPath, language, expected):
         assert labels[key].endswith(ending), (key, labels[key])
 
 
-#Extension typed in the save dialog (LUCK-065)
+#Extension typed in the save dialog
 csvFilter = f"{fakeI18n('save-files', 'toFile2')} (*.csv)"
 excelFilter = f"{fakeI18n('save-files', 'toFile4')} (*.xlsx)"
 

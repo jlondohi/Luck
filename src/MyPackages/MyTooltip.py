@@ -30,7 +30,7 @@ class MyTooltip(QMainWindow):
         originalStyle (str): Original style sheet of the copy button.
         iconCerrar (QIcon): Icon for the close button.
         stateClose (bool): Indicates if the tooltip is pinned.
-        fixedFamily (str): Monospaced font family of the system, used for the text (LUCK-087).
+        fixedFamily (str): Monospaced font family of the system, used for the text.
         text (str): The current text displayed in the tooltip.
         clickPosition (QPoint): Last mouse click position for moving the window.
 
@@ -69,7 +69,7 @@ class MyTooltip(QMainWindow):
         self.setWindowFlags(Qt.WindowType.Tool)
         self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
         #Destroyed when it is closed: it has the tab widget as parent, so a closed window
-        ##was only hidden and stayed in memory until LUCK ended (LUCK-110)
+        ##was only hidden and stayed in memory until LUCK ended
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.setWindowOpacity(1)
         self.initWindow()
@@ -78,7 +78,7 @@ class MyTooltip(QMainWindow):
         self.bt_fijar.clicked.connect(self.toFix)
         self.bt_fijar.setToolTip(self.i18nNes('tooltips', 'ttp2'))
         self.fm_tooltip.mouseMoveEvent = self.mouseMoveEvent_fm
-        #No click yet: moving the mouse does not move the window (LUCK-021)
+        #No click yet: moving the mouse does not move the window
         self.clickPosition = None
         #Creating a timer to alert you about the error message
         self.showTimer = QTimer()
@@ -95,7 +95,7 @@ class MyTooltip(QMainWindow):
         self.iconCerrar = QIcon(str(parent.parent.paths.iconsDir / 'close.png'))
         self.stateClose = False
         #Monospaced font of the system: text aligned with spaces, such as the ^ of SQL
-        ##errors, keeps its columns (LUCK-087). Quotes are removed to use it in the HTML
+        ##errors, keeps its columns. Quotes are removed to use it in the HTML
         self.fixedFamily = QFontDatabase.systemFont(
             QFontDatabase.SystemFont.FixedFont).family().replace('"', '').replace("'", '')
     
@@ -144,11 +144,11 @@ class MyTooltip(QMainWindow):
             *args: Additional arguments (unused).
         """
         #The original text is kept to be copied as it is. It is escaped to be shown
-        ##literally: values with <, > or & were read as HTML (LUCK-021)
+        ##literally: values with <, > or & were read as HTML
         self.text = text
         shownText = html.escape(text).replace('\n', '<br>')
         #The family is set in the HTML, because the style sheet sets the font of the
-        ##QTextEdit; the size of the profile is kept (LUCK-087)
+        ##QTextEdit; the size of the profile is kept
         self.textContent.setHtml(
             f"<div style=\"white-space: pre-wrap; font-family: '{self.fixedFamily}', monospace;\">"
             f"{shownText}</div>")
@@ -186,7 +186,7 @@ class MyTooltip(QMainWindow):
     #Widget's own function (when the window is closed)
     def closeEvent(self, event, *args):
         """
-        Stops the timers before the window is destroyed (LUCK-110), so none of them
+        Stops the timers before the window is destroyed, so none of them
         fires on a deleted window.
 
         Args:
@@ -298,7 +298,7 @@ class MyTooltip(QMainWindow):
         """
         #Moving screen
         if self.clickPosition:
-            #On Wayland the system moves the window until the button is released (LUCK-045)
+            #On Wayland the system moves the window until the button is released
             if event.buttons() & Qt.MouseButton.LeftButton and startSystemMove(self):
                 self.clickPosition = None
                 return

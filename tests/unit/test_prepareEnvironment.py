@@ -1,4 +1,4 @@
-"""User settings on a version change (LUCK-037) and damaged user settings (LUCK-094).
+"""User settings on a version change and damaged user settings.
 
 ``prepareEnvironment`` used to overwrite every user settings file with the
 distributed one when the version changed. Now the user's files are merged
@@ -131,7 +131,7 @@ def testAFileWithoutNewKeysKeepsItsComments(Luck, folders):
 
 
 def testAnUnreadableUserFileIsRestoredAndTheOthersAreMerged(Luck, folders, caplog):
-    """Before LUCK-094 the unreadable file was kept, and LUCK could not start with it."""
+    """Before damaged files were restored, the unreadable file was kept, and LUCK could not start with it."""
     srcSettings, userSettings = folders
     installUserVersion(userSettings)
     broken = 'file: [unclosed\n'
@@ -209,7 +209,7 @@ def testRealSettingsOfAnOlderVersionAreKept(Luck, srcPath, tmp_path, monkeypatch
     assert (userSettings / 'version.yaml').read_bytes() == (AppPaths(srcPath).settingsDir / 'version.yaml').read_bytes()
 
 
-#Damaged user settings (LUCK-094)
+#Damaged user settings
 #--------------------------------
 damagedContents = {
     'invalidYaml': b'language: [unclosed\n  : :',
@@ -348,7 +348,7 @@ def testEveryRealSettingsFileIsRestored(Luck, srcPath, tmp_path, monkeypatch, fi
 
 
 def testTheDistributedSettingsHaveNoSqlfluffFile(srcPath):
-    """LUCK-099: the legacy linter settings file, which nothing read, is no longer distributed."""
+    """The legacy linter settings file, which nothing read, is no longer distributed."""
     assert '.sqlfluff' not in [item.name for item in AppPaths(srcPath).settingsDir.iterdir()]
 
 
@@ -366,7 +366,7 @@ def testANewUserFolderIsCompleteWithTheRealSettings(Luck, srcPath, tmp_path, mon
 
 @pytest.mark.parametrize('version', ['1.1.0', '1.2.0'])
 def testTheUserCopyOfSqlfluffIsKeptAsItIs(Luck, folders, version):
-    """LUCK-099: the copy left in the user folder by earlier versions is neither removed nor changed."""
+    """The copy left in the user folder by earlier versions is neither removed nor changed."""
     srcSettings, userSettings = folders
     installUserVersion(userSettings, version=version)
     completeUserSession(userSettings)

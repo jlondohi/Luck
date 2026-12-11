@@ -55,7 +55,7 @@ def changeFetch(self, *args):
     try:    
         value = int(value)
     except ValueError:
-        #Not a whole number: the user is told instead of nothing happening (LUCK-005)
+        #Not a whole number: the user is told instead of nothing happening
         warnInvalidNumber(self, _input_title, self.i18nNes('status-bar', 'invalid-integer'), value)
         return
     #Making changes

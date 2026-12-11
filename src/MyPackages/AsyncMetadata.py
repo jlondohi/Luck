@@ -9,7 +9,7 @@ import polars as pl
 from PyQt6.QtCore import QObject, QTimer, pyqtSignal, pyqtSlot
 
 #=============================================================
-### Metadata queries in a second thread (LUCK-031)
+### Metadata queries in a second thread
 #=============================================================
 class AsyncMetadata(QObject):
     """

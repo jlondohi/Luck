@@ -1,4 +1,4 @@
-"""Place where each query starts in the editor text (LUCK-121).
+"""Place where each query starts in the editor text.
 
 "Go to query" of the status table puts the editor cursor where the query of a row
 starts. The queries that run are the statements of the text without comments, so

@@ -1,4 +1,4 @@
-"""Loading and choosing the style profiles (LUCK-093).
+"""Loading and choosing the style profiles.
 
 The profiles are written in temporary folders; the distributed ones of src/resources/styles/profiles
 are only read.

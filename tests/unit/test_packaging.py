@@ -1,4 +1,4 @@
-"""PyInstaller build of LUCK (LUCK-100).
+"""PyInstaller build of LUCK.
 
 The build is defined by packaging/pyinstaller/luck.spec and run by packaging/build.py.
 These tests check, without building, that the application folder is resolved in the
@@ -172,7 +172,7 @@ def testTheRealResourcesAreCheckedFileByFile(luckBuild):
     assert 'Missing resource: settings/version.yaml' in problems
 
 
-#Linux package (LUCK-103)
+#Linux package
 
 def desktopEntry(text):
     """Keys of the [Desktop Entry] group of a .desktop file."""

@@ -5,7 +5,7 @@ same from the source code and from the PyInstaller build.
 from pathlib import Path
 
 
-#Folder, inside the application folder, that holds every distributed file that is not code (LUCK-098)
+#Folder, inside the application folder, that holds every distributed file that is not code
 resourcesFolder = 'resources'
 
 
@@ -14,7 +14,7 @@ class AppPaths:
     Paths of the files distributed with LUCK, built from the application folder.
 
     This is the only place that knows the layout of the ``resources`` folder: the rest of
-    the application takes a folder from here and only adds a file name to it (LUCK-098).
+    the application takes a folder from here and only adds a file name to it.
     The user data folders (settings, sessions and logs of each user) are not part of it.
 
     Attributes:
@@ -24,7 +24,7 @@ class AppPaths:
         iconsDir (Path): Interface icons.
         appIconsDir (Path): Application icons (``.ico`` and ``icon.png``).
         imagesDir (Path): Other images, such as the splash screen.
-        fontsDir (Path): Bundled fonts, one folder per family with its license (LUCK-047).
+        fontsDir (Path): Bundled fonts, one folder per family with its license.
         licensesDir (Path): Licenses of third-party resources.
         stylesDir (Path): Style sheets and style profiles.
         themesDir (Path): Theme style sheets, with the CSS variables of each theme.

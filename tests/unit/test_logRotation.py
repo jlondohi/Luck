@@ -1,4 +1,4 @@
-"""The debug log is rotated instead of growing without limit (LUCK-038).
+"""The debug log is rotated instead of growing without limit.
 
 ``Luck.createLogHandler`` creates a ``RotatingFileHandler``: when ``Luck-Debug.log``
 reaches ``logMaxBytes`` it is renamed to ``Luck-Debug.log.1`` (the older files move to

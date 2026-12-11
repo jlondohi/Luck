@@ -31,13 +31,13 @@ from MyPackages.utils import (ai_methods, create_menus, set_shortcuts
     , ecosystem_methods, execute_methods, font_methods, plain_text_edit_methods
     , results_table_methods, tabs_methods, window_methods)
 
-#Session autosave (LUCK-142): milliseconds after typing stops, and between periodic saves
+#Session autosave: milliseconds after typing stops, and between periodic saves
 autosaveDelay    = 3 * 1000
 autosaveInterval = 2 * 60 * 1000
 
 def restartCommand() -> list[str]:
     """
-    Return the command that starts LUCK again with the arguments it received (LUCK-080).
+    Return the command that starts LUCK again with the arguments it received.
 
     From the source code it is the interpreter, the script and its arguments
     (``python Luck.py ...``). In the PyInstaller build ``sys.executable`` is LUCK itself
@@ -155,14 +155,14 @@ class MainWindow(QMainWindow):
     splitHChanged  = pyqtSignal(int)
     splitVChanged  = pyqtSignal(int)
     sendTextEditor = pyqtSignal(object, str)
-    #Metadata worker (LUCK-031): (requestId, kind, dsn, query, payload) and (dsn)
+    #Metadata worker: (requestId, kind, dsn, query, payload) and (dsn)
     sendMetadataRequest = pyqtSignal(int, str, str, str, object)
     openMetadataConnection = pyqtSignal(str)
-    #A cancel request of the running query failed (LUCK-083): (error)
+    #A cancel request of the running query failed: (error)
     queryCancelFailed = pyqtSignal(str)
-    #Result of the automatic update check, sent from its helper thread (LUCK-075)
+    #Result of the automatic update check, sent from its helper thread
     updateCheckFinished = pyqtSignal(object, object)
-    #Text of the rows and columns of the status bar, also shown in the unlinked results (LUCK-112)
+    #Text of the rows and columns of the status bar, also shown in the unlinked results
     rowsColsChanged = pyqtSignal(str)
 
     #Flags
@@ -186,11 +186,11 @@ class MainWindow(QMainWindow):
         , 'fetched'        : False
     }
     #Each tab gets a deep copy of the template (newTabInfo), so the dictionaries of the
-    ##template are never shared between tabs (LUCK-001). The mutable dictionaries of the
+    ##template are never shared between tabs. The mutable dictionaries of the
     ##window (tabInfo, current_paramsEtl, current_result, dict_MySearchWidget,
     ##dict_languages, dict_profiles, dict_themeSheets, dict_styleSheets, dict_styledSheets
     ##and dict_paths) are instance attributes created in __init__: as class attributes
-    ##they were shared by every window of the process (LUCK-001).
+    ##they were shared by every window of the process.
 
     #Reference current tab
     current_tabName   = None
@@ -217,7 +217,7 @@ class MainWindow(QMainWindow):
         """
         #The window is closed first so that closeEvent runs the closing tasks (session,
         ##recorded log, connections and threads); the new process starts only after
-        ##the session was saved, and not at all if the close was refused (LUCK-072)
+        ##the session was saved, and not at all if the close was refused
         if not self.close():
             return
         subprocess.Popen(restartCommand())
@@ -227,7 +227,7 @@ class MainWindow(QMainWindow):
     def newTabInfo(self):
         """
         Returns the tabInfo entry of a new tab: a deep copy of tabInfoTemplate, so that
-        no tab shares the dictionaries of the template or of another tab (LUCK-001).
+        no tab shares the dictionaries of the template or of another tab.
 
         Returns:
             dict: The new entry, with the keys and values of the template.
@@ -334,11 +334,11 @@ class MainWindow(QMainWindow):
             UserDataDir (Path): User folder of LUCK, with ``Settings``, ``Sessions`` and ``Logs``.
         """
         super().__init__()
-        #Mutable state of this window (LUCK-001)
+        #Mutable state of this window
         self.tabInfo             = {}
-        #Independent windows with copies of results (LUCK-111)
+        #Independent windows with copies of results
         self.resultCopyWindows   = []
-        #Second window with the results of the tabs, and the splitter of each result (LUCK-112)
+        #Second window with the results of the tabs, and the splitter of each result
         self.unlinkedWindow      = None
         self.unlinkedResults     = {}
         self.current_paramsEtl   = {}
@@ -359,10 +359,10 @@ class MainWindow(QMainWindow):
         #Defining initial paths
         self.baseDir        = baseDir
         self.UserDataDir    = UserDataDir
-        #Every distributed file is found through AppPaths (LUCK-098)
+        #Every distributed file is found through AppPaths
         self.paths          = AppPaths(self.baseDir)
         #The bundled fonts are registered before the interface and the styles use them,
-        ##so the first start looks the same on every system (LUCK-047)
+        ##so the first start looks the same on every system
         self.bundledFonts   = font_methods.loadBundledFonts(self.paths.fontsDir)
         
         #Initial message
@@ -391,7 +391,7 @@ class MainWindow(QMainWindow):
                 self.dict_languages[key] = YamlHandler(str(self.paths.i18nDir / filename)).index
         
         #Loading profiles: a profile that cannot be used is skipped with a warning, and
-        ##each window has its own dictionary instead of the class one (LUCK-093)
+        ##each window has its own dictionary instead of the class one
         self.dict_profiles = window_methods.loadProfiles(str(self.paths.profilesDir))
 
         #Preparing language
@@ -399,7 +399,7 @@ class MainWindow(QMainWindow):
         i18n = YamlHandler(str(self.paths.i18nDir / f'{self.lgg}.yaml'))
         self.i18nNes = i18n.getNested
 
-        #Checking the profile of the session before anything is styled with it (LUCK-093)
+        #Checking the profile of the session before anything is styled with it
         sessionProfile = self.cfg_session.index.get('internal_profile')
         profileName = window_methods.chooseProfile(self.dict_profiles, sessionProfile)
         if profileName is None:
@@ -497,7 +497,7 @@ class MainWindow(QMainWindow):
         self.timerRec.timeout.connect(self.animationRec)
         self.animationR_state = False
         self.recordingLog = False
-        #Session autosave (LUCK-142): a few seconds after typing stops (restarted by the
+        #Session autosave: a few seconds after typing stops (restarted by the
         ##editors) and every few minutes. Enabled once the previous session is restored: a
         ##save in the middle would write it half restored and remove its results
         self.autosaveEnabled = False
@@ -519,7 +519,7 @@ class MainWindow(QMainWindow):
         trayMenu = QMenu()
         #Adding actions to menu
         stopExec   = QAction(self.i18nNes('sql', 'stop-run'), self)
-        #Abandon the running query (LUCK-082): enabled only while a query runs
+        #Abandon the running query: enabled only while a query runs
         self.trayAbandonAction = QAction(self.i18nNes('sql', 'abandon-run'), self)
         self.trayAbandonAction.setEnabled(False)
         quitAction = QAction(self.i18nNes('file', 'close'), self)
@@ -532,7 +532,7 @@ class MainWindow(QMainWindow):
         quitAction.triggered.connect(self.close)
         ##Set menu to system tray icon
         self.trayIcon.setContextMenu(trayMenu)
-        ##Show icon in system tray, only on desktops that have one (LUCK-046): on others
+        ##Show icon in system tray, only on desktops that have one: on others
         ##(GNOME without an extension, WSLg) showing it only produces a D-Bus error. The
         ##icon object is kept, so the status updates and the close work the same way, and
         ##the execution status is still shown in the window icon
@@ -576,14 +576,13 @@ class MainWindow(QMainWindow):
         #----------------------------
         #connection with excute worker
         #Shared connection: used only by AsyncExecute (second thread). Other threads open
-        #their own connection: AsynTree (LUCK-029) and AsyncMetadata (LUCK-031).
+        #their own connection: AsynTree and AsyncMetadata.
         self.conn = None
-        #Shared connections replaced during a query, closed when it ends (LUCK-030)
+        #Shared connections replaced during a query, closed when it ends
         self.retiredConnections = []
         #Abandoned queries still running, with the connections to close when they end
-        ##(LUCK-082)
         self.abandonedExecutions = []
-        #Places of the queries of the status tables in their editors (LUCK-121)
+        #Places of the queries of the status tables in their editors
         self.queryAnchors = {}
         self.asyncExecute = self.newAsyncExecute()
         self.queryCancelFailed.connect(self.showQueryCancelFailed)
@@ -609,7 +608,7 @@ class MainWindow(QMainWindow):
         self.asyncEditor = AsyncEditor(self)
         self.asyncEditor.moveToThread(self.editorThread)
         #Text being processed (editor, text) and latest waiting text of each editor,
-        ##kept on the interface thread (LUCK-070)
+        ##kept on the interface thread
         self.parenthesisInFlight = None
         self.pendingParentheses = {}
 
@@ -618,7 +617,7 @@ class MainWindow(QMainWindow):
         self.asyncEditor.finished.connect(self.paintParentheses)
         self.editorThread.start()
 
-        #Second thread for metadata queries (LUCK-031)
+        #Second thread for metadata queries
         #---------------------------------------------
         #DESCRIBE and SHOW TABLES of the interface, with their own connection
         self.metadataThread = QThread()
@@ -769,7 +768,7 @@ class MainWindow(QMainWindow):
         else:
             self.newScriptTab()
         
-        #The previous session is restored: the autosave can start (LUCK-142)
+        #The previous session is restored: the autosave can start
         self.startAutosave()
 
         #Restoring last state of Basetter
@@ -858,7 +857,7 @@ MainWindow.createPMenu = create_menus.createPMenu
 MainWindow.setShortcuts = set_shortcuts.setShortcuts
 
 #==================================================================
-#Binding the resize functions of the main window to the copies of results (LUCK-111)
+#Binding the resize functions of the main window to the copies of results
 #They are bound here, as for MainWindow: ResultCopyWindow does not import window_methods,
 ##which imports ResultCopyWindow
 #==================================================================
@@ -867,7 +866,7 @@ ResultCopyWindow.leaveEvent = window_methods.leaveEvent
 ResultCopyWindow.getResizingEdge = window_methods.getResizingEdge
 ResultCopyWindow.changeSizeWindow = window_methods.changeSizeWindow
 ResultCopyWindow.mouseMoveEvent_fmPrincipal = window_methods.mouseMoveEvent_fmPrincipal
-#The same for the window of the unlinked results (LUCK-112)
+#The same for the window of the unlinked results
 UnlinkedResultsWindow.mousePressEvent = window_methods.mousePressEvent
 UnlinkedResultsWindow.leaveEvent = window_methods.leaveEvent
 UnlinkedResultsWindow.getResizingEdge = window_methods.getResizingEdge

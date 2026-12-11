@@ -1,4 +1,4 @@
-"""Ctrl+PgUp goes to the previous tab and Ctrl+PgDown to the next one (LUCK-011).
+"""Ctrl+PgUp goes to the previous tab and Ctrl+PgDown to the next one.
 
 The keys of config_shortcut.yaml look reversed: 'go.pt' (whose text is "Next tab") is
 Ctrl+PgUp. But set_shortcuts.py gives the shortcut of 'pt' to actionNextTab, whose

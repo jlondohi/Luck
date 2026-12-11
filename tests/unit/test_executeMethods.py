@@ -67,7 +67,7 @@ def testCleanQNormalizesLineBreaks():
 
 
 def testCleanQHandlesSelectionLineBreaks():
-    """LUCK-057: a '--' comment in a selection used to delete the rest of the selection."""
+    """A '--' comment in a selection used to delete the rest of the selection."""
     sql = f'SELECT a -- comment{paragraphSeparator}FROM t{paragraphSeparator}WHERE x = 1'
 
     assert cleanQ(sql) == 'SELECT a \nFROM t\nWHERE x = 1'
@@ -82,7 +82,7 @@ def testCleanQHandlesRealEditorSelection(qtbot):
     assert cleanQ(editor.textCursor().selectedText()) == 'SELECT a \nFROM t;\nSELECT 2'
 
 
-# --- cleanQ: quoted text is never altered (LUCK-028) -------------------------------------
+# --- cleanQ: quoted text is never altered ------------------------------------------------
 
 @pytest.mark.parametrize('sql', [
     "SELECT 'a  b' AS x",                      # double spaces inside quotes
@@ -148,7 +148,7 @@ def testRunQueriesKeepsSeparatorsInsideQuotes():
     fake.current_paramsEtl = {}
     fake.re_parameters = reParameters
     fake.verifyFilterParams = MethodType(execute_methods.verifyFilterParams, fake)
-    #The executor is started by startAsyncExecute (LUCK-121)
+    #The executor is started by startAsyncExecute
     fake.startAsyncExecute = MethodType(execute_methods.startAsyncExecute, fake)
 
     execute_methods.runQueries(fake, "SELECT 'a;b' AS x;\nSELECT  2;")
@@ -160,7 +160,7 @@ def testRunQueriesKeepsSeparatorsInsideQuotes():
 
 @pytest.mark.parametrize('text', ['', '  \n', ';', ' ; ;\n'])
 def testRunQueriesWithNothingToExecuteDoesNotStartTheExecutor(text):
-    """LUCK-060: starting AsyncExecute with no tasks closed the application."""
+    """Starting AsyncExecute with no tasks closed the application."""
     fake = MagicMock(name='MainWindow')
     fake.cursorIsWorking = False
 
@@ -173,7 +173,7 @@ def testRunQueriesWithNothingToExecuteDoesNotStartTheExecutor(text):
 
 @pytest.mark.parametrize('text', ['', '-- only a comment', '/* only a block */'])
 def testRunAllWithNothingToExecuteAsksNothing(qtbot, monkeypatch, text):
-    """LUCK-060: "Run all" must stop before the confirmation when there is no query."""
+    """The "Run all" action must stop before the confirmation when there is no query."""
     messageBox = MagicMock(name='QMessageBox')
     monkeypatch.setattr(execute_methods, 'QMessageBox', messageBox)
     editor = QPlainTextEdit()
@@ -227,7 +227,7 @@ def testIdentifyQueryAtTheEdgesOfTheText(qtbot):
     ('SELECT 1; SELECT 30', 15, 'SELECT 30;'),
 ])
 def testRunBelowSendsTheTextUpToTheEnd(qtbot, monkeypatch, text, cursorPosition, expected):
-    """LUCK-059: "Run below" must not drop the last character of the editor."""
+    """The "Run below" action must not drop the last character of the editor."""
     messageBox = MagicMock(name='QMessageBox')
     messageBox.StandardButton = QMessageBox.StandardButton
     messageBox.return_value.exec.return_value = QMessageBox.StandardButton.Yes

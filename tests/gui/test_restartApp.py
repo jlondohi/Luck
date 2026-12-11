@@ -1,4 +1,4 @@
-"""Restart after a language change runs the closing tasks (LUCK-072).
+"""Restart after a language change runs the closing tasks.
 
 ``restartApp`` used to start the new process and end the current one with
 ``QApplication.exit(0)``, without closing the window: ``closeEvent`` did not run,
@@ -83,7 +83,7 @@ def testTheClosingTasksRunBeforeTheNewProcessStarts(qtbot, restart, caplog):
     with caplog.at_level(logging.INFO):
         window.restartApp()
 
-    #The autosave stops after the last save, before the new process reads the session (LUCK-142)
+    #The autosave stops after the last save, before the new process reads the session
     assert steps == ['session saved', 'autosave stopped', 'log saved', 'new process', 'exit']
     window.actualSession.saveSession.assert_called_once_with(window.tabInfo)
     assert connection.closed
@@ -117,7 +117,7 @@ def testFromTheSourceTheNewProcessRunsTheScriptWithItsArguments(monkeypatch):
     (['C:/Luck/Luck.exe', '--debug'], ['C:/Luck/Luck.exe', '--debug']),
 ])
 def testInTheBuildTheExecutableIsNotPassedToItselfAsAnArgument(monkeypatch, argv, expected):
-    #In the PyInstaller build sys.executable and sys.argv[0] are both the executable (LUCK-080)
+    #In the PyInstaller build sys.executable and sys.argv[0] are both the executable
     monkeypatch.setattr(mainWindowModule.sys, 'frozen', True, raising=False)
     monkeypatch.setattr(mainWindowModule.sys, 'executable', 'C:/Luck/Luck.exe')
     monkeypatch.setattr(mainWindowModule.sys, 'argv', argv)

@@ -33,7 +33,7 @@ from pathlib import Path
 import yaml
 #pyarrow and pandas (used by polars' to_pandas when saving results to Excel) must load
 #their native libraries before PyQt6: on Windows, when they were first loaded inside the
-#running application, pyarrow crashed with an access violation (LUCK-067)
+#running application, pyarrow crashed with an access violation
 import pyarrow  # noqa: F401
 import pandas  # noqa: F401
 from PyQt6.QtWidgets import QApplication, QMessageBox
@@ -49,7 +49,7 @@ from MyPackages.MySplashScreen import MySplashScreen
 #==============================================================================
 def resolveBaseDir() -> Path:
     """
-    Return the application folder: the folder that holds the ``resources`` folder (LUCK-100).
+    Return the application folder: the folder that holds the ``resources`` folder.
 
     From the source code it is the folder of this file. In the PyInstaller build it is
     the folder where PyInstaller puts the data files (``sys._MEIPASS``: the ``_internal``
@@ -92,11 +92,11 @@ logsDir.mkdir(parents=True, exist_ok=True)
 
 #Size limit of the debug log: when it is reached, the file is renamed to .1 (the
 ##older ones to .2, .3, ...) and a new one is started, so the logs use at most
-##about logMaxBytes * (logBackupCount + 1) bytes (LUCK-038). These are the built-in
-##values: the user and the administrator can change them (LUCK-088)
+##about logMaxBytes * (logBackupCount + 1) bytes. These are the built-in
+##values: the user and the administrator can change them
 logMaxBytes    = 5 * 1024 * 1024
 logBackupCount = 3
-#Settings of config_app.yaml and their valid ranges (LUCK-088). At least one older
+#Settings of config_app.yaml and their valid ranges. At least one older
 ##file: with none, RotatingFileHandler never rotates and the log grows without limit
 logMaxMbSetting       = 'log-max-mb'
 logMaxMbRange         = (1, 100)
@@ -117,10 +117,10 @@ def createLogHandler(logPath, maxBytes=None, backupCount=None):
 
 def readUserAppSettings() -> tuple[dict | None, list[str]]:
     """
-    Read config_app.yaml of the user before the debug log exists (LUCK-088).
+    Read config_app.yaml of the user before the debug log exists.
 
     On the first start the file does not exist yet (prepareEnvironment copies it later),
-    and a damaged file is repaired later by prepareEnvironment (LUCK-094): in both cases
+    and a damaged file is repaired later by prepareEnvironment: in both cases
     the built-in values are used.
 
     Returns:
@@ -142,7 +142,7 @@ def readUserAppSettings() -> tuple[dict | None, list[str]]:
 def readLogLimits(policy: AdminPolicy | None = None, userSettings: dict | None = None):
     """
     Return the size limit and the number of older files of the debug log, from the
-    administrator's policy, the user's settings or the built-in values (LUCK-088).
+    administrator's policy, the user's settings or the built-in values.
 
     Args:
         policy (AdminPolicy | None): The administrator's policy; read from the system
@@ -165,7 +165,7 @@ def readLogLimits(policy: AdminPolicy | None = None, userSettings: dict | None =
 
 def setupLogging():
     """Configure the registration system (Log) under the international standard."""
-    #Limits of the debug log (LUCK-088). Nothing is logged before basicConfig, which
+    #Limits of the debug log. Nothing is logged before basicConfig, which
     ##would otherwise install a console handler instead of the file
     userSettings, problems = readUserAppSettings()
     maxBytes, backupCount, description, policyProblems = readLogLimits(userSettings=userSettings)
@@ -279,17 +279,17 @@ def setApplicationId(app=None):
             logging.error(f"Failed to register Windows AppUserModelID: {exc}")
 
 #Settings files owned by the application: replaced by the distributed version on a
-##version change, instead of being merged with the user's file (LUCK-037). Files that
+##version change, instead of being merged with the user's file. Files that
 ##are not YAML cannot be merged and are replaced too.
 replacedSettingsFiles = ('version.yaml', 'config_syntax_list.yaml')
 
 def isReplacedSettingsFile(item: Path) -> bool:
-    """Return True if the settings file `item` is replaced instead of merged (LUCK-037)."""
+    """Return True if the settings file `item` is replaced instead of merged."""
     return item.name in replacedSettingsFiles or item.suffix.lower() != '.yaml'
 
 def mergeSettings(userValue, distValue):
     """
-    Merge a distributed settings value into the user's value (LUCK-037).
+    Merge a distributed settings value into the user's value.
 
     Dictionaries are merged key by key: the user's values are kept, keys that only the
     distributed version has are added, and keys that only the user has are kept. Any other
@@ -316,7 +316,7 @@ def mergeSettingsFile(srcFile: Path, destFile: Path) -> bool:
     """
     Merge the distributed settings file `srcFile` into the user's file `destFile`.
     The user's file is only rewritten when the merge adds something, so an unchanged
-    file keeps its comments. A file that cannot be read is kept as it is (LUCK-037).
+    file keeps its comments. A file that cannot be read is kept as it is.
 
     Args:
         srcFile (Path): Settings file of the distribution.
@@ -344,7 +344,7 @@ def mergeSettingsFile(srcFile: Path, destFile: Path) -> bool:
 def backupSettings(version: str) -> Path | None:
     """
     Copy the user's settings files to `Settings/backup-<version>` before they are
-    changed by a version update (LUCK-037).
+    changed by a version update.
 
     Args:
         version (str): Version of the user's settings.
@@ -364,16 +364,16 @@ def backupSettings(version: str) -> Path | None:
     return backupDir
 
 #Settings files whose keys are items created by the user (assistant actions, templates):
-##any dictionary is valid, so a missing key is not a sign of damage (LUCK-094)
+##any dictionary is valid, so a missing key is not a sign of damage
 collectionSettingsFiles = ('config_assistant.yaml', 'config_templates.yaml')
 
 #Subfolder of the user's Settings folder that keeps the damaged settings files. A
-##subfolder, because the missing files are detected by counting the files (LUCK-094)
+##subfolder, because the missing files are detected by counting the files
 damagedSettingsFolder = 'damaged'
 
 def readSettingsFile(path: Path) -> dict | None:
     """
-    Read a YAML settings file of the user (LUCK-094).
+    Read a YAML settings file of the user.
 
     Args:
         path (Path): The settings file.
@@ -396,7 +396,7 @@ def readSettingsFile(path: Path) -> dict | None:
 def restoreSettingsFile(srcFile: Path, destFile: Path) -> Path | None:
     """
     Keep a copy of the damaged user's file `destFile` in the damaged folder and replace
-    it with the distributed file `srcFile` (LUCK-094).
+    it with the distributed file `srcFile`.
 
     Args:
         srcFile (Path): Settings file of the distribution.
@@ -423,7 +423,7 @@ def restoreSettingsFile(srcFile: Path, destFile: Path) -> Path | None:
 
 def repairSettingsFiles(srcSettingsDir: Path, completeKeys: bool = True) -> list[tuple[str, Path]]:
     """
-    Check the user's YAML settings files that the distribution also has (LUCK-094).
+    Check the user's YAML settings files that the distribution also has.
 
     A file that cannot be read, is empty or is not a dictionary is copied to the damaged
     folder and replaced by the distributed file. When `completeKeys` is True, the
@@ -467,8 +467,8 @@ def prepareEnvironment():
     Prepare the user environment. Copy the initial settings from the 
     base directory to AppData if files are missing. When the version changed,
     merge the user's settings with the distributed ones, keeping the user's
-    values, after backing them up (LUCK-037). A damaged user file is replaced by the
-    distributed one after a copy of it is kept (LUCK-094).
+    values, after backing them up. A damaged user file is replaced by the
+    distributed one after a copy of it is kept.
 
     Returns:
         list[tuple[str, Path]]: Name and copy of each damaged file that was restored,
@@ -500,7 +500,7 @@ def prepareEnvironment():
         except Exception as e:
             logging.error(f"Error comparing configuration versions: {e}")
 
-    #2.1 Damaged files are restored (LUCK-094). After the comparison, so that a damaged
+    #2.1 Damaged files are restored. After the comparison, so that a damaged
     ##version.yaml still counts as a version change. On a version change the keys are
     ##added later by the merge, after the backup of the user's settings.
     restored = repairSettingsFiles(srcSettingsDir, completeKeys=not versionChanged)
@@ -543,7 +543,7 @@ def prepareEnvironment():
     return restored
 
 #==============================================================================
-#2. UNCAUGHT EXCEPTIONS (LUCK-078)
+#2. UNCAUGHT EXCEPTIONS
 #==============================================================================
 #PyQt6 ends the application when an exception escapes from a slot and the default
 ##sys.excepthook is in use. LUCK installs its own: the error is logged, the user is
@@ -566,7 +566,7 @@ def findMainWindow():
 
 def showUncaughtExceptionMessage():
     """
-    Tell the user that an unexpected error occurred (LUCK-078). Only from the interface
+    Tell the user that an unexpected error occurred. Only from the interface
     thread, and never while the same message is already shown.
     """
     global showingUncaughtException
@@ -579,7 +579,7 @@ def showUncaughtExceptionMessage():
         title, text = uncaughtExceptionMessage['title'], uncaughtExceptionMessage['text']
         #A closed main window is not used as the parent: a dialog with a parent does not
         ##end the application when it is closed, so the process would stay alive
-        ##without windows (LUCK-081)
+        ##without windows
         parent = window if window is not None and window.isVisible() else None
         msg = QMessageBox(parent)
         if window is not None:
@@ -598,7 +598,7 @@ def showUncaughtExceptionMessage():
 
 def handleUncaughtException(excType, excValue, excTraceback):
     """
-    sys.excepthook of LUCK (LUCK-078): write the full traceback to the debug log and
+    sys.excepthook of LUCK: write the full traceback to the debug log and
     tell the user, instead of letting PyQt6 end the application. KeyboardInterrupt
     keeps the default behavior.
     """
@@ -619,7 +619,7 @@ def main():
     which opens the main window. The process ends with the exit code of the application.
     """
     #The Windows build has no console: without streams, the messages of the command
-    ##line (argparse, silent mode) would fail instead of being discarded (LUCK-004)
+    ##line (argparse, silent mode) would fail instead of being discarded
     for name in ('stdout', 'stderr'):
         if getattr(sys, name) is None:
             setattr(sys, name, open(os.devnull, 'w', encoding='utf-8'))
@@ -657,7 +657,7 @@ def main():
 
 def runSilent(args) -> int:
     """
-    Run the .sql file of the command line without the window (LUCK-004): prepare the
+    Run the .sql file of the command line without the window: prepare the
     user's settings and the debug log as a normal start does, then run the file.
 
     Returns:

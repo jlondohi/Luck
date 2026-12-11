@@ -1,7 +1,7 @@
-"""Replacing an existing file whose name was completed with the filter extension (LUCK-068).
+"""Replacing an existing file whose name was completed with the filter extension.
 
 The Qt dialog used on Linux only asks before replacing the typed name; when the
-name is completed afterwards (LUCK-065), askSaveFileName asks itself. The dialog
+name is completed afterwards, askSaveFileName asks itself. The dialog
 and the message box are replaced by mocks; files are written in tmp_path.
 """
 from types import MethodType

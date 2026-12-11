@@ -1,4 +1,4 @@
-"""Query history independent of the language (LUCK-077).
+"""Query history independent of the language.
 
 The history used to be saved with the column names and type values of the
 language in use, so after a language change ``processHistory`` raised
@@ -49,7 +49,7 @@ def makeWindow(languages):
         window = makeFakeMain(dict_languages=languages, i18nNes=texts.getNested,
                               actualSession=SessionHandler(parent), hitoricResult=MagicMock())
         if saved is not None and not isinstance(saved, pl.DataFrame):
-            #The history file only holds DataFrames since LUCK-035: any other value can
+            #The history file only holds DataFrames: any other value can
             ##only be in memory
             window.actualSession.history = saved
             window.actualSession.sessionHistoryExists = True

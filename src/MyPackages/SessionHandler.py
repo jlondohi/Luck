@@ -16,14 +16,14 @@ from MyPackages.utils.file_methods import writeAtomically
 #==================================================================
 ### Creating a session handler to load and save system configuration
 #==================================================================
-#Version of the format of the session files (LUCK-035)
+#Version of the format of the session files
 sessionFormat = 1
 
 class SessionHandler:
     """
     Handler for loading and saving user session, tree, and history data.
 
-    The data is stored in formats that never run code when they are read (LUCK-035):
+    The data is stored in formats that never run code when they are read:
     JSON for the session and the tree, and Arrow IPC for the polars DataFrames (the
     result of each tab and the history), which keeps the column types. Every file is
     written to a temporary file of the same folder and then replaces the previous one,
@@ -75,7 +75,7 @@ class SessionHandler:
         self.history      = None
         #Results already in a file of the session, as (DataFrame, file name) pairs, and the
         ##last JSON written: a save reuses the file of a result that did not change and skips
-        ##a session equal to the last one, so it can run often (LUCK-142)
+        ##a session equal to the last one, so it can run often
         self.writtenResults = []
         self.lastSessionContent = None
 
@@ -115,7 +115,7 @@ class SessionHandler:
         """
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        #Shared with the settings files (LUCK-095)
+        #Shared with the settings files
         writeAtomically(path, writer)
 
     #Function to write a JSON file
@@ -248,7 +248,7 @@ class SessionHandler:
     #Function to check the shape of a tree
     def checkSessionTree(self, tree, *args):
         """
-        Checks that `tree` has the shape written by AsynTree (LUCK-097): an object with a
+        Checks that `tree` has the shape written by AsynTree: an object with a
         `date` text in the form YYYY-MM-DD and a `tree` object whose value for each
         database is an object of tables.
 
@@ -275,7 +275,7 @@ class SessionHandler:
     def loadSessionTree(self, *args):
         """
         Loads the session tree data from the session tree file. A file that cannot be
-        read or does not have the expected shape (LUCK-097) is logged and treated as
+        read or does not have the expected shape is logged and treated as
         missing, so the tree is downloaded again on the next connection.
 
         Args:
@@ -364,8 +364,8 @@ class SessionHandler:
         Writes the session: the result of each tab to its own Arrow IPC file and the
         rest to the JSON session file, which names those files. A new result gets a file
         with a new name; a result already written (the same DataFrame, whose file still
-        exists) keeps its file, so a save without new results only writes the JSON
-        (LUCK-142). The files no longer named are removed after the session file is
+        exists) keeps its file, so a save without new results only writes the JSON.
+        The files no longer named are removed after the session file is
         written, so the saved session never names a missing or newer result. Nothing is
         written when the session is the same as the last one written. A result that
         cannot be written is left out with a warning.
@@ -383,7 +383,7 @@ class SessionHandler:
             stored['resultFile'] = None
             result = tab.get('result_data')
             if isinstance(result, pl.DataFrame) and result.width:
-                #The file of the same DataFrame, when it was already written (LUCK-142)
+                #The file of the same DataFrame, when it was already written
                 resultFile = next((name for frame, name in self.writtenResults
                                    if frame is result and (self.resultsPath / name).exists()), None)
                 if resultFile is None:
@@ -403,7 +403,7 @@ class SessionHandler:
 
         content = self.jsonContent({'format': sessionFormat, 'version': session['version'],
                                     'tabs': tabs})
-        #The same session as the last one written: nothing to write (LUCK-142)
+        #The same session as the last one written: nothing to write
         if content == self.lastSessionContent and os.path.exists(self.sessionPath):
             return
         self.writeAtomically(self.sessionPath, lambda file: file.write(content))
@@ -449,7 +449,7 @@ class SessionHandler:
             object (pl.DataFrame, optional): The history to save. If None, saves self.history.
             *args: Additional arguments (unused).
         """
-        #'is None': comparing a DataFrame with '==' is done cell by cell (LUCK-079)
+        #'is None': comparing a DataFrame with '==' is done cell by cell
         history = self.history if object is None else object
         if history is None:
             return

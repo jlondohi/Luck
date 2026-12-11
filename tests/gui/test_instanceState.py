@@ -1,4 +1,4 @@
-"""Each MainWindow keeps its own mutable state, and each tab its own values (LUCK-001).
+"""Each MainWindow keeps its own mutable state, and each tab its own values.
 
 The real MainWindow of test_MainWindow is used (temporary user folder, mocked ODBC).
 Two windows are built one after the other in the same process, as the tests do.
@@ -27,7 +27,7 @@ def testTheMutableDictionariesAreInstanceAttributes(name):
 
 def testTwoWindowsDoNotShareTheirState(qtbot, srcPath, userDataDir, connectCalls):
     first = buildWindow(qtbot, srcPath, userDataDir, connectCalls)
-    #The tab keys are names that each window counts on its own (LUCK-002): the same
+    #The tab keys are names that each window counts on its own: the same
     ##key may exist in both windows, but not the same tab data
     firstTabs = list(first.tabInfo.values())
     first.close()

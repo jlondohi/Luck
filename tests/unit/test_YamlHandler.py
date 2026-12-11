@@ -69,10 +69,10 @@ def testSaveAndReloadPreservesUnicodeAndOrder(tmp_path):
     assert 'Configuración' in path.read_text(encoding='utf-8')
 
 
-#Atomic save (LUCK-095)
+#Atomic save
 #----------------------
 def textModeSave(path, index):
-    """The save of YamlHandler before LUCK-095, to compare the bytes it wrote."""
+    """The save of YamlHandler before atomic writes, to compare the bytes it wrote."""
     with open(path, 'w', encoding='utf-8') as file:
         yaml.dump(index, file, indent=4, allow_unicode=True, sort_keys=False)
 
@@ -91,7 +91,7 @@ def testSaveWritesTheSameBytesAsBefore(srcPath, tmp_path, fileName):
 
 
 def testAnInterruptedSaveKeepsThePreviousFile(tmp_path, monkeypatch, caplog):
-    """Before LUCK-095 the file was emptied first, so a failed write left it empty or truncated."""
+    """Before atomic writes the file was emptied first, so a failed write left it empty or truncated."""
     path = writeYaml(tmp_path, 'language: es-CO\nfetch: 500\n')
     handler = YamlHandler(str(path))
     handler.index['fetch'] = 1000

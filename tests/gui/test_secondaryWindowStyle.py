@@ -1,4 +1,4 @@
-"""The copy and unlinked results windows take the style of the main window (LUCK-114).
+"""The copy and unlinked results windows take the style of the main window.
 
 The theme styles the main window by the names of its frames: a bordered
 'centralFrame' with the title bar 'fm_title', the work area 'fm_principal' and the

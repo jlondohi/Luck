@@ -1,4 +1,4 @@
-"""Tests for window_methods.lightenFrame and its profile (LUCK-010).
+"""Tests for window_methods.lightenFrame and its profile.
 
 The window is a fake: ``applyProfileFormat`` is recorded and the central widget has
 no result tables.
@@ -17,7 +17,7 @@ def makeWindow(profiles):
                           fm_title=MagicMock(name='fm_title'),
                           applyProfileFormat=MagicMock(name='applyProfileFormat'))
     window.centralWidget = lambda: MagicMock(findChildren=lambda cls: [])
-    #The copies of results are reached too (LUCK-118); there are none here
+    #The copies of results are reached too; there are none here
     window.resultCopyWindows = []
     window.resultTables = lambda: window_methods.resultTables(window)
     return window

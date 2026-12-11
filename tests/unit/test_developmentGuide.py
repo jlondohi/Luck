@@ -1,4 +1,4 @@
-"""Development guide of LUCK (LUCK-102).
+"""Development guide of LUCK.
 
 ``docs/DEVELOPMENT.md`` names files, folders and command-line options of the
 repository. These tests read the guide and check that what it names still exists,

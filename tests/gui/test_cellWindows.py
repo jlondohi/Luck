@@ -1,9 +1,9 @@
-"""The windows with the content of a cell do not stay in memory (LUCK-110).
+"""The windows with the content of a cell do not stay in memory.
 
 Every failed query opens a window with its error (``MyResultTable.showCellInfo``), and
 a double click on a cell opens one with its content. The window has the tab widget as
 parent and was only hidden when it closed, so each one stayed in memory until LUCK
-ended (about 1.4 MB each, seen in the 50 abandons of LUCK-082). Now a closed window is
+ended (about 1.4 MB each, seen after 50 abandoned queries). Now a closed window is
 destroyed and the previous window is closed when a new one opens, unless the user
 pinned it. The real MainWindow of test_MainWindow is used (temporary user folder,
 mocked ODBC); the failed queries are status tables loaded in the result table.

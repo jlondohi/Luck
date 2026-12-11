@@ -1,8 +1,8 @@
-"""The results grid reads the selection by ranges instead of by cells (LUCK-089).
+"""The results grid reads the selection by ranges instead of by cells.
 
 ``controlC``, ``copySelected`` and ``onSelectionChanged`` are called with a fake table
 (``self``) that uses a real ``QTableView`` selection model. The references are the
-per-cell Qt queries the methods used before LUCK-089 (``selectedIndexes``,
+per-cell Qt queries the methods used before reading by ranges (``selectedIndexes``,
 ``selectedRows`` and ``selectedColumns``), so every test checks that the kind of copy,
 the copied cells and the cell count shown in the status bar did not change.
 """
@@ -109,7 +109,7 @@ def table(view):
 
 
 def previousCopyKind(view) -> str:
-    """The kind of copy chosen by controlC before LUCK-089."""
+    """The kind of copy chosen by controlC before reading by ranges."""
     selection = view.selectionModel()
     rowCount, columnCount = view.model().rowCount(), view.model().columnCount()
     if rowCount == columnCount == 1:
@@ -124,7 +124,7 @@ def previousCopyKind(view) -> str:
 
 
 def previousSelectedData(view):
-    """The data returned by copySelected before LUCK-089."""
+    """The data returned by copySelected before reading by ranges."""
     indexes = view.selectionModel().selectedIndexes()
     if not indexes:
         return None
@@ -134,7 +134,7 @@ def previousSelectedData(view):
 
 
 def previousStatusText(view) -> str:
-    """The status bar text set by onSelectionChanged before LUCK-089."""
+    """The status bar text set by onSelectionChanged before reading by ranges."""
     count = len(view.selectionModel().selectedIndexes())
     if count <= 1:
         return f'rows: {rowTotal:,}, cols: {columnTotal:,}'
@@ -234,7 +234,7 @@ def testSelectionIsNotReadCellByCell(view, table):
         f'status-bar.cells: {rowTotal * columnTotal:,}')
 
 
-#Selections that are not a rectangle (LUCK-026): the copied text leaves empty the cells
+#Selections that are not a rectangle: the copied text leaves empty the cells
 ##that were not selected, and "copy as filter" only uses the selected values, with the
 ##single quotes doubled.
 def referenceText(view, withHeader=False) -> str:

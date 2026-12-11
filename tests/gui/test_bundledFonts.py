@@ -1,4 +1,4 @@
-"""The real MainWindow uses the bundled fonts and its font menus (LUCK-047).
+"""The real MainWindow uses the bundled fonts and its font menus.
 
 The window is built over src (read-only) with the user folder and the mocked ODBC of
 test_MainWindow. The font list of the settings is changed in the temporary user folder.
@@ -11,7 +11,7 @@ from MyPackages.YamlHandler import YamlHandler
 from test_MainWindow import connectCalls, userDataDir  # noqa: F401  (fixtures)
 
 bundledFamilies = ['Cascadia Mono', 'IBM Plex Mono', 'IBM Plex Sans', 'Inter', 'JetBrains Mono NL', 'Noto Sans']
-missingFont = 'No Such Font LUCK-047'
+missingFont = 'No Such Font For Luck Tests'
 
 
 def installedFontNotBundled():

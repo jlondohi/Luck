@@ -21,7 +21,7 @@ LUCK changes in small steps, each one recorded and tested. The rules below come 
 ## Tasks: the roadmap and the log
 
 - [docs/DEVELOPMENT_ROADMAP.md](https://github.com/jlondohi/Luck/blob/main/docs/DEVELOPMENT_ROADMAP.md) lists every task as `LUCK-XXX`, with its type, its priority (P0 to P3), its dependencies, its completion criteria and its status: PENDING, IMPLEMENTED, VERIFIED or DISCARDED.
-- [docs/DEVELOPMENT_LOG.md](https://github.com/jlondohi/Luck/blob/main/docs/DEVELOPMENT_LOG.md) records each change in order, one entry per task.
+- The maintainer records each change, one entry per task, in an internal development log that is not published in `main`.
 - `docs/audits/` keeps the original audit reports: do not edit them; a new audit is a new file.
 
 To work on a task:
@@ -29,12 +29,12 @@ To work on a task:
 1. Read its entry in the roadmap and check that its dependencies are resolved.
 2. Implement only that task. A new problem found on the way becomes a new task in the roadmap.
 3. Run its tests on Windows and on Linux.
-4. Update its status in the roadmap and add an entry to the log. A task is VERIFIED only when its completion criteria were actually run; until then it is IMPLEMENTED at most.
+4. Update its status in the roadmap; the maintainer adds its entry to the development log. A task is VERIFIED only when its completion criteria were actually run; until then it is IMPLEMENTED at most.
 
 ## Branches and commits
 
 - `main` is the default branch. Work is integrated in the development branch of the next version (such as `dev_1.2.0`).
-- Create a branch for each task from the development branch, such as `feat/LUCK-123-short-name`, or `feat/batch-LUCK-123-126` for a group of tasks with one commit per task.
+- Create a branch for each task from the development branch, such as `feat/<task>-short-name`, or `feat/batch-<first task>-<last task>` for a group of tasks with one commit per task.
 - Write commit messages as [Conventional Commits](https://www.conventionalcommits.org/): `feat(results): ...`, `fix(editor): ...`, `docs(wiki): ...`, `test(...)`, `refactor(...)`.
 - Never rewrite published history and never discard changes that are not yours.
 

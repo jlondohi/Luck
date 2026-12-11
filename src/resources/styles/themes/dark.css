@@ -327,7 +327,7 @@ TitleButton:hover,
     border-radius: 0;
 }
 
-/*Pin button of the copy of results, while it is pinned (LUCK-115)*/
+/*Pin button of the copy of results, while it is pinned*/
 #fm_title #bt_pinCopy:checked {
     background-color: var(--4th-bg-color);
     border-radius: 5px;

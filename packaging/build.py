@@ -1,4 +1,4 @@
-"""Build LUCK with PyInstaller (LUCK-100).
+"""Build LUCK with PyInstaller.
 
 Usage, from the repository root and with the development environment active::
 
@@ -10,7 +10,7 @@ that are distributed with the program, and checks the result. The application is
 in ``dist/Luck``: the executable, its ``_internal`` folder (Python, the libraries and
 ``resources``) and the documents. The same script works on Windows and Linux.
 
-On Linux, ``--package`` also builds the distributed package (LUCK-103): ``dist/Luck``,
+On Linux, ``--package`` also builds the distributed package: ``dist/Luck``,
 with a menu entry template, the icon and the script that installs the entry, in
 ``dist/Luck-<version>-linux-<machine>.tar.gz``.
 
@@ -45,9 +45,10 @@ productName = 'Luck - SQL Studio'
 contentsFolder = '_internal'
 #Documents of the repository root distributed next to the executable
 distributedDocuments = ('LICENSE', 'README.md', 'TRADEMARK.md', 'PRIVACY-POLICY.md')
-#Optimization level of the Python bytecode of the build (see the LUCK-100 log entry)
+#Optimization level of the Python bytecode of the build: level 2 makes the build smaller,
+#and LUCK and its exports run without errors under python -OO
 defaultOptimize = 2
-#Files of the Linux package added next to the executable (LUCK-103): the menu entry
+#Files of the Linux package added next to the executable: the menu entry
 ##template, the script that installs it for the user and the icon it shows
 linuxFilesDir        = repoDir / 'packaging' / 'linux'
 desktopTemplateName  = 'luck.desktop.in'
@@ -204,7 +205,7 @@ def linuxPackagePath(version: str, machine: str | None = None) -> Path:
 def addLinuxDesktopFiles(appDir: Path) -> None:
     """
     Copy next to the executable of ``appDir`` the menu entry template, the script that
-    installs it and the icon (LUCK-103). The text files are written with Unix line ends,
+    installs it and the icon. The text files are written with Unix line ends,
     whatever the checkout of the repository uses, and the script is made executable.
     """
     for name in (desktopTemplateName, installScriptName):
@@ -288,10 +289,10 @@ def main() -> int:
     parser.add_argument('--smoke-test', action='store_true',
                         help='Start the built application with a temporary user folder and check it runs.')
     parser.add_argument('--package', action='store_true',
-                        help='Linux only: also build the .tar.gz package with the menu entry (LUCK-103).')
+                        help='Linux only: also build the .tar.gz package with the menu entry.')
     args = parser.parse_args()
     if args.package and not sys.platform.startswith('linux'):
-        parser.error('--package builds the Linux package; the Windows package is not available yet (LUCK-106).')
+        parser.error('--package builds the Linux package; the Windows package is not available yet.')
 
     start = time.perf_counter()
     appDir = build(args.optimize)

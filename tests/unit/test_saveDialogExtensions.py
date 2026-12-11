@@ -1,4 +1,4 @@
-"""Extension of the names chosen in the save dialogs (LUCK-065).
+"""Extension of the names chosen in the save dialogs.
 
 The native Windows dialog appends the extension of the selected filter, but the
 Qt dialog used on Linux does not. The dialogs are replaced by mocks.

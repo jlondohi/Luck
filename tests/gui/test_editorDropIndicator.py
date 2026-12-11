@@ -1,4 +1,4 @@
-"""Files dropped on the editor leave no drop indicator (LUCK-143).
+"""Files dropped on the editor leave no drop indicator.
 
 While something is dragged over a QPlainTextEdit, Qt draws a drop indicator (a caret
 that does not blink) and stops drawing the text cursor; only Qt's own drop or leave

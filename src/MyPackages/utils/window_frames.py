@@ -1,8 +1,8 @@
 #==================================================================
-#Frames of the secondary windows of LUCK (LUCK-114)
+#Frames of the secondary windows of LUCK
 #==================================================================
 """
-Frames of the secondary windows of LUCK (LUCK-114): ``buildWindowFrames`` gives a window
+Frames of the secondary windows of LUCK: ``buildWindowFrames`` gives a window
 the frames that the theme styles in the main window.
 """
 #The theme styles the main window by the names of its frames: a bordered

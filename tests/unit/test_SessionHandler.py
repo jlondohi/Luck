@@ -5,7 +5,7 @@ folder, so the real sessions of the developer are never touched. The fake
 MainWindow receives ``UserDataDir`` computed as ``Luck.py`` does on Windows
 (``LOCALAPPDATA/Luck``).
 
-Since LUCK-035 the session and the tree are JSON files and the DataFrames (the
+The session and the tree are JSON files and the DataFrames (the
 result of each tab and the history) are Arrow IPC files: none of them runs code
 when it is read. The previous ``.pkl`` files are not read.
 """
@@ -121,14 +121,14 @@ def testCheckVersion(sessionsDir, sessionVersion, expected):
 
 
 def testWindowsSessionsPathIsUnchanged(sessionsDir):
-    """On Windows the sessions stay in LOCALAPPDATA/Luck/Sessions (LUCK-036)."""
+    """On Windows the sessions stay in LOCALAPPDATA/Luck/Sessions."""
     handler = SessionHandler(makeParent())
 
     assert handler.path == Path(os.environ['LOCALAPPDATA']) / 'Luck' / 'Sessions'
 
 
 def testUsesTheUserDataDirOfTheApplication(tmp_path):
-    """Sessions follow MainWindow.UserDataDir, e.g. ~/.local/share/Luck on Linux (LUCK-036)."""
+    """Sessions follow MainWindow.UserDataDir, e.g. ~/.local/share/Luck on Linux."""
     userDataDir = tmp_path / 'share' / 'Luck'
     (userDataDir / 'Sessions').mkdir(parents=True)
     handler = SessionHandler(makeParent(userDataDir=userDataDir))
@@ -141,7 +141,7 @@ def testUsesTheUserDataDirOfTheApplication(tmp_path):
 
 
 def testWorksWithoutLocalAppData(monkeypatch, tmp_path):
-    """Linux has no LOCALAPPDATA: the handler must not depend on it (LUCK-036)."""
+    """Linux has no LOCALAPPDATA: the handler must not depend on it."""
     monkeypatch.delenv('LOCALAPPDATA')
 
     handler = SessionHandler(makeParent(userDataDir=tmp_path / 'Luck'))
@@ -150,7 +150,7 @@ def testWorksWithoutLocalAppData(monkeypatch, tmp_path):
     assert handler.session is None
 
 
-#LUCK-035: session files that do not run code when they are read
+#Session files that do not run code when they are read
 #----------------------------------------------------------------
 
 def testTheSessionFilesAreJsonAndArrow(sessionsDir):
@@ -310,7 +310,7 @@ def testPreviousPickleFilesAreNotRead(sessionsDir):
     assert (sessionsDir / 'session_ppl.pkl').exists()     #not removed
 
 
-#LUCK-079: saveSessionHistory(object) with a DataFrame
+#saveSessionHistory(object) with a DataFrame
 #-----------------------------------------------------
 
 def testSaveSessionHistorySavesTheGivenDataFrame(sessionsDir):
@@ -331,7 +331,7 @@ def testSaveSessionHistoryWithoutHistoryWritesNothing(sessionsDir):
     assert not (sessionsDir / 'session_history.arrow').exists()
 
 
-#Shape of the session tree (LUCK-097)
+#Shape of the session tree
 #------------------------------------
 @pytest.mark.parametrize('content', [
     '[]',
@@ -347,7 +347,7 @@ def testSaveSessionHistoryWithoutHistoryWritesNothing(sessionsDir):
     '{"date": "2026-12-06", "tree": {"db1": ["t1", "t2"]}}',
 ])
 def testATreeWithAnUnexpectedShapeIsLoggedAndTreatedAsMissing(sessionsDir, caplog, content):
-    """Before LUCK-097 these files were loaded, and MainWindow failed while building the tree."""
+    """Before the shape of the tree was checked, these files were loaded, and MainWindow failed while building the tree."""
     (sessionsDir / 'session_tree.json').write_text(content, encoding='utf-8')
 
     with caplog.at_level(logging.ERROR):
@@ -372,7 +372,7 @@ def testATreeWithTheExpectedShapeIsLoaded(sessionsDir, tree):
     assert handler.sessionTreeExists is True
 
 
-#Saves that can run often (LUCK-142): a result that did not change keeps its file, and a
+#Saves that can run often: a result that did not change keeps its file, and a
 ##session equal to the last one written is not written again
 def resultFiles(sessionsDir):
     return sorted(path.name for path in (sessionsDir / 'results').glob('*.arrow'))

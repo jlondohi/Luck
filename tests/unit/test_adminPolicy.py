@@ -1,7 +1,7 @@
-"""Debug log limits set by the user and by an administrator (LUCK-088).
+"""Debug log limits set by the user and by an administrator.
 
-The size limit and the number of older files of the debug log were fixed in the code
-(LUCK-038). They are now read from ``config_app.yaml`` of the user and from the
+The size limit and the number of older files of the debug log were fixed in the code.
+They are now read from ``config_app.yaml`` of the user and from the
 administrator's policy file (``%ProgramData%\\Luck\\policy.yaml`` on Windows,
 ``/etc/luck/policy.yaml`` on Linux), whose ``locked`` values the user cannot change and
 whose ``defaults`` are used when the user has not set a value. Invalid values are

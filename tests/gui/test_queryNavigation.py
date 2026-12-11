@@ -1,4 +1,4 @@
-"""Previous/next query navigation follows the separators of the execution (LUCK-058).
+"""Previous/next query navigation follows the separators of the execution.
 
 ``specialFind`` and the "select up to" functions are called with a fake window whose
 current editor is a real QPlainTextEdit.
@@ -34,7 +34,7 @@ def selection(editor):
 
 
 def oldSpecialFind(editor, character, forward):
-    """The search used before LUCK-058, kept as the reference for plain texts."""
+    """The search used before quotes and comments were skipped, kept as the reference for plain texts."""
     flag = QTextDocument.FindFlag(0) if forward else QTextDocument.FindFlag.FindBackward
     if not editor.find(character, flag):
         editor.moveCursor(QTextCursor.MoveOperation.Start)
@@ -117,7 +117,7 @@ def testPreviousBlockSelectsTheHeadingBeforeTheCursor(window):
 
 
 def testPreviousBlockWrapsToTheLastHeading(window):
-    #No heading before the cursor: the search starts again from the end (LUCK-137)
+    #No heading before the cursor: the search starts again from the end
     editor = window.current_etlEditor
     setText(editor, blockText, 0)
 

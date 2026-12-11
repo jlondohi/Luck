@@ -22,7 +22,7 @@ class MySplashScreen(QMainWindow):
         settings (object): Placeholder for settings (unused).
         icon (QIcon): Window icon.
         loadingTimer (QTimer): Timer for transitioning to the main window.
-        restoredSettings (list): Name and copy of each damaged settings file restored at the start (LUCK-094).
+        restoredSettings (list): Name and copy of each damaged settings file restored at the start.
 
     Methods:
         __init__(self): Initializes the splash screen and UI.
@@ -37,7 +37,7 @@ class MySplashScreen(QMainWindow):
             baseDir (Path): Application folder.
             UserDataDir (Path): User data folder.
             restoredSettings (list, optional): Name and copy of each damaged settings file
-                restored at the start, to tell the user once the main window is open (LUCK-094).
+                restored at the start, to tell the user once the main window is open.
         """
         super().__init__()
         #Setting the base directory
@@ -111,15 +111,15 @@ class MySplashScreen(QMainWindow):
             window = MainWindow(self.baseDir, self.UserDataDir)
         except NoValidProfileError as exc:
             #Without a style profile LUCK cannot be used: the user is told and LUCK
-            ##closes, instead of staying in front of the splash screen (LUCK-093)
+            ##closes, instead of staying in front of the splash screen
             self.close()
             QMessageBox.critical(None, exc.title, exc.text)
             self.app.exit(1)
             return
         window.show()
         self.close()
-        #The user is told which damaged settings files were restored (LUCK-094)
+        #The user is told which damaged settings files were restored
         if self.restoredSettings:
             reportRestoredSettings(window, self.restoredSettings)
-        #Automatic update check, disabled by default (LUCK-075)
+        #Automatic update check, disabled by default
         window.startAutomaticUpdateCheck()

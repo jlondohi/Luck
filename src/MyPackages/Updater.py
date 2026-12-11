@@ -10,7 +10,7 @@ from requests.adapters import HTTPAdapter
 from PyQt6.QtCore import QObject
 
 #==============================================================================
-### HTTPS with the certificate store of the operating system (LUCK-073)
+### HTTPS with the certificate store of the operating system
 #==============================================================================
 class SystemTrustAdapter(HTTPAdapter):
     """
@@ -77,7 +77,7 @@ class Updater(QObject):
 
         Returns:
             str | None: The tag of the latest release; None when the repository has no
-            published release, so there is no newer version (LUCK-108); 'error: ...' when
+            published release, so there is no newer version; 'error: ...' when
             the check failed (the reason is logged).
         """
         try:
@@ -92,14 +92,14 @@ class Updater(QObject):
                 version = self.latest['tag_name']
 
         except Exception as e:
-            #The reason is logged: the user only sees a generic connection message (LUCK-073)
+            #The reason is logged: the user only sees a generic connection message
             logging.warning(f'Unable to check for updates: {type(e).__name__}: {e}')
             version = f'error: {e}'
         else:
             self.version = version
         return version    
 
-    #Function to get the page of the latest release (LUCK-034)
+    #Function to get the page of the latest release
     def releasePageUrl(self, *args) -> str:
         """
         Return the GitHub page of the latest release, opened in the browser so that the

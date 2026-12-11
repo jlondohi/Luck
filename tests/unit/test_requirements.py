@@ -1,4 +1,4 @@
-"""Requirement files of LUCK (LUCK-051, LUCK-052, LUCK-053, LUCK-107).
+"""Requirement files of LUCK.
 
 ``requirements.txt`` holds only what the application needs to run; the tools to
 develop, document and build LUCK are in ``requirements-dev.txt``,
@@ -24,9 +24,9 @@ toolPackages = {'pytest', 'pytest-qt', 'coverage', 'qt6-applications', 'sphinx',
                 'sphinx-rtd-theme', 'pyinstaller', 'pyinstaller-hooks-contrib', 'nuitka', 'pyarmor', 'cython',
                 'ordered-set', 'zstandard'}
 #Modules imported by src that are not installed on purpose: features that are disabled.
-##None since LUCK-019 retired UploadDBWidget, which imported sparky_bc
+##None since UploadDBWidget, which imported sparky_bc, was retired
 disabledFeatureModules = set()
-#Packages removed in LUCK-053 because nothing imports them
+#Packages removed because nothing imports them
 unusedPackages = {'regex', 'datetime', 'tqdm', 'pyjwt', 'cryptography'}
 #Runtime dependencies that src does not import, with the reason they are needed
 indirectDependencies = {
@@ -111,7 +111,7 @@ def testPyInstallerIsDeclaredOnce():
 
 
 def testTheDiscardedBuildToolsAreNotDeclared():
-    #Decision of LUCK-100: no compilation or obfuscation of the code
+    #Design decision: no compilation or obfuscation of the code
     for path in [runtimeFile, *toolFiles.values()]:
         declared = set(readRequirements(path)[1])
         assert not {'nuitka', 'pyarmor', 'cython', 'ordered-set', 'zstandard'} & declared, path.name
@@ -130,7 +130,7 @@ def testEveryThirdPartyImportOfSrcIsARuntimeDependency(srcPath):
 
 
 def testEveryVersionIsPinned():
-    #LUCK-052: the versions tested are installed, never a newer one by surprise
+    #The versions tested are installed, never a newer one by surprise
     for path in [runtimeFile, *toolFiles.values()]:
         unpinned = [line for line in readRequirements(path)[1].values()
                     if not re.fullmatch(r'[A-Za-z0-9_.\-]+==[0-9][0-9A-Za-z.]*', line)]

@@ -1,4 +1,4 @@
-"""The context menu of the status table (LUCK-121).
+"""The context menu of the status table.
 
 While a block runs, or after it, the status table of a tab has its own actions:
 go to the query in the editor, stop and abandon the execution, and run rows again

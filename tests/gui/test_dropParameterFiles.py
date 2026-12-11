@@ -1,4 +1,4 @@
-"""Parameter files dropped on the parameter bar (LUCK-145).
+"""Parameter files dropped on the parameter bar.
 
 A tab has one parameter file: several dropped files are always combined into one, saved
 in the folder of LUCK's files, without asking. Before, answering No to the question

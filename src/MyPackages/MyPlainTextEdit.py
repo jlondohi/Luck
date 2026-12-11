@@ -17,7 +17,7 @@ from MyPackages import MyLineNumberArea
 #Importing SyntaxHighlighter as Class
 from MyPackages.MySyntaxHighlighter import MySyntaxHighlighter
 
-#Keys that the completer handles while its list is open (LUCK-141): Tab and Enter insert the
+#Keys that the completer handles while its list is open: Tab and Enter insert the
 ##selected word, Escape and Shift+Tab close the list
 completerKeys = (Qt.Key.Key_Tab, Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Escape,
                  Qt.Key.Key_Backtab)
@@ -236,7 +236,7 @@ class MyPlainTextEdit(QPlainTextEdit):
         self.typingTimer.start()
 
         #Marking the tab that owns this editor as changed, not the active tab: a
-        ##background editor (session restore) marked the visible tab (LUCK-061).
+        ##background editor (session restore) marked the visible tab.
         ##Imported here: plain_text_edit_methods imports this module
         from MyPackages.utils.plain_text_edit_methods import findTabDataByEditor
         tab_data = findTabDataByEditor(self.parent.tabInfo, self)
@@ -548,11 +548,11 @@ class MyPlainTextEdit(QPlainTextEdit):
     def keyPressEvent(self, event, *args):
         """
         Handles the key (``handleKeyPress``) and then updates the autocompletion list with the
-        text as it is after the key (LUCK-140). A key the editor leaves to the window (an
+        text as it is after the key. A key the editor leaves to the window (an
         ignored shortcut) does not update it.
 
         With the autocompletion list open, Tab and Enter insert the selected word and Escape
-        closes the list (LUCK-141): the editor ignores those keys, and the completer, which
+        closes the list: the editor ignores those keys, and the completer, which
         gives every key to the editor first, then handles them (its ``activated`` signal
         calls ``insertCompletion``).
 
@@ -603,11 +603,11 @@ class MyPlainTextEdit(QPlainTextEdit):
         #Trim newline at the end of clipboard text
         if event.modifiers() == Qt.KeyboardModifier.ControlModifier and key == Qt.Key.Key_V:
             clipboard_mod = self.app.clipboard().text()
-            #With no text in the clipboard (an image, a file) the text is empty (LUCK-138)
+            #With no text in the clipboard (an image, a file) the text is empty
             if clipboard_mod.endswith('\n'):
                 clipboard_mod = clipboard_mod[:-1]
         
-        #The autocompletion list is updated after the key, in keyPressEvent (LUCK-140)
+        #The autocompletion list is updated after the key, in keyPressEvent
 
         #If multicursor is active
         #------------------------
@@ -986,7 +986,7 @@ class MyPlainTextEdit(QPlainTextEdit):
         for _ in range(start_block, end_block + 1):
             cursor.movePosition(QTextCursor.MoveOperation.StartOfBlock)
             line_text = cursor.block().text()
-            #One tab character, or else up to the spaces of one tab (LUCK-139)
+            #One tab character, or else up to the spaces of one tab
             if line_text.startswith('\t'):
                 cursor.deleteChar()
             else:

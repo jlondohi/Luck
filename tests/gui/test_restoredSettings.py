@@ -1,4 +1,4 @@
-"""LUCK starts with damaged user settings files and tells the user (LUCK-094).
+"""LUCK starts with damaged user settings files and tells the user.
 
 ``prepareEnvironment`` restores the damaged files of a temporary user folder (a copy of
 the distributed settings), and then the real MainWindow is built over it, as the splash
@@ -27,7 +27,7 @@ damagedContents = {'invalidYaml': 'key: [unclosed\n  : :', 'empty': ''}
 @pytest.mark.parametrize('how', damagedContents)
 def testTheMainWindowStartsAfterADamagedFileIsRestored(qtbot, monkeypatch, srcPath, userDataDir, connectCalls,
                                                        fileName, how):
-    """Before LUCK-094, every empty file except config_shortcut.yaml and version.yaml, and
+    """Before damaged files were restored, every empty file except config_shortcut.yaml and version.yaml, and
     invalid YAML in config_app, config_session and config_autocomplete_list, raised an
     exception while the main window was built."""
     Luck = importlib.import_module('Luck')

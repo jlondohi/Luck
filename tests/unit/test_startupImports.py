@@ -1,4 +1,4 @@
-"""Import order of the application entry point src/Luck.py (LUCK-067).
+"""Import order of the application entry point src/Luck.py.
 
 On Windows, pyarrow crashed with an access violation when it was first loaded
 inside the running application (saving results to Excel). Loading pyarrow and

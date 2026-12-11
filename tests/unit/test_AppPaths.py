@@ -1,4 +1,4 @@
-"""Layout of the distributed resources and the paths that point to them (LUCK-098).
+"""Layout of the distributed resources and the paths that point to them.
 
 Every distributed file that is not code lives under src/resources, and only
 MyPackages.AppPaths knows the layout. These tests check that each folder of AppPaths
@@ -64,7 +64,7 @@ def testEveryIconOfTheUiFilesExists(srcPath):
             #uic reads the icons relative to the folder of the .ui file
             assert (uiDir / fileName).resolve().is_file(), f'{uiFile.name}: {fileName}'
             checked += 1
-    #12 since LUCK-019 retired UploadLZ.ui and its 4 icons
+    #12 since UploadLZ.ui and its 4 icons were retired
     assert checked >= 12
 
 

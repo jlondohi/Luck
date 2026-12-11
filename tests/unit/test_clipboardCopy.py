@@ -1,9 +1,9 @@
 """The copy functions of the results grid keep their text and no longer read the
-cells one by one (LUCK-050).
+cells one by one.
 
 The methods are called with a fake table (``self``): only the attributes they use are
 provided, and the clipboard is a mock. ``cellByCellText`` is the text the methods built
-before LUCK-050 (``str()`` of every cell, tabs between values, new lines between rows),
+before the copy was built by columns (``str()`` of every cell, tabs between values, new lines between rows),
 so every test checks that the copied text did not change.
 """
 from datetime import date, datetime, time
@@ -29,7 +29,7 @@ frame = pl.DataFrame({
 
 
 def cellByCellText(data: pl.DataFrame, withHeader: bool = False) -> str:
-    """The text built by the copy functions before LUCK-050."""
+    """The text built by the copy functions before the copy was built by columns."""
     rows = ['\t'.join(str(data[i, j]) for j in range(data.width)) for i in range(data.height)]
     text = '\n'.join(rows)
     return '\t'.join(data.columns) + '\n' + text if withHeader else text
@@ -39,7 +39,7 @@ def cellByCellText(data: pl.DataFrame, withHeader: bool = False) -> str:
 def table():
     fake = MagicMock(name='MyResultTable')
     fake.model.ResultDF = frame
-    #A rectangular selection: every copied cell is selected (LUCK-026)
+    #A rectangular selection: every copied cell is selected
     fake.selectedCellMask.return_value = None
     return fake
 
@@ -117,7 +117,7 @@ def testNothingIsCopiedWithoutData(table):
 
 
 def testAListColumnIsCopiedOnOneLine(table):
-    """Before LUCK-050 a cell of a list column was copied as the text of a polars
+    """Before the copy was built by columns, a cell of a list column was copied as the text of a polars
     Series, on several lines, which broke the rows of the copied table."""
     table.model.ResultDF = pl.DataFrame({'id': [1], 'values': [[1, 2]]})
 

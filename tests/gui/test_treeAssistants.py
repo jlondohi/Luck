@@ -1,4 +1,4 @@
-"""Table assistants in the context menu of the tree (LUCK-071).
+"""Table assistants in the context menu of the tree.
 
 The developer chose the assistants with few result columns that do not change the
 table. They run in the metadata worker, like the DESCRIBE of a clicked table, and their

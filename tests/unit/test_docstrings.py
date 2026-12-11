@@ -1,8 +1,8 @@
-"""Docstrings of the code of LUCK (LUCK-132).
+"""Docstrings of the code of LUCK.
 
 The code reference (docs/source) is built from the docstrings. Every module has one,
 so its page says what it holds. The classes and functions without one are counted:
-their number may only go down. LUCK-134 added the missing ones in rounds, lowering
+their number may only go down. The missing ones were added in rounds, lowering
 `undocumentedLimit` each time; it is 0 now, so every new class or function needs one.
 """
 import ast
@@ -12,7 +12,7 @@ import pytest
 
 srcDir = Path(__file__).resolve().parents[2] / 'src'
 #Classes and functions of src without a docstring (2026-12-10: 260 of 576; 244 since
-##LUCK-019 removed UploadDBWidget; 203 after the first round of LUCK-134, 172 after the second, 138 after the third,
+##UploadDBWidget was removed; 203 after the first round of docstrings, 172 after the second, 138 after the third,
 ##0 after the last one)
 undocumentedLimit = 0
 

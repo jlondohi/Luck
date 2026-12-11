@@ -1,4 +1,4 @@
-"""Tests for MyPackages.MyLineNumberArea.sizeHint (LUCK-016).
+"""Tests for MyPackages.MyLineNumberArea.sizeHint.
 
 A plain QPlainTextEdit stands in for MyPlainTextEdit: it only needs the
 ``lineNumberAreaWidth`` method the line number area asks for.

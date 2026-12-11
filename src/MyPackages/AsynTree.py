@@ -30,14 +30,14 @@ class AsynTree(QThread):
         and closed in this thread. The shared parent.conn belongs to the query execution
         (AsyncExecute) and to the interface thread, which take turns through
         parent.cursorIsWorking; a pyodbc connection must not be used by two threads at
-        the same time (LUCK-029).
+        the same time.
 
     Methods:
         __init__(self, parent): Initializes the AsynTree worker.
         run(self, *args): Opens the connection, retrieves the tree structure and emits the result.
         downloadTree(self, cursor): Retrieves the tree structure with the given cursor and emits it.
     """
-    #object, not dict: None reports a failure (LUCK-013)
+    #object, not dict: None reports a failure
     asynTreeFinished = pyqtSignal(object)
 
     def __init__(self, parent):
@@ -61,12 +61,12 @@ class AsynTree(QThread):
             asynTreeFinished (object): The local tree when the retrieval is complete, or
                 None when the connection failed or the databases could not be listed. This
                 thread never touches widgets: endAsynTree shows the status on the interface
-                thread (LUCK-013).
+                thread.
         """
         dsn = self.parent.cfg_session.index.get('prede_dsn')
         conn = None
         try:
-            #Own connection of this thread, never the shared parent.conn (LUCK-029)
+            #Own connection of this thread, never the shared parent.conn
             conn = pyodbc.connect(f'DSN={dsn}', autocommit=True)
             self.downloadTree(conn.cursor())
         except Exception as e:
@@ -107,7 +107,7 @@ class AsynTree(QThread):
                 cursor.execute(f'SHOW TABLES IN {database};')
                 tables = [row[0] for row in cursor.fetchall()]
             except Exception as e:
-                #The database is left out of the tree; the reason is logged (LUCK-005)
+                #The database is left out of the tree; the reason is logged
                 logging.warning(f'Unable to list the tables of the database {database}: {type(e).__name__}: {e}')
                 tables = []
             else:

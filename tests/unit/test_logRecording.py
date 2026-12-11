@@ -1,4 +1,4 @@
-"""Log recording tests for MyPackages.utils.execute_methods (recLog / reportLog, LUCK-063, LUCK-049).
+"""Log recording tests for MyPackages.utils.execute_methods (recLog / reportLog).
 
 The log file is written in a temporary folder; the save dialog is replaced by a mock.
 """
@@ -79,7 +79,7 @@ def numberedEntry(number):
 
 
 def testReportingAnEntryDoesNotWait(window):
-    """LUCK-049: reportLog runs on the interface thread; it used to sleep 0.5 s per entry."""
+    """reportLog runs on the interface thread; it used to sleep 0.5 s per entry."""
     execute_methods.recLog(window)
     start = time.perf_counter()
     for number in range(10):

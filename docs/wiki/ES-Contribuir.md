@@ -21,7 +21,7 @@ LUCK cambia en pasos pequeños, cada uno registrado y probado. Las reglas de aba
 ## Tareas: el roadmap y el log
 
 - [docs/DEVELOPMENT_ROADMAP.md](https://github.com/jlondohi/Luck/blob/main/docs/DEVELOPMENT_ROADMAP.md) lista cada tarea como `LUCK-XXX`, con su tipo, su prioridad (P0 a P3), sus dependencias, sus criterios de completitud y su estado: PENDING, IMPLEMENTED, VERIFIED o DISCARDED.
-- [docs/DEVELOPMENT_LOG.md](https://github.com/jlondohi/Luck/blob/main/docs/DEVELOPMENT_LOG.md) registra cada cambio en orden, una entrada por tarea.
+- El mantenedor registra cada cambio, una entrada por tarea, en un log de desarrollo interno que no se publica en `main`.
 - `docs/audits/` guarda los informes de auditoría originales: no los edites; una auditoría nueva es un archivo nuevo.
 
 Para trabajar en una tarea:
@@ -29,12 +29,12 @@ Para trabajar en una tarea:
 1. Lee su entrada en el roadmap y comprueba que sus dependencias estén resueltas.
 2. Implementa solo esa tarea. Un problema nuevo que encuentres en el camino se vuelve una tarea nueva en el roadmap.
 3. Ejecuta sus pruebas en Windows y en Linux.
-4. Actualiza su estado en el roadmap y agrega una entrada al log. Una tarea es VERIFIED solo cuando sus criterios de completitud se ejecutaron de verdad; hasta entonces es como máximo IMPLEMENTED.
+4. Actualiza su estado en el roadmap; el mantenedor agrega su entrada al log de desarrollo. Una tarea es VERIFIED solo cuando sus criterios de completitud se ejecutaron de verdad; hasta entonces es como máximo IMPLEMENTED.
 
 ## Ramas y commits
 
 - `main` es la rama por defecto. El trabajo se integra en la rama de desarrollo de la próxima versión (como `dev_1.2.0`).
-- Crea una rama por tarea desde la rama de desarrollo, como `feat/LUCK-123-short-name`, o `feat/batch-LUCK-123-126` para un grupo de tareas con un commit por tarea.
+- Crea una rama por tarea desde la rama de desarrollo, como `feat/<tarea>-nombre-corto`, o `feat/batch-<primera tarea>-<última tarea>` para un grupo de tareas con un commit por tarea.
 - Escribe los mensajes de commit como [Conventional Commits](https://www.conventionalcommits.org/): `feat(results): ...`, `fix(editor): ...`, `docs(wiki): ...`, `test(...)`, `refactor(...)`.
 - Nunca reescribas historia publicada y nunca descartes cambios que no son tuyos.
 

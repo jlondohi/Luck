@@ -1,4 +1,4 @@
-"""Platform-specific code of MyPackages.utils.execute_methods (LUCK-043, LUCK-062).
+"""Platform-specific code of MyPackages.utils.execute_methods.
 
 ``ctypes.wintypes`` is only needed by ``getFullUsername`` on Windows, so the
 module must load where it cannot be imported, as on Linux.
@@ -56,7 +56,7 @@ def linuxAccount(monkeypatch):
 
 
 def testFullNameWithoutTerminal(linuxAccount, monkeypatch):
-    """os.getlogin() fails without a controlling terminal (LUCK-062): it must not be used."""
+    """os.getlogin() fails without a controlling terminal: it must not be used."""
     def noTerminal():
         raise OSError(-25, 'Unknown error -25')
     monkeypatch.setattr(execute_methods.os, 'getlogin', noTerminal)

@@ -1,4 +1,4 @@
-"""Every tab has an explicit, stable key (LUCK-002).
+"""Every tab has an explicit, stable key.
 
 ``tabInfo`` and ``dict_MySearchWidget`` used ``widget.objectName`` (the bound method,
 not called) as the key: it worked by accident, because a bound method identifies its

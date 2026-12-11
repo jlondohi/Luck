@@ -1,4 +1,4 @@
-#LUCK documentation dependencies (LUCK-051). Sphinx imports the modules of LUCK to
+#LUCK documentation dependencies. Sphinx imports the modules of LUCK to
 #document them, so the runtime dependencies are included.
 #    python -m pip install -r requirements-docs.txt
 -r requirements.txt

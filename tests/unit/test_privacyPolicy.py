@@ -1,9 +1,9 @@
-"""Privacy policy of LUCK (LUCK-091).
+"""Privacy policy of LUCK.
 
 The published policy must describe what LUCK does on every supported system: it
 reads the DSN list through the ODBC driver manager of the operating system (the
-Windows Registry on Windows, unixODBC on Linux) and, since LUCK-034, it does not
-download updates itself.
+Windows Registry on Windows, unixODBC on Linux) and that it does not download
+updates itself.
 """
 from pathlib import Path
 

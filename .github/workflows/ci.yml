@@ -1,9 +1,9 @@
-#Continuous integration of LUCK (LUCK-104).
+#Continuous integration of LUCK.
 #
 #- Every push and pull request: the test suite on Windows and Linux.
 #- A version tag (v*), or a manual run: also the packages, built with
 #  packaging/build.py and kept as artifacts of the run. They are not signed yet
-#  (LUCK-105) and nothing is published: the artifacts are downloaded from the run.
+#  and nothing is published: the artifacts are downloaded from the run.
 #
 #No secret is used. The actions are pinned to the commit of their release.
 name: CI

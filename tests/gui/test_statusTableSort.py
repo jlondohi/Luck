@@ -1,9 +1,9 @@
-"""A status table is not sorted nor filtered (LUCK-122).
+"""A status table is not sorted nor filtered.
 
 Sorting a status table loaded it again as a status table with the columns already
 renamed to their translated names, and LUCK raised ColumnNotFoundError; the text
 filters and "Restore" failed the same way. The rows of a status table are in the
-order they run, which its menu uses (LUCK-121), and each change of status loads it
+order they run, which its menu uses, and each change of status loads it
 again, so a status table is not sorted nor filtered: its column menu only copies the
 column. Tables of results keep sorting and filters. A real MyResultTable is built
 with the real language file and the real status_frame of config_session.yaml.

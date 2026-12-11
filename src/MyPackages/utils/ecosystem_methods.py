@@ -88,7 +88,7 @@ def ecosystemTab(self, *args):
 
     self.num_Stab += 1
     tab_new = QWidget()
-    #Explicit name, distinct from the script tabs (LUCK-002); it has no entry in tabInfo
+    #Explicit name, distinct from the script tabs; it has no entry in tabInfo
     tab_new.setObjectName('ecosystemTab')
     layoutTab = QVBoxLayout()
     layoutTab.setContentsMargins(0, 0, 0, 0)
@@ -157,7 +157,7 @@ def ecosystemTab(self, *args):
     groupBoxHistory.setLayout(historyLayout)
     #Loading previous results
     if self.actualSession.sessionHistoryExists:
-        #Saved histories may use the names of another language (LUCK-077)
+        #Saved histories may use the names of another language
         self.actualSession.history = self.normalizeHistory(self.actualSession.history)
         self.hitoricResult.loadData(self.historyForDisplay(self.actualSession.history), 'base')
 

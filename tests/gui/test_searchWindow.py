@@ -1,4 +1,4 @@
-"""The search window opened from a tab belongs to that tab (LUCK-136).
+"""The search window opened from a tab belongs to that tab.
 
 Each editor has its own search window in ``dict_MySearchWidget``. These tests use the real
 window: Replace shows its field in the search window of the current tab, and a selection

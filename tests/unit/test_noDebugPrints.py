@@ -1,8 +1,8 @@
-"""No debug ``print`` calls in the application package (LUCK-006).
+"""No debug ``print`` calls in the application package.
 
 The source of src/MyPackages is read with ``ast``, so a ``print(`` inside a string or
 a comment is not counted. Messages for the user go through Qt dialogs and diagnostic
-messages through ``logging``. The console output of the ``--silent`` mode (LUCK-004)
+messages through ``logging``. The console output of the ``--silent`` mode
 is the only ``print``: the function ``say`` of ``MyPackages/SilentRun.py``.
 """
 import ast

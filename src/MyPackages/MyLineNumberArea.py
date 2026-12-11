@@ -37,7 +37,7 @@ class MyLineNumberArea(QWidget):
         Returns:
             QSize: The recommended size.
         """
-        #The editor is kept as codeEditor; self.editor does not exist (LUCK-016)
+        #The editor is kept as codeEditor; self.editor does not exist
         return QSize(self.codeEditor.lineNumberAreaWidth(), 0)
 
     def paintEvent(self, event, *args):

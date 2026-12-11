@@ -1,4 +1,4 @@
-"""Atomic writes shared by the session and settings files (LUCK-035, LUCK-095).
+"""Atomic writes shared by the session and settings files.
 
 Every test writes in a temporary folder.
 """

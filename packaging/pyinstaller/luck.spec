@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller definition of the LUCK build (LUCK-100), for Windows and Linux.
+"""PyInstaller definition of the LUCK build, for Windows and Linux.
 
 Run it through ``packaging/build.py``, which cleans, builds, copies the documents and
 checks the result. Directly::
@@ -39,7 +39,7 @@ a = Analysis(
     [str(srcDir / 'Luck.py')],
     pathex=[str(srcDir)],
     binaries=[],
-    #Every distributed file that is not code, in _internal/resources (LUCK-098)
+    #Every distributed file that is not code, in _internal/resources
     datas=[(str(luckBuild.resourcesDir), luckBuild.resourcesDir.name)],
     #Every module of MyPackages, and xlsxwriter, which pandas imports only when it saves
     ##an Excel file (execute_methods: to_excel(engine='xlsxwriter'))

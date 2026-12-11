@@ -18,7 +18,7 @@ def sampleData() -> pl.DataFrame:
 
 
 def testModelPassesQtConsistencyChecks(qtmodeltester, sampleData):
-    """LUCK-055: rowCount/columnCount ignored the parent index."""
+    """rowCount/columnCount ignored the parent index."""
     qtmodeltester.check(makeModel(sampleData), force_py=True)
 
 

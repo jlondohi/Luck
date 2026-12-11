@@ -1,4 +1,4 @@
-"""Metadata queries in a second thread with their own connection (LUCK-031).
+"""Metadata queries in a second thread with their own connection.
 
 AsyncMetadata runs the DESCRIBE of the tree and of the assistants and the SHOW
 TABLES of a database. pyodbc and polars' read_database are mocked: no database is
@@ -381,7 +381,7 @@ def makeConnectedWindow(dsn):
         cfg_session=FakeConfig({'prede_dsn': dsn}), lbl_status=MagicMock(), bt_connect=MagicMock(),
         firstConexionSignal=MagicMock(), recordingLog=False, metadataDsn=None,
         openMetadataConnection=MagicMock(), cursorIsWorking=False, retiredConnections=[])
-    #connectedDSN closes the replaced connection (LUCK-030)
+    #connectedDSN closes the replaced connection
     window.retireConnection = partial(execute_methods.retireConnection, window)
     return window
 

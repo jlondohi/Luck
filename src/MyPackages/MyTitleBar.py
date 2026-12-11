@@ -16,14 +16,14 @@ from PyQt6.QtGui import (QGuiApplication, QIcon
 #==================================================================
 #On Wayland an application cannot place its windows: move() is ignored and setGeometry()
 ##can only change the size. The compositor moves or resizes the window when it is asked
-##to (LUCK-045). On Windows and X11 the windows keep being moved by LUCK itself.
+##to. On Windows and X11 the windows keep being moved by LUCK itself.
 def usesSystemWindowMoves() -> bool:
     """Return True when the windows must be moved and resized by the system (Wayland)."""
     return QGuiApplication.platformName().startswith('wayland')
 
 def startSystemMove(widget) -> bool:
     """
-    Ask the system to move the window of `widget` with the mouse (LUCK-045).
+    Ask the system to move the window of `widget` with the mouse.
 
     Args:
         widget (QWidget): Any widget of the window to move.
@@ -36,7 +36,7 @@ def startSystemMove(widget) -> bool:
 
 def startSystemResize(widget, edges) -> bool:
     """
-    Ask the system to resize the window of `widget` from the given edges (LUCK-045).
+    Ask the system to resize the window of `widget` from the given edges.
 
     Args:
         widget (QWidget): Any widget of the window to resize.
@@ -170,7 +170,7 @@ class MyTitleBar(QFrame):
             menus (bool, optional): Whether to include menu buttons. Defaults to True.
             buttons (bool, optional): Whether to include the buttons of the main window (downloads,
                 base setter, light and dark, export, collapse and expand, unlink). Defaults to
-                `menus`; the window of the unlinked results has them without the menus (LUCK-117).
+                `menus`; the window of the unlinked results has them without the menus.
         """
         super().__init__(parent)
         self.parent = parent
@@ -261,7 +261,7 @@ class MyTitleBar(QFrame):
 
     def centerTitleIcon(self, *args):
         """
-        Places the LUCK icon at the center of the title bar, that is, of the window (LUCK-119).
+        Places the LUCK icon at the center of the title bar, that is, of the window.
 
         In the layout, between two equal spacers, the icon was centered between the last
         menu and the first button, which have different widths on each side. The center
@@ -355,7 +355,7 @@ class MyTitleBar(QFrame):
         
         #Labels
         #The icon is not in the layout: it is placed at the center of the title bar, which is
-        ##the center of the window, by centerTitleIcon (LUCK-119)
+        ##the center of the window, by centerTitleIcon
         self.lbl_title = QLabel(self)
         self.lbl_title.setFixedSize(self.titleIconSize, self.titleIconSize)
         self.lbl_title.setScaledContents(True)
@@ -381,7 +381,7 @@ class MyTitleBar(QFrame):
             self.bt_ai = TitleMenuButton(self.i18nNes('header', 'ai'))
             self.bt_ai.setEnabled(False) #At some point, It'll be true.
             self.layout.addWidget(self.bt_ai)
-            #Hidden until the AI features exist; the AI menu is kept (LUCK-003)
+            #Hidden until the AI features exist; the AI menu is kept
             self.bt_ai.hide()
             self.bt_help = TitleMenuButton(self.i18nNes('header', 'help'))
             self.layout.addWidget(self.bt_help)
@@ -444,7 +444,7 @@ class MyTitleBar(QFrame):
             self.bt_export = TitleWindowButton('', str(_ResourcesPath / 'export.png'))
             self.bt_export.setObjectName('bt_export')
             self.layout.addWidget(self.bt_export)
-            #Copies the results of the current tab to an independent window (LUCK-111)
+            #Copies the results of the current tab to an independent window
             self.bt_export.clicked.connect(self.parent.copyResultsToWindow)
             #Tooltip
             tootip = self.i18nNes('tooltips', 'tb11')
@@ -478,7 +478,7 @@ class MyTitleBar(QFrame):
             self.bt_unlink = TitleWindowButton('', str(_ResourcesPath / 'unlink.png'))
             self.bt_unlink.setObjectName('bt_unlink')
             self.layout.addWidget(self.bt_unlink)
-            #Shows the results of the tabs in a second window (LUCK-112)
+            #Shows the results of the tabs in a second window
             self.bt_unlink.clicked.connect(self.parent.unlinkResults)
             #Tooltip
             tootip = self.i18nNes('tooltips', 'tb12')

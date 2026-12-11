@@ -1,4 +1,4 @@
-"""Ctrl+V in the editor (LUCK-138).
+"""Ctrl+V in the editor.
 
 The real editor of the window: with no text in the clipboard (empty, or an image or a
 file copied) Ctrl+V does nothing, with one cursor or several, instead of raising an
@@ -30,7 +30,7 @@ def editor(mainWindow, monkeypatch):
     cursor.setPosition(0)
     textEditor.setTextCursor(cursor)
     textEditor.setFocus()
-    #An error in a Qt event goes to sys.excepthook, which LUCK shows to the user (LUCK-078)
+    #An error in a Qt event goes to sys.excepthook, which LUCK shows to the user
     textEditor.errors = []
     monkeypatch.setattr(sys, 'excepthook', lambda *error: textEditor.errors.append(error[1]))
     yield textEditor

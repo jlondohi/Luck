@@ -43,7 +43,7 @@ def testCopyButtonCopiesTheValue(tooltip, qtbot):
 
 
 def testSetTextShowsHtmlSpecialCharactersLiterally(tooltip):
-    """LUCK-021: values with <, > or & were read as HTML."""
+    """Values with <, > or & were read as HTML."""
     tooltip.setText('<a & b>')
 
     assert tooltip.textContent.toPlainText() == '<a & b>'
@@ -58,7 +58,7 @@ def testCopyButtonCopiesHtmlSpecialCharactersIntact(tooltip):
 
 
 def testMultilineValueIsShownAndCopiedWithLineBreaks(tooltip):
-    """LUCK-021: the copy had <br> instead of the line breaks."""
+    """The copy had <br> instead of the line breaks."""
     tooltip.setText('first < line\nsecond & line')
 
     tooltip.toClipBoard()
@@ -74,7 +74,7 @@ def testConsecutiveSpacesAreKept(tooltip):
 
 
 def testMovingTheMouseBeforeAClickDoesNotFail(tooltip):
-    """LUCK-021: clickPosition did not exist until the first click."""
+    """clickPosition did not exist until the first click."""
     position = tooltip.pos()
     event = QMouseEvent(QEvent.Type.MouseMove, QPointF(5, 5), QPointF(5, 5),
                         Qt.MouseButton.NoButton, Qt.MouseButton.NoButton,
@@ -108,7 +108,7 @@ def needsFonts(qapp):
 
 
 def testTextUsesTheSystemFixedFontFamily(tooltip):
-    """LUCK-087: the proportional font moved the ^ of the SQL errors."""
+    """The proportional font moved the ^ of the SQL errors."""
     tooltip.setText('abc')
 
     assert tooltip.fixedFamily == systemFixedFont().family()

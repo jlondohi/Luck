@@ -1,4 +1,4 @@
-"""Shift+Tab removes the indentation of one tab (LUCK-139).
+"""Shift+Tab removes the indentation of one tab.
 
 The real editor of the window, with a tab of 4 spaces: on selected lines each line loses
 one tab character or up to 4 leading spaces, in one undo step; one line without a

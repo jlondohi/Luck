@@ -1,4 +1,4 @@
-"""A new script tab becomes the current tab once it is registered (LUCK-092).
+"""A new script tab becomes the current tab once it is registered.
 
 The real MainWindow of test_MainWindow is used (temporary user folder, mocked ODBC).
 ``runQueries`` is replaced on the window, so no query is executed.

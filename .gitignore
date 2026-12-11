@@ -18,6 +18,8 @@ htmlcov/
 *.pyc
 *Luck-Debug.log
 Parallel
+#Internal development log: kept locally, not published
+docs/DEVELOPMENT_LOG.md
 
 #Do not ignore these files
 #!install_env.bat

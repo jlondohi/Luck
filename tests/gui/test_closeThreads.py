@@ -1,4 +1,4 @@
-"""Second threads are stopped when LUCK is closed (LUCK-014).
+"""Second threads are stopped when LUCK is closed.
 
 ``closeEvent`` used to call ``quit()`` on QThreads that override ``run()``, which does
 not stop them: a running query was neither cancelled nor waited for, so Qt could
@@ -165,7 +165,7 @@ def testANormalCloseDoesNotWaitAndSavesTheSession(window, caplog):
 
 
 def testAnAbandonedQueryStillRunningIsNotWaitedFor(window, monkeypatch, caplog):
-    """An abandoned query (LUCK-082) may never end: LUCK closes without waiting."""
+    """An abandoned query may never end: LUCK closes without waiting."""
     application = MagicMock()
     monkeypatch.setattr(window_methods, 'QApplication', application)
     abandoned = BlockingQuery()

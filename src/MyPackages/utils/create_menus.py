@@ -231,7 +231,7 @@ def createPMenu(self, *args):
     try:
         dict_dsn = pyodbc.dataSources()
     except Exception as e:
-        #For example, without unixODBC on Linux; the reason is logged (LUCK-005)
+        #For example, without unixODBC on Linux; the reason is logged
         logging.warning(f'Unable to read the ODBC data sources: {type(e).__name__}: {e}')
         dict_dsn = {'None':self.i18nNes('msgs', 'msg1')}
     
@@ -257,7 +257,7 @@ def createPMenu(self, *args):
     list_tmplts = self.list_tmplts.index
     
     #Creating actions for Editor fonts: the bundled fonts first, then the fonts of the
-    ##list that are installed; a font that is not installed is not offered (LUCK-047)
+    ##list that are installed; a font that is not installed is not offered
     group_fontEditor = QActionGroup(self)
     group_fontEditor.setExclusive(True)
     group_fontResult = QActionGroup(self)
@@ -405,7 +405,7 @@ def createPMenu(self, *args):
     self.actionSaveResult.triggered.connect(self.saveResult)
     self.actionSaveResultAs.triggered.connect(self.saveResultAs)
     self.actionStopRun.triggered.connect(self.stopExcWorker)
-    #Abandon the running query (LUCK-082): enabled only while a query runs
+    #Abandon the running query: enabled only while a query runs
     self.actionAbandonRun.triggered.connect(self.abandonQuery)
     self.actionAbandonRun.setEnabled(False)
     self.actionRecLog.triggered.connect(self.recLog)

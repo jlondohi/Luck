@@ -1,4 +1,4 @@
-"""The tray icon is only shown on desktops that have a system tray (LUCK-046).
+"""The tray icon is only shown on desktops that have a system tray.
 
 On desktops without a tray (GNOME without an extension, WSLg), showing the icon only
 produced a D-Bus error. The real MainWindow of test_MainWindow is used (temporary user
@@ -33,7 +33,7 @@ def buildWindow(qtbot, srcPath, userDataDir, connectCalls, monkeypatch):
 def testWithATrayTheIconAndItsMenuAreShown(buildWindow):
     window = buildWindow(trayAvailable=True)
     assert window.trayIcon.isVisible()
-    #Stop, abandon (LUCK-082, disabled without a running query) and close
+    #Stop, abandon (disabled without a running query) and close
     actions = window.trayIcon.contextMenu().actions()
     assert len(actions) == 3
     assert actions[1] is window.trayAbandonAction and not actions[1].isEnabled()

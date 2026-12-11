@@ -1,4 +1,4 @@
-#Versions of the indirect dependencies of LUCK (LUCK-107): the packages that the
+#Versions of the indirect dependencies of LUCK: the packages that the
 #requirement files bring without declaring them. requirements.txt applies this file
 #with -c, so every "pip install -r requirements*.txt" installs these versions when a
 #package needs them; a constraint never installs a package by itself.

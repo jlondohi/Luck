@@ -11,7 +11,7 @@ from datetime import datetime
 from PyQt6.QtCore import pyqtSignal, QThread
 from MyPackages.utils import polars_methods as pm
 #==============================================================================
-### Query helpers shared with the silent mode (LUCK-004)
+### Query helpers shared with the silent mode
 #==============================================================================
 def applyParams(query: str, params: dict) -> str:
     """
@@ -65,7 +65,7 @@ class AsyncExecute(QThread):
 
     Signals:
         status (pl.DataFrame, object, str): Emitted to update the status of the execution.
-        executionFinished (str): Emitted when execution is finished, passing the final status. It does not hide the inherited QThread.finished signal (LUCK-015).
+        executionFinished (str): Emitted when execution is finished, passing the final status. It does not hide the inherited QThread.finished signal.
         toFile (pl.DataFrame, bool): Emitted when data should be saved to a file.
         recInLog (object): Emitted to record a log entry.
         inProcess (str, dict): Emitted when a query is in process, with its parameters.
@@ -75,9 +75,9 @@ class AsyncExecute(QThread):
         tasks (pl.DataFrame): DataFrame containing the tasks to execute.
         current_task (int): Index of the current task being executed.
         total_task (int): Total number of tasks to execute.
-        queue (list[int]): Rows of tasks still to run, in order (LUCK-121).
+        queue (list[int]): Rows of tasks still to run, in order.
         lock (threading.Lock): Guards tasks and queue, changed by the window while the
-            executor runs (LUCK-121).
+            executor runs.
         _stop (bool): Flag to stop execution.
         working (bool): Indicates if the executor is currently working.
         tab_name (str): Name of the tab associated with this execution.
@@ -89,7 +89,7 @@ class AsyncExecute(QThread):
         __init__(self, tab_name, parent): Initializes the AsyncExecute object.
         run(self, *args): Executes all tasks in order.
         prepareTask(self, nextTask, *args): Prepares and updates the tasks to be executed.
-        requeueTasks(self, rows, tasks=None, *args): Runs again rows of the status table, in place (LUCK-121).
+        requeueTasks(self, rows, tasks=None, *args): Runs again rows of the status table, in place.
         executionConsole(self, query, *args): Executes a query in console mode.
         downloadFetchedResult(self, *args): Downloads the result of a query after execution.
         downloadResult(self, query, *args): Downloads the result of a file-type query.
@@ -120,14 +120,14 @@ class AsyncExecute(QThread):
         self.current_task = None
         self.total_task   = None
         #Rows of tasks still to run: the rows of a block, then the rows run again from
-        ##the status table (LUCK-121)
+        ##the status table
         self.queue        = []
         self.lock         = threading.Lock()
         #Flag to stop the AsyncExecute
         self._stop        = False
         self.working      = False
         #Abandoned by the user: the query keeps running, but the window is no longer
-        ##changed (LUCK-082)
+        ##changed
         self.abandoned    = False
         #---
 
@@ -235,7 +235,7 @@ class AsyncExecute(QThread):
                 self.tasks = pm.replace_row(self.tasks, self.current_task,
                     {'status': self._running,
                     'time': f'{self._msg2}: {strNow}'} )
-                #One row in the status table: its data is shown instead (LUCK-121)
+                #One row in the status table: its data is shown instead
                 singleTask = self.tasks.height == 1
             self.status.emit(self.tasks, self.tab_name, 'status')
             
@@ -244,7 +244,7 @@ class AsyncExecute(QThread):
             #-----------------------
             if self._stop:
                 #Ending message. The status is a text: the stop flag (a boolean) broke
-                ##the task list when the stopped query was not cancelled (LUCK-086)
+                ##the task list when the stopped query was not cancelled
                 state  = False
                 status = self._failed
                 error  = self._msg5
@@ -341,7 +341,7 @@ class AsyncExecute(QThread):
             #Updating other slots
             self.total_task = self.tasks.height
 
-    #Function to run again rows of the status table, in the same table (LUCK-121)
+    #Function to run again rows of the status table, in the same table
     def requeueTasks(self, rows, tasks=None, *args) -> list:
         """
         Queues rows of the status table to run again, in place: each row goes back to
@@ -509,7 +509,7 @@ class AsyncExecute(QThread):
             *args: Additional arguments (unused).
         """
         #Finishing cursor. When LUCK is closed with a query running, the shared
-        ##connection may already be closed when this slot runs (LUCK-014)
+        ##connection may already be closed when this slot runs
         try:
             self.cursor.close()
         except pyodbc.Error as e:
@@ -535,7 +535,7 @@ class AsyncExecute(QThread):
         else:
             _type = tuple[3]
 
-        #Creating a log entry, as the silent mode does (LUCK-004)
+        #Creating a log entry, as the silent mode does
         labels = {'query': self._query, 'type': self._type, 'status': self._status,
                   'error': self._error, 'time': self._msgT}
         log_entry = formatLogEntry(labels, tuple[1], tuple[2], _type, tuple[4], tuple[5],

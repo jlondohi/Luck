@@ -1,5 +1,5 @@
 """
-Settings that an administrator sets for every user of a machine (LUCK-088).
+Settings that an administrator sets for every user of a machine.
 
 The administrator writes a YAML file in a system folder that users cannot write:
 

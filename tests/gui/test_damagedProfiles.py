@@ -1,4 +1,4 @@
-"""The real MainWindow starts with damaged or missing style profiles (LUCK-093).
+"""The real MainWindow starts with damaged or missing style profiles.
 
 Each test builds the window over a temporary copy of src whose profiles are damaged, so
 the distributed files are never changed. The user folder and ODBC are the ones of

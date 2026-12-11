@@ -145,7 +145,7 @@ class CssHandler:
         self.rendered = pattern.sub(replaceVar, self.content)
         #Checking for missing variables
         if missing_vars:
-            #The list is an argument of the message: without the %s it was a logging error (LUCK-056)
+            #The list is an argument of the message: without the %s it was a logging error
             logging.debug('Non defined variables: %s', ', '.join(sorted(missing_vars)))
 
     #Saving the current content (without replace) on disk.

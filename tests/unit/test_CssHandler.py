@@ -40,7 +40,7 @@ def testUndefinedVariablesAreKeptUnchanged(tmp_path):
 
 
 def testUndefinedVariablesAreLoggedAtDebugLevel(tmp_path, caplog):
-    """LUCK-056: the message had no placeholder for the list, a logging error."""
+    """The message had no placeholder for the list, a logging error."""
     caplog.set_level(logging.DEBUG)
 
     CssHandler(str(writeCss(tmp_path)), fontSize='12px')

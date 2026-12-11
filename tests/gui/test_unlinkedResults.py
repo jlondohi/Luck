@@ -1,4 +1,4 @@
-"""The unlink button shows the results of the tabs in a second window (LUCK-112).
+"""The unlink button shows the results of the tabs in a second window.
 
 While the results are unlinked, the main window shows only the code and the second
 window shows the result table of the current tab; both windows show the same tabs and
@@ -138,7 +138,7 @@ def testTheCollapseAndCloseButtonsOfTheSecondWindowLinkTheResultsAgain(mainWindo
 
 
 def testLinkingAgainBringsBackTheSplitOfEveryTab(mainWindow):
-    """The results came back hidden, with width 0, in the three ways (LUCK-116)."""
+    """The results came back hidden, with width 0, in the three ways."""
     mainWindow.resize(1200, 800)
     mainWindow.newScriptTab()
     mainWindow.newScriptTab()
@@ -174,7 +174,7 @@ def testClosingLuckLinksTheResultsAndClosesTheSecondWindow(mainWindow, userDataD
     assert (userDataDir / 'Sessions' / 'session.json').is_file()
 
 
-#The buttons of the main window in the second window, without the menus (LUCK-117)
+#The buttons of the main window in the second window, without the menus
 #----------------------------------------------------------------------------------
 mainButtonNames = ('bt_downloads', 'bt_baseSetter', 'bt_light', 'bt_dark', 'bt_export',
                    'bt_panelize', 'bt_expand', 'bt_unlink')

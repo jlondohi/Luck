@@ -1,4 +1,4 @@
-"""Databases without tables, refreshed table lists and the tree search (LUCK-025).
+"""Databases without tables, refreshed table lists and the tree search.
 
 A real ``MyTreeView`` is used with a fake MainWindow: the metadata worker is not run,
 its answer is given to ``endUpdateTables`` by hand.

@@ -16,7 +16,7 @@ loadedFontFamilies = {}
 def loadBundledFonts(fontsDir):
     """
     Register with Qt the fonts distributed with LUCK, so every system shows the same
-    fonts (LUCK-047).
+    fonts.
 
     Each family has its own folder under ``fontsDir`` with its ``.ttf`` files and its
     license. A file that cannot be loaded is logged and skipped: LUCK keeps working with
@@ -52,7 +52,7 @@ def loadBundledFonts(fontsDir):
 def fontMenuFamilies(listFonts, bundledFamilies):
     """
     Choose the fonts of the font menus: the bundled ones first, then the fonts of the
-    settings list that are installed (LUCK-047).
+    settings list that are installed.
 
     A font of the list that is not installed is hidden, so it cannot be chosen and replaced
     by another one (on Linux, a monospaced font could be replaced by a proportional one).

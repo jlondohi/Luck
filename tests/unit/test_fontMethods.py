@@ -1,4 +1,4 @@
-"""Bundled fonts and the fonts offered by the font menus (LUCK-047).
+"""Bundled fonts and the fonts offered by the font menus.
 
 The real fonts of src/resources/fonts are registered with Qt (offscreen); the damaged
 and missing fonts are built in temporary folders. Which fonts are installed is replaced

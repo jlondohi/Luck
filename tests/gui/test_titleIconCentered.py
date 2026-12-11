@@ -1,4 +1,4 @@
-"""The LUCK icon of the title bar is at the center of every window (LUCK-119).
+"""The LUCK icon of the title bar is at the center of every window.
 
 In the layout, between two equal spacers, the icon was centered between the last menu
 and the first button, which have different widths on each side. The real MainWindow of

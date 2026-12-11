@@ -1,4 +1,4 @@
-#Publishes docs/wiki to the GitHub wiki of the repository (LUCK-123).
+#Publishes docs/wiki to the GitHub wiki of the repository.
 #
 #The pages are written and tested in the repository; when a change of docs/wiki
 #reaches the default branch, this workflow copies the folder to the wiki repository,

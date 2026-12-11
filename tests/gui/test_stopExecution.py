@@ -1,4 +1,4 @@
-"""Stop execution does not freeze the interface (LUCK-083).
+"""Stop execution does not freeze the interface.
 
 "Stop execution" used to call ``cursor.cancel()`` on the interface thread: some
 drivers (Impala) do not return from it until the query ends, so LUCK froze. A

@@ -1,5 +1,4 @@
-#Builds the code reference of docs/source with Sphinx and publishes it to GitHub Pages
-#(LUCK-133).
+#Builds the code reference of docs/source with Sphinx and publishes it to GitHub Pages.
 #
 #It runs when the reference, the code it documents or the dependencies change on the
 #default branch, or by hand. The build uses -W, so a warning stops it and the last

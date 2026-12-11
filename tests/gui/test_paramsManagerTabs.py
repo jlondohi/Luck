@@ -1,4 +1,4 @@
-"""Parameter panel tests for MyPackages.utils.plain_text_edit_methods (LUCK-020).
+"""Parameter panel tests for MyPackages.utils.plain_text_edit_methods.
 
 When a session is restored, every tab is created first and the last one stays
 active (``current_pManager`` / ``current_paramsEtl``). These tests reproduce

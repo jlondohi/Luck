@@ -42,7 +42,7 @@ def newScriptTab(self, origin = '', *args):
 
     self.num_Stab += 1
     tab_new = QWidget()
-    #Stable key of the tab in tabInfo (LUCK-002): num_Stab only grows, so a name is
+    #Stable key of the tab in tabInfo: num_Stab only grows, so a name is
     ##never reused, also after a tab is closed
     tab_new.setObjectName(f'scriptTab{self.num_Stab}')
     layoutTab = QVBoxLayout()
@@ -65,12 +65,12 @@ def newScriptTab(self, origin = '', *args):
 
     #Text Widget Editor
     textEditor = MyPlainTextEdit(self.syntaxList, self.autoCompleteList, self)
-    #Stable key of the editor in dict_MySearchWidget (LUCK-002)
+    #Stable key of the editor in dict_MySearchWidget
     textEditor.setObjectName(f'scriptEditor{self.num_Stab}')
     textEditor.changeWrapMode( self.cfg_session.index.get('worldWrap') )
     textEditor.setAcceptDrops(True)
     textEditor.dragEnterEvent = self.dragEnterEvent
-    #Without Qt's handling of the drag: its drop indicator stayed after a drop (LUCK-143)
+    #Without Qt's handling of the drag: its drop indicator stayed after a drop
     textEditor.dragMoveEvent = self.editorDragMoveEvent
     textEditor.dropEvent = self.dropEvent
 
@@ -92,7 +92,7 @@ def newScriptTab(self, origin = '', *args):
     splitter_v.addWidget(textEditor)
     #Wire textChanged signal from textEditor to findSpecialEntries method
     textEditor.textReady.connect(self.findSpecialEntries)
-    #Saving the session a few seconds after typing stops (LUCK-142)
+    #Saving the session a few seconds after typing stops
     textEditor.textChanged.connect(self.autosaveTimer.start)
 
     #Creating a QWidget to manage the parameters
@@ -156,13 +156,13 @@ def newScriptTab(self, origin = '', *args):
                     #Loading parameters as a dictionary
                     dict_params = json.loads(last)                    
                 except json.JSONDecodeError as e:
-                    #The parameters of the script are ignored; the reason is logged (LUCK-005)
+                    #The parameters of the script are ignored; the reason is logged
                     logging.warning(f'The parameters written in the script are not valid JSON and were ignored: {e}')
                     dict_params = ''
 
     #Store tab information in the tabInfo dictionary
     tab_name = self.tabWidget.currentWidget().objectName()
-    #A deep copy: the dictionaries of the template are not shared between tabs (LUCK-001)
+    #A deep copy: the dictionaries of the template are not shared between tabs
     self.tabInfo[tab_name] = self.newTabInfo()
     tab_data = self.tabInfo[tab_name]
     tab_data['text_editor']     = textEditor
@@ -196,13 +196,13 @@ def newScriptTab(self, origin = '', *args):
     handle_v.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
     #Changing mouse pointer to default state
     self.app.restoreOverrideCursor()
-    #Loading info from the active tab (LUCK-092)
+    #Loading info from the active tab
     self.tabChanged()
     #Running parameter search immediately starts
     self.findSpecialEntries(textEditor, textEditor.toPlainText()) #Only run after updating tabInfo
     #Showing the parameters of the companion file, if any
     self.updatePManager()
-    #Saving the session with the new tab (LUCK-142)
+    #Saving the session with the new tab
     self.autosaveSession()
 
 
@@ -303,7 +303,7 @@ def changeEtlFontSize(self, delta, *args):
 
 #Function to tell the user that a typed number is not valid
 def warnInvalidNumber(self, title, text, value, *args):
-    """Show `text` and the typed `value` when an input dialog expected a number (LUCK-005)."""
+    """Show `text` and the typed `value` when an input dialog expected a number."""
     msg = QMessageBox(self)
     msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
     msg.setWindowIcon(self.icon)
@@ -330,7 +330,7 @@ def changeSpacePerTab(self, *args):
     try:
         value = int(value)
     except ValueError:
-        #Not a whole number: the user is told instead of nothing happening (LUCK-005)
+        #Not a whole number: the user is told instead of nothing happening
         warnInvalidNumber(self, _input_title, self.i18nNes('status-bar', 'invalid-integer'), value)
         return
     #Making changes
@@ -384,7 +384,7 @@ def goToLineBlock(self, *args):
             line = int(value)
             block = 1
     except ValueError:
-        #Not 'line' or 'line, block': the user is told instead of nothing happening (LUCK-005)
+        #Not 'line' or 'line, block': the user is told instead of nothing happening
         warnInvalidNumber(self, _input_title, self.i18nNes('status-bar', 'goto-invalid'), value)
         return
     #Making changes
@@ -422,7 +422,7 @@ def findSpecialEntries(self, textEditor, plainText, *args):
     #--------------------
     #AsyncEditor processes one text at a time. Meanwhile, the latest text of each
     ##editor waits here, on the interface thread, and is sent when the results
-    ##arrive (paintParentheses): before, it was dropped (LUCK-070). An empty text
+    ##arrive (paintParentheses): before, it was dropped. An empty text
     ##is processed too, so the colors of the deleted text are cleared
     if self.parenthesisInFlight is not None:
         self.pendingParentheses[textEditor] = plainText
@@ -457,11 +457,10 @@ def sendPendingParenthesisText(self, *args):
 def paintParentheses(self, textEditor, results=None, *args):
     """Apply the parenthesis results of AsyncEditor and repaint the visible blocks.
 
-    Runs on the interface thread, which owns the document (LUCK-012).
+    Runs on the interface thread, which owns the document.
 
     The results are not applied if the editor's text changed since it was sent:
-    the columns may now hold other characters. Then the next waiting text is sent
-    (LUCK-070).
+    the columns may now hold other characters. Then the next waiting text is sent.
 
     Args:
         textEditor (MyPlainTextEdit): Editor whose text was processed.
@@ -496,7 +495,7 @@ def applyParentheses(self, textEditor, results=None, *args):
 
     #Storing the parenthesis data in the blocks of the document. The lines whose
     ##parentheses were all deleted are not in the results: their old data is cleared,
-    ##or the highlighter would keep coloring the old columns (LUCK-069)
+    ##or the highlighter would keep coloring the old columns
     clearedBlocks = []
     if results is not None:
         block = textEditor.document().firstBlock()
@@ -609,10 +608,10 @@ def paramDefiner(self, value, sender=None, params=None, *args):
     sender.style().polish(sender)
 
 #Defining function that updates display in parameters manager
-#Order of the parameters in the panel: length of the name, then alphabetical (LUCK-113)
+#Order of the parameters in the panel: length of the name, then alphabetical
 def parameterOrder(key) -> tuple:
     """
-    Sort key of the parameters in the bar: the length of the name, then the name (LUCK-113).
+    Sort key of the parameters in the bar: the length of the name, then the name.
 
     Args:
         key: Name of the parameter.
@@ -650,7 +649,7 @@ def updatePManager(self, params_tuple:tuple=(), *args):
         if widget is not None:
             widget.deleteLater()
     #Adding the parameters to the manager: the shortest names first, then in
-    ##alphabetical order (LUCK-113)
+    ##alphabetical order
     for key in sorted(params, key=parameterOrder):
         value = params[key]
         #If the value is void, then looking in the parameter bag
@@ -789,7 +788,7 @@ def replaceAll(self, textEditor, *args):
         textR = searchWidget.qle_textReplace.text()
         actualCursor = textEditor.textCursor()
         #All the replacements are one undo step: before, Ctrl+Z reverted them one
-        ##by one (LUCK-027). The edit block belongs to the document, so it also
+        ##by one. The edit block belongs to the document, so it also
         ##groups the insertions made with the cursors that find selects
         editBlock = textEditor.textCursor()
         editBlock.beginEditBlock()
@@ -954,7 +953,7 @@ def specialFind(self, character=';', forward=True, *args):
     if not self.tabWidget:
         return None
     #The query separator moves to the ';' that the execution uses, skipping the
-    ##ones inside quotes or comments (LUCK-058)
+    ##ones inside quotes or comments
     if character == ';':
         findQuerySeparator(self.current_etlEditor, forward)
         return None
@@ -963,7 +962,7 @@ def specialFind(self, character=';', forward=True, *args):
         textEditor = self.current_etlEditor
         status = textEditor.find(character, QTextDocument.FindFlag.FindBackward)
         if status == False:
-            #Starting again from the end (LUCK-137)
+            #Starting again from the end
             textEditor.moveCursor(QTextCursor.MoveOperation.End)
             textEditor.find(character, QTextDocument.FindFlag.FindBackward)
     #going forward

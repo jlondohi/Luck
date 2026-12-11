@@ -1,4 +1,4 @@
-"""Update check without downloading or extracting files (LUCK-034, LUCK-073).
+"""Update check without downloading or extracting files.
 
 LUCK used to download the first asset of the latest GitHub release, without
 checking its integrity, and to extract it with ``cmd /k python Update.py``.
@@ -117,7 +117,7 @@ def testTheUpdaterNoLongerDownloadsOrRunsUpdateScripts(srcPath):
 
 def testTheOnlyUpdateCheckIsTheOneOfGitHub(srcPath):
     #The check against a server of its own was never called, and requested without the
-    ##certificate store of the system (LUCK-135)
+    ##certificate store of the system
     assert not hasattr(updaterModule.Updater, 'checkForUpdate_render')
     assert not hasattr(updaterModule.Updater(MagicMock()), 'server_url')
     for path in srcPath.rglob('*.py'):
@@ -157,7 +157,7 @@ def testDecliningTheUpdateOpensNothing(githubReleases, updateWindow):
     assert updateWindow(QMessageBox.StandardButton.No) == []
 
 
-#A repository without published releases (LUCK-108)
+#A repository without published releases
 #--------------------------------------------------
 @pytest.fixture
 def noReleases(monkeypatch):

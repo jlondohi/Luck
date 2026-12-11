@@ -2,14 +2,20 @@
 
 ## 1. Language Policy
 
-This is a permanent rule that separates the language of communication from the language of project files.
+This is a permanent rule that strictly separates the language of communication from the language of project files. The language used to communicate with the developer must never determine the language used in repository files.
 
-- All communication with the developer must be in Spanish. This includes explanations of technical concepts, errors, warnings, proposed solutions, plans, and task summaries.
-- All repository documentation must be written in English. This covers any file that is part of the repository and may be published through Git: Markdown files, technical documentation, audit reports, roadmaps, development logs, README files, guides, and similar documents.
-- All source code and code documentation must be written in English: variable names, function names, class names, methods, comments, and docstrings.
-- All Git commit messages must be written in English.
-- Never create or update repository documentation in Spanish unless explicitly requested by the developer.
+### Developer communication
+
+- Always communicate with the developer in Spanish: explanations of technical concepts, questions, errors, warnings, recommendations, proposed solutions, plans, progress reports, and task summaries.
 - Keep explanations clear, technically accurate, and concise.
+
+### Repository files
+
+- All repository documentation must be written in English. This covers any file that is part of the repository and may be published through Git: Markdown files, technical documentation and specifications, audit reports, roadmaps, README files, guides, and similar documents. The development log is also written in English, although it is kept outside Git (section 17).
+- All source code and code documentation must be written in English: identifiers (variables, functions, classes, methods), comments, docstrings, and technical descriptions.
+- All Git commit messages must be written in English.
+- Never create or update repository documentation in Spanish unless explicitly requested by the developer. The Spanish pages of the wiki (`docs/wiki/ES-*.md`) exist at the developer's request and mirror the English pages.
+- The translations of the user interface (`src/resources/i18n/`) are application content, not documentation, and are kept in every supported language.
 
 ## 2. Project Overview
 
@@ -43,13 +49,13 @@ Do not introduce unnecessary dependencies.
 
 ## 4. Naming Conventions
 
-The project uses CamelCase naming conventions.
+The project uses CamelCase naming conventions, in two forms.
 
 This is an important project-specific requirement.
 
-- Use CamelCase for variable names, functions, methods, and identifiers, following the existing project conventions.
-- Use PascalCase for class names.
-- Preserve existing naming conventions when modifying code.
+- Use lowerCamelCase for variables, functions, and methods: `tabInfo`, `writeAtomically`, `initWindow`.
+- Use PascalCase for classes: `MainWindow`, `AsyncExecute`, `AppPaths`.
+- Preserve existing naming conventions when modifying code. Existing names that do not follow these forms (for example `toFile_save` or `dsn_exists`) are kept as they are.
 - Do not automatically convert identifiers to snake_case.
 - Do not rename existing variables, functions, methods, classes, or modules unless explicitly required.
 - Use English for identifiers and code documentation.
@@ -193,7 +199,7 @@ After receiving authorization:
 2. Follow the existing architectural and naming conventions.
 3. Check for regressions.
 4. Run relevant tests when available.
-5. Review the modified files.
+5. Review the complete change set before finishing: the full `git diff` and `git status`, looking for unintended modifications, accidentally deleted or newly generated files, and files unrelated to the request. Confirm that the documentation describes the resulting implementation, and run the task identifier search of section 17.
 6. Explain what changed and why.
 
 Do not claim that a test passed if it was not actually executed.
@@ -207,6 +213,23 @@ Do not claim that a test passed if it was not actually executed.
 - Keep changes focused and easy to review.
 - Use Conventional Commits when suggesting commit messages.
 - Write Git commit messages in English.
+- Do not include task identifiers (`LUCK-` followed by a number) in commit messages: describe the technical change, also in commits that only update the roadmap (for example `docs(roadmap): register the editor drop indicator defect`). The log records which commit belongs to each task.
+
+### Branches and integration
+
+- **Local task branches** isolate one roadmap task (or an authorized batch). They are temporary: never pushed to the remote repository, and deleted once integrated. Only they may carry the task identifier in their name (for example `fix/<task>-editor-drop-indicator`).
+- **Development branches** (`dev_<version>`, such as `dev_1.2.0`) collect the completed tasks of the next version. They are pushed to the remote repository and are the source of the Pull Request into `main`.
+- **`main`** is the stable branch. It only receives reviewed and approved changes, through a Pull Request.
+
+Integration flow:
+
+1. Work on a local task branch when the task benefits from isolation.
+2. Validate the task and run its tests.
+3. Integrate the completed task into the development branch.
+4. Open a Pull Request from the development branch into `main`.
+5. Merge it with a squash merge (as for v1.1.0), so that `main` receives one consolidated commit per version.
+
+A squash merge only brings into `main` the final snapshot of the development branch; files that are not tracked in that snapshot are not included. It does not remove anything else: the original commits stay in the development branch, on the remote repository, and in the commit list of the Pull Request. A squash merge alone does not keep earlier commits, their messages, or files they once contained private.
 
 ## 14. Feature Implementation
 
@@ -230,7 +253,7 @@ When reviewing existing code:
 - Explain the impact of each recommendation.
 - Prioritize security, correctness, stability, and maintainability.
 - Do not refactor unrelated code merely to satisfy personal preferences.
-- Respect the project's CamelCase naming convention.
+- Respect the project's lowerCamelCase and PascalCase naming conventions (section 4).
 
 ## 16. Final Response Requirements
 
@@ -249,20 +272,39 @@ Always distinguish between implemented, tested, and merely proposed changes.
 
 The project keeps a permanent record of pending work and completed work. These files persist across conversations and must always be consulted, even when a new conversation starts.
 
-- `docs/DEVELOPMENT_ROADMAP.md` is the primary source for pending tasks (LUCK-XXX identifiers, priorities P0–P3, dependencies, completion criteria, and status).
-- `docs/DEVELOPMENT_LOG.md` is the official, chronological history of all modifications.
-- `docs/audits/` preserves the original audit reports. Do not edit or alter their conclusions; add new audits as new files.
+- `docs/DEVELOPMENT_ROADMAP.md` is the primary source for pending tasks (LUCK-XXX identifiers, priorities P0–P3, dependencies, completion criteria, and status). It is public: write its entries so that a reader outside the project understands the objective and the progress of each task.
+- `docs/DEVELOPMENT_LOG.md` is the detailed, chronological record of every intervention (files, tests run, results, commits). It is an internal development record, kept as a local copy in the working tree: it is listed in `.gitignore` and is not tracked by Git, so new commits and what is merged into `main` do not include it. Never add it back to Git, and do not link to it from public documentation (wiki, README, development guide, roadmap). Git does not back it up, so a copy must be kept outside the repository. Versions committed before it was untracked remain in the history of `dev_1.2.0` (see section 13). It remains the place where every intervention is recorded; if it is not present in the working tree, ask the developer where to record the intervention instead of creating it.
+- `docs/audits/` preserves the original audit reports. Do not edit or alter their conclusions; add new audits as new files. New audits state the status of each finding: **Confirmed** (verified, with evidence), **Needs verification** (possible issue not yet confirmed), **Recommendation** (suggested improvement, not necessarily a defect), or **Resolved** (a confirmed issue that was corrected and verified). A finding of an existing audit becomes Resolved through the status of its roadmap task (VERIFIED), never by editing the audit.
+- Other documentation: `docs/DEVELOPMENT.md` (development setup, tests, builds), `docs/wiki/` (user and contributor wiki), `docs/source/` (API documentation built with Sphinx), and `docs/AI_USAGE.md` (use of AI assistance in the project).
+
+If any of these files is moved or removed, update this section in the same change so that it never points to files that do not exist.
+
+### Task identifiers
+
+Actual task identifiers (`LUCK-` followed by the number of a task) may only appear in three places: `docs/DEVELOPMENT_ROADMAP.md`, `docs/DEVELOPMENT_LOG.md`, and the reports of `docs/audits/`. They must not appear anywhere else:
+
+- Source code of any kind: comments, docstrings, strings, identifiers, and tests (test names, docstrings, comments, and `xfail` reasons). A comment or docstring explains the technical reason in its own words; the history of a change is in the log and in Git.
+- Configuration files: requirement and constraint files, `pytest.ini`, CI workflows, packaging files, YAML, and stylesheets.
+- Any other documentation: `README.md`, `CLAUDE.md`, `docs/DEVELOPMENT.md`, `docs/AI_USAGE.md`, `tests/README.md`, the wiki, and the Sphinx sources.
+- Text shown to users, including the messages of the build scripts.
+- Commit messages and the names of published branches (section 13).
+
+The generic placeholder `LUCK-XXX`, which names no task, describes the format and is not an identifier. The only exception to the list above is narrow: `CLAUDE.md` may describe the format and the search expression `LUCK-[0-9]` as part of these instructions, but it must never contain the identifier of an actual task.
+
+When a known defect is kept as an `xfail` test, its reason describes the defect, and the roadmap task names the test. Before finishing an intervention, search the repository for `LUCK-[0-9]` outside the three allowed places and remove any occurrence that was introduced.
 
 ### Rules
 
-1. Before starting a task, read its entry in the roadmap and check its status and dependencies. Do not start a task whose dependencies are not resolved.
-2. After implementing a change, update both the roadmap (task status) and the log (new entry).
+1. Before starting a roadmap task, read its entry in the roadmap and check its status and dependencies. Do not start a task whose dependencies are not resolved.
+2. After implementing a change, update the log (new entry) and, when the change belongs to a roadmap task, its status in the roadmap.
 3. Never mark a task as VERIFIED without actually running the tests defined in its completion criteria. If tests were not run or failed, the status is at most IMPLEMENTED, and the log must say so.
 4. Do not implement several independent tasks in the same intervention without explicit authorization from the developer.
 5. Never delete or silently close pending tasks. A task may only be DISCARDED with explicit authorization, recording the reason. New problems discovered during work must be added to the roadmap as new tasks.
 6. Distinguish confirmed problems from items still to be verified and from improvement opportunities, using the types defined in the roadmap.
 
 ### Incremental workflow (per intervention)
+
+When the developer asks for the next task, follow these steps. When the developer explicitly requests a particular task or change, follow that request within its stated scope instead: do not replace it with the next roadmap task, and keep the explanation and authorization steps below. If a direct request outside the roadmap represents meaningful future work, suggest adding it to the roadmap.
 
 1. Consult the roadmap.
 2. Identify the next highest-priority task with no pending dependencies.
@@ -280,23 +322,3 @@ Protect the stability and integrity of LUCK.
 The objective is to improve the application progressively without compromising existing functionality, architectural consistency, naming conventions, cross-platform compatibility, or reliability.
 
 When uncertain, inspect first, explain the situation, and ask before making potentially destructive or architectural changes.
-
-## 19. Language Policy
-
-A strict separation between communication language and repository language is required.
-
-### Developer Communication
-- Always communicate with the developer in Spanish.
-- All explanations, questions, recommendations, warnings, and progress reports must be in Spanish.
-
-### Repository Documentation
-- All documentation committed to the repository must be written in English.
-- This includes Markdown files, audit reports, development roadmaps, development logs, technical specifications, README files, and guides.
-- All source code, comments, docstrings, identifiers, and technical descriptions must be written in English.
-- All Git commit messages must be written in English.
-- Never create or update repository documentation in Spanish unless explicitly requested by the developer.
-
-### Important
-The language used to communicate with the developer must never determine the language used in repository files.
-
-Always explain changes in Spanish while creating and maintaining project documentation in English.

@@ -1,4 +1,4 @@
-"""Abandon a running query and keep working with a new connection (LUCK-082).
+"""Abandon a running query and keep working with a new connection.
 
 Some engines (Impala) do not cancel a query, so "Stop execution" waits until the
 query ends and LUCK cannot run anything else meanwhile. "Abandon query" detaches the

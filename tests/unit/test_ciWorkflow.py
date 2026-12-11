@@ -1,4 +1,4 @@
-"""Continuous integration of LUCK (LUCK-104).
+"""Continuous integration of LUCK.
 
 ``.github/workflows/ci.yml`` runs on GitHub, so these tests read it and check what
 can be checked here: when it runs, on which systems, with which Python, that the

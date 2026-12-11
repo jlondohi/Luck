@@ -1,4 +1,4 @@
-"""The texts of "Go to line, column" and of the cursor position name the column (LUCK-128).
+"""The texts of "Go to line, column" and of the cursor position name the column.
 
 The second number of the dialog (`goToLineBlock`) and of the status bar is the column
 of the cursor; "block" names the parts of a script marked with --#- and the execution

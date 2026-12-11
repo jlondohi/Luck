@@ -1,4 +1,4 @@
-"""Isolated start and close of the real MainWindow (LUCK-007).
+"""Isolated start and close of the real MainWindow.
 
 The window is built as the splash screen builds it, with the application resources
 of src (read-only) and a temporary user data folder that holds a copy of the

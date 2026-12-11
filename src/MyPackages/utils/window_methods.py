@@ -93,7 +93,7 @@ def updateTabIcons(self):
     """
     Updates the state of the close button of every tab: unsaved, active (the current tab) or
     saved. A button is only repainted when its state changes. The window of the unlinked
-    results follows the tabs (LUCK-112).
+    results follows the tabs.
     """
     tabBar = self.tabWidget.tabBar()
     currentIndex = self.tabWidget.currentIndex()
@@ -125,7 +125,7 @@ def updateTabIcons(self):
         btn.style().unpolish(btn)
         btn.style().polish(btn)
 
-    #The tabs changed (current tab, new tab, name or state): the second window follows (LUCK-112)
+    #The tabs changed (current tab, new tab, name or state): the second window follows
     if self.unlinkedWindow is not None:
         self.syncUnlinkedWindow()
 
@@ -134,7 +134,7 @@ def buildTabTooltip(self, tab_data: dict) -> str:
     """
     Builds the tooltip of a tab: the name, path and saved state of its file, when it has one,
     and, for a result, whether it is partial (cut at the fetch limit) or full. The translated
-    text says it by itself, without a label (LUCK-144).
+    text says it by itself, without a label.
 
     Args:
         tab_data (dict): The data of the tab in ``tabInfo``.
@@ -159,7 +159,7 @@ def buildTabTooltip(self, tab_data: dict) -> str:
         lines.append(f'{_path}: {origin}')
         lines.append(f"{_saved}: {tab_data['saved']}")
     #The type of a result is 'result': comparing with 'results' never showed the line,
-    ##and its label was Spanish text in the code (LUCK-144)
+    ##and its label was Spanish text in the code
     if tab_data['rType'] == 'result':
         lines.append(_fetched if tab_data['fetched'] else _no_fetched)
     return '\n'.join(lines)
@@ -195,7 +195,7 @@ def captureProfileFormat(self, *args):
     self.cfg_session.save()
     self.applyProfileFormat(profileName)
 
-#Style profiles (LUCK-093)
+#Style profiles
 #-------------------------
 #Keys that the code reads from every style profile, and the editor colors
 ##(other_colors) that the syntax highlighter and the editor read
@@ -257,7 +257,7 @@ def loadProfiles(profilesDir) -> dict:
 
     A file that cannot be read, is not valid YAML, is empty or lacks a key is skipped
     with a warning in the debug log; a missing folder gives no profiles. Before, any of
-    them stopped the main window from being built (LUCK-093).
+    them stopped the main window from being built.
 
     Args:
         profilesDir (str): Folder of the profiles (resources/styles/profiles).
@@ -534,13 +534,13 @@ def dragEnterEvent(self, event: QDragEnterEvent, *args):
     else:
         event.ignore()
 
-#Function linked to dragMoveEvent of the editors (LUCK-143)
+#Function linked to dragMoveEvent of the editors
 def dragMoveEvent(self, event: QDragMoveEvent, *args):
     """
     Accepts a drag of files or links over an editor, as ``dragEnterEvent`` does, without
     the handling of Qt. Qt drew a drop indicator (a caret that does not blink) and stopped
     drawing the text cursor until its own drop handling removed it; the drop is handled by
-    LUCK, so the indicator stayed and the cursor was no longer drawn (LUCK-143).
+    LUCK, so the indicator stayed and the cursor was no longer drawn.
 
     Args:
         event (QDragMoveEvent): The drag event.
@@ -602,7 +602,7 @@ def dropEventParam(self, event:QDropEvent, *args):
     Loads the parameter files (.sqlp or .txt) dropped on the parameter bar.
 
     One file is loaded into the current tab. Several are always combined into a single file
-    (``openBlockFilesP``), without asking: a tab has one parameter file (LUCK-145). A file
+    (``openBlockFilesP``), without asking: a tab has one parameter file. A file
     that cannot be loaded shows an error.
 
     Args:
@@ -627,7 +627,7 @@ def dropEventParam(self, event:QDropEvent, *args):
         return None
     elif len(final_list)>1:
         #A tab has one parameter file, so several are always combined into one. Asking
-        ##offered not combining them, which loaded the list as one file and failed (LUCK-145)
+        ##offered not combining them, which loaded the list as one file and failed
         self.openBlockFilesP(False, final_list)
         event.acceptProposedAction()
     else:
@@ -736,12 +736,12 @@ def syncSplitterV(self, pos, *args):
 def panelizeFrame(self, event, *args):
     """
     Puts code and results side by side again, with the split saved in the session settings.
-    With the results unlinked, it links them again instead (LUCK-112).
+    With the results unlinked, it links them again instead.
 
     Args:
         event: The click event (not used).
     """
-    #With the results unlinked, it links them again (LUCK-112)
+    #With the results unlinked, it links them again
     if self.unlinkedWindow is not None:
         self.relinkResults()
         return
@@ -757,12 +757,12 @@ def panelizeFrame(self, event, *args):
 def expandFrame(self, event, *args):
     """
     Expands the results to the whole width of the window. With the results unlinked, it links
-    them again instead (LUCK-112).
+    them again instead.
 
     Args:
         event: The click event (not used).
     """
-    #With the results unlinked, it links them again (LUCK-112)
+    #With the results unlinked, it links them again
     if self.unlinkedWindow is not None:
         self.relinkResults()
         return
@@ -794,8 +794,7 @@ lightProfileName = 'Clasico'
 def lightenFrame(self, event, *args):
     """
     Shows the results with the light profile, without the colors of the data types, until
-    ``darkenFrame``. When that profile is missing, the profile of the session is used
-    (LUCK-010).
+    ``darkenFrame``. When that profile is missing, the profile of the session is used.
 
     Args:
         event: The click event (not used).
@@ -803,7 +802,7 @@ def lightenFrame(self, event, *args):
     self.fm_title.bt_light.hide()
     self.fm_title.bt_dark.show()
     #Applying classic profile. Without it (renamed or deleted), the profile of the
-    ##session is used instead of failing with KeyError (LUCK-010)
+    ##session is used instead of failing with KeyError
     profileName = lightProfileName
     if profileName not in self.dict_profiles:
         fallback = self.cfg_session.index.get('internal_profile')
@@ -906,7 +905,7 @@ def showMenu(self, cls, *args):
     elif cls == 'ai':
         self.menuAI.exec(self.fm_title.bt_ai.mapToGlobal(self.fm_title.bt_ai.rect().bottomLeft()))
 
-#Functions of the session autosave (LUCK-142)
+#Functions of the session autosave
 def startAutosave(self, *args):
     """
     Starts the session autosave, once the previous session is restored: the periodic save,
@@ -953,7 +952,7 @@ def closeEvent(self, event, *args):
     Closes LUCK.
 
     With a query running, the user chooses to keep LUCK open, cancel the query or close without
-    waiting (LUCK-014). The unlinked results go back to their tabs and the copies of results
+    waiting. The unlinked results go back to their tabs and the copies of results
     close. The settings, the session and the recorded log are saved; then the threads are
     stopped with a time limit, the connections closed, and the process ends without waiting for
     a query that did not stop or for the abandoned queries.
@@ -961,7 +960,7 @@ def closeEvent(self, event, *args):
     Args:
         event (QCloseEvent): The close event.
     """
-    #A query is running: the user chooses what to do (LUCK-014)
+    #A query is running: the user chooses what to do
     closeMode = 'cancel'
     if self.asyncExecute.isRunning():
         closeMode = self.askCloseWithRunningQuery()
@@ -969,9 +968,9 @@ def closeEvent(self, event, *args):
             event.ignore()
             return
 
-    #The unlinked results go back to their tabs before the second window closes (LUCK-112)
+    #The unlinked results go back to their tabs before the second window closes
     self.relinkResults()
-    #The copies of results are independent windows: they close with LUCK (LUCK-111)
+    #The copies of results are independent windows: they close with LUCK
     for copyWindow in list(self.resultCopyWindows):
         copyWindow.close()
 
@@ -979,7 +978,7 @@ def closeEvent(self, event, *args):
     self.cfg_session.save()
     #Saving session
     self.actualSession.saveSession(self.tabInfo)
-    #The last save is done: no autosave after it (LUCK-142)
+    #The last save is done: no autosave after it
     self.stopAutosave()
     #Saving log
     if self.recordingLog:
@@ -987,7 +986,7 @@ def closeEvent(self, event, *args):
     #Closing
     logging.info(f"Luck ended well")
 
-    #Closing without waiting for the running query (LUCK-014): everything is saved, so
+    #Closing without waiting for the running query: everything is saved, so
     ##the process ends when the event loop ends, before Python would destroy the
     ##QThread that is still running (Qt aborts in that case)
     if closeMode == 'exit':
@@ -997,7 +996,7 @@ def closeEvent(self, event, *args):
         event.accept()
         return
 
-    #Closing second threads (LUCK-014)
+    #Closing second threads
     #---------------------------------
     #quit() does not stop the QThreads that override run(): a running query is
     ##cancelled and every thread is waited for, with a time limit. The cancel request
@@ -1023,7 +1022,7 @@ def closeEvent(self, event, *args):
                             , (self.editorThread, editorStopped)):
         if stopped:
             thread.deleteLater()
-    #Shared connection (LUCK-030): closed once no query can be using it. The query
+    #Shared connection: closed once no query can be using it. The query
     ##thread has stopped, but endAsyncExecute is not run anymore while closing
     if executeStopped:
         self.cursorIsWorking = False
@@ -1037,7 +1036,7 @@ def closeEvent(self, event, *args):
         self.metadataThread.quit()
         self.metadataThread.wait(3000)
 
-    #Abandoned queries (LUCK-082): the connections of the ended ones are closed; the
+    #Abandoned queries: the connections of the ended ones are closed; the
     ##ones still running are not waited for
     self.endAbandonedQueries()
     abandonedRunning = bool(self.abandonedExecutions)
@@ -1056,7 +1055,7 @@ def closeEvent(self, event, *args):
     #Closing
     event.accept()
 
-#Function to ask what to do when LUCK is closed while a query is running (LUCK-014)
+#Function to ask what to do when LUCK is closed while a query is running
 def askCloseWithRunningQuery(self, *args) -> str:
     """
     Asks the user what to do with the running query when LUCK is closed. The query
@@ -1085,7 +1084,7 @@ def askCloseWithRunningQuery(self, *args) -> str:
         return 'exit'
     return 'keep'
 
-#Function to cancel the running query from a helper thread when LUCK is closed (LUCK-014)
+#Function to cancel the running query from a helper thread when LUCK is closed
 def cancelRunningQuery(asyncExecute, *args):
     """
     Asks the database to cancel the running query. Run in a helper thread: some
@@ -1099,7 +1098,7 @@ def cancelRunningQuery(asyncExecute, *args):
     except Exception as e:
         logging.warning(f"Unable to cancel the running query while closing LUCK: {e}")
 
-#Function to end the process without waiting for the running query (LUCK-014)
+#Function to end the process without waiting for the running query
 def exitWithoutWaiting(*args):
     """
     Ends the process at once, after flushing the debug log. Used when the user closes
@@ -1109,10 +1108,10 @@ def exitWithoutWaiting(*args):
     logging.shutdown()
     os._exit(0)
 
-#Time limit to wait for each second thread when LUCK is closed (LUCK-014)
+#Time limit to wait for each second thread when LUCK is closed
 threadStopTimeout = 10000
 
-#Function to wait for a second thread when LUCK is closed (LUCK-014)
+#Function to wait for a second thread when LUCK is closed
 def waitForThread(thread, name: str, timeout: int | None = None) -> bool:
     """
     Waits until `thread` stops, at most `timeout` milliseconds.
@@ -1172,7 +1171,7 @@ def openBlockFiles(self, dialog=True, fileNames=[], *args):
     Opens several SQL files as a single script.
 
     The files are joined in order, each after a heading with its number and name, in the
-    language of LUCK (LUCK-127); the script is saved in the folder of LUCK's files with a name
+    language of LUCK; the script is saved in the folder of LUCK's files with a name
     that does not exist yet and opened in a new tab.
 
     Args:
@@ -1187,7 +1186,7 @@ def openBlockFiles(self, dialog=True, fileNames=[], *args):
         #Changing mouse pointer to standby state
         self.app.setOverrideCursor(Qt.CursorShape.WaitCursor)
         combined_content = ''
-        #Heading of each file, in the language of LUCK (LUCK-127); the '--#- ' prefix is
+        #Heading of each file, in the language of LUCK; the '--#- ' prefix is
         ##what "Previous block" and "Next block" look for, so it is not translated
         heading = self.i18nNes('open-file', 'block-heading')
         #Opening files in order
@@ -1286,7 +1285,7 @@ def reloadETL(self, *args):
 
 #Function to complete a file name chosen in a save dialog
 def ensureFileExtension(fileName: str, selectedFilter: str) -> str:
-    """Append the extension of the selected filter when the file name has none (LUCK-065).
+    """Append the extension of the selected filter when the file name has none.
 
     The native Windows dialog already appends it, but the Qt dialog used on Linux
     does not. A name that already has an extension is returned unchanged.
@@ -1301,7 +1300,7 @@ def ensureFileExtension(fileName: str, selectedFilter: str) -> str:
 
 #Function to confirm the replacement of an existing file
 def confirmFileReplace(self, fileName: str) -> bool:
-    """Ask whether an existing file may be replaced (LUCK-068). The default answer is No."""
+    """Ask whether an existing file may be replaced. The default answer is No."""
     msg = QMessageBox(self)
     msg.setStyleSheet(self.dict_styledSheets['QMessageBox'])
     msg.setWindowIcon(self.icon)
@@ -1316,10 +1315,10 @@ def confirmFileReplace(self, fileName: str) -> bool:
 def askSaveFileName(self, caption: str, directory: str, fileFilter: str) -> tuple[str, str]:
     """Open the save dialog and return the chosen name and the selected filter.
 
-    The name is completed with the extension of the selected filter (LUCK-065).
+    The name is completed with the extension of the selected filter.
     The dialog only asks before replacing the typed name, so when the completed
     name already exists the replacement is confirmed here; declining reopens the
-    dialog with the completed name (LUCK-068). A cancelled dialog returns ('', '').
+    dialog with the completed name. A cancelled dialog returns ('', '').
     """
     selectedFilter = ''
     while True:
@@ -1368,11 +1367,11 @@ def showAcercaDe(self, *args):
     self.aboutOfWindow.setStyleSheet( self.dict_themeSheets[self.globalTheme].rendered )
     self.aboutOfWindow.show()
 
-#Copying the results of the current tab to an independent window (LUCK-111)
+#Copying the results of the current tab to an independent window
 def copyResultsToWindow(self, *args):
     """
     Copies the results of the current tab, with their filters and order, to an independent
-    window (LUCK-111). Without results (a status table or an empty tab), a message says so.
+    window. Without results (a status table or an empty tab), a message says so.
 
     Returns:
         ResultCopyWindow or None: The new window.
@@ -1399,15 +1398,15 @@ def copyResultsToWindow(self, *args):
     self.resultCopyWindows.append(copyWindow)
     copyWindow.destroyed.connect(partial(forgetResultCopyWindow, self, copyWindow))
     copyWindow.show()
-    #Smaller when the results need less space (LUCK-120)
+    #Smaller when the results need less space
     copyWindow.fitToResults()
     return copyWindow
 
-#Showing the results of the tabs in a second window, and only the code here (LUCK-112)
+#Showing the results of the tabs in a second window, and only the code here
 def unlinkResults(self, *args):
     """
-    Shows the results of the tabs in a second window, leaving only the code in the main window
-    (LUCK-112). When the second window exists, it is brought to the front.
+    Shows the results of the tabs in a second window, leaving only the code in the main window.
+    When the second window exists, it is brought to the front.
 
     Returns:
         UnlinkedResultsWindow: The window of the results.
@@ -1426,15 +1425,15 @@ def unlinkResults(self, *args):
     self.fm_title.bt_panelize.hide()
     self.fm_title.bt_expand.show()
     self.unlinkedWindow.show()
-    #The pinned copies of results stay above the window of the results (LUCK-115)
+    #The pinned copies of results stay above the window of the results
     followPinOwners(self)
     return self.unlinkedWindow
 
-#Moving the results of new tabs to the second window, and back those of closed tabs (LUCK-112)
+#Moving the results of new tabs to the second window, and back those of closed tabs
 def syncUnlinkedWindow(self, *args):
     """
     Keeps the second window in step with the tabs: the results of new tabs move to it, those of
-    closed tabs go back to their splitter, and its tabs follow the main window (LUCK-112).
+    closed tabs go back to their splitter, and its tabs follow the main window.
     """
     window = self.unlinkedWindow
     if window is None:
@@ -1451,10 +1450,10 @@ def syncUnlinkedWindow(self, *args):
             window.holdResult(result)
     window.syncTabs()
 
-#Putting a result table back next to the code of its tab (LUCK-112)
+#Putting a result table back next to the code of its tab
 def returnResultToSplitter(window, result, splitter):
     """
-    Puts a result table back next to the code of its tab, visible (LUCK-116).
+    Puts a result table back next to the code of its tab, visible.
 
     Args:
         window (UnlinkedResultsWindow): The window that held the table.
@@ -1464,14 +1463,14 @@ def returnResultToSplitter(window, result, splitter):
     window.releaseResult(result)
     splitter.addWidget(result)
     #The stack of the second window hides the tables it does not show, and a hidden
-    ##widget takes no space in the splitter: the results stayed at width 0 (LUCK-116)
+    ##widget takes no space in the splitter: the results stayed at width 0
     result.show()
 
-#Showing the results of the tabs again next to their code (LUCK-112)
+#Showing the results of the tabs again next to their code
 def relinkResults(self, *args):
     """
-    Shows the results next to their code again and closes the second window (LUCK-112). The
-    pinned copies of results go back to the main window first (LUCK-115).
+    Shows the results next to their code again and closes the second window. The
+    pinned copies of results go back to the main window first.
     """
     window = self.unlinkedWindow
     if window is None:
@@ -1483,7 +1482,7 @@ def relinkResults(self, *args):
         returnResultToSplitter(window, result, splitter)
     self.unlinkedResults.clear()
     #The pinned copies of results go back to the main window before the second window is
-    ##destroyed, which would destroy them with it (LUCK-115)
+    ##destroyed, which would destroy them with it
     followPinOwners(self)
     #The original presentation: code and results side by side
     self.fm_title.bt_unlink.show()
@@ -1492,11 +1491,11 @@ def relinkResults(self, *args):
 
 #Result tables that follow the changes of font, profile and light and dark: those of
 ##the central widget (tabs, ecosystem and unlinked results) and those of the copies of
-##results, which are separate windows (LUCK-118)
+##results, which are separate windows
 def resultTables(self) -> list:
     """
     Result tables that follow the changes of font, profile and light: those of the central
-    widget and those of the copies of results (LUCK-118).
+    widget and those of the copies of results.
 
     Returns:
         list: The tables.
@@ -1507,18 +1506,18 @@ def resultTables(self) -> list:
             tables.append(copyWindow.result)
     return tables
 
-#Giving the pinned copies of results the owner they must have now (LUCK-115)
+#Giving the pinned copies of results the owner they must have now
 def followPinOwners(self):
     """
-    Gives every pinned copy of results the window it must stay above now (LUCK-115).
+    Gives every pinned copy of results the window it must stay above now.
     """
     for copyWindow in list(self.resultCopyWindows):
         copyWindow.followPinOwner()
 
-#Forgetting a copy of results that was closed (LUCK-111)
+#Forgetting a copy of results that was closed
 def forgetResultCopyWindow(self, copyWindow, *args):
     """
-    Forgets a copy of results that was destroyed (LUCK-111).
+    Forgets a copy of results that was destroyed.
 
     Args:
         copyWindow (ResultCopyWindow): The copy.
@@ -1573,7 +1572,7 @@ def openReleasePage(self, url, *args):
     """
     Opens the page of a release in the browser. When no browser can be opened (for
     example on Linux without xdg-open), Qt only writes to the console, so a warning
-    shows the address, selectable to copy it (LUCK-074).
+    shows the address, selectable to copy it.
 
     Args:
         url (str): Address of the release page.
@@ -1594,7 +1593,7 @@ def openReleasePage(self, url, *args):
 def reportRestoredSettings(self, restored, *args):
     """
     Tells the user which damaged settings files were restored at the start, and where
-    the copies of the damaged files are, selectable to copy them (LUCK-094).
+    the copies of the damaged files are, selectable to copy them.
 
     Args:
         restored (list[tuple[str, Path]]): Name and copy of each restored file.
@@ -1654,7 +1653,7 @@ def startUpdate(self, silent=False, *args):
         logging.warning(f'Unable to check for updates: {type(e).__name__}: {e}')
         error = True
     else:
-        #None: the repository has no published release, so no version is newer (LUCK-108)
+        #None: the repository has no published release, so no version is newer
         if web_version is not None and web_version.startswith('error'):
             error = True
     
@@ -1688,12 +1687,12 @@ def startUpdate(self, silent=False, *args):
         msg.setText(f"{self.i18nNes('update-app', 'update')}: {current_version}")
         msg.exec()
 
-#Function to offer the page of a newer version (shared with the automatic check, LUCK-075)
+#Function to offer the page of a newer version (shared with the automatic check)
 def askOpenReleasePage(self, updater, webVersion, *args):
     """
     Tells the user that a newer version exists and opens its release page if the user
     accepts. The update is downloaded by the user from the browser: LUCK does not
-    download or extract files (LUCK-034).
+    download or extract files.
 
     Args:
         updater (Updater): The updater that found the version.
@@ -1711,7 +1710,7 @@ def askOpenReleasePage(self, updater, webVersion, *args):
         openReleasePage(self, updater.releasePageUrl())
 
 #==================================================================
-#Automatic update check at start (LUCK-075)
+#Automatic update check at start
 #==================================================================
 #Setting of config_app.yaml: days between two checks; 0 or empty disables the check
 updateCheckSetting = 'update-check-days'
@@ -1741,7 +1740,7 @@ def isUpdateCheckDue(lastCheck, days: int, today: date) -> bool:
 def startAutomaticUpdateCheck(self, policy: AdminPolicy | None = None, today: date | None = None, *args):
     """
     Checks for a newer version at start, at most once every `update-check-days` days.
-    Disabled by default; an administrator can set or lock the setting (LUCK-088). Not
+    Disabled by default; an administrator can set or lock the setting. Not
     run in the Microsoft Store version, which the Store updates. The request runs in a
     helper thread, so the interface is never blocked; a failure is only logged, and the
     user is only told when a newer version exists.
@@ -1794,7 +1793,7 @@ def endAutomaticUpdateCheck(self, updater, webVersion, *args):
 def disguiseFrame(self, *args):
     """
     Opens a hidden script in a new tab. It is written to a temporary folder that is removed
-    once the tab is loaded (LUCK-039).
+    once the tab is loaded.
     """
     info2    = 'KP5wSd9foRj+c9puxDUr8JKuH0l4hnDnRlMDceF7wybYLKOTsqHZBPcri94nHTup1Gns3mOx3jgHpiUXBdxtRqZOCpWFzFyTSUzrAJLkMvHE0eeA7c/MUCAoMtKTt/VP1qb3+zcidaYp4XsUkxwc1euqPPVavMpbfZX8HOgQSHislTG8dogfPnKnOLbeL6BzWqNypjo0KWywOYyCLgcbs8m6P6dWpPKoaewRfcDkmRPtE33XPnMjI5bXiG8hkiJTVXHStkesCcI2ftu8BmrQ54+JLlgtJ6QxA2en3r8OlgG13yHZIvOCKPCZkqVEbk+pA7weyiwP1UE3sY1zQumwvQOIyPvPYX4s4NLtyjOnJtTUs3Z7nhs5uisAB1PYAfEA/La8d6gUdZcGOYndpSaHARdkO9C8UkJ8sUoKJzZ2CII9SOYg7uwPegOT4w/KKNLwM4iPkDBKLLEpC+soXsPT+u2Td43fA/H3uvnofult/IaXgV6KCFa9lP3tuZ1mocCp9qAlAJEOeyES9vcwCANo1Z+fhFCcAowrL4/iDqprXfgBdqk58IdfLJstkzNJ/hQCkvy9DUbOhddTHNIYBhHGxugob08lyNH8CpMUWYDQ+QApK5oEwEWJ/vujY5GwAppJ//Ntqi3z+TLt943LyC0E762U877IVkRSx2FE3bZExhjfDEsFiTn5jO4X0Z4RPogFtFe7kPb0y66gbRK/0TPDUCYSV7wfcgUM8VQNkKyvcpCpJIGDoaLVQZsp03TF8PHaVVgurKbJJonyqraw2enzIozfB6kpdGlgfBGAnoBfHwQ='
     msg_comp = base64.b64decode(info2)
@@ -1805,7 +1804,7 @@ def disguiseFrame(self, *args):
     rnn      = ''.join(random.choice( string.ascii_lowercase ) for _ in range(3))
     #A new temporary folder of its own: the old %TEMP%/Luck folder was never created, so
     ##writing the file failed on a fresh system. The folder and the file are removed when
-    ##the tab is loaded, also if loading fails (LUCK-039)
+    ##the tab is loaded, also if loading fails
     with tempfile.TemporaryDirectory(prefix='Luck-') as tempDir:
         path = os.path.join(tempDir, f'{rnn}.sql')
         with open(path, 'w', encoding='utf-8') as arcv:
@@ -1842,7 +1841,7 @@ def labelTitleClicked(self, event, *args):
 def mousePressEvent(self, event, *args):
     """
     Starts moving or resizing the window with the left button. On an edge it resizes, by the
-    system when it can (Wayland, LUCK-045); elsewhere the window can be dragged.
+    system when it can (Wayland); elsewhere the window can be dragged.
 
     Args:
         event (QMouseEvent): The click.
@@ -1854,7 +1853,7 @@ def mousePressEvent(self, event, *args):
         #Wondering if we're on the edge
         edge, _ = self.getResizingEdge(event.pos())
         if edge:
-            #On Wayland the system resizes the window until the button is released (LUCK-045)
+            #On Wayland the system resizes the window until the button is released
             if startSystemResize(self, systemResizeEdges[edge]):
                 super(self.__class__, self).mousePressEvent(event)
                 return
@@ -1866,7 +1865,7 @@ def mousePressEvent(self, event, *args):
             self.dragPosition = event.globalPosition().toPoint() - self.pos()
     super(self.__class__, self).mousePressEvent(event)
 
-#Edges that the system moves for each edge or corner of getResizingEdge (LUCK-045)
+#Edges that the system moves for each edge or corner of getResizingEdge
 systemResizeEdges = {
     Qt.Edge.LeftEdge: Qt.Edge.LeftEdge,
     Qt.Edge.RightEdge: Qt.Edge.RightEdge,

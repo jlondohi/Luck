@@ -1,4 +1,4 @@
-"""Tests for the hidden message of MyPackages.utils.window_methods.disguiseFrame (LUCK-039).
+"""Tests for the hidden message of MyPackages.utils.window_methods.disguiseFrame.
 
 The system temporary folder is replaced by an empty folder of the test, so the old
 ``%TEMP%/Luck`` folder does not exist, as on a fresh system.

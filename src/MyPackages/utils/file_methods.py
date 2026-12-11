@@ -9,8 +9,7 @@ from pathlib import Path
 #Function to write a file without losing the previous one if the write fails
 def writeAtomically(path, writer, *args):
     """
-    Writes a file through a temporary file of the same folder that then replaces it
-    (LUCK-035, LUCK-095).
+    Writes a file through a temporary file of the same folder that then replaces it.
 
     The content is flushed to the disk before the replacement, so an interrupted save
     (a forced close, a power failure, a full disk) leaves either the previous file or

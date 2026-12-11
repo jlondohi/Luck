@@ -1,4 +1,4 @@
-"""Uncaught exceptions do not close LUCK silently (LUCK-078).
+"""Uncaught exceptions do not close LUCK silently.
 
 PyQt6 ends the application when an exception escapes from a slot and the default
 ``sys.excepthook`` is in use. ``Luck.py`` installs ``handleUncaughtException``: the
@@ -91,7 +91,7 @@ def testAVisibleMainWindowIsTheParentOfTheMessage(Luck, qapp, monkeypatch):
 
 
 def testAClosedMainWindowIsNotTheParentButGivesTheTexts(Luck, qapp, monkeypatch):
-    """A dialog with a parent does not end the application when closed (LUCK-081)."""
+    """A dialog with a parent does not end the application when closed."""
     window = MagicMock(i18nNes=lambda *keys: '/'.join(keys), dict_styledSheets={'QMessageBox': 'css'})
     window.isVisible.return_value = False
     monkeypatch.setattr(Luck, 'findMainWindow', lambda: window)
@@ -181,7 +181,7 @@ def testWithTheHandlerOfLuckTheApplicationKeepsRunning(srcPath):
     assert result.stdout.split() == ['message', 'shown', 'still', 'running']
 
 
-#An error raised while the main window closes (LUCK-081): the message is shown and,
+#An error raised while the main window closes: the message is shown and,
 ##once it is accepted, the application ends instead of staying alive without windows.
 ##The message is accepted by a timer; a safety timer ends a process that stays alive.
 closeScript = textwrap.dedent('''
@@ -223,11 +223,11 @@ def testAnErrorWhileClosingDoesNotLeaveTheProcessAlive(srcPath):
     assert result.returncode == 0
 
 
-#An error raised from a slot connected directly to QApplication.lastWindowClosed
-##(LUCK-084): PyQt calls the hook with the error still set, so the message box raises
+#An error raised from a slot connected directly to QApplication.lastWindowClosed:
+##PyQt calls the hook with the error still set, so the message box raises
 ##SystemError when it returns and the failure to show it is logged. The user still sees
 ##the message and the application ends. Showing the message later (QTimer) was tried
-##and discarded: the message was lost and the process stayed alive (LUCK-081).
+##and discarded: the message was lost and the process stayed alive.
 lastWindowClosedScript = textwrap.dedent('''
     import os, sys
     from PyQt6.QtCore import QTimer
@@ -270,7 +270,7 @@ def testAnErrorFromLastWindowClosedShowsTheMessageAndEnds(srcPath):
 
 
 def testLuckDoesNotConnectToLastWindowClosed(srcPath):
-    #The reason LUCK-084 was discarded: no slot of LUCK can take that path
+    #Why that case is not handled: no slot of LUCK can take that path
     users = [path.name for path in srcPath.rglob('*.py') if 'lastWindowClosed' in path.read_text(encoding='utf-8')]
 
     assert users == []

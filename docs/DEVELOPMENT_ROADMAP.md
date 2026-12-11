@@ -2,7 +2,7 @@
 
 > **Primary source of LUCK's pending tasks.**
 > Every intervention in the project starts from this document and must leave it up to date.
-> The history of completed work is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md).
+> The detailed history of completed work is kept in the internal development log, which is not published in `main`.
 
 - **Created:** 2026-12-02
 - **Basis:** technical audit of 2026-12-02 on branch `dev_1.2.0` (commit `cde5219`).
@@ -32,7 +32,7 @@ So that hypotheses are not presented as confirmed bugs, each task states its typ
 | Type | Meaning |
 |---|---|
 | **Confirmed (code reading)** | Defect confirmed by reading the code. **It has not been reproduced by running the application.** |
-| **Confirmed (test)** | Defect reproduced by an automated test, kept in the suite as `xfail(reason="LUCK-XXX")` until it is fixed. |
+| **Confirmed (test)** | Defect reproduced by an automated test, kept in the suite as `xfail` (its reason describes the defect, and the task names the test) until it is fixed. |
 | **To verify** | Well-founded suspicion that requires a test (execution, another platform) before it is treated as a bug. |
 | **Improvement** | Improvement opportunity or technical debt; the current behavior is not necessarily incorrect. |
 | **Incomplete feature** | Code marked as pending or connected to a placeholder. |

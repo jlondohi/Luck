@@ -1,4 +1,4 @@
-"""The executor runs rows of the status table again, in place (LUCK-121).
+"""The executor runs rows of the status table again, in place.
 
 AsyncExecute keeps a queue of rows. A block queues all its rows; the status table
 menu queues again some rows of the same table: they go back to waiting and keep

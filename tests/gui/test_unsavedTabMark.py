@@ -1,4 +1,4 @@
-"""A text change marks as unsaved the tab that owns the editor (LUCK-061).
+"""A text change marks as unsaved the tab that owns the editor.
 
 ``MyPlainTextEdit.onTextChanged`` marked the active tab, so a change in a background
 editor (for example ``setPlainText`` during the session restore) marked the visible

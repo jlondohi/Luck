@@ -1,4 +1,4 @@
-"""The code reference of LUCK, built by Sphinx from docs/source (LUCK-129 to LUCK-133).
+"""The code reference of LUCK, built by Sphinx from docs/source.
 
 The reference documents each module with the name the code imports it with
 ('Luck', 'MyPackages.*'), so every module is imported once and the type hints link
@@ -165,7 +165,7 @@ def testTheGuidesLinkToTheReference():
     assert 'docs/source/reference' in (repoDir / 'docs' / 'DEVELOPMENT.md').read_text(encoding='utf-8')
 
 
-# --- Publishing workflow (LUCK-133) ---------------------------------------------------------
+# --- Publishing workflow --------------------------------------------------------------------
 
 workflowFile = repoDir / '.github' / 'workflows' / 'docs.yml'
 
