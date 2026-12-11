@@ -3959,3 +3959,21 @@
 - **Change:** new `tests/manual/wikiScreenshots.py`, which generates the captures with LUCK offscreen, a temporary user folder and a test DSN, read-only; four captures per language in `docs/wiki/images/en` and `docs/wiki/images/es`, generated in WSL with `LUCK_TEST` (fictitious data) and reviewed; shown in the pages of the editor, parameters, results and block execution; `EN-/ES-About-this-wiki` and `tests/README.md` updated; the guide now says that "Run all" asks for confirmation.
 - **Tests:** `tests/unit/test_wiki.py`: images by language with the same names, and every image made by the script. Full suite: Windows 1335 passed, 1 skipped; Linux (WSL) 1334 passed, 2 skipped.
 - **Final status:** LUCK-126 IMPLEMENTED (review by the developer pending).
+
+## 2026-12-10 — LUCK-124 — Verified: User guide
+
+- **Task:** LUCK-124, batch LUCK-123, LUCK-124, LUCK-125 and LUCK-126 (branch `feat/batch-LUCK-123-126`).
+- **Check:** the developer reviewed the pages and confirmed the verification ("marcala como verificada"). Automated: full suite on Windows 1335 passed, 1 skipped; Linux 1334 passed, 2 skipped.
+- **Final status:** LUCK-124 VERIFIED. LUCK-123 stays IMPLEMENTED: its completion criteria need a run of the wiki workflow on GitHub, which happens once the pages reach `main`.
+
+## 2026-12-10 — LUCK-125 — Verified: Developer guide
+
+- **Task:** LUCK-125, batch LUCK-123, LUCK-124, LUCK-125 and LUCK-126 (branch `feat/batch-LUCK-123-126`).
+- **Check:** the developer reviewed the pages and confirmed the verification ("marcala como verificada"). Automated: full suite on Windows 1335 passed, 1 skipped; Linux 1334 passed, 2 skipped.
+- **Final status:** LUCK-125 VERIFIED. LUCK-123 stays IMPLEMENTED: its completion criteria need a run of the wiki workflow on GitHub, which happens once the pages reach `main`.
+
+## 2026-12-10 — LUCK-126 — Verified: Screenshots of the user guide
+
+- **Task:** LUCK-126, batch LUCK-123, LUCK-124, LUCK-125 and LUCK-126 (branch `feat/batch-LUCK-123-126`).
+- **Check:** the developer reviewed the pages and confirmed the verification ("marcala como verificada"). Automated: full suite on Windows 1335 passed, 1 skipped; Linux 1334 passed, 2 skipped.
+- **Final status:** LUCK-126 VERIFIED. LUCK-123 stays IMPLEMENTED: its completion criteria need a run of the wiki workflow on GitHub, which happens once the pages reach `main`.
