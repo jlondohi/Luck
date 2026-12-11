@@ -973,9 +973,8 @@ class MyPlainTextEdit(QPlainTextEdit):
     #Managing and separating multiple lines
     def unindentSelection(self, *args):
         """
-        Removes the indentation of one tab from every selected line, as one undo step.
-
-        Note: a line that starts with the spaces of a tab loses one space more (LUCK-139).
+        Removes the indentation of one tab from every selected line, as one undo step: a tab
+        character at the start of the line, or else up to ``tabSpaces`` leading spaces.
         """
         #Identifying selected blocks
         start_block, end_block = self.identifyBlocks()
@@ -987,11 +986,13 @@ class MyPlainTextEdit(QPlainTextEdit):
         for _ in range(start_block, end_block + 1):
             cursor.movePosition(QTextCursor.MoveOperation.StartOfBlock)
             line_text = cursor.block().text()
-            if line_text.startswith((' '*self.tabSpaces, '\t')):
+            #One tab character, or else up to the spaces of one tab (LUCK-139)
+            if line_text.startswith('\t'):
                 cursor.deleteChar()
-            for _ in range(self.tabSpaces):
-                line_text = cursor.block().text()
-                cursor.deleteChar() if line_text.startswith(' ') else None
+            else:
+                spaces = len(line_text) - len(line_text.lstrip(' '))
+                for _ in range(min(spaces, self.tabSpaces)):
+                    cursor.deleteChar()
             cursor.movePosition(QTextCursor.MoveOperation.NextBlock)
         cursor.endEditBlock()
 

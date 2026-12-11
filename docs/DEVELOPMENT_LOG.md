@@ -4267,3 +4267,13 @@
 - **Files modified:** `src/MyPackages/MyPlainTextEdit.py`; `tests/gui/test_autocomplete.py`; the roadmap and this log.
 - **Manual check (2026-12-11):** done by the developer on Windows and on Linux (WSL, xcb): Tab and Enter complete the selected word (also after moving the selection), Escape closes the list, Tab and Enter work as before with the list closed, and several cursors work as before.
 - **Final status:** LUCK-141 VERIFIED. No commit: single task.
+
+## 2026-12-11 — LUCK-139 — Shift+Tab on selected lines removes one tab
+
+- **Task:** LUCK-139 (branch `fix/LUCK-139-unindent-selection`), single task; authorized by the developer ("implementa 139 con tus recomendaciones").
+- **Problem:** Shift+Tab on selected lines removed one character and then up to `tabSpaces` leading spaces more: 8 spaces became 3, and a tab followed by spaces lost both.
+- **Change (`src/MyPackages/MyPlainTextEdit.py`, `unindentSelection`):** each line loses a tab character at its start, or else up to `tabSpaces` leading spaces; still one undo step. Docstring updated.
+- **Tests:** new `tests/gui/test_unindent.py`, 8 tests with the real window; the two cases of the defect fail without the change (checked). Full suite: Windows 1474 passed, 5 skipped; Linux (WSL) 1477 passed, 2 skipped.
+- **Files modified:** `src/MyPackages/MyPlainTextEdit.py`; `tests/gui/test_unindent.py` (new); the roadmap and this log.
+- **Manual check (2026-12-11):** done by the developer on Windows and on Linux (WSL, xcb): selected lines with 8 spaces keep 4, with 2 spaces keep none, Ctrl+Z restores them, and one line without a selection is unindented as before.
+- **Final status:** LUCK-139 VERIFIED. No commit: single task.

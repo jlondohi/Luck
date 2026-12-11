@@ -201,7 +201,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-136 | The search window: Replace opens in another editor's window, and a selection of several lines becomes the text to find | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-137 | Go > Previous block does not wrap: with no block heading before the cursor, nothing is found | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-138 | Ctrl+V in the editor with no text in the clipboard raises an error | Interface | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
-| LUCK-139 | Shift+Tab on selected lines removes one space more than a tab | Interface | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-139 | Shift+Tab on selected lines removes one space more than a tab | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-140 | The autocompletion list is one key behind: it appears at the fourth letter, filtered by the first three | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-141 | Tab does not complete the word chosen in the autocompletion list: it inserts the spaces of a tab | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-142 | The session is only saved on a few events: text typed since the last query is lost if LUCK is closed by force | Files and paths | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
@@ -214,8 +214,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 23 | 0 | 23/25 |
 | 🟡 P2 | 3 | 0 | 31 | 0 | 31/34 |
-| 🔵 P3 | 2 | 4 | 67 | 4 | 67/73 |
-| **Total** | **7** | **4** | **129** | **4** | **129/140** |
+| 🔵 P3 | 1 | 4 | 68 | 4 | 68/73 |
+| **Total** | **6** | **4** | **130** | **4** | **130/140** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2519,13 +2519,18 @@ Discarded tasks are not counted in "Verified / total".
   - **Verified (2026-12-11):** the developer checked on Windows and on Linux (WSL, xcb): Ctrl+V with an image copied, with one cursor and with several, shows no error and leaves the text unchanged; a text that ends in a line feed is pasted without it. Everything worked.
 
 #### LUCK-139 — Shift+Tab on selected lines removes one space more than a tab
-- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED
 - **Registered (2026-12-11):** found during the third round of LUCK-134.
 - **Problem:** `MyPlainTextEdit.unindentSelection` removes one character when the line starts with the spaces of a tab (or a tab character), and then up to `tabSpaces` leading spaces more. A selected line with 8 spaces (tab of 4) keeps 3 instead of 4. Shift+Tab on one line (`unindentLine`) removes 4, as expected.
 - **Evidence:** `src/MyPackages/MyPlainTextEdit.py` → `unindentSelection`. Reproduced on 2026-12-11 with the real editor: `'        x\n        y'` selected, Shift+Tab → `'   x\n   y'`; one line `'        x'` → `'    x'`.
 - **Recommended solution:** remove one tab character, or up to `tabSpaces` leading spaces, as `unindentLine` does (reuse it per line if it fits).
 - **Dependencies:** none.
 - **Completion criteria:** a test that fails before the change (lines with 8 spaces, 2 spaces and a tab); manual check on Windows and Linux.
+- **Implementation (2026-12-11, branch `fix/LUCK-139-unindent-selection`):** authorized by the developer ("implementa 139 con tus recomendaciones").
+  - `MyPlainTextEdit.unindentSelection` removes from each selected line a tab character at its start, or else up to `tabSpaces` leading spaces, in one undo step as before. A second case of the same defect was found while writing the tests: a line with a tab character followed by spaces lost the tab and up to `tabSpaces` spaces after it; it now loses only the tab. `unindentLine` (one line without a selection, and several cursors) is unchanged. Docstring updated.
+  - New `tests/gui/test_unindent.py` (8 tests, real window, tab of 4 spaces): selected lines with 8 spaces, 4, 2, a tab, a tab and spaces, and no indentation; one undo restores the lines; one line without a selection is unindented as before. The cases of 8 spaces and of a tab and spaces fail without the change (checked); the others pass before and after.
+  - Full suite: Windows 1474 passed, 5 skipped; Linux 1477 passed, 2 skipped.
+  - **Verified (2026-12-11):** the developer checked on Windows and on Linux (WSL, xcb): selected lines with 8 spaces keep 4, with 2 spaces keep none, Ctrl+Z restores them, and one line without a selection is unindented as before. Everything worked.
 
 #### LUCK-140 — The autocompletion list is one key behind: it appears at the fourth letter, filtered by the first three
 - **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED
