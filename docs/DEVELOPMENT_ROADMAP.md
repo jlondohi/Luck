@@ -191,10 +191,10 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-126 | The user guide has no screenshots | Documentation | Improvement | 🔵 P3 | LUCK-124 | 🟩 VERIFIED |
 | LUCK-127 | "Open in block" writes the heading of each file in Spanish | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-128 | "Go to line, block" calls the column a block | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-129 | The Sphinx build writes to the user folder, imports every module twice and fails with -W | Documentation | Confirmed (test) | 🔵 P3 | — | 🟨 IMPLEMENTED |
-| LUCK-130 | The Sphinx reference lacks 17 modules and repeats the functions of utils in MainWindow | Documentation | Confirmed (test) | 🔵 P3 | LUCK-129 | 🟨 IMPLEMENTED |
-| LUCK-131 | The Sphinx reference is not connected to the rest of the documentation | Documentation | Improvement | 🔵 P3 | LUCK-130 | 🟨 IMPLEMENTED |
-| LUCK-132 | 40 modules have no description, and nothing keeps the docstrings from decreasing | Documentation | Improvement | 🔵 P3 | LUCK-130 | 🟨 IMPLEMENTED |
+| LUCK-129 | The Sphinx build writes to the user folder, imports every module twice and fails with -W | Documentation | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
+| LUCK-130 | The Sphinx reference lacks 17 modules and repeats the functions of utils in MainWindow | Documentation | Confirmed (test) | 🔵 P3 | LUCK-129 | 🟩 VERIFIED |
+| LUCK-131 | The Sphinx reference is not connected to the rest of the documentation | Documentation | Improvement | 🔵 P3 | LUCK-130 | 🟩 VERIFIED |
+| LUCK-132 | 40 modules have no description, and nothing keeps the docstrings from decreasing | Documentation | Improvement | 🔵 P3 | LUCK-130 | 🟩 VERIFIED |
 | LUCK-133 | The Sphinx reference is only built by hand: nobody can read it without building it | Documentation | Decision | 🔵 P3 | LUCK-131 | 🟨 IMPLEMENTED |
 | LUCK-134 | About 260 classes and functions have no docstring | Documentation | Improvement | 🔵 P3 | LUCK-132 | ⬜ PENDING |
 
@@ -205,8 +205,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 2 | 0 | 30 | 0 | 30/32 |
-| 🔵 P3 | 5 | 7 | 56 | 3 | 56/69 |
-| **Total** | **9** | **7** | **116** | **3** | **116/133** |
+| 🔵 P3 | 5 | 3 | 60 | 3 | 60/69 |
+| **Total** | **9** | **3** | **120** | **3** | **120/133** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2321,7 +2321,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria status:** script and images in the repository, fictitious data only, shown by the pages ✅ (2026-12-10: full suite Windows 1335 passed, 1 skipped; Linux 1334 passed, 2 skipped). Review by the developer: ✅ (2026-12-10, "marcala como verificada").
 
 #### LUCK-129 — The Sphinx build writes to the user folder, imports every module twice and fails with -W
-- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10)
 - **Registered (2026-12-10):** at the developer's request: review the Sphinx documentation, which is incomplete, disconnected from the rest of the documentation and does not work as it should.
 - **Problem:**
   - The `.rst` files document `src.Luck`, and importing `Luck.py` creates the `Settings`, `Sessions` and `Logs` folders in the real user folder of LUCK: building the documentation changes the developer's LUCK folder.
@@ -2339,8 +2339,10 @@ Discarded tasks are not counted in "Verified / total".
   - New `tests/unit/test_sphinxDocs.py`, 4 tests: no module documented as `src.*`; only `srcDir` on the path; the build with `-W` passes; the build leaves the temporary `LOCALAPPDATA`/`XDG_DATA_HOME` it receives empty. The two build tests are skipped when the packages of `requirements-docs.txt` are not installed. The last two were shown to fail without the redirection and with one of the two docstrings as before.
 - **Completion criteria status:** build with `-W` on Windows without writing to the user folder ✅ (2026-12-10: full suite Windows 1355 passed, 1 skipped). Linux: full suite 1352 passed, 4 skipped; the two build tests were skipped there because Sphinx is not installed in the WSL environment (installing `requirements-docs.txt` there needs authorization) ⏳. Linux ✅ (2026-12-10: `requirements-docs.txt` installed in the WSL environment with the authorization of the developer; with the whole batch applied, full suite 1410 passed, 2 skipped, the build tests included: the build with `-W` passes and leaves the temporary user folder empty). Review by the developer ⏳.
 
+- **Verification (2026-12-10):** the developer reviewed the reference and confirmed the batch ("Todo funcionó, márcalas como verificadas").
+
 #### LUCK-130 — The Sphinx reference lacks 17 modules and repeats the functions of utils in MainWindow
-- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10)
 - **Registered (2026-12-10):** see LUCK-129.
 - **Problem:** the `.rst` files were written once and not kept up to date: `AdminPolicy`, `ResultCopyWindow`, `SilentRun`, `UnlinkedResultsWindow` and the 13 modules of `MyPackages/utils` are not documented. The page of `MainWindow` lists 185 members, because the functions of `utils/*_methods.py` bound to the class are listed as its own, without their module.
 - **Recommended solution:** one page for each module, grouped by area (start, main window and its functions, widgets and windows, workers, settings and files, silent mode); `MainWindow` lists only the members defined in its module, and the functions are documented in their `utils` modules; a test that fails when a module of `src` is not in the reference.
@@ -2354,8 +2356,10 @@ Discarded tasks are not counted in "Verified / total".
   - `tests/unit/test_sphinxDocs.py`, 3 new tests: every module of `src` is documented once and nothing else is; every page of `reference/` is in its index and documents the module it is named after; in the built reference, `MainWindow` lists `restartApp` but not `runQueries`, which is on the page of `execute_methods`. They were shown to fail with a page removed and without the handler.
 - **Completion criteria status:** every module in the reference, the tests and the build with `-W` ✅ (2026-12-10, Windows: full suite 1358 passed, 1 skipped). Linux: full suite 1354 passed, 5 skipped (the three build tests, because Sphinx is not installed in WSL); after installing it, 1410 passed, 2 skipped with the whole batch, the build tests included ✅. Review of the pages by the developer ⏳.
 
+- **Verification (2026-12-10):** the developer reviewed the reference and confirmed the batch ("Todo funcionó, márcalas como verificadas").
+
 #### LUCK-131 — The Sphinx reference is not connected to the rest of the documentation
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10)
 - **Registered (2026-12-10):** see LUCK-129.
 - **Problem:** the home page of the Sphinx documentation still has the text of `sphinx-quickstart` ("Add your content using reStructuredText syntax"); it does not say what LUCK is or how the reference is organized, and it does not link to the wiki, the README, `docs/DEVELOPMENT.md`, `docs/ODBC_REQUIREMENTS.md` or `tests/README.md`. Nothing links to the reference either.
 - **Recommended solution:** a home page with a short presentation, the map of the reference and the links to the rest of the documentation; the guides stay in the wiki and the repository, not repeated; links to the reference from the architecture page of the wiki and from `docs/DEVELOPMENT.md`.
@@ -2367,8 +2371,10 @@ Discarded tasks are not counted in "Verified / total".
   - `tests/unit/test_sphinxDocs.py`, 4 new tests: the home page is not the text of `sphinx-quickstart`; it links to the wiki and the four documents, and every repository link leads to a file that exists; in the built reference, the home page leads to each of the seven areas; the wiki pages and the guide link to the reference. The wiki tests already check the anchors of the wiki links. Two of them were shown to fail with a wrong link and a shallower table of contents.
 - **Completion criteria status:** home page, links, tests and the build with `-W` ✅ (2026-12-10, Windows: full suite 1362 passed, 1 skipped). Linux: full suite 1357 passed, 6 skipped (the four build tests, because Sphinx is not installed in WSL); after installing it, 1410 passed, 2 skipped with the whole batch, the build tests included ✅. Review by the developer ⏳.
 
+- **Verification (2026-12-10):** the developer reviewed the reference and confirmed the batch ("Todo funcionó, márcalas como verificadas").
+
 #### LUCK-132 — 40 modules have no description, and nothing keeps the docstrings from decreasing
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10)
 - **Registered (2026-12-10):** see LUCK-129.
 - **Problem:** 40 modules of `src` have no module docstring, so their page of the reference starts without saying what they hold; 260 of the 576 classes and functions have no docstring (LUCK-134), and nothing stops new code from adding more.
 - **Recommended solution:** a docstring for every module; a test that fails when a module has no docstring or when the number of classes and functions without one grows.
@@ -2378,6 +2384,8 @@ Discarded tasks are not counted in "Verified / total".
   - A module docstring in the 40 modules that had none (`src/__init__.py`, `Luck.py`, `MyPackages/__init__.py`, 24 modules of `MyPackages` and the 13 of `utils`): what the module holds, written from the code. The modules of `utils` bound to `MainWindow` say so; `UploadDBWidget` says that it is disabled and does not work (LUCK-019), and `ai_methods` that it is empty (LUCK-003). In `Luck.py` and `window_frames.py` the docstring follows the header comment. No code changed.
   - New `tests/unit/test_docstrings.py`, 45 tests: each module of `src` has a docstring (one test per module, 40 of them fail without the change), and the classes and functions without a docstring are exactly `undocumentedLimit` = 260: more fails (write the docstring), fewer fails too, asking to lower the limit, so it only goes down (LUCK-134).
 - **Completion criteria status:** every module with a docstring, the test and the build with `-W` ✅ (2026-12-10, Windows: full suite 1406 passed, 1 skipped). Linux: full suite 1401 passed, 6 skipped (the build tests, because Sphinx is not installed in WSL); after installing it, 1410 passed, 2 skipped with the whole batch ✅. Review of the texts by the developer ⏳.
+
+- **Verification (2026-12-10):** the developer reviewed the reference and confirmed the batch ("Todo funcionó, márcalas como verificadas").
 
 #### LUCK-133 — The Sphinx reference is only built by hand: nobody can read it without building it
 - **Type:** Decision · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED
@@ -2390,7 +2398,7 @@ Discarded tasks are not counted in "Verified / total".
   - New `.github/workflows/docs.yml`: runs on a push to `main` that changes `docs/source`, `src`, the requirement files, `constraints.txt` or the workflow, and by hand. Job `build` (`contents: read`): Python 3.13.12 (offered by `setup-python` for Ubuntu 24.04, checked in its manifest), unixODBC and the EGL, OpenGL and xkbcommon libraries, `requirements-docs.txt`, `python -m sphinx -W -b html docs/source docs/build/html` with `QT_QPA_PLATFORM=offscreen`, and the output uploaded as the Pages artifact. Job `deploy` (`pages: write`, `id-token: write`, environment `github-pages`). No secrets; the four actions pinned to the commit of their latest release (checkout v7.0.1, setup-python v7.1.0, upload-pages-artifact v5.0.0, deploy-pages v5.0.1, looked up with `git ls-remote`).
   - `docs/DEVELOPMENT.md` (section 7), `EN-Development-setup-and-tests` and `ES-Entorno-de-desarrollo-y-pruebas`: the workflow, the address https://jlondohi.github.io/Luck/ and the step of enabling GitHub Pages.
   - `tests/unit/test_sphinxDocs.py`, 5 new tests: triggers (`main` and by hand, no pull requests), the same build and output folder as the guide, only the deploy job writes to Pages, actions pinned, the guides name the workflow. Two of them were shown to fail without `-W` and with a write permission added.
-- **Completion criteria status:** workflow and tests ✅ (2026-12-10: full suite Windows 1411 passed, 1 skipped; Linux 1406 passed, 6 skipped). Run on GitHub ⏳: it needs GitHub Pages enabled (source: GitHub Actions) by the developer and the workflow on `main`. The steps were not run on GitHub; the same build passes on Linux (WSL, Ubuntu 24.04, Python 3.13.12) since `requirements-docs.txt` was installed there (2026-12-10).
+- **Completion criteria status:** workflow and tests ✅ (2026-12-10: full suite Windows 1411 passed, 1 skipped; Linux 1406 passed, 6 skipped). Run on GitHub ⏳: it needs GitHub Pages enabled (source: GitHub Actions) by the developer and the workflow on `main`. GitHub Pages enabled by the developer (2026-12-10, source: GitHub Actions) ✅; the run waits for the workflow to reach `main`, so the task stays IMPLEMENTED. The steps were not run on GitHub; the same build passes on Linux (WSL, Ubuntu 24.04, Python 3.13.12) since `requirements-docs.txt` was installed there (2026-12-10).
 
 #### LUCK-134 — About 260 classes and functions have no docstring
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING

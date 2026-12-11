@@ -4065,3 +4065,11 @@
 - **Check:** with the authorization of the developer ("Sí, instala requirements-docs.txt en WSL"), `requirements-docs.txt` was installed in the WSL environment (`uv pip install`, Sphinx 9.1.0, sphinx-autodoc-typehints 3.10.3, sphinx-rtd-theme 3.1.0 and their dependencies, with the versions of `constraints.txt`). With the whole batch applied to the WSL clone: full suite 1410 passed, 2 skipped (the usual two); the build tests of `tests/unit/test_sphinxDocs.py`, skipped there until now, passed: the build with `-W` passes on Linux and does not touch the user folder. Windows: 1411 passed, 1 skipped.
 - **Files modified:** the roadmap and this log.
 - **Final status:** LUCK-129 to LUCK-133 IMPLEMENTED; the review by the developer and, for LUCK-133, a run on GitHub are pending.
+
+## 2026-12-10 — LUCK-129 to LUCK-132 — Verified: the Sphinx reference
+
+- **Task:** batch LUCK-129 to LUCK-133 (branch `feat/batch-LUCK-129-133`).
+- **Check:** the developer reviewed the reference built from the branch and confirmed it ("Todo funcionó, márcalas como verificadas"). Automated: full suite on Windows 1411 passed, 1 skipped; Linux (WSL) 1410 passed, 2 skipped, the Sphinx build tests included.
+- **LUCK-133:** the developer enabled GitHub Pages with GitHub Actions as the source. Its completion criteria require a run on GitHub that publishes the reference, which can only happen once the workflow is on `main`: it stays IMPLEMENTED.
+- **Files modified:** the roadmap and this log.
+- **Final status:** LUCK-129, LUCK-130, LUCK-131 and LUCK-132 VERIFIED; LUCK-133 IMPLEMENTED.
