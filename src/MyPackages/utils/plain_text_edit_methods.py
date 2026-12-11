@@ -70,6 +70,8 @@ def newScriptTab(self, origin = '', *args):
     textEditor.changeWrapMode( self.cfg_session.index.get('worldWrap') )
     textEditor.setAcceptDrops(True)
     textEditor.dragEnterEvent = self.dragEnterEvent
+    #Without Qt's handling of the drag: its drop indicator stayed after a drop (LUCK-143)
+    textEditor.dragMoveEvent = self.editorDragMoveEvent
     textEditor.dropEvent = self.dropEvent
 
     textEditor.setPlaceholderText(self.i18nNes('tab-editor', 'pht-editor'))

@@ -17,7 +17,7 @@ from functools import partial
 from PyQt6.QtWidgets import (QApplication
     , QFileDialog, QMessageBox, QTabBar, QToolButton)
 from PyQt6.QtGui import (QCursor
-    , QDragEnterEvent, QDropEvent, QIcon, QDesktopServices)
+    , QDragEnterEvent, QDragMoveEvent, QDropEvent, QIcon, QDesktopServices)
 from PyQt6.QtCore import (Qt, QUrl, QMetaObject)
 #Importing custom classes and methods
 from MyPackages import (AboutWidget, Updater, YamlHandler
@@ -528,6 +528,22 @@ def dragEnterEvent(self, event: QDragEnterEvent, *args):
 
     Args:
         event (QDragEnterEvent): The drag event.
+    """
+    if event.mimeData().hasUrls():
+        event.acceptProposedAction()
+    else:
+        event.ignore()
+
+#Function linked to dragMoveEvent of the editors (LUCK-143)
+def dragMoveEvent(self, event: QDragMoveEvent, *args):
+    """
+    Accepts a drag of files or links over an editor, as ``dragEnterEvent`` does, without
+    the handling of Qt. Qt drew a drop indicator (a caret that does not blink) and stopped
+    drawing the text cursor until its own drop handling removed it; the drop is handled by
+    LUCK, so the indicator stayed and the cursor was no longer drawn (LUCK-143).
+
+    Args:
+        event (QDragMoveEvent): The drag event.
     """
     if event.mimeData().hasUrls():
         event.acceptProposedAction()

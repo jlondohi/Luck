@@ -4325,3 +4325,14 @@
 - **Recorded in the roadmap:** type changed from To verify to Confirmed (test), the reproduction steps, the cause and an updated recommended solution (an editor `dragMoveEvent` that accepts the files without creating the indicator, and a test with the real window).
 - **Files modified:** the roadmap and this log.
 - **Final status:** LUCK-143 PENDING, ready to be implemented with authorization.
+
+
+## 2026-12-11 — LUCK-143 — Files dropped on the editor leave no drop indicator
+
+- **Task:** LUCK-143 (branch `fix/LUCK-143-editor-drop-indicator`), single task; authorized by the developer ("implementemos la tarea 143").
+- **Problem:** a file dropped on an editor left Qt's drop indicator (a caret that does not blink) and the text cursor was no longer drawn: Qt's `dragMoveEvent` created the indicator, and only Qt's drop handling, replaced by LUCK's, removed it.
+- **Change:** new `window_methods.dragMoveEvent`, which accepts files or links as `dragEnterEvent` does, without Qt's handling; bound as `MainWindow.editorDragMoveEvent` and given to each editor in `plain_text_edit_methods.newScriptTab`. Drops do the same as before.
+- **Tests:** new `tests/gui/test_editorDropIndicator.py`, 5 tests with the real window comparing the painted editor before and after a drag: `.sqlp` and `.sql` files dropped, a cancelled file drag, a dragged text (refused, nothing changes) and a control. The two drop tests fail without the change (checked); the cancelled drag and the dragged text were added at the developer's request after reviewing the other drags (text with one cursor or several, completed, failed and cancelled drops), which already behaved well. Full suite: Windows 1487 passed, 5 skipped; Linux (WSL) 1490 passed, 2 skipped.
+- **Files modified:** `src/MyPackages/utils/window_methods.py`, `src/MyPackages/utils/plain_text_edit_methods.py`, `src/MyPackages/MainWindow.py`; `tests/gui/test_editorDropIndicator.py` (new); the roadmap and this log.
+- **Manual check (2026-12-11):** done by the developer on Windows and on Linux (WSL, xcb): `.sqlp` and `.sql` files dropped on the editor leave no fixed caret (the `.sql` opens in a new tab), a file dragged over the editor to the parameter bar is loaded, and a cancelled file drag and a text dragged inside the editor (with one cursor and after several) leave the cursor normal.
+- **Final status:** LUCK-143 VERIFIED. No commit: single task.

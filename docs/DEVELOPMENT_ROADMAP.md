@@ -205,7 +205,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-140 | The autocompletion list is one key behind: it appears at the fourth letter, filtered by the first three | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-141 | Tab does not complete the word chosen in the autocompletion list: it inserts the spaces of a tab | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-142 | The session is only saved on a few events: text typed since the last query is lost if LUCK is closed by force | Files and paths | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
-| LUCK-143 | The text cursor of the editor stops being drawn after intensive use, while the editor keeps working | Interface | Confirmed (test) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-143 | The text cursor of the editor stops being drawn after intensive use, while the editor keeps working | Interface | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-144 | The tooltip of a tab never says whether its result is partial or full | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-145 | Dropping several parameter files and not combining them fails | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 
@@ -215,9 +215,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 23 | 0 | 23/25 |
-| 🟡 P2 | 3 | 0 | 31 | 0 | 31/34 |
+| 🟡 P2 | 2 | 0 | 32 | 0 | 32/34 |
 | 🔵 P3 | 0 | 4 | 71 | 4 | 71/75 |
-| **Total** | **5** | **4** | **133** | **4** | **133/142** |
+| **Total** | **4** | **4** | **134** | **4** | **134/142** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2602,7 +2602,7 @@ Discarded tasks are not counted in "Verified / total".
   - **Verified (2026-12-11):** the developer checked on Windows and on Linux (WSL, xcb): text typed without executing is restored after LUCK is ended by force (on Windows from the Task Manager; on Linux with `kill -9`, run at the developer's request), typing with a large result does not freeze, and the result is kept after a normal close and start. Everything worked.
 
 #### LUCK-143 — The text cursor of the editor stops being drawn after intensive use, while the editor keeps working
-- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED
 - **Registered (2026-12-11):** reported by the developer, who could not reproduce it; registered at the developer's request.
 - **Problem (as reported):** after working in an editor for a while with every tool, several cursors included, the text cursor is no longer drawn. With several cursors, their cursors are drawn; when they are stopped, the single cursor is still not drawn. A click moves the cursor and typing continues from there, and a double click selects as usual: only the drawing of the single cursor is missing.
 - **Analysis (2026-12-11):**
@@ -2621,6 +2621,13 @@ Discarded tasks are not counted in "Verified / total".
   3. Dropping a `.sql` file on the editor opens it in a new tab, but the editor where it was dropped keeps the fixed caret.
 - **Cause (confirmed by the reproduction and the code):** the fixed caret is the drop indicator of Qt, not the text cursor. While something is dragged over a `QPlainTextEdit`, its `dragMoveEvent` creates an indicator at the drop position (a text cursor of its own, which follows the text as it changes) and the real cursor is not drawn while it exists; Qt removes it in its own `dragLeaveEvent` or `dropEvent`. In `plain_text_edit_methods.newScriptTab`, the editor's `dragEnterEvent` and `dropEvent` are replaced by those of the main window (`window_methods.dragEnterEvent`, `window_methods.dropEvent`), which open `.sql` files and never call the handlers of Qt; `dragMoveEvent` is not replaced. A drop on the editor (accepted for a `.sql` file, ignored otherwise) therefore leaves the indicator forever. The several cursors are drawn by `MyPlainTextEdit.paintEvent`, so they are still drawn. The parameter bar is a `QWidget` and has no such indicator. The parameter typed before (the closing brace added by the editor) is not involved.
 - **Recommended solution (updated):** the editor does not insert dropped content (dragging text inside it is already refused by `dragEnterEvent`), so it should not show the indicator: give the editor a `dragMoveEvent` that accepts the files that `dragEnterEvent` accepts without calling the handler of Qt, so no indicator is created. Alternative: after the drop, clear the indicator through the handler of Qt (`QPlainTextEdit.dragLeaveEvent`). A test with the real window that sends drag enter, drag move and drop events with a file to the editor and checks that its cursor is drawn again; it must fail before the change. Manual check on Windows and Linux with the steps above.
+- **Implementation (2026-12-11, branch `fix/LUCK-143-editor-drop-indicator`):** authorized by the developer ("implementemos la tarea 143").
+  - New `window_methods.dragMoveEvent`: accepts a drag of files or links, as `dragEnterEvent` does, without the handling of Qt, so no drop indicator is created. Bound as `MainWindow.editorDragMoveEvent` (not as `dragMoveEvent`, which would replace the main window's own handler) and given to each editor in `plain_text_edit_methods.newScriptTab`, next to its `dragEnterEvent` and `dropEvent`. What a drop does is unchanged.
+  - New `tests/gui/test_editorDropIndicator.py` (5 tests, real window): sends drag enter, drag move and drop (or leave) events to the editor without the focus and compares the painted editor before and after. A `.sqlp` file (its link, also as text, as the file explorer gives it) leaves no indicator and opens nothing; a `.sql` file opens a new tab and the editor where it was dropped has no indicator; a cancelled file drag leaves no indicator; a dragged text is refused and changes nothing; a control checks that the painted editor does not change without a drag. The first two fail without the change (checked); the cancelled drag and the dragged text already behaved well and guard against regressions.
+  - Other drags, reviewed at the developer's request and checked with a temporary probe (removed): a dragged text is refused by `dragEnterEvent` (only files and links are accepted), so dragging a selection inside the editor did nothing before and does nothing now, with one cursor or several (Ctrl+click adds or removes a cursor and never starts a drag; a click stops several cursors first); a cancelled file drag was already cleaned by Qt's `dragLeaveEvent`, which is not replaced; a drop that fails (a file that is not `.sql`, or a `.sql` that cannot be opened) leaves nothing, since the indicator is never created. The only visible change: no drop indicator while a file is dragged over the editor, which never inserts what is dropped.
+  - Full suite: Windows 1487 passed, 5 skipped; Linux 1490 passed, 2 skipped.
+  - **Manual check on Windows (2026-12-11):** done by the developer: a `.sqlp` file dropped on the editor leaves no fixed caret and the cursor is drawn after a click; a `.sql` file dropped on it opens in a new tab and the previous editor keeps a normal cursor; a file dragged over the editor and dropped on the parameter bar is loaded; a cancelled file drag and a text dragged inside the editor (with one cursor and after several) leave the cursor normal.
+  - **Verified (2026-12-11):** the same checks done by the developer on Linux (WSL, xcb) passed.
 
 #### LUCK-144 — The tooltip of a tab never says whether its result is partial or full
 - **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED

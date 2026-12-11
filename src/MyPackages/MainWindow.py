@@ -805,6 +805,7 @@ MainWindow.stopIconTimer = window_methods.stopIconTimer
 MainWindow.dropEventParam = window_methods.dropEventParam
 
 MainWindow.dragEnterEvent = window_methods.dragEnterEvent
+MainWindow.editorDragMoveEvent = window_methods.dragMoveEvent
 MainWindow.dropEvent = window_methods.dropEvent
 MainWindow.mousePressEvent = window_methods.mousePressEvent
 MainWindow.mouseReleaseEvent = window_methods.mouseReleaseEvent
