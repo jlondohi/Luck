@@ -38,6 +38,10 @@ def addFontActions(self, font, group_fontEditor, group_fontResult):
     self.menuFontResult.addAction(accion_fontResult)
 
 def createPMenu(self, *args):
+    """
+    Builds the menus of the main window: creates every action, the submenus of data sources,
+    fonts, languages and style profiles, and connects the actions to their functions.
+    """
     #1. Creating all actions
     #-----------------------
     #File menu actions

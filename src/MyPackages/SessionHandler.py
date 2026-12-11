@@ -125,6 +125,10 @@ class SessionHandler:
             *args: Additional arguments (unused).
         """
         def toText(value):
+            """
+            Return `value` as text for JSON: dates in ISO format, any other value with ``str``
+            (logged at debug level).
+            """
             if isinstance(value, (date, datetime)):
                 return value.isoformat()
             logging.debug(f'Session value of type {type(value).__name__} saved as text')

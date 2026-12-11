@@ -130,6 +130,10 @@ class CssHandler:
         """
         missing_vars = set()
         def replaceVar(match):
+            """
+            Return the value of the variable of `match`, or the ``var()`` text unchanged when the
+            variable is not defined (it is listed in the debug log).
+            """
             var_name = f'--{match.group(1)}'
             value = self.variables.get(var_name)
             if value is None:

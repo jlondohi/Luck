@@ -4125,3 +4125,12 @@
 - **LUCK-104:** stays IMPLEMENTED: its completion criteria need a run of the workflow on GitHub with the suite passing on both systems and the packages built (a `v*` tag, or a manual run once the workflow is on `main`).
 - **Files modified:** the roadmap and this log.
 - **Final status:** LUCK-019 and LUCK-103 VERIFIED; LUCK-104 IMPLEMENTED; LUCK-011 DISCARDED.
+
+## 2026-12-10 — LUCK-134 — Round 1: docstrings of the 12 modules with few missing
+
+- **Task:** LUCK-134 (branch `feat/LUCK-134-docstrings-round-1`), single task, first round; authorized by the developer ("Sí, implementa la primera ronda de LUCK-134").
+- **Change:** 41 docstrings for the classes and functions without one in `UnlinkedResultsWindow`, `Updater`, `utils/tabs_methods`, `MainWindow`, `AsyncEditor`, `utils/results_table_methods`, `utils/ecosystem_methods`, `Luck`, `SessionHandler`, `CssHandler`, `utils/create_menus` and `utils/set_shortcuts`, written from the code; no code changed. The limit of `tests/unit/test_docstrings.py` lowered from 244 to 203.
+- **Found:** `Updater.checkForUpdate_render` (and `server_url`, set only for it) is never called; registered as LUCK-135, its docstring says so.
+- **Tests:** `tests/unit/test_docstrings.py` (the count fell to 203) and `tests/unit/test_sphinxDocs.py` (build with `-W`). Full suite: Windows 1431 passed, 5 skipped; Linux (WSL) 1434 passed, 2 skipped.
+- **Files modified:** the 12 modules (docstrings only); `tests/unit/test_docstrings.py`; the roadmap and this log.
+- **Final status:** LUCK-134 PENDING (203 left, one module per round); LUCK-135 registered, PENDING. No commit: single task.

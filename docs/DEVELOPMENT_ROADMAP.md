@@ -197,6 +197,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-132 | 40 modules have no description, and nothing keeps the docstrings from decreasing | Documentation | Improvement | 🔵 P3 | LUCK-130 | 🟩 VERIFIED |
 | LUCK-133 | The Sphinx reference is only built by hand: nobody can read it without building it | Documentation | Decision | 🔵 P3 | LUCK-131 | 🟨 IMPLEMENTED |
 | LUCK-134 | About 260 classes and functions have no docstring | Documentation | Improvement | 🔵 P3 | LUCK-132 | ⬜ PENDING |
+| LUCK-135 | `Updater.checkForUpdate_render` and `server_url` are never used | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 
 **Totals**
 
@@ -205,8 +206,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 2 | 0 | 30 | 0 | 30/32 |
-| 🔵 P3 | 1 | 4 | 62 | 4 | 62/67 |
-| **Total** | **5** | **4** | **122** | **4** | **122/131** |
+| 🔵 P3 | 2 | 4 | 62 | 4 | 62/68 |
+| **Total** | **6** | **4** | **122** | **4** | **122/132** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2440,6 +2441,17 @@ Discarded tasks are not counted in "Verified / total".
 - **Recommended solution:** docstrings module by module, describing what each class or function does, as the code does it; the test of LUCK-132 lowers its limit each round.
 - **Dependencies:** depends on LUCK-132.
 - **Completion criteria:** every public class and function with a docstring; the limit of the test at zero.
+- **Round 1 (2026-12-10, branch `feat/LUCK-134-docstrings-round-1`):** authorized by the developer ("Sí, implementa la primera ronda de LUCK-134"). The 12 modules with few missing docstrings are complete: `UnlinkedResultsWindow` (8), `Updater` (7), `utils/tabs_methods` (7), `MainWindow` (5), `AsyncEditor` (3), `utils/results_table_methods` (3), `utils/ecosystem_methods` (3), and `Luck`, `SessionHandler`, `CssHandler`, `utils/create_menus` and `utils/set_shortcuts` (1 each): 41 docstrings, written from the code, in the Google style of the project. Only docstrings were added. The limit of `tests/unit/test_docstrings.py` went from 244 to 203. Found while writing them: `Updater.checkForUpdate_render` is never called (LUCK-135). Full suite: Windows 1431 passed, 5 skipped; Linux 1434 passed, 2 skipped (the Sphinx build with `-W` included).
+- **Remaining (203):** `utils/window_methods.py` (59), `MyResultTable.py` (43), `utils/execute_methods.py` (36), `MyPlainTextEdit.py` (34), `utils/plain_text_edit_methods.py` (31). One module per round.
+
+#### LUCK-135 — `Updater.checkForUpdate_render` and `server_url` are never used
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-10):** found during the first round of LUCK-134.
+- **Problem:** `Updater.checkForUpdate_render` asks a server for `<server_url>/api/latest`, an update check older than the one of GitHub (`checkForUpdate`), and nothing calls it. `window_methods.py` still sets `updater.server_url` from `github_url` of `version.yaml` in two places, only for that method; the method also reads `self.parent.i18nNes` into a variable it never uses.
+- **Evidence:** `src/MyPackages/Updater.py` (`checkForUpdate_render`, `server_url`); `src/MyPackages/utils/window_methods.py` (two assignments of `updater.server_url`); no other reference in `src` or `tests` (2026-12-10).
+- **Recommended solution:** developer decision: remove the method and `server_url` (and the two assignments), keeping `github_url` of `version.yaml` if something else reads it; or keep it, documented as unused.
+- **Dependencies:** none. Related to LUCK-034 and LUCK-108.
+- **Completion criteria:** decision recorded; if removed, the full suite passes and the update check still works (`tests/unit/test_Updater.py`, `test_automaticUpdateCheck.py`).
 
 ## 4. Recorded observations (no associated task)
 

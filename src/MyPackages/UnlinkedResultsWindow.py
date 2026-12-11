@@ -138,30 +138,59 @@ class UnlinkedResultsWindow(QMainWindow):
     #Functions of the buttons of the title bar: those of the main window (LUCK-117)
     #------------------------------------------------------------------------------
     def openDownloadsFolder(self, *args):
+        """Opens the downloads folder, as the button of the main window does."""
         self.mainWindow.openDownloadsFolder()
 
     def baseSetter(self, *args):
+        """
+        Switches the results between styled and basic mode, as the button of the main window does,
+        and shows the buttons of this window as those of the main window.
+        """
         self.mainWindow.baseSetter(None)
         self.syncTitleButtons()
 
     def lightenFrame(self, *args):
+        """
+        Highlights the results with the light profile, as the button of the main window does, and
+        shows the buttons of this window as those of the main window.
+        """
         self.mainWindow.lightenFrame(None)
         self.syncTitleButtons()
 
     def darkenFrame(self, *args):
+        """
+        Shows the results with the profile of the session again, as the button of the main window
+        does, and shows the buttons of this window as those of the main window.
+        """
         self.mainWindow.darkenFrame(None)
         self.syncTitleButtons()
 
     def copyResultsToWindow(self, *args):
+        """
+        Copies the results of the current tab to an independent window, as the button of the main
+        window does.
+
+        Returns:
+            What ``copyResultsToWindow`` of the main window returns.
+        """
         return self.mainWindow.copyResultsToWindow()
 
     def panelizeFrame(self, *args):
+        """
+        In this window it shows the results next to their code again: it links them back to the main window (``relinkResults``).
+        """
         self.mainWindow.relinkResults()
 
     def expandFrame(self, *args):
+        """
+        In this window it shows the results next to their code again: it links them back to the main window (``relinkResults``).
+        """
         self.mainWindow.relinkResults()
 
     def unlinkResults(self, *args):
+        """
+        In this window it shows the results next to their code again: it links them back to the main window (``relinkResults``).
+        """
         self.mainWindow.relinkResults()
 
     def holdResult(self, result):

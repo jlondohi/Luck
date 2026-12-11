@@ -10,6 +10,12 @@ from PyQt6.QtGui import (QKeySequence, QShortcut, QCursor)
 #Setting all Shortcuts
 #===========================================================
 def setShortcuts(self, *args):
+    """
+    Gives the actions of the menus and the buttons of the title bar their keyboard shortcuts,
+    read from the shortcut settings of the user (``shc``), and adds the actions to the central
+    widget so the shortcuts work everywhere in the window. It also creates the shortcuts that
+    open the profile, font and data source menus at the pointer.
+    """
     #-------------------------------------
     #1. Creating their respective shortCut
     #-------------------------------------

@@ -613,6 +613,11 @@ def handleUncaughtException(excType, excValue, excTraceback):
 #3. MAIN ENTRY POINT
 #==============================================================================
 def main():
+    """
+    Starts LUCK. Reads the command-line options and, with ``--silent``, runs the file without
+    windows; otherwise prepares the debug log and the user folder and shows the splash screen,
+    which opens the main window. The process ends with the exit code of the application.
+    """
     #The Windows build has no console: without streams, the messages of the command
     ##line (argparse, silent mode) would fail instead of being discarded (LUCK-004)
     for name in ('stdout', 'stderr'):

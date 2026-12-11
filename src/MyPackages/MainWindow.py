@@ -202,6 +202,12 @@ class MainWindow(QMainWindow):
 
     #Launch a new process with the same arguments
     def restartApp(self):
+        """
+        Closes LUCK and starts it again with the same arguments.
+
+        The window is closed first, so its closing tasks run (session, recorded log, connections
+        and threads); nothing starts again if the user refuses to close it.
+        """
         #The window is closed first so that closeEvent runs the closing tasks (session,
         ##recorded log, connections and threads); the new process starts only after
         ##the session was saved, and not at all if the close was refused (LUCK-072)
@@ -223,6 +229,11 @@ class MainWindow(QMainWindow):
 
     #Binding Current Tab
     def bindCurrentTab(self):
+        """
+        Points the ``current_*`` attributes to the data of the current tab: its name, editor,
+        parameter manager and values, results table, type of result and whether the results are
+        partial. A tab without data in ``tabInfo`` (the Ecosystem tab) changes nothing.
+        """
         tab_name = self.tabWidget.currentWidget().objectName()
         tab_data = self.tabInfo.get(tab_name)
         if not tab_data:
@@ -238,6 +249,14 @@ class MainWindow(QMainWindow):
       
     #Function to update current references
     def tabChanged(self, index:int=0):
+        """
+        Updates the window for the tab shown: its data (``bindCurrentTab``), the icons of the tabs
+        and the status bar (rows and columns, whether the results are partial, tab spaces, lines
+        and cursor position).
+
+        Args:
+            index (int): Index of the tab shown (the current tab is read instead).
+        """
         #Terminating process if there is no active tab
         if not self.tabWidget:
             return None
@@ -290,12 +309,23 @@ class MainWindow(QMainWindow):
 
     #System function that is activated when there is a change in the window
     def changeEvent(self, event):
+        """
+        Updates the maximize and restore buttons of the title bar when the state of the window
+        changes, then handles the event as Qt does.
+        """
         super().changeEvent(event)
         if event.type() == QEvent.Type.WindowStateChange:
             if hasattr(self, 'MyTitleBar'):
                 self.MyTitleBar.updateMaximizeRestoreButtons()
         
     def __init__(self, baseDir, UserDataDir):
+        """
+        Builds the main window: settings, languages, profiles, styles, menus, tabs and workers.
+
+        Args:
+            baseDir (Path): Application folder, the one that holds ``resources``.
+            UserDataDir (Path): User folder of LUCK, with ``Settings``, ``Sessions`` and ``Logs``.
+        """
         super().__init__()
         #Mutable state of this window (LUCK-001)
         self.tabInfo             = {}

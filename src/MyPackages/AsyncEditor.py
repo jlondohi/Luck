@@ -16,6 +16,10 @@ from PyQt6.QtGui import QTextBlockUserData
 #==============================================================================
 @dataclass
 class ParenthesisInfo:
+    """
+    A parenthesis of a line: its character, its column, whether it has no pair, and its color
+    (0 paired, 1 unbalanced).
+    """
     char:            str            #'(' or ')'
     col:             int            #Column on the line
     unmatched_open:  bool = False
@@ -23,7 +27,15 @@ class ParenthesisInfo:
     color:           int = 0        #0: paired, 1: unbalanced
 
 class ParenthesisBlockData(QTextBlockUserData):
+    """
+    Data that ``AsyncEditor`` keeps in a block of the document: the parentheses of the line,
+    read when the block is colored.
+    """
     def __init__(self, parens=None):
+        """
+        Args:
+            parens (list[ParenthesisInfo] | None): The parentheses of the block; none by default.
+        """
         super().__init__()
         self.parens = parens if parens is not None else []
 

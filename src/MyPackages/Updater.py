@@ -21,14 +21,20 @@ class SystemTrustAdapter(HTTPAdapter):
     It is only used by the update check, not by the whole process.
     """
     def __init__(self, *args, **kwargs):
+        """
+        Creates the SSL context that validates certificates with the certificate store of the
+        operating system.
+        """
         self.sslContext = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         super().__init__(*args, **kwargs)
 
     def init_poolmanager(self, *args, **kwargs):
+        """Gives the SSL context of the system to the connection pools of requests."""
         kwargs['ssl_context'] = self.sslContext
         return super().init_poolmanager(*args, **kwargs)
 
     def proxy_manager_for(self, proxy, **proxyKwargs):
+        """Gives the SSL context of the system to the requests sent through a proxy too."""
         #Requests sent through a proxy (HTTPS_PROXY) validate the server the same way
         proxyKwargs['ssl_context'] = self.sslContext
         return super().proxy_manager_for(proxy, **proxyKwargs)
@@ -45,7 +51,17 @@ def systemTrustSession() -> requests.Session:
 ### Creating Updater (Execution in second thread)
 #==============================================================================
 class Updater(QObject):
+    """
+    Asks GitHub for the latest release of LUCK.
+
+    ``checkForUpdate`` returns the tag of the latest release and keeps the release in
+    ``latest``; ``releasePageUrl`` returns its page.
+    """
     def __init__(self, parent):
+        """
+        Args:
+            parent (MainWindow): The main window.
+        """
         super().__init__()
         self.parent = parent
         self.server_url = ''
@@ -57,6 +73,13 @@ class Updater(QObject):
         
     #Function to know what is the last release (RENDER)
     def checkForUpdate_render(self, *args):
+        """
+        Not called anywhere (LUCK-135): asks a server that answers ``<server_url>/api/latest``
+        for the latest version, a check older than the one of GitHub (``checkForUpdate``).
+
+        Returns:
+            str: The version, or 'error: ...' when the request failed.
+        """
         nested = self.parent.i18nNes
         version = 'v0.0.0'
         try:
@@ -122,6 +145,16 @@ class Updater(QObject):
     # Connection functions
     #-------------------------------------------------------------------------------
     def getLatestRelease(self, *args):
+        """
+        Return the published releases of the repository, as the GitHub API gives them (the newest
+        first). The certificates are validated with the certificate store of the operating system.
+
+        Returns:
+            list[dict]: The releases; empty when the repository has none.
+
+        Raises:
+            requests.RequestException: When the request fails or GitHub answers with an error.
+        """
         url = f'https://api.github.com/repos/{self.OWNER}/{self.REPO}/releases'
         headers = {
             'Accept': 'application/vnd.github.v3+json'

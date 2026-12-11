@@ -12,6 +12,12 @@ from MyPackages.utils.plain_text_edit_methods import warnInvalidNumber
 #==================================================================    
 #Function to change the size of the results font
 def changeFontSizeResult(self, delta, *args):
+    """
+    Changes the font size of the results table of the current tab by `delta` points.
+
+    Args:
+        delta (int | float): Points to add; negative to make the font smaller.
+    """
     #Terminating process if there is no active tab
     if not self.tabWidget:
         return None
@@ -19,6 +25,10 @@ def changeFontSizeResult(self, delta, *args):
 
 #Function to apply formatting according to source
 def applyFontResult(self, *args):
+    """
+    Applies the font chosen in the font menu (the text of the action that sent the signal) to
+    every results table, and records it in the session settings.
+    """
     action = self.sender()
     #Verifying that the action is not null and getting its text
     if action is not None:
@@ -30,6 +40,10 @@ def applyFontResult(self, *args):
 
 #Function to change the fetch of the system
 def changeFetch(self, *args):
+    """
+    Asks for the fetch limit (the maximum number of rows a query brings) and saves it in the
+    session settings. A value that is not a whole number is reported to the user.
+    """
     current_fetch = self.cfg_session.index.get('fetch-limit')
     #Getting text of msg
     _input_title = self.i18nNes('status-bar', 'fetch-title')
