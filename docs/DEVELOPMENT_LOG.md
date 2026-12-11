@@ -4182,3 +4182,18 @@
 - **Files modified:** `src/MyPackages/utils/plain_text_edit_methods.py`; `tests/gui/test_queryNavigation.py`; the roadmap and this log.
 - **Manual check (2026-12-11):** done by the developer on Windows and on Linux (WSL, xcb): with two files opened in a block, Previous block from the start goes to the last heading, Previous and Next block wrap in both directions, and Previous and Next query work as before.
 - **Final status:** LUCK-137 VERIFIED. No commit: single task.
+
+## 2026-12-11 — LUCK-134 — Round 3: docstrings of MyPlainTextEdit
+
+- **Task:** LUCK-134 (branch `feat/LUCK-134-docstrings-round-3`), single task, third round; authorized by the developer ("Sí, implementa la tercera ronda de LUCK-134").
+- **Change:** 34 docstrings in `src/MyPackages/MyPlainTextEdit.py` (every method of the editor), written from the code; no code changed. The limit of `tests/unit/test_docstrings.py` lowered from 172 to 138.
+- **Checks before writing:** after the mistake of LUCK-137, the behaviors that looked wrong were tried with the real editor (a temporary probe, removed afterwards) and the callers of `commentSelection` were read. Confirmed and registered:
+  - LUCK-138: Ctrl+V with no text in the clipboard raises `IndexError`.
+  - LUCK-139: Shift+Tab on selected lines with 8 spaces leaves 3 instead of 4.
+  - LUCK-140: the autocompletion list appears one key late, filtered by the previous letters.
+  - LUCK-141: reported by the developer during the round: Tab does not complete the word of the list. Confirmed with the real editor (Tab inserts the spaces of a tab and the list stays open); the handling of Tab in `manageAutocomplete` is commented out as not working.
+  - The docstrings of `keyPressEvent`, `unindentSelection` and `manageAutocomplete` describe the behavior as it is and point to these tasks (`manageAutocomplete` to LUCK-140 and LUCK-141).
+- **Fixes during the round:** a first docstring of `uncommentSelection` used inline literals that end in a space, which Sphinx rejects (caught by `test_sphinxDocs.py`); the one of `commentSelection` named `'#-'` as its argument, and the callers use `'#'`. Both reworded.
+- **Tests:** `tests/unit/test_docstrings.py` (138) and `tests/unit/test_sphinxDocs.py` (build with `-W`). Full suite: Windows 1437 passed, 5 skipped; Linux (WSL) 1440 passed, 2 skipped.
+- **Files modified:** `src/MyPackages/MyPlainTextEdit.py` (docstrings only); `tests/unit/test_docstrings.py`; the roadmap and this log.
+- **Final status:** LUCK-134 PENDING (138 left); LUCK-138, LUCK-139, LUCK-140 and LUCK-141 registered, PENDING. No commit: single task.

@@ -101,6 +101,16 @@ class MyPlainTextEdit(QPlainTextEdit):
     textReady = pyqtSignal(object, str)
 
     def __init__(self, syntaxList, autoCompleteList, parent=None):
+        """
+        Creates the editor of a script tab: line numbers, highlighting of the current line,
+        SQL syntax highlighting, the autocompletion list and the timer of several cursors.
+
+        Args:
+            syntaxList: Syntax lists of the highlighter (``MySyntaxHighlighter``).
+            autoCompleteList: Settings with the words of the autocompletion (``levelOne``).
+            parent (MainWindow): The main window; its settings, profiles, texts and status bar
+                are used.
+        """
         super().__init__()
         #Slots
         self.multiCursorList    = []
@@ -188,6 +198,10 @@ class MyPlainTextEdit(QPlainTextEdit):
         }
 
     def scrollContentsBy(self, dx, dy, *args):
+        """
+        Scrolls the text and highlights again the visible lines, without marking the tab as
+        changed.
+        """
         self.suppressTextChanged = True
         super().scrollContentsBy(dx, dy)
         #When making scroll, the visible blocks to restore all the formats are shown.
@@ -205,6 +219,11 @@ class MyPlainTextEdit(QPlainTextEdit):
         self.suppressTextChanged = False
         
     def onTextChanged(self, *args):
+        """
+        Starts the typing timer and marks the tab that owns this editor as not saved (not the
+        current tab, which may be another one), updating the tooltips and icons of the tabs when
+        that changes. Does nothing while ``suppressTextChanged`` is set.
+        """
         #Handling the changed text suppressor
         if self.suppressTextChanged:
             return
@@ -228,6 +247,10 @@ class MyPlainTextEdit(QPlainTextEdit):
             
     
     def onTypingStopped(self, *args):
+        """
+        Emits ``textReady`` with the editor and its text when typing stops, and sets the next
+        interval of the typing timer to the time that reading the text took, plus 10 ms.
+        """
         #Note, a time is calculated to dynamically modify Typingtimer Timer
         start = time.perf_counter()
         #Transformando
@@ -240,6 +263,10 @@ class MyPlainTextEdit(QPlainTextEdit):
     
     #Function to update the general profile presentation
     def updateSettings(self, *args):
+        """
+        Reads the font and the colors of the current profile from the session settings: the
+        color of the current line, the background and the font and color of the line numbers.
+        """
         cfg_session = self.parent.cfg_session
         profile = self.parent.dict_profiles
         self.dict_paramsEtl = {}
@@ -255,26 +282,47 @@ class MyPlainTextEdit(QPlainTextEdit):
 
     #Function to emit signal when focus is activated
     def focusInEvent(self, event, *args):
+        """
+        Emits ``focusIn`` and lets Qt handle the focus.
+        """
         self.focusIn.emit()
         super().focusInEvent(event)
         
     #Function to emit signal when focus is deactivated
     def focusOutEvent(self, event, *args):
+        """
+        Emits ``focusOut`` and lets Qt handle the loss of focus.
+        """
         self.focusOut.emit()
         super().focusOutEvent(event)
         
     #Function to define the size of the area with line number
     def lineNumberAreaWidth(self, *args):
+        """
+        Returns the width in pixels of the line number area: room for the digits of the number
+        of lines, plus 3.
+        """
         digits = len(str(self.blockCount()))
         space = 3 + self.fontMetrics().horizontalAdvance('9') * digits
         return space
     
     #Function to update the size of the area with line number
     def updateLineNumberAreaWidth(self, _, *args):
+        """
+        Sets the left margin of the text to the width of the line number area.
+        """
         self.setViewportMargins(self.lineNumberAreaWidth(), 0, 0, 0)
     
     #Function to update the area with line number
     def updateLineNumberArea(self, rect, dy, *args):
+        """
+        Scrolls or repaints the line number area along with the text (Qt's ``updateRequest``),
+        and updates its width when the whole visible area changes.
+
+        Args:
+            rect (QRect): Area of the text to update.
+            dy (int): Vertical scroll in pixels; 0 when there is none.
+        """
         if dy:
             self.lineNumberArea.scroll(0, dy)
         else:
@@ -284,12 +332,23 @@ class MyPlainTextEdit(QPlainTextEdit):
 
     #Function for when the rescaling event is activated
     def resizeEvent(self, event, *args):
+        """
+        Resizes the editor and fits the line number area to its new height.
+        """
         super().resizeEvent(event)
         cr = self.contentsRect()
         self.lineNumberArea.setGeometry(QRect(cr.left(), cr.top(), self.lineNumberAreaWidth(), cr.height()))
         
     #Highlighted on the current line (all line)
     def highlightCurrentLine(self, update=False, *args):
+            """
+            Paints the background of the whole line of the cursor, when the cursor changes line
+            or when `update` is true.
+
+            Args:
+                update (bool): Paint it again even if the line is the same (after a change of
+                    profile).
+            """
             currentLine = self.textCursor().blockNumber()
             if (self.previousLine != currentLine) or (update):
                 self.previousLine = currentLine
@@ -306,6 +365,10 @@ class MyPlainTextEdit(QPlainTextEdit):
 
     #Function that is activated when the paint event is activated
     def lineNumberAreaPaintEvent(self, event, *args):
+        """
+        Paints the line number area: its background and the number of each visible line,
+        aligned to the right.
+        """
         painter = QPainter(self.lineNumberArea)
         painter.fillRect(event.rect(), self.painterColor)
         block = self.firstVisibleBlock()
@@ -326,6 +389,10 @@ class MyPlainTextEdit(QPlainTextEdit):
     
     #Defining event for how much the mouse scroll is touched     
     def wheelEvent(self, event, *args):
+        """
+        With Ctrl, the mouse wheel makes the font bigger or smaller by one point; without
+        it, the text scrolls.
+        """
         #Check if the Control key is pressed when scrolling with the mouse
         if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
             if event.angleDelta().y() > 0:
@@ -337,6 +404,13 @@ class MyPlainTextEdit(QPlainTextEdit):
         
     #Creating a function that will change the font size
     def changeFontSize(self, delta, *args):
+        """
+        Changes the font size of the editor by `delta` points, keeps the new size in the
+        session settings (``prede_font``) and emits ``sizeChanged`` with the new font.
+
+        Args:
+            delta (int): Points to add; negative to make the font smaller.
+        """
         #Getting current font size
         current_font = self.document().defaultFont()
         font_size = current_font.pointSizeF()
@@ -351,6 +425,10 @@ class MyPlainTextEdit(QPlainTextEdit):
         self.sizeChanged.emit(new_font)
 
     def mouseDoubleClickEvent(self, event, *args):
+        """
+        With several cursors, a double click (with Ctrl, as the press adds the cursor)
+        selects the word of the last cursor added; otherwise Qt handles it.
+        """
         #If the event was a double click within a multicursor, the position is modified
         if self.multiCursorEnabled:
             self.cursorChanged()
@@ -362,6 +440,14 @@ class MyPlainTextEdit(QPlainTextEdit):
         super().mouseDoubleClickEvent(event)
 
     def mousePressEvent(self, event, *args):
+        """
+        Handles the clicks of several cursors and of the context menu.
+
+        - Ctrl+click adds a cursor where it is clicked (starting several cursors with the
+          current one), or removes the cursor that is already there.
+        - A click with several cursors stops them.
+        - A right click inside the selection keeps it; outside, the cursor moves there.
+        """
         #Flow if Ctrl + Click is pressed
         if event.modifiers() == Qt.KeyboardModifier.ControlModifier and event.button() == Qt.MouseButton.LeftButton:
             #Obtaining the position of the cursor according to click
@@ -400,6 +486,10 @@ class MyPlainTextEdit(QPlainTextEdit):
     
     #Function to show on status information about selections, cursors or cursor location
     def cursorChanged(self, *args):
+        """
+        Shows in the status bar the line and column of the cursor, or the number of selected
+        lines, of cursors or of selections when there are several cursors.
+        """
         #General Message
         _line, _block   = self.i18nNes('status-bar', 'line-block')
         _selected_lines = self.i18nNes('status-bar', 'selected-lines')
@@ -428,6 +518,15 @@ class MyPlainTextEdit(QPlainTextEdit):
     
     #Function to handle the Autocomplete
     def manageAutocomplete(self, event):
+        """
+        Shows the autocompletion list for the word before the cursor when it has three or more
+        letters, and hides it when there is none. It is called before the key is applied, so
+        the word does not include the key just pressed (LUCK-140). Tab does not complete the
+        word chosen in the list: it indents, and the list stays open (LUCK-141).
+
+        Args:
+            event (QKeyEvent): The key pressed.
+        """
         key  = event.key()
         completionPrefix = self.textUnderCursor()
         if len(completionPrefix) < 1:
@@ -463,6 +562,24 @@ class MyPlainTextEdit(QPlainTextEdit):
     
     #Defining event for when special keys are pressed
     def keyPressEvent(self, event, *args):
+        """
+        Handles the keys of the editor.
+
+        - Shortcuts with Ctrl or Alt that the editor does not keep (``reservedShortcuts``) are
+          ignored, so the actions of the window get them.
+        - With several cursors, the editing and moving keys apply to every cursor: typing,
+          Backspace, Delete, Home, End, arrows (with Ctrl and Shift), Tab, Shift+Tab, Ctrl+Z,
+          Ctrl+Y, Ctrl+C (the selections, one per line) and Ctrl+V (one line per cursor when the
+          numbers match, otherwise the whole text at each one). Escape stops them; Up and Down
+          drop the cursors that cannot move, and stop several cursors when one is left.
+        - With one cursor: Escape clears the selection (the cursor goes to its end), Enter keeps
+          the indentation of the line, Tab and Shift+Tab indent and unindent the line or the
+          selected lines, and Ctrl+V pastes the clipboard without its final line feed.
+        - Quotes, parentheses, brackets and braces are closed as they are opened (or wrap the
+          selection), and a closing one already next to the cursor is skipped.
+
+        Note: Ctrl+V with no text in the clipboard raises an error (LUCK-138).
+        """
         mods = event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
         keyCombo = (event.modifiers(), event.key())
         #Enter only if the event has a modifier (Ctrl, Alt or Shift)
@@ -803,6 +920,13 @@ class MyPlainTextEdit(QPlainTextEdit):
 
     #Function to identify the next character
     def nextChar(self, cursor=None, *args):
+        """
+        Returns the character after `cursor` (the cursor of the editor by default), or an
+        empty text at the end of the document.
+
+        Args:
+            cursor (QTextCursor): Cursor to look from; it is left at its position.
+        """
         if not cursor:
             cursor = self.textCursor()
         #Getting the next character
@@ -814,6 +938,9 @@ class MyPlainTextEdit(QPlainTextEdit):
 
     #Identifying blocks
     def identifyBlocks(self, *args):
+        """
+        Returns the numbers of the first and the last line of the selection.
+        """
         cursor = self.textCursor()
         start = cursor.selectionStart()
         end = cursor.selectionEnd()
@@ -825,6 +952,9 @@ class MyPlainTextEdit(QPlainTextEdit):
 
     #Managing and identifying multiple lines 
     def indentSelection(self, *args):
+        """
+        Indents every selected line with the spaces of one tab, as one undo step.
+        """
         #Identifying selected blocks
         start_block, end_block = self.identifyBlocks()
         cursor = self.textCursor()
@@ -839,6 +969,11 @@ class MyPlainTextEdit(QPlainTextEdit):
   
     #Managing and separating multiple lines
     def unindentSelection(self, *args):
+        """
+        Removes the indentation of one tab from every selected line, as one undo step.
+
+        Note: a line that starts with the spaces of a tab loses one space more (LUCK-139).
+        """
         #Identifying selected blocks
         start_block, end_block = self.identifyBlocks()
         cursor = self.textCursor()
@@ -859,6 +994,14 @@ class MyPlainTextEdit(QPlainTextEdit):
 
     #Longing for a line
     def unindentLine(self, cursor, *args):
+        """
+        Removes the indentation of one tab (its spaces, or a tab character) from the line of
+        `cursor`, keeping the cursor at the same place of the text.
+
+        Args:
+            cursor (QTextCursor): Cursor of the line; one of several cursors, or the cursor of
+                the editor.
+        """
         #Saving the cursor position
         current_position = cursor.position()
         #unindent
@@ -885,6 +1028,13 @@ class MyPlainTextEdit(QPlainTextEdit):
 
     #Managing and commenting on multiple lines
     def commentSelection(self, plus='', *args):
+        """
+        Comments every selected line by adding ``--``, `plus` and a space at its start, as one
+        undo step. The super comment uses `plus` ``'#'``.
+
+        Args:
+            plus (str): Text added after ``--``.
+        """
         #Identifying selected blocks
         start_block, end_block = self.identifyBlocks()
         cursor = self.textCursor()
@@ -899,6 +1049,11 @@ class MyPlainTextEdit(QPlainTextEdit):
   
     #Managing and separating multiple lines 
     def uncommentSelection(self, *args):
+        """
+        Removes from the start of every selected line the comment marks that
+        ``commentSelection`` adds: ``--``, ``--#`` or ``--#-``, and the space after them. It is
+        one undo step.
+        """
         #Identifying selected blocks
         start_block, end_block = self.identifyBlocks()
         cursor = self.textCursor()
@@ -918,6 +1073,12 @@ class MyPlainTextEdit(QPlainTextEdit):
     
     #Insert autocomplete plugin
     def insertCompletion(self, completion, *args):
+        """
+        Inserts the part of `completion` that is missing after the word under the cursor.
+
+        Args:
+            completion (str): The word chosen in the autocompletion list.
+        """
         if self.completer.widget() != self:
             return
         cursor = self.textCursor()
@@ -937,12 +1098,21 @@ class MyPlainTextEdit(QPlainTextEdit):
 
     #Identifying text under the cursor for autocomplete
     def textUnderCursor(self, *args):
+        """
+        Returns the text from the start of the word of the cursor up to the cursor.
+        """
         cursor = self.textCursor()
         cursor.movePosition(QTextCursor.MoveOperation.StartOfWord, QTextCursor.MoveMode.KeepAnchor)
         return cursor.selectedText()
 
     #Changing the mode (Wrap, noWrap)
     def changeWrapMode(self, status, *args):
+        """
+        Wraps the long lines to the width of the editor, or not.
+
+        Args:
+            status (bool): True to wrap the lines.
+        """
         if status:
             self.currentWrapMode = QPlainTextEdit.LineWrapMode.WidgetWidth
         elif not status:
@@ -952,6 +1122,10 @@ class MyPlainTextEdit(QPlainTextEdit):
     #Functions associated with the multicursor and its flash
     #-----------------------------------------------------------
     def startMultiCursor(self, *args):
+        """
+        Starts several cursors: the cursor of the editor is hidden, the cursors of
+        ``multiCursorList`` blink and the status bar is updated.
+        """
         self.blinkState = True
         self.multiCursorEnabled = True
         self.blinkTimer.start()
@@ -960,6 +1134,10 @@ class MyPlainTextEdit(QPlainTextEdit):
         self.cursorChanged()
 
     def stopMultiCursor(self, *args):
+        """
+        Stops several cursors: the first one becomes the cursor of the editor and the others
+        are removed.
+        """
         self.setTextCursor(self.multiCursorList[0])
         self.multiCursorList.clear()
         self.blinkState = False
@@ -969,10 +1147,17 @@ class MyPlainTextEdit(QPlainTextEdit):
         self.cursorChanged()
 
     def blinkCursors(self, *args):
+        """
+        Shows or hides the cursors of several cursors (every 500 ms).
+        """
         self.blinkState = not self.blinkState
         self.viewport().update()
 
     def paintEvent(self, event, *args):
+        """
+        Paints the text, and over it the cursors and selections of several cursors, or, with
+        one cursor, every occurrence of the searched word (``searchedWord``).
+        """
         super().paintEvent(event)
         painter = QPainter(self.viewport())
 

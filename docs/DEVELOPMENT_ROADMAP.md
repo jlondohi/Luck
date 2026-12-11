@@ -200,6 +200,10 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-135 | `Updater.checkForUpdate_render` and `server_url` are never used | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-136 | The search window: Replace opens in another editor's window, and a selection of several lines becomes the text to find | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-137 | Go > Previous block does not wrap: with no block heading before the cursor, nothing is found | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
+| LUCK-138 | Ctrl+V in the editor with no text in the clipboard raises an error | Interface | Confirmed (test) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-139 | Shift+Tab on selected lines removes one space more than a tab | Interface | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-140 | The autocompletion list is one key behind: it appears at the fourth letter, filtered by the first three | Interface | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-141 | Tab does not complete the word chosen in the autocompletion list: it inserts the spaces of a tab | Interface | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
 
 **Totals**
 
@@ -207,9 +211,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
-| 🟡 P2 | 2 | 0 | 30 | 0 | 30/32 |
-| 🔵 P3 | 1 | 4 | 65 | 4 | 65/70 |
-| **Total** | **5** | **4** | **125** | **4** | **125/134** |
+| 🟡 P2 | 3 | 0 | 30 | 0 | 30/33 |
+| 🔵 P3 | 4 | 4 | 65 | 4 | 65/73 |
+| **Total** | **9** | **4** | **125** | **4** | **125/138** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2447,6 +2451,8 @@ Discarded tasks are not counted in "Verified / total".
 - **Remaining (203):** `utils/window_methods.py` (59), `MyResultTable.py` (43), `utils/execute_methods.py` (36), `MyPlainTextEdit.py` (34), `utils/plain_text_edit_methods.py` (31). One module per round.
 - **Round 2 (2026-12-11, branch `feat/LUCK-134-docstrings-round-2`):** authorized by the developer ("Sí, implementa la segunda ronda de LUCK-134"). `utils/plain_text_edit_methods.py` is complete: 31 docstrings (30 functions and the nested `adjust_width`), written from the code; only docstrings were added. The limit of `tests/unit/test_docstrings.py` went from 203 to 172. Found while writing them, and checked: the two defects of the search window (LUCK-136, reproduced with the real window and with Qt) and the unused branch of `specialFind` (LUCK-137); the docstrings of `searchText`, `replaceText` and `specialFind` say so. Full suite: Windows 1432 passed, 5 skipped; Linux 1435 passed, 2 skipped (the Sphinx build with `-W` included).
 - **Remaining (172):** `utils/window_methods.py` (59), `MyResultTable.py` (43), `utils/execute_methods.py` (36), `MyPlainTextEdit.py` (34).
+- **Round 3 (2026-12-11, branch `feat/LUCK-134-docstrings-round-3`):** authorized by the developer ("Sí, implementa la tercera ronda de LUCK-134"). `MyPlainTextEdit.py` is complete: 34 docstrings (every method of the editor), written from the code; only docstrings were added. The limit of `tests/unit/test_docstrings.py` went from 172 to 138. After LUCK-137, every behavior that looked wrong was checked with the real editor before writing it down: three defects were confirmed and registered (LUCK-138, LUCK-139, LUCK-140), and the docstrings of `keyPressEvent`, `unindentSelection` and `manageAutocomplete` point to them. A fourth one, reported by the developer during the round (Tab does not complete), was confirmed and registered as LUCK-141. The callers of `commentSelection` were read to describe its `plus` (``'#'`` for the super comment). Full suite: Windows 1437 passed, 5 skipped; Linux 1440 passed, 2 skipped (the Sphinx build with `-W` included).
+- **Remaining (138):** `utils/window_methods.py` (59), `MyResultTable.py` (43), `utils/execute_methods.py` (36).
 
 #### LUCK-135 — `Updater.checkForUpdate_render` and `server_url` are never used
 - **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10, Windows)
@@ -2495,6 +2501,43 @@ Discarded tasks are not counted in "Verified / total".
   - Two new tests in `tests/gui/test_queryNavigation.py`: Previous block from the end selects the last heading; from the start, with no heading before the cursor, it wraps to the last heading. The second fails without the change (checked); the first passes before and after.
   - Full suite: Windows 1437 passed, 5 skipped; Linux 1440 passed, 2 skipped.
   - **Verified (2026-12-11):** the developer checked, with two files opened in a block, Previous block from the start (it goes to the last heading), Previous and Next block in both directions, and Previous and Next query, on Windows and on Linux (WSL, xcb): everything worked.
+
+#### LUCK-138 — Ctrl+V in the editor with no text in the clipboard raises an error
+- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Registered (2026-12-11):** found during the third round of LUCK-134.
+- **Problem:** `MyPlainTextEdit.keyPressEvent` removes the final line feed of the clipboard with `clipboard_mod[-1] == '\n'`. When the clipboard has no text (empty, or after copying an image or a file), that raises `IndexError: string index out of range`; the global error handler of LUCK (LUCK-078) writes it to the debug log and shows the user an error message, and nothing is pasted.
+- **Evidence:** `src/MyPackages/MyPlainTextEdit.py` → `keyPressEvent`, block "Trim newline at the end of clipboard text". Reproduced on 2026-12-11 with the real editor (offscreen): empty clipboard, Ctrl+V → `IndexError('string index out of range')`, text unchanged.
+- **Recommended solution:** check the end with `clipboard_mod.endswith('\n')`; with no text, Ctrl+V does nothing (one cursor and several cursors).
+- **Dependencies:** none.
+- **Completion criteria:** a test with the real editor that fails before the change (empty clipboard, one cursor and several cursors); manual check on Windows and Linux.
+
+#### LUCK-139 — Shift+Tab on selected lines removes one space more than a tab
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-11):** found during the third round of LUCK-134.
+- **Problem:** `MyPlainTextEdit.unindentSelection` removes one character when the line starts with the spaces of a tab (or a tab character), and then up to `tabSpaces` leading spaces more. A selected line with 8 spaces (tab of 4) keeps 3 instead of 4. Shift+Tab on one line (`unindentLine`) removes 4, as expected.
+- **Evidence:** `src/MyPackages/MyPlainTextEdit.py` → `unindentSelection`. Reproduced on 2026-12-11 with the real editor: `'        x\n        y'` selected, Shift+Tab → `'   x\n   y'`; one line `'        x'` → `'    x'`.
+- **Recommended solution:** remove one tab character, or up to `tabSpaces` leading spaces, as `unindentLine` does (reuse it per line if it fits).
+- **Dependencies:** none.
+- **Completion criteria:** a test that fails before the change (lines with 8 spaces, 2 spaces and a tab); manual check on Windows and Linux.
+
+#### LUCK-140 — The autocompletion list is one key behind: it appears at the fourth letter, filtered by the first three
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-11):** found during the third round of LUCK-134.
+- **Problem:** `MyPlainTextEdit.keyPressEvent` calls `manageAutocomplete` before the key is applied, so the word under the cursor does not include the letter just typed. The list is meant to appear from three letters on, but it appears when the fourth is typed, filtered by the first three; the filter stays one letter behind while typing.
+- **Evidence:** `src/MyPackages/MyPlainTextEdit.py` → `keyPressEvent`, `manageAutocomplete`. Reproduced on 2026-12-11 with the real editor: typing `s`, `se`, `sel` → no list; `sele` → list shown with the prefix `sel`.
+- **Recommended solution:** update the list after the key is applied (for example, call `manageAutocomplete` after the default handling of the key, or from the text change), keeping the keys of several cursors and the shortcuts as they are. Check the interaction with the keys that close quotes and parentheses.
+- **Dependencies:** none.
+- **Completion criteria:** a test that fails before the change (the list appears at the third letter with that prefix); manual check of typing and of choosing a word on Windows and Linux.
+
+#### LUCK-141 — Tab does not complete the word chosen in the autocompletion list: it inserts the spaces of a tab
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-11):** reported by the developer during the third round of LUCK-134 ("Con tab debería completar, pero no lo hace") and confirmed.
+- **Problem:** with the autocompletion list open, Tab should insert the word chosen in it. Instead, the key reaches the Tab handling of `MyPlainTextEdit.keyPressEvent`, which inserts the spaces of a tab, and the list stays open. The handling of Tab (and of Enter and Escape) in the list was written in `manageAutocomplete` but is commented out with the note "PENDING -- It doesn work".
+- **Evidence:** `src/MyPackages/MyPlainTextEdit.py` → `manageAutocomplete` (commented block), `keyPressEvent` (Tab). Reproduced on 2026-12-11 with the real editor (offscreen): typing `sele` opens the list with `SELECT count(*) FROM` as the current item; Tab → the text is `'sele    '` and the list is still visible. The keyboard navigation inside the list could not be checked offscreen (the popup does not take the keys there): to be checked by hand.
+- **Recommended solution:** when the list is visible, Tab inserts the current item with `insertCompletion` and hides the list, before the Tab of the editor (indentation stays when the list is hidden). Decide with the developer what Enter and Escape do with the list open (the commented code meant: Enter always a new line, Escape closes the list). Remove the commented block once replaced.
+- **Dependencies:** none. Related to LUCK-140 (same code, separate task).
+- **Completion criteria:** a test that fails before the change (Tab with the list open inserts the item); Tab without the list still indents; manual check on Windows and Linux, also with several cursors.
+
 
 ## 4. Recorded observations (no associated task)
 
