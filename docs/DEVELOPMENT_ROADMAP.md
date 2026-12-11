@@ -167,7 +167,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-101 | MSIX package and its local test installation built by hand and with an unsafe test certificate | Distribution | Confirmed (code review) | 🟡 P2 | LUCK-100 | ⬜ PENDING |
 | LUCK-102 | No development guide: environment, run, Qt Designer, tests, documentation and build | Distribution | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-103 | No distribution format for Linux | Distribution | Decision | 🔵 P3 | LUCK-100 | 🟩 VERIFIED |
-| LUCK-104 | No continuous integration: tests and packages are only built by hand | Distribution | Improvement | 🔵 P3 | LUCK-100 | 🟨 IMPLEMENTED |
+| LUCK-104 | No continuous integration: tests and packages are only built by hand | Distribution | Improvement | 🔵 P3 | LUCK-100 | 🟩 VERIFIED |
 | LUCK-105 | The Windows build is not code-signed: Smart App Control and corporate policies block it | Distribution | Confirmed (test) | 🟠 P1 | LUCK-100 | ⬜ PENDING |
 | LUCK-106 | No portable zip package for Windows, the main distribution channel | Distribution | Improvement | 🟠 P1 | LUCK-100, LUCK-105 | ⬜ PENDING |
 | LUCK-107 | Indirect dependency versions are not pinned | Dependencies | Confirmed (test) | 🔵 P3 | LUCK-052 | 🟩 VERIFIED |
@@ -186,7 +186,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-120 | The copy of results fits its size to small results | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-121 | Context menu of the status table: go to the query, stop, abandon and run rows again | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-122 | Sorting a status table by a column raises an error | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-123 | No wiki: structure, languages and publishing of the GitHub wiki | Documentation | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
+| LUCK-123 | No wiki: structure, languages and publishing of the GitHub wiki | Documentation | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-124 | No user guide | Documentation | Improvement | 🔵 P3 | LUCK-123 | 🟩 VERIFIED |
 | LUCK-125 | No guide for other developers beyond the setup guide | Documentation | Improvement | 🔵 P3 | LUCK-123 | 🟩 VERIFIED |
 | LUCK-126 | The user guide has no screenshots | Documentation | Improvement | 🔵 P3 | LUCK-124 | 🟩 VERIFIED |
@@ -196,7 +196,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-130 | The Sphinx reference lacks 17 modules and repeats the functions of utils in MainWindow | Documentation | Confirmed (test) | 🔵 P3 | LUCK-129 | 🟩 VERIFIED |
 | LUCK-131 | The Sphinx reference is not connected to the rest of the documentation | Documentation | Improvement | 🔵 P3 | LUCK-130 | 🟩 VERIFIED |
 | LUCK-132 | 40 modules have no description, and nothing keeps the docstrings from decreasing | Documentation | Improvement | 🔵 P3 | LUCK-130 | 🟩 VERIFIED |
-| LUCK-133 | The Sphinx reference is only built by hand: nobody can read it without building it | Documentation | Decision | 🔵 P3 | LUCK-131 | 🟨 IMPLEMENTED |
+| LUCK-133 | The Sphinx reference is only built by hand: nobody can read it without building it | Documentation | Decision | 🔵 P3 | LUCK-131 | 🟩 VERIFIED |
 | LUCK-134 | About 260 classes and functions have no docstring | Documentation | Improvement | 🔵 P3 | LUCK-132 | 🟩 VERIFIED |
 | LUCK-135 | `Updater.checkForUpdate_render` and `server_url` are never used | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-136 | The search window: Replace opens in another editor's window, and a selection of several lines becomes the text to find | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
@@ -223,8 +223,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 23 | 0 | 23/25 |
 | 🟡 P2 | 2 | 0 | 34 | 0 | 34/36 |
-| 🔵 P3 | 0 | 4 | 75 | 4 | 75/79 |
-| **Total** | **4** | **4** | **140** | **4** | **140/148** |
+| 🔵 P3 | 0 | 1 | 78 | 4 | 78/79 |
+| **Total** | **4** | **1** | **143** | **4** | **143/148** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2353,7 +2353,7 @@ Discarded tasks are not counted in "Verified / total".
   - Full suite on Windows and Linux. ✅ (2026-12-10: Windows 1041 passed, 5 skipped; Linux 1044 passed, 2 skipped)
 
 #### LUCK-104 — No continuous integration: tests and packages are only built by hand
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10; a run on GitHub pending)
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-11, runs on GitHub after the integration of version 1.2.0 into `main`)
 - **Registered (2026-12-09):** at the developer's request, from the review of the packaging scripts.
 - **Problem:** the tests and the packages only run on the developer's machine; a change that breaks the build (as LUCK-098 did for the packaging scripts) is not noticed.
 - **Recommended solution:** GitHub Actions: the test suite on Windows and Linux for every push and pull request, and the build of the packages (LUCK-100, LUCK-101, and LUCK-103 when it exists) as artifacts when a version tag is created. No secrets are needed for this: the Store signs the published package.
@@ -2368,7 +2368,7 @@ Discarded tasks are not counted in "Verified / total".
   - Tests: new `tests/unit/test_ciWorkflow.py` (10 tests): triggers, both systems, the Python version of the guide, the packages only for tags or by hand and after the tests, the build options and requirement files it names exist, no secret, read-only permissions, actions pinned to a commit.
   - Checked in WSL: the start check of the Linux build passes with the default DSN mapped to an empty SQLite database, as the workflow does (LUCK connected and created the database file).
   - The workflow was not run on GitHub: it needs a push of the branch, and a `v*` tag or the default branch for the packages. Not checked with `actionlint` (not installed; no new dependency).
-- **Completion criteria status:** a workflow run with the suite passing on both systems: pending (push of the branch). The packages built by the workflow: pending (a `v*` tag, or a manual run once the workflow is on `main`). Full local suite: ✅ (2026-12-10: Windows 1051 passed, 5 skipped; Linux 1054 passed, 2 skipped).
+- **Completion criteria status:** a workflow run with the suite passing on both systems ✅ (every push of the release branch since 2026-12-10, the Pull Request #7 and `main` at `534ec15`, 2026-12-11). The packages built by the workflow ✅ (2026-12-11: tag `v1.2.0`, run 48857555015: the jobs Tests and Package on `windows-latest` and `ubuntu-24.04` passed; artifacts `Luck-windows-x64-unsigned`, 140.5 MiB, and `Luck-linux-x86_64`, 204.5 MiB). Full local suite: ✅ (2026-12-10: Windows 1051 passed, 5 skipped; Linux 1054 passed, 2 skipped).
 
 #### LUCK-105 — The Windows build is not code-signed: Smart App Control and corporate policies block it
 - **Type:** Confirmed (test) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
@@ -2405,7 +2405,7 @@ Discarded tasks are not counted in "Verified / total".
 ### 3.12 Documentation
 
 #### LUCK-123 — No wiki: structure, languages and publishing of the GitHub wiki
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-10; the run of the workflow on GitHub pending, once it is on the default branch)
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-11, runs on GitHub after the integration of version 1.2.0 into `main`)
 - **Registered (2026-12-10):** at the developer's request: document LUCK in the GitHub wiki, in Spanish and English, for users and for other developers.
 - **Problem:** the GitHub wiki of the repository only has its default home page ("Welcome to the Luck wiki!"). The documentation is the README, `docs/DEVELOPMENT.md` (development setup), `docs/ODBC_REQUIREMENTS.md`, `tests/README.md` and the Sphinx reference; there is no user documentation.
 - **Developer decisions (2026-12-10):**
@@ -2421,7 +2421,7 @@ Discarded tasks are not counted in "Verified / total".
   - `README.md`: new "Documentation" section with the link to the wiki.
   - New `tests/unit/test_wiki.py` (16 tests): the manifest; every page exists in both languages and no other file; each page starts with its title and a link to its other language; both languages have the same number of headings and the same images; every page in the sidebar, in its language and group; the home page pairs both languages in their group; every link leads to a page, an image or a file of the repository that exists (links to the repository use `https://github.com/jlondohi/Luck/blob|tree/main/...`); every image is used; the workflow: triggers, permissions, token, copy without the manifest, pinned actions.
   - The GitHub wiki was not changed: it is published by the workflow once it reaches `main`.
-- **Completion criteria status:** structure and tests ✅ (2026-12-10: full suite Windows 1123 passed, 1 skipped; Linux 1122 passed, 2 skipped). Run of the workflow on GitHub: pending (it runs from `main`).
+- **Completion criteria status:** structure and tests ✅ (2026-12-10: full suite Windows 1123 passed, 1 skipped; Linux 1122 passed, 2 skipped). Run of the workflow on GitHub ✅ (2026-12-11: workflow Wiki on `main` at `534ec15` passed; the published wiki shows the pages of the repository, for example the architecture page with `SessionBackupWriter`).
 
 #### LUCK-124 — No user guide
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10, review by the developer)
@@ -2532,7 +2532,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Verification (2026-12-10):** the developer reviewed the reference and confirmed the batch ("Todo funcionó, márcalas como verificadas").
 
 #### LUCK-133 — The Sphinx reference is only built by hand: nobody can read it without building it
-- **Type:** Decision · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED
+- **Type:** Decision · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-11, runs on GitHub after the integration of version 1.2.0 into `main`)
 - **Registered (2026-12-10):** see LUCK-129.
 - **Problem:** the reference is built on each computer with `requirements-docs.txt`; it is not published anywhere.
 - **Recommended solution:** a GitHub Actions workflow that builds the reference with `-W` and publishes it to GitHub Pages when it changes on `main`, like the wiki workflow (LUCK-123). GitHub Pages must be enabled in the settings of the repository (source: GitHub Actions), a decision and a step of the developer.
@@ -2542,7 +2542,7 @@ Discarded tasks are not counted in "Verified / total".
   - New `.github/workflows/docs.yml`: runs on a push to `main` that changes `docs/source`, `src`, the requirement files, `constraints.txt` or the workflow, and by hand. Job `build` (`contents: read`): Python 3.13.12 (offered by `setup-python` for Ubuntu 24.04, checked in its manifest), unixODBC and the EGL, OpenGL and xkbcommon libraries, `requirements-docs.txt`, `python -m sphinx -W -b html docs/source docs/build/html` with `QT_QPA_PLATFORM=offscreen`, and the output uploaded as the Pages artifact. Job `deploy` (`pages: write`, `id-token: write`, environment `github-pages`). No secrets; the four actions pinned to the commit of their latest release (checkout v7.0.1, setup-python v7.1.0, upload-pages-artifact v5.0.0, deploy-pages v5.0.1, looked up with `git ls-remote`).
   - `docs/DEVELOPMENT.md` (section 7), `EN-Development-setup-and-tests` and `ES-Entorno-de-desarrollo-y-pruebas`: the workflow, the address https://jlondohi.github.io/Luck/ and the step of enabling GitHub Pages.
   - `tests/unit/test_sphinxDocs.py`, 5 new tests: triggers (`main` and by hand, no pull requests), the same build and output folder as the guide, only the deploy job writes to Pages, actions pinned, the guides name the workflow. Two of them were shown to fail without `-W` and with a write permission added.
-- **Completion criteria status:** workflow and tests ✅ (2026-12-10: full suite Windows 1411 passed, 1 skipped; Linux 1406 passed, 6 skipped). Run on GitHub ⏳: it needs GitHub Pages enabled (source: GitHub Actions) by the developer and the workflow on `main`. GitHub Pages enabled by the developer (2026-12-10, source: GitHub Actions) ✅; the run waits for the workflow to reach `main`, so the task stays IMPLEMENTED. The steps were not run on GitHub; the same build passes on Linux (WSL, Ubuntu 24.04, Python 3.13.12) since `requirements-docs.txt` was installed there (2026-12-10).
+- **Completion criteria status:** workflow and tests ✅ (2026-12-10: full suite Windows 1411 passed, 1 skipped; Linux 1406 passed, 6 skipped). Run on GitHub ⏳: it needs GitHub Pages enabled (source: GitHub Actions) by the developer and the workflow on `main`. GitHub Pages enabled by the developer (2026-12-10, source: GitHub Actions) ✅; the run waits for the workflow to reach `main`, so the task stays IMPLEMENTED. Run on GitHub ✅ (2026-12-11: workflow Code reference on `main` at `534ec15` passed; https://jlondohi.github.io/Luck/ serves the reference, including the page of `MyPackages.WindowEdges`). The steps were not run on GitHub; the same build passes on Linux (WSL, Ubuntu 24.04, Python 3.13.12) since `requirements-docs.txt` was installed there (2026-12-10).
 
 #### LUCK-134 — About 260 classes and functions have no docstring
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-11, Windows and Linux)
