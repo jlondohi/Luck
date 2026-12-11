@@ -22,7 +22,7 @@ LUCK writes what happens, including connection errors, to `Logs/Luck-Debug.log` 
 
 ## Privacy
 
-- LUCK keeps your settings, sessions, history and logs only on your computer. It does not collect or send usage data, and it has no telemetry.
+- LUCK keeps your settings, sessions, history and logs only on your computer. The only exception is the [session backup](EN-Tabs-sessions-and-history#session-backup), when you choose its folder. It does not collect or send usage data, and it has no telemetry.
 - It does not store database credentials: they belong to the DSN and the driver.
 - It connects to the internet only to check for a new version on GitHub, when you choose **Help** > **Update** or turn on `update-check-days`.
 - The queries run with the permissions of the DSN user. LUCK runs what you write, including statements that change or delete data: keep backups of your databases.

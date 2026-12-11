@@ -22,7 +22,7 @@ LUCK escribe lo que pasa, incluidos los errores de conexión, en `Logs/Luck-Debu
 
 ## Privacidad
 
-- LUCK guarda tu configuración, tus sesiones, tu historial y tus logs solo en tu equipo. No recopila ni envía datos de uso, y no tiene telemetría.
+- LUCK guarda tu configuración, tus sesiones, tu historial y tus logs solo en tu equipo. La única excepción es el [respaldo de la sesión](ES-Pestanas-sesiones-e-historial#respaldo-de-la-sesión), cuando eliges su carpeta. No recopila ni envía datos de uso, y no tiene telemetría.
 - No guarda credenciales de bases de datos: pertenecen al DSN y al controlador.
 - Se conecta a internet solo para buscar una versión nueva en GitHub, cuando eliges **Ayuda** > **Actualizar** o activas `update-check-days`.
 - Las consultas se ejecutan con los permisos del usuario del DSN. LUCK ejecuta lo que escribes, incluidas las sentencias que modifican o borran datos: mantén copias de seguridad de tus bases de datos.

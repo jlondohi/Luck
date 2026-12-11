@@ -18,6 +18,10 @@ file:
   open-param-block: Abrir parámetros en bloque
   save-param: Guardar parámetros
   save-param-as: Guardar parámetros como
+  session-backup: Respaldo de la sesión
+  backup-choose: Elegir carpeta de respaldo...
+  backup-stop: Detener respaldo
+  backup-restore: Restaurar sesión desde el respaldo...
   close: Cerrar
 edit:
   search: Buscar
@@ -175,6 +179,9 @@ status-bar:
   updated-db: DB actualizada
   log-started: Grabación del log iniciada
   log-end: Grabación del log finalizada
+  backup-started: Respaldo de la sesión iniciado
+  backup-stopped: Respaldo de la sesión detenido
+  backup-failed: No se pudo escribir el respaldo de la sesión
   unex-error: Error inesperado
   fetched: Resul. parcial
   no-fetched: Resul. completo
@@ -338,6 +345,16 @@ update-app:
   title4: Actualizacion Microsoft Store
   msix-info: "Actualizaciones automáticas no están disponibles\npara la versión MSIX.\nPor favor, visite la página de Luck\npara descargar la última versión."
   browser-error: 'No fue posible abrir el navegador. Puedes copiar la dirección de la página:'
+session-backup:
+  title: Respaldo de la sesión
+  choose-title: Elige la carpeta de respaldo de la sesión
+  invalid: LUCK no puede escribir en esta carpeta. Elige otra carpeta.
+  not-saved: No se pudo guardar la carpeta de respaldo en la configuración.
+  restore-invalid: No se puede restaurar la copia de respaldo de la sesión.
+  existing: "Esta carpeta ya tiene una copia de respaldo de la sesión, del {}.\n¿Restaurarla (LUCK se reinicia y la sesión actual se conserva como sesión anterior) o reemplazarla con la sesión actual?"
+  existing-restore: Restaurarla
+  existing-replace: Reemplazarla
+  restore-confirm: "LUCK se reiniciará y abrirá la sesión guardada en la copia de respaldo del {}.\nLa sesión actual se conserva como sesión anterior en la carpeta Sessions.\n¿Deseas restaurarla?"
 close-app:
   title: Consulta en ejecución
   running-query: "Hay una consulta en ejecución. Si cierras LUCK, la consulta puede seguir ejecutándose en el servidor según el motor de base de datos.\n¿Qué deseas hacer?"

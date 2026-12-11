@@ -56,6 +56,11 @@ def createPMenu(self, *args):
     self.actionSaveP        = QAction(self.i18nNes('file', 'save-param'), self)
     self.actionSaveAsP      = QAction(self.i18nNes('file', 'save-param-as'), self)
     self.actionClose        = QAction(self.i18nNes('file', 'close'), self)
+    #Backup copy of the session in a folder chosen by the user
+    self.menuSessionBackup   = QMenu(self.i18nNes('file', 'session-backup'), self)
+    self.actionBackupChoose  = QAction(self.i18nNes('file', 'backup-choose'), self)
+    self.actionBackupStop    = QAction(self.i18nNes('file', 'backup-stop'), self)
+    self.actionBackupRestore = QAction(self.i18nNes('file', 'backup-restore'), self)
     
     #Edit Menu Actions
     self.actionSearch       = QAction(self.i18nNes('edit', 'search'), self)
@@ -131,6 +136,12 @@ def createPMenu(self, *args):
     self.menuFile.addSeparator()
     self.menuFile.addAction(self.actionSaveP)
     self.menuFile.addAction(self.actionSaveAsP)
+    self.menuFile.addSeparator()
+    self.menuSessionBackup.addAction(self.actionBackupChoose)
+    self.menuSessionBackup.addAction(self.actionBackupStop)
+    self.menuSessionBackup.addSeparator()
+    self.menuSessionBackup.addAction(self.actionBackupRestore)
+    self.menuFile.addMenu(self.menuSessionBackup)
     self.menuFile.addSeparator()
     self.menuFile.addAction(self.actionClose)
 
@@ -359,6 +370,10 @@ def createPMenu(self, *args):
     self.actionSaveP.triggered.connect(partial(self.savingChangesP, '', 'save'))
     self.actionSaveAsP.triggered.connect(partial(self.savingChangesP, '', 'saveAs'))
     self.actionClose.triggered.connect(self.close)
+    self.actionBackupChoose.triggered.connect(self.chooseSessionBackupFolder)
+    self.actionBackupStop.triggered.connect(self.stopSessionBackup)
+    self.actionBackupRestore.triggered.connect(self.restoreSessionBackup)
+    self.menuFile.aboutToShow.connect(self.updateSessionBackupActions)
 
     #Edit actions
     self.actionSearch.triggered.connect(self.searchText)

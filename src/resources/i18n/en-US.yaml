@@ -18,6 +18,10 @@ file:
   open-param-block: Open parameters in block
   save-param: Save parameters
   save-param-as: Save parameters as
+  session-backup: Session backup
+  backup-choose: Choose backup folder...
+  backup-stop: Stop backup
+  backup-restore: Restore session from backup...
   close: Close
 edit:
   search: Search
@@ -175,6 +179,9 @@ status-bar:
   updated-db: DB updated
   log-started: Log recording started
   log-end: Log recording ended
+  backup-started: Session backup started
+  backup-stopped: Session backup stopped
+  backup-failed: The session backup could not be written
   unex-error: Unexpected error
   fetched: Partial result
   no-fetched: Full result
@@ -338,6 +345,16 @@ update-app:
   title4: Microsoft Store Update
   msix-info: "Automatic updates are not available for the MSIX version. \nPlease visit the Luck page to download the latest version."
   browser-error: 'Unable to open the browser. You can copy the address of the page:'
+session-backup:
+  title: Session backup
+  choose-title: Choose the backup folder of the session
+  invalid: LUCK cannot write in this folder. Choose another folder.
+  not-saved: The backup folder could not be saved in the settings.
+  restore-invalid: The backup copy of the session cannot be restored.
+  existing: "This folder already has a backup copy of the session, of {}.\nRestore it (LUCK restarts, and the current session is kept as the previous session), or replace it with the current session?"
+  existing-restore: Restore it
+  existing-replace: Replace it
+  restore-confirm: "LUCK will restart and open the session saved in the backup copy of {}.\nThe current session is kept as the previous session in the Sessions folder.\nDo you want to restore it?"
 close-app:
   title: Query running
   running-query: "A query is still running. If you close LUCK, the query may keep running on the server, depending on the database engine.\nWhat do you want to do?"

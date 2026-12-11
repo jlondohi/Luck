@@ -13,7 +13,7 @@ The Application uses the `runFullTrust` restricted capability for the following 
 *   **File System Integration:** Accesses local directories solely to save exported query results (e.g., CSV, Excel) at the user's request.
 
 ## 3. Data Storage and Privacy Safeguards
-*   **Strictly Local Storage:** Session data, execution logs, configuration settings, and query results are stored exclusively on the user's local machine. **This data is never shared externally, transmitted to the developer, or sent to any third parties.**
+*   **Strictly Local Storage:** Session data, execution logs, configuration settings, and query results are stored exclusively on the user's local machine, except for the optional session backup: when the user chooses a backup folder (which may be on a network or cloud drive of the user's choice), the Application also copies the session file there. **This data is never shared externally, transmitted to the developer, or sent to any third parties.**
 *   **Security Disclaimer:** Since all data remains on the local system, the prevention of data leaks or unauthorized access depends entirely on the user's own operating system security, local encryption settings, and device protection protocols.
 *   **DSN Credentials:** The Application uses existing DSN configurations but does not edit, modify, or manage them. Credential security and encryption are governed by the user's local DSN settings (Windows ODBC Data Source Administrator or unixODBC configuration on Linux) and the database driver's protocols.
 *   **No Personal Data Collection:** We do not collect, harvest, or transmit any personally identifiable information (PII).

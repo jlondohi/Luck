@@ -96,3 +96,35 @@ def testNothingIsWrittenOutsideTheGivenFolder(mainWindow, isolatedUserDirs, user
     written = [path for path in isolatedUserDirs.rglob('*') if path.is_file()]
     assert written == []
     assert userDataDir.parent != isolatedUserDirs
+
+
+def testTheSessionBackupIsASubmenuOfTheFileMenu(mainWindow):
+    assert mainWindow.menuSessionBackup.menuAction() in mainWindow.menuFile.actions()
+    assert mainWindow.menuSessionBackup.actions()[0] is mainWindow.actionBackupChoose
+
+    mainWindow.menuFile.aboutToShow.emit()
+
+    #A first start has no backup folder: there is nothing to stop or restore
+    assert not mainWindow.actionBackupStop.isEnabled()
+    assert not mainWindow.actionBackupRestore.isEnabled()
+
+
+def testTheChosenFolderGetsACopyOfTheSessionAtEachSave(mainWindow, userDataDir, tmp_path, monkeypatch):
+    from MyPackages.SessionHandler import backupFileName, backupSetting
+    from MyPackages.utils import window_methods
+
+    backupDir = tmp_path / 'backup'
+    backupDir.mkdir()
+    monkeypatch.setattr(window_methods.QFileDialog, 'getExistingDirectory',
+                        lambda *args, **kwargs: str(backupDir))
+
+    mainWindow.actionBackupChoose.trigger()
+    mainWindow.menuFile.aboutToShow.emit()
+    assert mainWindow.actionBackupStop.isEnabled()
+    assert mainWindow.close()
+
+    copy = backupDir / backupFileName
+    assert copy.read_bytes() == (userDataDir / 'Sessions' / 'session.json').read_bytes()
+    stored = YamlHandler(str(userDataDir / 'Settings' / 'config_app.yaml')).index
+    assert stored[backupSetting] == str(backupDir)
+    assert 'dataPath' not in stored and 'resourcesPath' not in stored

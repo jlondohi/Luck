@@ -41,4 +41,6 @@ Los menús se abren con `Alt` y una letra de su nombre. No le asignes a una acci
 
 Un administrador puede fijar estas opciones para todos los usuarios de un equipo en `%ProgramData%\Luck\policy.yaml` en Windows o `/etc/luck/policy.yaml` en Linux: los valores bajo `locked` siempre se aplican, y los valores bajo `defaults` se aplican cuando el usuario no ha puesto uno.
 
+`session-backup-folder` (vacía por defecto) es la carpeta del [respaldo de la sesión](ES-Pestanas-sesiones-e-historial#respaldo-de-la-sesión). Se elige con **Archivo** > **Respaldo de la sesión** > **Elegir carpeta de respaldo...**, que comprueba que LUCK pueda escribir en ella.
+
 Si un archivo de configuración no se puede leer, LUCK restaura sus valores por defecto al iniciar, guarda una copia del archivo dañado y te avisa.

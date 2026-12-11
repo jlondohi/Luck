@@ -2,16 +2,138 @@
 Saving and loading the session: the tabs, the tree and the query history, in the
 ``Sessions`` folder of the user (JSON, and Arrow IPC for the tables). Each file is
 written to a temporary file and then moved over the previous one.
+
+The text of the session (the JSON file) can also be copied, at each save, to a backup
+folder chosen by the user, and restored from it at the next start.
 """
 import os, json, uuid
 import io
 import logging
+import tempfile
+import threading
 from datetime import date, datetime
 from pathlib import Path
 
 import polars as pl
 
 from MyPackages.utils.file_methods import writeAtomically
+
+#Backup copy of the session: setting of config_app.yaml with the folder chosen by the
+##user (empty for no backup), name of the copy, and how long the close waits for it
+backupSetting = 'session-backup-folder'
+backupFileName = 'luck_session_backup.json'
+backupWaitSeconds = 3
+#A restore from the backup waits in this file for the next start; the session it
+##replaces is kept as the previous one
+pendingRestoreName = 'session_restore.json'
+previousSessionName = 'session_previous.json'
+
+def checkBackupFolder(folder) -> str | None:
+    """
+    Tells whether LUCK can keep the backup copy of the session in `folder`: it must be an
+    existing folder where a file can be written and removed.
+
+    Args:
+        folder (str or Path): The folder chosen by the user.
+
+    Returns:
+        str | None: None when the folder can be used, otherwise the reason.
+    """
+    path = Path(folder)
+    if not str(folder).strip() or not path.is_dir():
+        return f'{path}: not an existing folder'
+    try:
+        with tempfile.NamedTemporaryFile(dir=path, prefix='.luck-write-test-', suffix='.tmp') as test:
+            test.write(b'LUCK')
+            test.flush()
+    except OSError as exc:
+        return str(exc)
+    return None
+
+class SessionBackupWriter:
+    """
+    Writes the backup copies of the session in a helper thread, so that a slow folder
+    (a network or cloud drive) never blocks the interface. Only the newest copy waiting is
+    written; a copy equal to the last one written in the same folder is skipped.
+
+    Attributes:
+        onFailure (callable): Called from the helper thread with the folder and the error
+            when a copy cannot be written.
+        lastWritten (tuple | None): (folder, content) of the last copy written.
+    """
+    def __init__(self, onFailure):
+        """
+        Initializes the writer, without a thread until the first copy.
+
+        Args:
+            onFailure (callable): Receives (folder, exception) when a copy fails.
+        """
+        self.onFailure = onFailure
+        self.lastWritten = None
+        self.condition = threading.Condition()
+        self.pending = None
+        self.busy = False
+        self.thread = None
+
+    def submit(self, folder: str, content: bytes):
+        """
+        Asks for a copy of `content` in `folder`, replacing a copy still waiting.
+
+        Args:
+            folder (str): The backup folder.
+            content (bytes): The content of the session file.
+        """
+        with self.condition:
+            if (folder, content) == self.lastWritten and not self.busy:
+                return
+            self.pending = (folder, content)
+            if self.thread is None:
+                self.thread = threading.Thread(target=self.run, name='session-backup', daemon=True)
+                self.thread.start()
+            self.condition.notify_all()
+
+    def run(self):
+        """Writes the copies waiting, one after another, and ends when none is left."""
+        while True:
+            with self.condition:
+                if self.pending is None:
+                    self.thread = None
+                    self.condition.notify_all()
+                    return
+                folder, content = self.pending
+                self.pending = None
+                self.busy = True
+            try:
+                #The folder is never created: a missing drive must not become a new folder
+                if not Path(folder).is_dir():
+                    raise FileNotFoundError(f'the backup folder does not exist: {folder}')
+                writeAtomically(Path(folder) / backupFileName, lambda file: file.write(content))
+            except Exception as exc:
+                logging.warning(f'The backup copy of the session was not written in {folder}: {exc}')
+                try:
+                    self.onFailure(folder, exc)
+                except Exception as callbackExc:
+                    logging.warning(f'The failure of the session backup was not reported: {callbackExc}')
+            else:
+                with self.condition:
+                    self.lastWritten = (folder, content)
+            finally:
+                with self.condition:
+                    self.busy = False
+                    self.condition.notify_all()
+
+    def wait(self, timeout: float) -> bool:
+        """
+        Waits until no copy is waiting or being written, at most `timeout` seconds.
+
+        Args:
+            timeout (float): The time limit in seconds.
+
+        Returns:
+            bool: True when every copy was written or failed; False after the time limit.
+        """
+        with self.condition:
+            return self.condition.wait_for(lambda: self.pending is None and not self.busy, timeout)
 
 #==================================================================
 ### Creating a session handler to load and save system configuration
@@ -57,6 +179,15 @@ class SessionHandler:
         saveSessionTree(self, object, *args): Saves the tree data to file.
         saveSessionHistory(self, object=None, *args): Saves the history data to file.
         checkVersion(self, version, *args): Checks version compatibility between session and application.
+        backupFolder(self, *args) -> str: The backup folder chosen by the user.
+        backupPath(self, *args) -> Path | None: The backup copy of the session.
+        backupSession(self, *args): Copies the text of the session to the backup folder.
+        waitForBackup(self, timeout, *args) -> bool: Waits for the backup copy being written.
+        reportBackupFailure(self, folder, exc, *args): Reports a failed backup copy.
+        readBackup(self, *args) -> tuple[bytes, float]: Reads and checks the backup copy.
+        prepareRestore(self, *args): Leaves the backup copy waiting for the next start.
+        cancelRestore(self, *args): Removes a restore that is waiting.
+        applyPendingRestore(self, *args): Replaces the session with a restore that is waiting.
     """
     def __init__(self, parent):
         """
@@ -85,8 +216,13 @@ class SessionHandler:
         self._errorS = self.i18nNes('log-messages', 'error-save')
         self._errorL = self.i18nNes('log-messages', 'error-load')
 
+        #Backup copy of the text of the session, in the folder chosen by the user
+        self.backupWriter = SessionBackupWriter(self.reportBackupFailure)
+
         #Defining the paths
         self.sessionPath          = str(self.path / 'session.json')
+        #A restore from the backup, asked before the restart, replaces the session now
+        self.applyPendingRestore()
         self.sessionTreePath      = str(self.path / 'session_tree.json')
         self.sessionHistoryPath   = str(self.path / 'session_history.arrow')
         #Confirming if the file exists
@@ -357,6 +493,8 @@ class SessionHandler:
             self.sessionExists = False
         else:
             self.sessionExists = True
+            #The local session is written: its text is also copied to the backup folder
+            self.backupSession()
 
     #Function to write the session and the results of its tabs
     def writeSessionFiles(self, session, *args):
@@ -418,6 +556,132 @@ class SessionHandler:
                         path.unlink()
                     except OSError as exc:
                         logging.warning(f'The previous session result {path.name} was not removed: {exc}')
+
+    #Functions of the backup copy of the session
+    def backupFolder(self, *args) -> str:
+        """
+        The backup folder chosen by the user (``session-backup-folder`` of
+        ``config_app.yaml``), or an empty text when there is no backup.
+
+        Returns:
+            str: The folder.
+        """
+        folder = self.parent.cfg_app.index.get(backupSetting)
+        return str(folder).strip() if folder else ''
+
+    def backupPath(self, *args) -> Path | None:
+        """
+        The backup copy of the session in the chosen folder.
+
+        Returns:
+            Path | None: The file, or None when there is no backup folder.
+        """
+        folder = self.backupFolder()
+        return Path(folder) / backupFileName if folder else None
+
+    def backupSession(self, *args):
+        """
+        Copies the text of the last session written (the JSON file only: the results, the
+        history and the tree stay in the local folder) to the backup folder, in a helper
+        thread. A failure never affects the local session: it is logged and reported. No
+        copy is written while a restore waits for the next start, so the close before the
+        restart does not replace the copy being restored.
+        """
+        folder = self.backupFolder()
+        #While a restore waits for the restart, the copy being restored is not replaced
+        if (folder and self.lastSessionContent is not None
+                and not (self.path / pendingRestoreName).exists()):
+            self.backupWriter.submit(folder, self.lastSessionContent)
+
+    def waitForBackup(self, timeout: float = backupWaitSeconds, *args) -> bool:
+        """
+        Waits for the backup copy being written, when LUCK closes.
+
+        Args:
+            timeout (float): The time limit in seconds.
+
+        Returns:
+            bool: True when no copy is left; False after the time limit.
+        """
+        return self.backupWriter.wait(timeout)
+
+    def reportBackupFailure(self, folder, exc, *args):
+        """
+        Tells the main window that a backup copy failed (``sessionBackupFailed``, delivered
+        in the interface thread). Called from the helper thread of the copies.
+
+        Args:
+            folder (str): The backup folder.
+            exc (Exception): The error.
+        """
+        signal = getattr(self.parent, 'sessionBackupFailed', None)
+        if signal is not None:
+            signal.emit(f'{folder}: {exc}')
+
+    def readBackup(self, *args) -> tuple[bytes, float]:
+        """
+        Reads and checks the backup copy of the session: it must be a session file of LUCK
+        (JSON with a list of tabs) of a compatible version.
+
+        Returns:
+            tuple[bytes, float]: The content of the copy and the time it was written.
+
+        Raises:
+            ValueError: When there is no backup folder or the copy cannot be restored.
+        """
+        path = self.backupPath()
+        if path is None:
+            raise ValueError('there is no backup folder')
+        try:
+            content = path.read_bytes()
+            modified = path.stat().st_mtime
+            stored = json.loads(content.decode('utf-8'))
+        except (OSError, UnicodeError, ValueError) as exc:
+            raise ValueError(f'{path}: {exc}') from exc
+        tabs = stored.get('tabs') if isinstance(stored, dict) else None
+        if not isinstance(tabs, list) or not all(isinstance(tab, dict) for tab in tabs):
+            raise ValueError(f'{path}: the tabs of the session are not a list of objects')
+        version = stored.get('version', '0.0.0')
+        if not self.checkVersion(version):
+            raise ValueError(f'{path}: the session of version {version} is not compatible')
+        return content, modified
+
+    def prepareRestore(self, *args):
+        """
+        Leaves the checked backup copy waiting to replace the session at the next start
+        (``applyPendingRestore``).
+
+        Raises:
+            ValueError: When the copy cannot be restored (``readBackup``).
+            OSError: When the copy cannot be written in the local folder.
+        """
+        content, _ = self.readBackup()
+        self.writeAtomically(self.path / pendingRestoreName, lambda file: file.write(content))
+
+    def cancelRestore(self, *args):
+        """Removes a restore that is waiting, when the restart was refused."""
+        try:
+            (self.path / pendingRestoreName).unlink(missing_ok=True)
+        except OSError as exc:
+            logging.warning(f'The pending restore of the session was not removed: {exc}')
+
+    def applyPendingRestore(self, *args):
+        """
+        At the start, replaces the session with a restore that is waiting: the current
+        session is kept as the previous one, and the copy becomes the session.
+        """
+        pending = self.path / pendingRestoreName
+        if not pending.exists():
+            return
+        try:
+            if os.path.exists(self.sessionPath):
+                os.replace(self.sessionPath, self.path / previousSessionName)
+            os.replace(pending, self.sessionPath)
+        except OSError as exc:
+            logging.error(f'The session was not restored from the backup copy: {exc}')
+        else:
+            logging.info('The session was restored from the backup copy; the replaced one is '
+                         f'kept as {previousSessionName}')
 
     #Function to save the tree
     def saveSessionTree(self, object, *args):

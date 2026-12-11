@@ -18,7 +18,7 @@ from PyQt6.QtWidgets import (QApplication
     , QFileDialog, QMessageBox, QTabBar, QToolButton)
 from PyQt6.QtGui import (QCursor
     , QDragEnterEvent, QDragMoveEvent, QDropEvent, QIcon, QDesktopServices)
-from PyQt6.QtCore import (Qt, QUrl, QMetaObject)
+from PyQt6.QtCore import (Qt, QUrl, QMetaObject, QDateTime, QLocale)
 #Importing custom classes and methods
 from MyPackages import (AboutWidget, Updater, YamlHandler
     , MyResultTable, MyPlainTextEdit, MyParamsManager
@@ -28,6 +28,7 @@ from MyPackages.MyTooltip import errorPointerKey
 from MyPackages.AdminPolicy import AdminPolicy
 from MyPackages.ResultCopyWindow import ResultCopyWindow
 from MyPackages.UnlinkedResultsWindow import UnlinkedResultsWindow
+from MyPackages.SessionHandler import backupSetting, backupFileName, checkBackupFolder
 
 #==================================================================
 #Creating functions related to the main window
@@ -908,6 +909,202 @@ def showMenu(self, cls, *args):
     elif cls == 'ai':
         self.menuAI.exec(self.fm_title.bt_ai.mapToGlobal(self.fm_title.bt_ai.rect().bottomLeft()))
 
+#Functions of the backup copy of the session, in a folder chosen by the user
+def saveAppSetting(self, key: str, value, *args) -> bool:
+    """
+    Saves one setting in ``config_app.yaml`` and in the settings in use. The file is read
+    again and only that key changes: the settings in use also hold values of the running
+    LUCK (such as ``dataPath``) that are not written to the file.
+
+    Args:
+        key (str): The setting.
+        value: Its value.
+
+    Returns:
+        bool: True when the file was written.
+    """
+    stored = YamlHandler(self.cfg_app.yaml_path)
+    if not isinstance(stored.index, dict):
+        stored.index = {}
+    stored.index[key] = value
+    if not stored.save():
+        return False
+    self.cfg_app.index[key] = value
+    return True
+
+def showSessionBackupMessage(self, key: str, details: str = '', icon=QMessageBox.Icon.Warning, *args):
+    """
+    Shows a message of the session backup, with the details selectable to copy them.
+
+    Args:
+        key (str): The text in the ``session-backup`` texts.
+        details (str): The details, such as the folder or the error.
+        icon (QMessageBox.Icon): The icon of the message.
+    """
+    msg = QMessageBox(self)
+    msg.setStyleSheet(self.dict_styledSheets['QMessageBox'])
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(icon)
+    msg.setWindowTitle(self.i18nNes('session-backup', 'title'))
+    msg.setText(self.i18nNes('session-backup', key))
+    if details:
+        msg.setInformativeText(details)
+    msg.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+    msg.exec()
+
+def backupCopyTime(modified: float, *args) -> str:
+    """
+    The time a backup copy of the session was written, in the format of the system.
+
+    Args:
+        modified (float): The time of the copy, in seconds since the epoch.
+
+    Returns:
+        str: The date and time.
+    """
+    return QDateTime.fromSecsSinceEpoch(int(modified)).toString(
+        QLocale().dateTimeFormat(QLocale.FormatType.ShortFormat))
+
+def askExistingBackup(self, path, *args) -> str | None:
+    """
+    Asks what to do with the backup copy already in a chosen folder: restore it, or replace
+    it with the current session. Nothing is decided by default.
+
+    Args:
+        path (str): The copy in the chosen folder.
+
+    Returns:
+        str | None: 'restore', 'replace', or None when the user cancels.
+    """
+    msg = QMessageBox(self)
+    msg.setStyleSheet(self.dict_styledSheets['QMessageBox'])
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(QMessageBox.Icon.Question)
+    msg.setWindowTitle(self.i18nNes('session-backup', 'title'))
+    msg.setText(self.i18nNes('session-backup', 'existing').format(backupCopyTime(os.path.getmtime(path))))
+    restoreButton = msg.addButton(self.i18nNes('session-backup', 'existing-restore'),
+                                  QMessageBox.ButtonRole.AcceptRole)
+    replaceButton = msg.addButton(self.i18nNes('session-backup', 'existing-replace'),
+                                  QMessageBox.ButtonRole.DestructiveRole)
+    cancelButton = msg.addButton(QMessageBox.StandardButton.Cancel)
+    msg.setDefaultButton(cancelButton)
+    msg.exec()
+    clicked = msg.clickedButton()
+    if clicked is restoreButton:
+        return 'restore'
+    if clicked is replaceButton:
+        return 'replace'
+    return None
+
+def chooseSessionBackupFolder(self, *args):
+    """
+    Lets the user choose the backup folder of the session. A folder where LUCK cannot write
+    is refused; a valid one is kept in ``config_app.yaml`` and the session is saved, so its
+    first copy is written at once. When the folder already has a copy (for example, to
+    recover it on another computer), the user chooses first whether to restore it or to
+    replace it, so it is never overwritten without asking.
+    """
+    current = self.actualSession.backupFolder() or os.path.expanduser('~')
+    folder = QFileDialog.getExistingDirectory(self, self.i18nNes('session-backup', 'choose-title'), current)
+    if not folder:
+        return None
+    reason = checkBackupFolder(folder)
+    if reason is not None:
+        logging.warning(f'Session backup folder refused: {reason}')
+        showSessionBackupMessage(self, 'invalid', reason)
+        return None
+    existing = os.path.join(folder, backupFileName)
+    action = askExistingBackup(self, existing) if os.path.isfile(existing) else 'replace'
+    if action is None:
+        return None
+    if not saveAppSetting(self, backupSetting, folder):
+        showSessionBackupMessage(self, 'not-saved', folder)
+        return None
+    logging.info(f'Session backup folder: {folder}')
+    self.sessionBackupWarned = False
+    if action == 'restore':
+        restartWithSessionBackup(self)
+        return folder
+    self.lbl_status.setText(self.i18nNes('status-bar', 'backup-started'))
+    self.actualSession.saveSession(self.tabInfo)
+    return folder
+
+def stopSessionBackup(self, *args):
+    """Stops the backup copies of the session. The last copy is kept in its folder."""
+    if not saveAppSetting(self, backupSetting, ''):
+        showSessionBackupMessage(self, 'not-saved')
+        return None
+    logging.info('Session backup stopped')
+    self.lbl_status.setText(self.i18nNes('status-bar', 'backup-stopped'))
+
+def restoreSessionBackup(self, *args):
+    """
+    Restores the session from its backup copy, with a restart: the copy is checked, the user
+    confirms it (with the time of the copy), and it waits to replace the session at the next
+    start, which keeps the current session as the previous one. A copy that cannot be
+    restored is refused with a message; nothing is restored if the close is refused.
+    """
+    try:
+        _, modified = self.actualSession.readBackup()
+    except ValueError as exc:
+        logging.warning(f'The session backup cannot be restored: {exc}')
+        showSessionBackupMessage(self, 'restore-invalid', str(exc))
+        return None
+    copyTime = backupCopyTime(modified)
+    msg = QMessageBox(self)
+    msg.setStyleSheet(self.dict_styledSheets['QMessageBox'])
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(QMessageBox.Icon.Question)
+    msg.setWindowTitle(self.i18nNes('session-backup', 'title'))
+    msg.setText(self.i18nNes('session-backup', 'restore-confirm').format(copyTime))
+    msg.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+    msg.setDefaultButton(QMessageBox.StandardButton.No)
+    if msg.exec() != QMessageBox.StandardButton.Yes:
+        return None
+    restartWithSessionBackup(self)
+
+def restartWithSessionBackup(self, *args):
+    """
+    Leaves the backup copy of the session waiting for the next start and restarts LUCK. A
+    copy that cannot be restored is refused with a message; nothing is restored if the close
+    is refused.
+    """
+    try:
+        self.actualSession.prepareRestore()
+    except (ValueError, OSError) as exc:
+        logging.warning(f'The session backup was not prepared for the restore: {exc}')
+        showSessionBackupMessage(self, 'restore-invalid', str(exc))
+        return None
+    logging.info('Restarting LUCK to restore the session from its backup copy')
+    self.restartApp()
+    #The window is still open: the close was refused and nothing is restored
+    if self.isVisible():
+        self.actualSession.cancelRestore()
+
+def updateSessionBackupActions(self, *args):
+    """
+    Enables the actions of the session backup when the File menu opens: stopping it needs a
+    backup folder, and restoring needs a copy in it.
+    """
+    path = self.actualSession.backupPath()
+    self.actionBackupStop.setEnabled(path is not None)
+    self.actionBackupRestore.setEnabled(path is not None and path.is_file())
+
+def reportSessionBackupFailure(self, message, *args):
+    """
+    Tells the user, once per session and without blocking, that a backup copy of the session
+    could not be written; the local session is saved anyway and the copy is tried again at
+    the next save. The error is already in the debug log.
+
+    Args:
+        message (str): The folder and the error.
+    """
+    if self.sessionBackupWarned:
+        return
+    self.sessionBackupWarned = True
+    self.lbl_status.setText(self.i18nNes('status-bar', 'backup-failed'))
+    self.lbl_status.setToolTip(message)
+
 #Functions of the session autosave
 def startAutosave(self, *args):
     """
@@ -983,6 +1180,10 @@ def closeEvent(self, event, *args):
     self.actualSession.saveSession(self.tabInfo)
     #The last save is done: no autosave after it
     self.stopAutosave()
+    #The last backup copy of the session, with a time limit: a slow folder does not hold
+    ##the close, and the local session is already saved
+    if not self.actualSession.waitForBackup():
+        logging.warning('The backup copy of the session was still being written when LUCK closed')
     #Saving log
     if self.recordingLog:
         self.recLog()

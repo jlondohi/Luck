@@ -10,7 +10,17 @@ Cada pestaña de script tiene su propio editor, sus parámetros y sus resultados
 
 LUCK guarda tu sesión mientras trabajas: cuando ejecutas una consulta, cuando cambias o cierras una pestaña y cuando cierras LUCK. La próxima vez que inicia, abre las mismas pestañas con su texto, sus parámetros y sus resultados.
 
-Las sesiones se guardan en la carpeta `Sessions` de tu carpeta de usuario (ver [Instalación](ES-Instalacion#dónde-guarda-luck-tus-datos)). Nunca salen de tu equipo.
+Las sesiones se guardan en la carpeta `Sessions` de tu carpeta de usuario (ver [Instalación](ES-Instalacion#dónde-guarda-luck-tus-datos)). Se quedan en tu equipo, salvo que elijas una carpeta de respaldo.
+
+### Respaldo de la sesión
+
+LUCK también puede guardar una copia de respaldo de tu sesión en una carpeta que elijas, como una unidad de red o de la nube, para que recuperes tus pestañas si tu equipo falla.
+
+- **Archivo** > **Respaldo de la sesión** > **Elegir carpeta de respaldo...** selecciona la carpeta. LUCK rechaza una carpeta en la que no puede escribir, y copia la sesión de inmediato. Si la carpeta ya tiene una copia (para recuperarla en otro equipo, por ejemplo), LUCK pregunta primero si restaurarla o reemplazarla. Desde entonces, actualiza la copia cada vez que guarda la sesión.
+- **Archivo** > **Respaldo de la sesión** > **Detener respaldo** detiene las copias. La última copia se queda en su carpeta.
+- **Archivo** > **Respaldo de la sesión** > **Restaurar sesión desde el respaldo...** muestra la hora de la copia y, si confirmas, reinicia LUCK con ella. La sesión que reemplaza se conserva como `session_previous.json` en la carpeta `Sessions`.
+
+La copia es el archivo `luck_session_backup.json`, con el texto, los parámetros y el estado de tus pestañas. Los resultados no se copian: una pestaña restaurada cuyo resultado no está en tu equipo se abre sin él. Si la carpeta no está disponible (una unidad desconectada, por ejemplo), tu sesión se guarda igual en tu equipo, LUCK te avisa una vez en la barra de estado y lo intenta de nuevo en el siguiente guardado. Mantener la carpeta segura es tu responsabilidad: quien pueda leerla puede leer tus consultas.
 
 ## La pestaña Ecosistema
 

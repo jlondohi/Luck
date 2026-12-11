@@ -211,7 +211,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-146 | The test of debug `print` calls does not check the entry point `src/Luck.py` | Quality | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-147 | Unused Sphinx make files in `docs` build without treating warnings as errors | Documentation | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-148 | The `^` that points to the position of an SQL error is not highlighted in the cell window | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-149 | No backup copy of the editor session in a folder chosen by the user | Files and paths | Improvement | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-149 | No backup copy of the editor session in a folder chosen by the user | Files and paths | Improvement | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-150 | No menu to convert permanently the keywords the editor shows in uppercase | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-151 | The resize cursors of the window edges stay on after the pointer leaves the edge | Interface | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
 
@@ -221,9 +221,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 23 | 0 | 23/25 |
-| 🟡 P2 | 4 | 0 | 32 | 0 | 32/36 |
+| 🟡 P2 | 3 | 0 | 33 | 0 | 33/36 |
 | 🔵 P3 | 2 | 4 | 73 | 4 | 73/79 |
-| **Total** | **8** | **4** | **136** | **4** | **136/148** |
+| **Total** | **7** | **4** | **137** | **4** | **137/148** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1863,7 +1863,7 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check on Windows and Linux, including the download of the tree after a file with an invalid date. ✅ (2026-12-07, LUCK started from the branch with a temporary user folder and the test DSN `dsn_impala`; confirmed by the developer. Windows, `{"date": "not-a-date", "tree": {}}`: the load error was logged, LUCK started with an empty tree, and on the connection it downloaded the tree again (database `default` with `luck_dogs`, `luck_owners`, `luck_visits`) and rewrote the file with a valid shape and date. Linux (WSL2, X11), `[]`: the error `the tree is list` was logged and the result was the same. Both runs ended with exit code 0 and without uncaught exceptions. This also confirms the likely failure of the evidence: with the previous code an invalid date would reach `downloadTree`.)
 
 #### LUCK-149 — No backup copy of the editor session in a folder chosen by the user
-- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED
 - **Registered (2026-12-11):** requested by the developer; how the folder works (a backup copy) and what is copied (only the text of the tabs) were chosen by the developer among the proposed options.
 - **Problem:** the session (text of the tabs, results, query history and database tree) is only saved in the user data folder (`Sessions`, under `LOCALAPPDATA` on Windows or the data folder of the user on Linux). A user who wants to keep the text of the editor in a backed up folder, for example a cloud folder, to lose as little as possible cannot do it.
 - **Evidence:** `src/MyPackages/SessionHandler.py` (`self.path = UserDataDir / 'Sessions'`, `saveSession` and its atomic writes); the autosave of LUCK-142.
@@ -1873,6 +1873,12 @@ Discarded tasks are not counted in "Verified / total".
   - The chosen folder is kept in `config_app.yaml` (a new key, for example `session-backup-folder`; empty means no backup). No administrator policy (decision of the developer: the user may not have such permissions).
   - When the folder is chosen, LUCK checks that it can write there (it exists, is a folder, and a test file can be written and removed) and refuses it with a message otherwise. Keeping the chosen folder safe is the user's responsibility.
   - Failures, since the folder is close to the user and may disappear (cloud drive disconnected, removable drive, renamed or deleted folder, permissions, files locked by the sync client): the local save never depends on the copy; a failed copy is logged, the user is told once per session without blocking, and it is tried again at the next save; the copy is written atomically; a copy that cannot be read or is not valid is not restored; results referred by a restored copy that do not exist locally are left out. Writing to a slow network or cloud folder must not freeze the interface.
+- **Implementation (2026-12-11, branch `feat/LUCK-149-session-backup`):** authorized by the developer ("si, apruebo el plan planteado").
+  - `SessionHandler`: after each successful save, the text of `session.json` is copied to `luck_session_backup.json` in the folder of `session-backup-folder`, by a helper thread (`SessionBackupWriter`) that writes atomically, keeps only the newest copy waiting, skips a copy equal to the last one, never creates the folder, and reports a failure through the `sessionBackupFailed` signal of the main window. `checkBackupFolder` checks a chosen folder (an existing folder where a test file can be written and removed). `readBackup` refuses a copy that is not JSON, has no list of tabs or has an incompatible version. A restore is left in `Sessions/session_restore.json` and applied at the next start, keeping the replaced session as `session_previous.json`.
+  - Menu **File** > **Session backup** with **Choose backup folder...**, **Stop backup** and **Restore session from backup...** (enabled only with a folder, and with a copy, when the File menu opens). The folder is saved by reading `config_app.yaml` again and changing only that key. The restore shows the time of the copy, asks for confirmation (No by default) and restarts LUCK; a refused close cancels it, and no copy is written while a restore waits, so the close before the restart keeps the copy being restored. A chosen folder that already has a copy is never overwritten without asking: the user restores it, replaces it, or cancels (the default). A failed copy is shown once per session in the status bar. The close waits up to 3 seconds for the copy.
+  - `config_app.yaml` distributed with the empty key; texts in both languages; wiki (EN and ES) pages of sessions, settings and privacy, and `PRIVACY-POLICY.md`, which said that sessions are stored only on the local machine.
+  - Tests: 21 new tests in `tests/unit/test_SessionHandler.py`, 16 in the new `tests/gui/test_sessionBackup.py`, 2 in `tests/gui/test_MainWindow.py` (real window). Full suite: Windows 1534 passed, 5 skipped; Linux (WSL) 1537 passed, 2 skipped.
+  - Manual check (2026-12-11): done by the developer on Windows and on Linux (WSL, xcb), all passed: choosing a local folder (copy written at once and at each save), a folder that disappears while LUCK runs (local session saved, one notice, folder not created again), the restore with its confirmation and restart (`session_previous.json` kept), a folder that already has a copy (restore, replace or cancel), stopping the backup, and refusing a folder without write permission.
 - **Dependencies:** none (related to LUCK-035 and LUCK-095, the atomic writes and the damaged session files, and LUCK-142, the autosave).
 - **Completion criteria:** tests: a folder where LUCK cannot write is refused when it is chosen; the copy is written at each save with only the text of the session; a missing, read-only or locked folder does not stop the local save and is reported once; a restore from a valid copy and the refusal of a damaged one; the choice kept in `config_app.yaml`. Manual check on Windows and Linux with a local folder and a folder that is removed while LUCK runs.
 

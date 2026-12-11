@@ -12,6 +12,8 @@ when it is read. The previous ``.pkl`` files are not read.
 import json
 import logging
 import os
+import sys
+import threading
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -21,9 +23,11 @@ from unittest.mock import MagicMock
 import polars as pl
 import pytest
 
-import MyPackages.SessionHandler as sessionModule
 from MyPackages.SessionHandler import SessionHandler
 from helpers.fakes import FakeConfig, fakeI18n, makeFakeMain
+
+#The module itself: the package MyPackages exports the class with the same name
+sessionModule = sys.modules['MyPackages.SessionHandler']
 
 tabInfoTemplate = {
       'text_editor'    : None
@@ -456,3 +460,214 @@ def testASessionFileRemovedIsWrittenAgain(sessionsDir):
     handler.saveSession(tabInfo)
 
     assert SessionHandler(makeParent()).session[0]['text_editor'] == 'SELECT 1'
+
+
+#Backup copy of the session in a folder chosen by the user
+
+def backupParent(folder, **attributes):
+    """A fake MainWindow whose config_app names `folder` as the backup folder."""
+    parent = makeParent(tabs=[('tab_1', 'Script 1')])
+    parent.cfg_app = FakeConfig({sessionModule.backupSetting: str(folder) if folder else ''})
+    parent.sessionBackupFailed = MagicMock(name='sessionBackupFailed')
+    for name, value in attributes.items():
+        setattr(parent, name, value)
+    return parent
+
+
+def savedWithBackup(folder, text='SELECT 1'):
+    """Saves a session with `folder` as the backup folder and waits for its copy."""
+    parent = backupParent(folder)
+    handler = SessionHandler(parent)
+    handler.saveSession({'tab_1': makeTab(text)})
+    assert handler.waitForBackup(5)
+    return handler, parent
+
+
+def testAWritableFolderCanKeepTheBackup(tmp_path):
+    assert sessionModule.checkBackupFolder(tmp_path) is None
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize('name', ['missing', 'file.txt', ''])
+def testAFolderThatDoesNotExistIsRefused(tmp_path, name):
+    (tmp_path / 'file.txt').write_text('x')
+    folder = str(tmp_path / name) if name else ''
+
+    assert sessionModule.checkBackupFolder(folder)
+
+
+def testAFolderWhereLuckCannotWriteIsRefused(tmp_path, monkeypatch):
+    def refused(*args, **kwargs):
+        raise PermissionError(13, 'Permission denied', str(tmp_path))
+    monkeypatch.setattr(sessionModule.tempfile, 'NamedTemporaryFile', refused)
+
+    assert 'Permission denied' in sessionModule.checkBackupFolder(tmp_path)
+
+
+def testTheSessionIsCopiedToTheBackupFolder(sessionsDir, tmp_path):
+    backupDir = tmp_path / 'backup'
+    backupDir.mkdir()
+
+    savedWithBackup(backupDir)
+
+    copy = backupDir / sessionModule.backupFileName
+    assert copy.read_bytes() == (sessionsDir / 'session.json').read_bytes()
+    assert [path.name for path in backupDir.iterdir()] == [sessionModule.backupFileName]
+
+
+def testWithoutABackupFolderNothingIsCopied(sessionsDir, tmp_path, monkeypatch):
+    submitted = []
+    handler = SessionHandler(backupParent(''))
+    monkeypatch.setattr(handler.backupWriter, 'submit', lambda *args: submitted.append(args))
+
+    handler.saveSession({'tab_1': makeTab('SELECT 1')})
+
+    assert submitted == []
+    assert handler.backupPath() is None
+
+
+def testAMissingBackupFolderIsReportedAndNotCreated(sessionsDir, tmp_path, caplog):
+    missing = tmp_path / 'disconnected-drive'
+
+    with caplog.at_level(logging.WARNING):
+        handler, parent = savedWithBackup(missing)
+
+    assert not missing.exists()
+    assert (sessionsDir / 'session.json').is_file()
+    assert 'The backup copy of the session was not written' in caplog.text
+    parent.sessionBackupFailed.emit.assert_called_once()
+    assert str(missing) in parent.sessionBackupFailed.emit.call_args.args[0]
+
+
+def testAFailedCopyIsTriedAgainAtTheNextSave(sessionsDir, tmp_path):
+    backupDir = tmp_path / 'backup'
+    handler, parent = savedWithBackup(backupDir)
+    backupDir.mkdir()
+
+    handler.saveSession({'tab_1': makeTab('SELECT 1')})
+    assert handler.waitForBackup(5)
+
+    assert (backupDir / sessionModule.backupFileName).is_file()
+
+
+def testACopyEqualToTheLastOneIsNotWrittenAgain(sessionsDir, tmp_path, monkeypatch):
+    backupDir = tmp_path / 'backup'
+    backupDir.mkdir()
+    handler, _ = savedWithBackup(backupDir)
+    writes = []
+    original = sessionModule.writeAtomically
+    #The local session is written with the same function: only the copies are counted
+    def countedWrite(path, writer):
+        if Path(path).name == sessionModule.backupFileName:
+            writes.append(Path(path).name)
+        original(path, writer)
+    monkeypatch.setattr(sessionModule, 'writeAtomically', countedWrite)
+
+    handler.saveSession({'tab_1': makeTab('SELECT 1')})
+    assert handler.waitForBackup(5)
+    assert writes == []
+
+    handler.saveSession({'tab_1': makeTab('SELECT 2')})
+    assert handler.waitForBackup(5)
+    assert writes == [sessionModule.backupFileName]
+
+
+def testASlowFolderDoesNotHoldTheSaveAndOnlyTheNewestCopyWaits(sessionsDir, tmp_path, monkeypatch):
+    backupDir = tmp_path / 'backup'
+    backupDir.mkdir()
+    release = threading.Event()
+    written = []
+    original = sessionModule.writeAtomically
+
+    #Only the copy is slow: the local session is written with the same function
+    def slowWrite(path, writer):
+        if Path(path).name != sessionModule.backupFileName:
+            return original(path, writer)
+        release.wait(5)
+        original(path, writer)
+        written.append(Path(path).read_bytes())
+    monkeypatch.setattr(sessionModule, 'writeAtomically', slowWrite)
+    handler = SessionHandler(backupParent(backupDir))
+
+    for text in ('SELECT 1', 'SELECT 2', 'SELECT 3'):
+        handler.saveSession({'tab_1': makeTab(text)})
+    assert handler.waitForBackup(0.2) is False
+    release.set()
+    assert handler.waitForBackup(5)
+
+    assert len(written) <= 2
+    assert written[-1] == (sessionsDir / 'session.json').read_bytes()
+
+
+def testTheBackupIsReadWithTheTimeOfTheCopy(sessionsDir, tmp_path):
+    backupDir = tmp_path / 'backup'
+    backupDir.mkdir()
+    handler, _ = savedWithBackup(backupDir)
+
+    content, modified = handler.readBackup()
+
+    copy = backupDir / sessionModule.backupFileName
+    assert content == copy.read_bytes()
+    assert modified == copy.stat().st_mtime
+
+
+@pytest.mark.parametrize('content', [b'{not json', b'[1, 2]', b'{"version": "1.2.0", "tabs": {}}',
+                                     b'{"version": "1.2.0", "tabs": [1]}', b'\xff\xfe',
+                                     b'{"version": "0.0.1", "tabs": []}'])
+def testABackupThatCannotBeRestoredIsRefused(sessionsDir, tmp_path, content):
+    (tmp_path / sessionModule.backupFileName).write_bytes(content)
+    handler = SessionHandler(backupParent(tmp_path))
+
+    with pytest.raises(ValueError):
+        handler.readBackup()
+
+
+@pytest.mark.parametrize('folder', ['', 'missing'])
+def testWithoutABackupThereIsNothingToRestore(sessionsDir, tmp_path, folder):
+    handler = SessionHandler(backupParent(tmp_path / folder if folder else ''))
+
+    with pytest.raises(ValueError):
+        handler.readBackup()
+
+
+def testARestoreReplacesTheSessionAtTheNextStartAndKeepsThePreviousOne(sessionsDir, tmp_path):
+    backupDir = tmp_path / 'backup'
+    backupDir.mkdir()
+    savedWithBackup(backupDir, 'SELECT backup')
+    handler, _ = savedWithBackup(None, 'SELECT local')
+    localContent = (sessionsDir / 'session.json').read_bytes()
+    handler = SessionHandler(backupParent(backupDir))
+
+    handler.prepareRestore()
+    restored = SessionHandler(backupParent(backupDir))
+
+    assert restored.session[0]['text_editor'] == 'SELECT backup'
+    assert (sessionsDir / sessionModule.previousSessionName).read_bytes() == localContent
+    assert not (sessionsDir / sessionModule.pendingRestoreName).exists()
+
+
+def testACancelledRestoreKeepsTheSession(sessionsDir, tmp_path):
+    backupDir = tmp_path / 'backup'
+    backupDir.mkdir()
+    savedWithBackup(backupDir, 'SELECT backup')
+    savedWithBackup(None, 'SELECT local')
+    handler = SessionHandler(backupParent(backupDir))
+
+    handler.prepareRestore()
+    handler.cancelRestore()
+
+    assert SessionHandler(makeParent()).session[0]['text_editor'] == 'SELECT local'
+    assert not (sessionsDir / sessionModule.previousSessionName).exists()
+
+
+def testTheCopyBeingRestoredIsNotReplacedByTheCloseBeforeTheRestart(sessionsDir, tmp_path):
+    backupDir = tmp_path / 'backup'
+    backupDir.mkdir()
+    handler, _ = savedWithBackup(backupDir, 'SELECT backup')
+    copy = (backupDir / sessionModule.backupFileName).read_bytes()
+    handler.prepareRestore()
+
+    handler.saveSession({'tab_1': makeTab('SELECT local')})
+    assert handler.waitForBackup(5)
+
+    assert (backupDir / sessionModule.backupFileName).read_bytes() == copy

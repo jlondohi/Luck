@@ -41,4 +41,6 @@ The menus open with `Alt` and a letter of their name. Do not give an action a ke
 
 An administrator can fix these settings for every user of a computer in `%ProgramData%\Luck\policy.yaml` on Windows or `/etc/luck/policy.yaml` on Linux: values under `locked` always apply, and values under `defaults` apply when the user has not set one.
 
+`session-backup-folder` (empty by default) is the folder of the [session backup](EN-Tabs-sessions-and-history#session-backup). Set it with **File** > **Session backup** > **Choose backup folder...**, which checks that LUCK can write in it.
+
 If a settings file cannot be read, LUCK restores its default values at start, keeps a copy of the damaged file and tells you.

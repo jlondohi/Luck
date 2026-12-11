@@ -125,6 +125,7 @@ class MainWindow(QMainWindow):
         autosaveEnabled (bool): Whether the session autosave runs (after the session is restored).
         autosaveTimer (QTimer): Saves the session a few seconds after typing stops.
         autosavePeriodicTimer (QTimer): Saves the session every few minutes.
+        sessionBackupWarned (bool): Whether the user was told that a backup copy of the session failed.
         animationR_state (bool): State for recording animation.
         recordingLog (bool): Flag for recording log.
         trayIcon (QSystemTrayIcon): System tray icon.
@@ -164,6 +165,8 @@ class MainWindow(QMainWindow):
     updateCheckFinished = pyqtSignal(object, object)
     #Text of the rows and columns of the status bar, also shown in the unlinked results
     rowsColsChanged = pyqtSignal(str)
+    #A backup copy of the session failed: (folder and error), sent from its helper thread
+    sessionBackupFailed = pyqtSignal(str)
 
     #Flags
     #--------------------------
@@ -501,6 +504,8 @@ class MainWindow(QMainWindow):
         ##editors) and every few minutes. Enabled once the previous session is restored: a
         ##save in the middle would write it half restored and remove its results
         self.autosaveEnabled = False
+        #A failed backup copy of the session is reported once per session
+        self.sessionBackupWarned = False
         self.autosaveTimer = QTimer(self)
         self.autosaveTimer.setSingleShot(True)
         self.autosaveTimer.setInterval(autosaveDelay)
@@ -587,6 +592,7 @@ class MainWindow(QMainWindow):
         self.asyncExecute = self.newAsyncExecute()
         self.queryCancelFailed.connect(self.showQueryCancelFailed)
         self.updateCheckFinished.connect(self.endAutomaticUpdateCheck)
+        self.sessionBackupFailed.connect(self.reportSessionBackupFailure)
     
         #Connection with data source
         self.asyncConnMan = AsyncConnectionManager(self)
@@ -813,6 +819,11 @@ MainWindow.startAutosave = window_methods.startAutosave
 MainWindow.stopAutosave = window_methods.stopAutosave
 MainWindow.autosaveSession = window_methods.autosaveSession
 MainWindow.autosaveOnStateChange = window_methods.autosaveOnStateChange
+MainWindow.chooseSessionBackupFolder = window_methods.chooseSessionBackupFolder
+MainWindow.stopSessionBackup = window_methods.stopSessionBackup
+MainWindow.restoreSessionBackup = window_methods.restoreSessionBackup
+MainWindow.updateSessionBackupActions = window_methods.updateSessionBackupActions
+MainWindow.reportSessionBackupFailure = window_methods.reportSessionBackupFailure
 MainWindow.askCloseWithRunningQuery = window_methods.askCloseWithRunningQuery
 MainWindow.leaveEvent = window_methods.leaveEvent
 
