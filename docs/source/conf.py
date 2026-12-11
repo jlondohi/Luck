@@ -7,6 +7,7 @@
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
 
 import atexit
+import inspect
 import os
 import re
 import shutil
@@ -124,7 +125,19 @@ def escapeDocstringStars(app, what, name, obj, options, lines):
     """
     lines[:] = [starArguments.sub(escapeStarArguments, line) for line in lines]
 
+def skipBoundFunctions(app, what, name, obj, skip, options):
+    """
+    autodoc-skip-member handler (LUCK-130). The functions of the modules of
+    MyPackages.utils are bound to MainWindow as methods: they are documented once, in
+    their own module, and not again as members of the class. A function written at
+    module level has no class in its qualified name, unlike a method written in a class.
+    """
+    if what == 'class' and inspect.isfunction(obj) and obj.__qualname__ == obj.__name__:
+        return True
+    return None
+
 def setup(app):
+    app.connect('autodoc-skip-member', skipBoundFunctions)
     #Before napoleon and sphinx_autodoc_typehints (priority 500): the type hints extension
     ##parses the docstring, so a PyQt6 docstring must be gone by then
     app.connect('autodoc-process-docstring', removePyQtDocstring, priority=400)

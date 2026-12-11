@@ -4022,3 +4022,13 @@
 - **Tests:** new `tests/unit/test_sphinxDocs.py`, 4 tests; the build test failed with one docstring as before, and the user-folder test failed without the redirection. Full suite: Windows 1355 passed, 1 skipped; Linux (WSL) 1352 passed, 4 skipped (the two build tests, because Sphinx is not installed there).
 - **Files modified:** `docs/source/conf.py`, `docs/source/src.rst`, `docs/source/src.MyPackages.rst`; `src/MyPackages/MySyntaxHighlighter.py`; `tests/unit/test_sphinxDocs.py` (new); the roadmap and this log.
 - **Final status:** LUCK-129 IMPLEMENTED: the build with `-W` was not run on Linux.
+
+## 2026-12-10 — LUCK-130 — One page for each module in the Sphinx reference
+
+- **Task:** LUCK-130 (branch `feat/batch-LUCK-129-133`), batch LUCK-129 to LUCK-133.
+- **Change:**
+  - New `docs/source/reference/`: 42 module pages and an index that groups them in seven areas; `index.rst` links to it. `src.rst`, `src.MyPackages.rst` and `modules.rst` removed. The 17 modules that were missing (`AdminPolicy`, `ResultCopyWindow`, `SilentRun`, `UnlinkedResultsWindow` and the 13 of `utils`) are now documented.
+  - `docs/source/conf.py`: `skipBoundFunctions` (`autodoc-skip-member`) keeps the functions of `utils` bound to `MainWindow` out of the class; its page lists 31 objects instead of 185.
+- **Tests:** `tests/unit/test_sphinxDocs.py`, 3 new tests (7 in all), shown to fail with a page removed and without the handler. Full suite: Windows 1358 passed, 1 skipped; Linux (WSL) 1354 passed, 5 skipped (the three build tests: Sphinx is not installed there).
+- **Files modified:** `docs/source/conf.py`, `docs/source/index.rst`; `docs/source/reference/` (new, 43 files); `docs/source/src.rst`, `src.MyPackages.rst`, `modules.rst` (removed); `tests/unit/test_sphinxDocs.py`; the roadmap and this log.
+- **Final status:** LUCK-130 IMPLEMENTED (review of the pages by the developer pending).

@@ -192,7 +192,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-127 | "Open in block" writes the heading of each file in Spanish | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-128 | "Go to line, block" calls the column a block | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-129 | The Sphinx build writes to the user folder, imports every module twice and fails with -W | Documentation | Confirmed (test) | 🔵 P3 | — | 🟨 IMPLEMENTED |
-| LUCK-130 | The Sphinx reference lacks 17 modules and repeats the functions of utils in MainWindow | Documentation | Confirmed (test) | 🔵 P3 | LUCK-129 | ⬜ PENDING |
+| LUCK-130 | The Sphinx reference lacks 17 modules and repeats the functions of utils in MainWindow | Documentation | Confirmed (test) | 🔵 P3 | LUCK-129 | 🟨 IMPLEMENTED |
 | LUCK-131 | The Sphinx reference is not connected to the rest of the documentation | Documentation | Improvement | 🔵 P3 | LUCK-130 | ⬜ PENDING |
 | LUCK-132 | 40 modules have no description, and nothing keeps the docstrings from decreasing | Documentation | Improvement | 🔵 P3 | LUCK-130 | ⬜ PENDING |
 | LUCK-133 | The Sphinx reference is only built by hand: nobody can read it without building it | Documentation | Decision | 🔵 P3 | LUCK-131 | ⬜ PENDING |
@@ -205,8 +205,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 2 | 0 | 30 | 0 | 30/32 |
-| 🔵 P3 | 9 | 3 | 56 | 3 | 56/69 |
-| **Total** | **13** | **3** | **116** | **3** | **116/133** |
+| 🔵 P3 | 8 | 4 | 56 | 3 | 56/69 |
+| **Total** | **12** | **4** | **116** | **3** | **116/133** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2340,12 +2340,19 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria status:** build with `-W` on Windows without writing to the user folder ✅ (2026-12-10: full suite Windows 1355 passed, 1 skipped). Linux: full suite 1352 passed, 4 skipped; the two build tests were skipped there because Sphinx is not installed in the WSL environment (installing `requirements-docs.txt` there needs authorization) ⏳.
 
 #### LUCK-130 — The Sphinx reference lacks 17 modules and repeats the functions of utils in MainWindow
-- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED
 - **Registered (2026-12-10):** see LUCK-129.
 - **Problem:** the `.rst` files were written once and not kept up to date: `AdminPolicy`, `ResultCopyWindow`, `SilentRun`, `UnlinkedResultsWindow` and the 13 modules of `MyPackages/utils` are not documented. The page of `MainWindow` lists 185 members, because the functions of `utils/*_methods.py` bound to the class are listed as its own, without their module.
 - **Recommended solution:** one page for each module, grouped by area (start, main window and its functions, widgets and windows, workers, settings and files, silent mode); `MainWindow` lists only the members defined in its module, and the functions are documented in their `utils` modules; a test that fails when a module of `src` is not in the reference.
 - **Dependencies:** depends on LUCK-129.
 - **Completion criteria:** every module in the reference; the test; the build with `-W` passes.
+- **Implementation (2026-12-10, branch `feat/batch-LUCK-129-133`):**
+  - New `docs/source/reference/`: one page for each of the 42 modules of `src`, named after the module (for example `MyPackages.utils.execute_methods.rst`), and `reference/index.rst`, which lists them in seven areas: start; main window (with the 10 modules of `utils` bound to it); shared helpers (`file_methods`, `polars_methods`, `window_frames`); widgets and windows; workers; settings, styles and sessions; silent mode. `index.rst` links to it.
+  - `src.rst`, `src.MyPackages.rst` and `modules.rst` removed.
+  - `docs/source/conf.py`: new `autodoc-skip-member` handler, `skipBoundFunctions`: a function written at module level and bound to a class is not listed as a member of the class. The page of `MainWindow` now lists 31 objects (its own methods, signals and attributes) instead of 185, and says that its other methods are documented in the modules of `utils`.
+  - `ai_methods.py` is empty (kept for the future, see LUCK-003): its page has no members.
+  - `tests/unit/test_sphinxDocs.py`, 3 new tests: every module of `src` is documented once and nothing else is; every page of `reference/` is in its index and documents the module it is named after; in the built reference, `MainWindow` lists `restartApp` but not `runQueries`, which is on the page of `execute_methods`. They were shown to fail with a page removed and without the handler.
+- **Completion criteria status:** every module in the reference, the tests and the build with `-W` ✅ (2026-12-10, Windows: full suite 1358 passed, 1 skipped). Linux: full suite 1354 passed, 5 skipped (the three build tests, because Sphinx is not installed in WSL). Review of the pages by the developer ⏳.
 
 #### LUCK-131 — The Sphinx reference is not connected to the rest of the documentation
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING

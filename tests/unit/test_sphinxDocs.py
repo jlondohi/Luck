@@ -1,10 +1,12 @@
-"""The code reference of LUCK, built by Sphinx from docs/source (LUCK-129).
+"""The code reference of LUCK, built by Sphinx from docs/source (LUCK-129, LUCK-130).
 
 The reference documents each module with the name the code imports it with
 ('Luck', 'MyPackages.*'), so every module is imported once and the type hints link
 to the documented objects. The build must end without warnings, and it must not
 create the folders of LUCK in the user folder of whoever builds it, because
-importing Luck.py creates them.
+importing Luck.py creates them. Every module of src has its own page, listed in the
+index of the reference, and the functions bound to MainWindow are documented in their
+modules, not again as members of the class.
 
 The build needs the packages of requirements-docs.txt: without them the build test
 is skipped.
@@ -19,12 +21,14 @@ import pytest
 
 repoDir = Path(__file__).resolve().parents[2]
 docsSourceDir = repoDir / 'docs' / 'source'
+referenceDir = docsSourceDir / 'reference'
+srcDir = repoDir / 'src'
 
 
 def automoduleNames():
     """Names of the modules that the .rst files of the reference document."""
     names = []
-    for rstFile in sorted(docsSourceDir.glob('*.rst')):
+    for rstFile in sorted(docsSourceDir.rglob('*.rst')):
         names += re.findall(r'^\.\. automodule:: (\S+)', rstFile.read_text(encoding='utf-8'), flags=re.M)
     return names
 
@@ -34,6 +38,39 @@ def testModulesAreDocumentedWithTheirImportNames():
     assert names, 'The reference documents no module'
     wrongNames = [name for name in names if name == 'src' or name.startswith('src.')]
     assert wrongNames == [], f'Modules documented with the repository path instead of their import name: {wrongNames}'
+
+
+def sourceModules():
+    """Import names of the modules of src: 'Luck', 'MyPackages' and 'MyPackages.*'."""
+    names = []
+    for pyFile in sorted(srcDir.rglob('*.py')):
+        parts = pyFile.relative_to(srcDir).with_suffix('').parts
+        if parts[-1] == '__init__':
+            parts = parts[:-1]
+        if parts and '__pycache__' not in parts:
+            names.append('.'.join(parts))
+    return names
+
+
+def testEveryModuleIsDocumentedOnce():
+    names = automoduleNames()
+    modules = sourceModules()
+    assert sorted(set(modules) - set(names)) == [], 'Modules of src missing from the reference'
+    assert sorted(set(names) - set(modules)) == [], 'The reference documents modules that do not exist'
+    assert sorted(name for name in set(names) if names.count(name) > 1) == [], 'Modules documented twice'
+
+
+def testEveryModuleHasItsOwnPageInTheIndexOfTheReference():
+    indexText = (referenceDir / 'index.rst').read_text(encoding='utf-8')
+    listedPages = re.findall(r'^   (\S+)$', indexText, flags=re.M)
+    pages = sorted(path.stem for path in referenceDir.glob('*.rst') if path.stem != 'index')
+    assert sorted(listedPages) == pages
+    for page in pages:
+        assert automoduleNamesOf(referenceDir / f'{page}.rst') == [page]
+
+
+def automoduleNamesOf(rstFile):
+    return re.findall(r'^\.\. automodule:: (\S+)', rstFile.read_text(encoding='utf-8'), flags=re.M)
 
 
 def testOnlyTheSrcFolderIsOnThePath():
@@ -67,3 +104,17 @@ def testTheReferenceBuildsWithoutWarnings(docsBuild):
 def testTheBuildDoesNotTouchTheUserFolder(docsBuild):
     result, userDir, outputDir = docsBuild
     assert list(userDir.iterdir()) == []
+
+
+def objectIds(outputDir, page):
+    """Ids of the classes, functions and members documented on a page of the reference."""
+    text = (outputDir / 'reference' / f'{page}.html').read_text(encoding='utf-8')
+    return set(re.findall(r'<dt class="sig sig-object py" id="([^"]+)"', text))
+
+
+def testMainWindowListsOnlyTheMembersOfItsModule(docsBuild):
+    result, userDir, outputDir = docsBuild
+    mainWindowIds = objectIds(outputDir, 'MyPackages.MainWindow')
+    assert 'MyPackages.MainWindow.MainWindow.restartApp' in mainWindowIds
+    assert 'MyPackages.MainWindow.MainWindow.runQueries' not in mainWindowIds
+    assert 'MyPackages.utils.execute_methods.runQueries' in objectIds(outputDir, 'MyPackages.utils.execute_methods')
