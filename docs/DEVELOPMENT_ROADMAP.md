@@ -195,7 +195,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-130 | The Sphinx reference lacks 17 modules and repeats the functions of utils in MainWindow | Documentation | Confirmed (test) | 🔵 P3 | LUCK-129 | 🟨 IMPLEMENTED |
 | LUCK-131 | The Sphinx reference is not connected to the rest of the documentation | Documentation | Improvement | 🔵 P3 | LUCK-130 | 🟨 IMPLEMENTED |
 | LUCK-132 | 40 modules have no description, and nothing keeps the docstrings from decreasing | Documentation | Improvement | 🔵 P3 | LUCK-130 | 🟨 IMPLEMENTED |
-| LUCK-133 | The Sphinx reference is only built by hand: nobody can read it without building it | Documentation | Decision | 🔵 P3 | LUCK-131 | ⬜ PENDING |
+| LUCK-133 | The Sphinx reference is only built by hand: nobody can read it without building it | Documentation | Decision | 🔵 P3 | LUCK-131 | 🟨 IMPLEMENTED |
 | LUCK-134 | About 260 classes and functions have no docstring | Documentation | Improvement | 🔵 P3 | LUCK-132 | ⬜ PENDING |
 
 **Totals**
@@ -205,8 +205,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 2 | 0 | 30 | 0 | 30/32 |
-| 🔵 P3 | 6 | 6 | 56 | 3 | 56/69 |
-| **Total** | **10** | **6** | **116** | **3** | **116/133** |
+| 🔵 P3 | 5 | 7 | 56 | 3 | 56/69 |
+| **Total** | **9** | **7** | **116** | **3** | **116/133** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2380,12 +2380,17 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria status:** every module with a docstring, the test and the build with `-W` ✅ (2026-12-10, Windows: full suite 1406 passed, 1 skipped). Linux: full suite 1401 passed, 6 skipped (the build tests, because Sphinx is not installed in WSL). Review of the texts by the developer ⏳.
 
 #### LUCK-133 — The Sphinx reference is only built by hand: nobody can read it without building it
-- **Type:** Decision · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Decision · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED
 - **Registered (2026-12-10):** see LUCK-129.
 - **Problem:** the reference is built on each computer with `requirements-docs.txt`; it is not published anywhere.
 - **Recommended solution:** a GitHub Actions workflow that builds the reference with `-W` and publishes it to GitHub Pages when it changes on `main`, like the wiki workflow (LUCK-123). GitHub Pages must be enabled in the settings of the repository (source: GitHub Actions), a decision and a step of the developer.
 - **Dependencies:** depends on LUCK-131. Related to LUCK-123 and LUCK-104.
 - **Completion criteria:** the workflow in the repository, checked by tests; a run on GitHub that publishes the reference, once Pages is enabled and the workflow is on `main`.
+- **Implementation (2026-12-10, branch `feat/batch-LUCK-129-133`):** decision of the developer: the batch was authorized with this task as proposed ("Sí, regístralas e implementa el lote").
+  - New `.github/workflows/docs.yml`: runs on a push to `main` that changes `docs/source`, `src`, the requirement files, `constraints.txt` or the workflow, and by hand. Job `build` (`contents: read`): Python 3.13.12 (offered by `setup-python` for Ubuntu 24.04, checked in its manifest), unixODBC and the EGL, OpenGL and xkbcommon libraries, `requirements-docs.txt`, `python -m sphinx -W -b html docs/source docs/build/html` with `QT_QPA_PLATFORM=offscreen`, and the output uploaded as the Pages artifact. Job `deploy` (`pages: write`, `id-token: write`, environment `github-pages`). No secrets; the four actions pinned to the commit of their latest release (checkout v7.0.1, setup-python v7.1.0, upload-pages-artifact v5.0.0, deploy-pages v5.0.1, looked up with `git ls-remote`).
+  - `docs/DEVELOPMENT.md` (section 7), `EN-Development-setup-and-tests` and `ES-Entorno-de-desarrollo-y-pruebas`: the workflow, the address https://jlondohi.github.io/Luck/ and the step of enabling GitHub Pages.
+  - `tests/unit/test_sphinxDocs.py`, 5 new tests: triggers (`main` and by hand, no pull requests), the same build and output folder as the guide, only the deploy job writes to Pages, actions pinned, the guides name the workflow. Two of them were shown to fail without `-W` and with a write permission added.
+- **Completion criteria status:** workflow and tests ✅ (2026-12-10: full suite Windows 1411 passed, 1 skipped; Linux 1406 passed, 6 skipped). Run on GitHub ⏳: it needs GitHub Pages enabled (source: GitHub Actions) by the developer and the workflow on `main`. The steps were not run outside GitHub: installing the documentation packages in WSL needs authorization.
 
 #### LUCK-134 — About 260 classes and functions have no docstring
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING

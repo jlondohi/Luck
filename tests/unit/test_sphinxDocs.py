@@ -1,4 +1,4 @@
-"""The code reference of LUCK, built by Sphinx from docs/source (LUCK-129 to LUCK-131).
+"""The code reference of LUCK, built by Sphinx from docs/source (LUCK-129 to LUCK-133).
 
 The reference documents each module with the name the code imports it with
 ('Luck', 'MyPackages.*'), so every module is imported once and the type hints link
@@ -8,7 +8,8 @@ importing Luck.py creates them. Every module of src has its own page, listed in 
 index of the reference, and the functions bound to MainWindow are documented in their
 modules, not again as members of the class. The home page presents LUCK, leads to
 every area of the reference and links to the rest of the documentation, and the
-guides link to the reference.
+guides link to the reference. .github/workflows/docs.yml builds it the same way and
+publishes it to GitHub Pages from the default branch.
 
 The build needs the packages of requirements-docs.txt: without them the build test
 is skipped.
@@ -20,6 +21,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 repoDir = Path(__file__).resolve().parents[2]
 docsSourceDir = repoDir / 'docs' / 'source'
@@ -161,3 +163,60 @@ def testTheGuidesLinkToTheReference():
     for page in ('EN-Development-setup-and-tests.md', 'ES-Entorno-de-desarrollo-y-pruebas.md'):
         assert 'docs/source/reference' in (wikiDir / page).read_text(encoding='utf-8'), page
     assert 'docs/source/reference' in (repoDir / 'docs' / 'DEVELOPMENT.md').read_text(encoding='utf-8')
+
+
+# --- Publishing workflow (LUCK-133) ---------------------------------------------------------
+
+workflowFile = repoDir / '.github' / 'workflows' / 'docs.yml'
+
+
+@pytest.fixture(scope='module')
+def workflowText():
+    return workflowFile.read_text(encoding='utf-8')
+
+
+@pytest.fixture(scope='module')
+def workflow(workflowText):
+    return yaml.safe_load(workflowText)
+
+
+def testTheReferenceIsPublishedFromTheDefaultBranchOrByHand(workflow):
+    #YAML 1.1 reads the key "on" as True
+    triggers = workflow.get('on', workflow.get(True))
+    assert triggers['push']['branches'] == ['main']
+    assert {'docs/source/**', 'src/**', 'requirements-docs.txt'} <= set(triggers['push']['paths'])
+    assert 'workflow_dispatch' in triggers
+    assert 'pull_request' not in triggers
+
+
+def testTheWorkflowBuildsAsTheTestsDo(workflow):
+    steps = workflow['jobs']['build']['steps']
+    commands = '\n'.join(step.get('run', '') for step in steps)
+    assert 'python -m pip install -r requirements-docs.txt' in commands
+    buildStep = next(step for step in steps if 'sphinx' in step.get('run', ''))
+    assert buildStep['run'] == 'python -m sphinx -W -b html docs/source docs/build/html'
+    assert buildStep['env']['QT_QPA_PLATFORM'] == 'offscreen'
+    uploadStep = next(step for step in steps if 'upload-pages-artifact' in step.get('uses', ''))
+    assert uploadStep['with']['path'] == 'docs/build/html'
+
+
+def testOnlyTheDeployJobMayWriteToPages(workflow, workflowText):
+    assert workflow['permissions'] == {'contents': 'read'}
+    assert 'permissions' not in workflow['jobs']['build']
+    deploy = workflow['jobs']['deploy']
+    assert deploy['needs'] == 'build'
+    assert deploy['permissions'] == {'pages': 'write', 'id-token': 'write'}
+    assert deploy['environment']['name'] == 'github-pages'
+    assert 'secrets.' not in workflowText
+
+
+def testTheWorkflowActionsArePinnedToACommit(workflowText):
+    actions = re.findall(r'uses:\s*(\S+)', workflowText)
+    assert actions
+    assert all(re.fullmatch(r'[\w.-]+/[\w.-]+@[0-9a-f]{40}', action) for action in actions)
+
+
+def testTheGuidesNameTheWorkflow():
+    for path in (repoDir / 'docs' / 'DEVELOPMENT.md', repoDir / 'docs' / 'wiki' / 'EN-Development-setup-and-tests.md',
+                 repoDir / 'docs' / 'wiki' / 'ES-Entorno-de-desarrollo-y-pruebas.md'):
+        assert '.github/workflows/docs.yml' in path.read_text(encoding='utf-8'), path.name

@@ -46,6 +46,8 @@ Open the `index.html` it generates. Its home page links to the rest of the docum
 
 The `.rst` files of `docs/source` are edited by hand: do not run `sphinx-apidoc`, which overwrites them. A new module needs its page in `docs/source/reference` and a line in `reference/index.rst`: `tests/unit/test_sphinxDocs.py` fails otherwise.
 
+`.github/workflows/docs.yml` builds the reference the same way and publishes it to GitHub Pages, at https://jlondohi.github.io/Luck/, when it changes on `main`. GitHub Pages must be enabled in the settings of the repository, with "GitHub Actions" as the source.
+
 ## Packages
 
 ```

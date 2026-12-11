@@ -209,6 +209,12 @@ Do not run `sphinx-apidoc`: it overwrites them. A new module needs its page in
 `docs/source/reference` and a line in `reference/index.rst`:
 `tests/unit/test_sphinxDocs.py` fails otherwise.
 
+`.github/workflows/docs.yml` builds the reference the same way, with `-W`, and
+publishes it to GitHub Pages (https://jlondohi.github.io/Luck/) when the reference,
+the code or the dependencies change on `main`, or when it is run by hand from the
+Actions tab. GitHub Pages must be enabled in the settings of the repository, with
+"GitHub Actions" as the source.
+
 ## 8. Packages (PyInstaller)
 
 ```

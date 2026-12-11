@@ -46,6 +46,8 @@ Abre el `index.html` que genera. Su página de inicio enlaza al resto de la docu
 
 Los archivos `.rst` de `docs/source` se editan a mano: no ejecutes `sphinx-apidoc`, que los sobrescribe. Un módulo nuevo necesita su página en `docs/source/reference` y una línea en `reference/index.rst`: si no, `tests/unit/test_sphinxDocs.py` falla.
 
+`.github/workflows/docs.yml` construye la referencia de la misma forma y la publica en GitHub Pages, en https://jlondohi.github.io/Luck/, cuando cambia en `main`. GitHub Pages debe estar activado en la configuración del repositorio, con "GitHub Actions" como origen.
+
 ## Paquetes
 
 ```

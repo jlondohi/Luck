@@ -4050,3 +4050,11 @@
 - **Tests:** new `tests/unit/test_docstrings.py`, 45 tests (one per module, and the count of classes and functions without a docstring fixed at 260). Without the change, the 40 module tests fail. Full suite: Windows 1406 passed, 1 skipped; Linux (WSL) 1401 passed, 6 skipped.
 - **Files modified:** the 40 modules (docstrings only); `tests/unit/test_docstrings.py` (new); the roadmap and this log.
 - **Final status:** LUCK-132 IMPLEMENTED (review of the texts by the developer pending).
+
+## 2026-12-10 — LUCK-133 — A workflow publishes the Sphinx reference to GitHub Pages
+
+- **Task:** LUCK-133 (branch `feat/batch-LUCK-129-133`), batch LUCK-129 to LUCK-133.
+- **Change:** new `.github/workflows/docs.yml`, which builds the reference with `-W` and publishes it to GitHub Pages when it changes on `main` or by hand; actions pinned to a commit, no secrets, write permission only in the deploy job. `docs/DEVELOPMENT.md` and the development setup pages of the wiki (EN and ES) describe it, with the address https://jlondohi.github.io/Luck/.
+- **Tests:** `tests/unit/test_sphinxDocs.py`, 5 new tests (21 in all). Full suite: Windows 1411 passed, 1 skipped; Linux (WSL) 1406 passed, 6 skipped. The workflow was not run: GitHub Pages is not enabled yet, and nothing was published.
+- **Files modified:** `.github/workflows/docs.yml` (new); `docs/DEVELOPMENT.md`; `docs/wiki/EN-Development-setup-and-tests.md`, `ES-Entorno-de-desarrollo-y-pruebas.md`; `tests/unit/test_sphinxDocs.py`; the roadmap and this log.
+- **Final status:** LUCK-133 IMPLEMENTED (a run on GitHub pending, after the developer enables GitHub Pages and the workflow reaches `main`).

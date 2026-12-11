@@ -1,0 +1,71 @@
+#Builds the code reference of docs/source with Sphinx and publishes it to GitHub Pages
+#(LUCK-133).
+#
+#It runs when the reference, the code it documents or the dependencies change on the
+#default branch, or by hand. The build uses -W, so a warning stops it and the last
+#published reference is kept. GitHub Pages must be enabled in the settings of the
+#repository, with "GitHub Actions" as the source; until then the deploy job fails.
+#
+#Sphinx imports the modules of LUCK, so the build installs the runtime dependencies
+#and the system libraries that PyQt6 and pyodbc load (unixODBC, EGL, OpenGL,
+#xkbcommon); the Qt platform is offscreen, as in the tests. No secret is used. The
+#actions are pinned to the commit of their release.
+name: Code reference
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/source/**'
+      - 'src/**'
+      - 'requirements.txt'
+      - 'requirements-docs.txt'
+      - 'constraints.txt'
+      - '.github/workflows/docs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the reference
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.13.12'
+      - name: Install the system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends unixodbc libegl1 libgl1 libxkbcommon0
+      - name: Install the documentation packages
+        run: python -m pip install -r requirements-docs.txt
+      - name: Build with Sphinx
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m sphinx -W -b html docs/source docs/build/html
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
+        with:
+          path: docs/build/html
+
+  deploy:
+    name: Publish to GitHub Pages
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1
