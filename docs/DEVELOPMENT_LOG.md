@@ -4058,3 +4058,10 @@
 - **Tests:** `tests/unit/test_sphinxDocs.py`, 5 new tests (21 in all). Full suite: Windows 1411 passed, 1 skipped; Linux (WSL) 1406 passed, 6 skipped. The workflow was not run: GitHub Pages is not enabled yet, and nothing was published.
 - **Files modified:** `.github/workflows/docs.yml` (new); `docs/DEVELOPMENT.md`; `docs/wiki/EN-Development-setup-and-tests.md`, `ES-Entorno-de-desarrollo-y-pruebas.md`; `tests/unit/test_sphinxDocs.py`; the roadmap and this log.
 - **Final status:** LUCK-133 IMPLEMENTED (a run on GitHub pending, after the developer enables GitHub Pages and the workflow reaches `main`).
+
+## 2026-12-10 — LUCK-129 to LUCK-133 — The Sphinx build checked on Linux
+
+- **Task:** batch LUCK-129 to LUCK-133 (branch `feat/batch-LUCK-129-133`).
+- **Check:** with the authorization of the developer ("Sí, instala requirements-docs.txt en WSL"), `requirements-docs.txt` was installed in the WSL environment (`uv pip install`, Sphinx 9.1.0, sphinx-autodoc-typehints 3.10.3, sphinx-rtd-theme 3.1.0 and their dependencies, with the versions of `constraints.txt`). With the whole batch applied to the WSL clone: full suite 1410 passed, 2 skipped (the usual two); the build tests of `tests/unit/test_sphinxDocs.py`, skipped there until now, passed: the build with `-W` passes on Linux and does not touch the user folder. Windows: 1411 passed, 1 skipped.
+- **Files modified:** the roadmap and this log.
+- **Final status:** LUCK-129 to LUCK-133 IMPLEMENTED; the review by the developer and, for LUCK-133, a run on GitHub are pending.
