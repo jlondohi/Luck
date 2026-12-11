@@ -174,6 +174,11 @@ def defaultCsvSeparator() -> str:
 #------------------
 #Function to establish DSN
 def applySelectedDSN(self, *args):
+    """
+    Connects to the DSN chosen in the DSN menu (the text of the action that sent the signal):
+    it becomes the default DSN of the session settings, the current connection is retired and
+    the connection thread starts again.
+    """
     self.dsn = self.sender().text()
     self.cfg_session.index['prede_dsn'] = self.dsn
     #Saving the session
@@ -185,6 +190,10 @@ def applySelectedDSN(self, *args):
 
 #Function to indicate 'in process of connection with DSN'
 def connectingDSN(self, *args):
+    """
+    Shows in the status bar that LUCK is connecting to the default DSN, and the connection
+    button as not connected.
+    """
     _sc_db = self.i18nNes('status-bar', 'sc-db')
     self.dsn = self.cfg_session.index.get('prede_dsn')
 
@@ -195,6 +204,17 @@ def connectingDSN(self, *args):
 
 #DSN function connected
 def connectedDSN(self, conn, *args):
+    """
+    Receives the result of the connection thread.
+
+    With a connection: the replaced one is retired, the new one is kept, the status bar and the
+    connection button show it, ``firstConexionSignal`` is emitted, the metadata connection is
+    opened when the DSN changed (not on the periodic reconnection) and the DSN is written to the
+    log when it is being recorded. Without one, the status bar shows that there is no connection.
+
+    Args:
+        conn: The new connection, or None when it failed.
+    """
     _c_db = self.i18nNes('status-bar', 'c-db')
     _nc_db = self.i18nNes('status-bar', 'nc-db')
     _dsnC = self.i18nNes('log-messages', 'dsn-changed')
@@ -264,6 +284,10 @@ def closeConnection(conn, *args):
 
 #Function to reconnect DSN
 def reconnectDsn(self, *args):
+    """
+    Periodic reconnection (``timerDsn``, about every 30 minutes): restarts the timer and connects
+    again, unless a query is running.
+    """
     #Resetting timer
     self.timerDsn.stop()
     self.timerDsn.start()
@@ -274,6 +298,12 @@ def reconnectDsn(self, *args):
 
 #Function to change the state of word wrap
 def changeWordWrap(self, event, *args):
+    """
+    Wraps the long lines of every editor, or not, and keeps the choice in the session settings.
+
+    Args:
+        event (bool): True to wrap the lines.
+    """
     #Applying changes to each plain text widget
     for editor in self.centralWidget().findChildren(MyPlainTextEdit):
         editor.changeWrapMode(event)
@@ -283,6 +313,9 @@ def changeWordWrap(self, event, *args):
 #Function to verify connection, used before executing one or more 
 ##queries.
 def verifyConn(self, *args):
+    """
+    Returns True when there is a connection; otherwise tells the user and returns False.
+    """
     #Checking if there is a connection
     try:
         conn = self.conn
@@ -435,6 +468,10 @@ def runQueries(self, queries, cls: Literal['console', 'file']='console', saveAs=
 
 #Function to start the executor, with its tasks ready, and show that LUCK is working
 def startAsyncExecute(self, *args):
+    """
+    Starts the execution thread with the fetch limit and marks LUCK as working: the Abandon
+    actions are enabled, the status bar, the working animation and the tray icon show it.
+    """
     self.asyncExecute.fetch = self.fetch
     #Working from now on: queries sent before the thread starts are added to the queue
     ##instead of replacing the block (LUCK-121)
@@ -455,6 +492,9 @@ def startAsyncExecute(self, *args):
     
 #Function to handle the animation of the asyncExecute button
 def animationExcWorker(self, *args):
+    """
+    Alternates the icon of the working animation while a query runs.
+    """
     #Exchanging icon according to status
     if self.animationW_state:
         self.bt_working.setIcon(self.excWorkerIcon2)
@@ -465,6 +505,14 @@ def animationExcWorker(self, *args):
 
 #Function to indicate that the asyncExecute has finished
 def endAsyncExecute(self, status, *args):
+    """
+    Marks the end of the execution: the status bar, the animation and the tray icon show it, the
+    connections replaced while the query ran are closed, the reconnection timer starts again and
+    the data of the current tab is reloaded. The end of an abandoned query changes nothing.
+
+    Args:
+        status (str): The final state, shown by the tray icon.
+    """
     #The end of an abandoned query, already queued when it was abandoned, does not
     ##change the window (LUCK-082)
     if isAbandonedSender(self):
@@ -487,6 +535,14 @@ def endAsyncExecute(self, status, *args):
 
 #Identifying the query (query between ';') running
 def identifyQuery(self, *args):
+    """
+    Returns the query of the cursor of the current editor: the text between the ``;`` before and
+    after the cursor, skipping those inside quotes or comments (the start or the end of the text
+    when there is none). The selection of the editor is not changed.
+
+    Returns:
+        tuple | None: (query, start, end) positions in the text; None when there are no tabs.
+    """
     #Terminating process if there is no active tab
     if not self.tabWidget:
         return None
@@ -516,6 +572,13 @@ def identifyQuery(self, *args):
 
 #Identifying the table in which right click was clicked
 def identifyTable(self, *args):
+    """
+    Returns the word of the cursor of the current editor, delimited by spaces, ``;`` and line
+    breaks: the table name used by the assistants.
+
+    Returns:
+        str | None: The word; None when there are no tabs.
+    """
     #Terminating process if there is no active tab
     if not self.tabWidget:
         return None
@@ -555,6 +618,18 @@ def identifyTable(self, *args):
 #comments are those that begin with -- or /* */. Text inside quotes and the
 #user's spacing and line breaks are preserved.
 def cleanQ(self, queries, params={}, *args):
+    """
+    Returns `queries` without comments, ready to execute: line comments are removed, a block
+    comment becomes a space (so the words around it stay apart), line breaks become ``\\n`` and
+    the text is stripped.
+
+    Args:
+        queries (str): The SQL text.
+        params (dict): Not used.
+
+    Returns:
+        str: The cleaned text.
+    """
     #Line breaks from a selection (U+2029) or from other systems become '\n'
     queries = normalizeLineBreaks(queries)
     cleaned = []
@@ -569,6 +644,17 @@ def cleanQ(self, queries, params={}, *args):
 
 #Function to verify and filter only the parameters of the consultation
 def verifyFilterParams(self, queries, *args):
+    """
+    Checks the parameters (``{name}``) that `queries` uses: when some of them have no value, the
+    user is told which ones (a general message for more than five).
+
+    Args:
+        queries (str): The SQL text.
+
+    Returns:
+        tuple | None: (True, the parameters used with their values) or (False, the names without
+        a value); None when there are no tabs.
+    """
     #Terminating process if there is no active tab
     if not self.tabWidget:
         return None
@@ -598,6 +684,10 @@ def verifyFilterParams(self, queries, *args):
 #Function linked directly to execute.
 ##Find the inputs to run query between ';'
 def runShortTask(self, *args):
+    """
+    Executes the query of the cursor (``identifyQuery``), without comments; nothing when it is
+    empty.
+    """
     #Terminating process if there is no active tab
     if not self.tabWidget:
         return None
@@ -613,6 +703,9 @@ def runShortTask(self, *args):
     
 #Function linked directly to run all.
 def runLongTask(self, *args):
+    """
+    Executes every query of the current editor, after the user confirms it.
+    """
     #Terminating process if there is no active tab
     if not self.tabWidget:
         return None
@@ -641,6 +734,10 @@ def runLongTask(self, *args):
 
 #Function linked directly to run selected.
 def runLongTaskSelected(self, *args):
+    """
+    Executes the selected text. The user confirms it first when the selection has more than one
+    ``;`` separator.
+    """
     #Terminating process if there is no active tab
     if not self.tabWidget:
         return None
@@ -676,6 +773,9 @@ def runLongTaskSelected(self, *args):
 
 #Function linked directly to run Above.
 def runLongTaskAbove(self, *args):
+    """
+    Executes the queries before the query of the cursor, after the user confirms it.
+    """
     #Terminating process if there is no active tab
     if not self.tabWidget:
         return None
@@ -707,6 +807,9 @@ def runLongTaskAbove(self, *args):
     
 #Function linked directly to run Below.
 def runLongTaskBelow(self, *args):
+    """
+    Executes the query of the cursor and the ones below it, after the user confirms it.
+    """
     #Terminating process if there is no active tab
     if not self.tabWidget:
         return None
@@ -744,6 +847,10 @@ def runLongTaskBelow(self, *args):
 ##helper thread: some drivers (Impala) do not return from it until the query ends,
 ##which froze the interface (LUCK-083)
 def stopExcWorker(self, *args):
+    """
+    Asks the running query to stop, once: the cancellation runs in a second thread so the window
+    does not freeze, and the status bar shows that the query is stopping.
+    """
     if not self.cursorIsWorking or self.stoppingQuery:
         return
     self.stoppingQuery = True
@@ -929,6 +1036,9 @@ def statusMenu(self, table, row, *args):
     menu = QMenu(table)
 
     def addAction(key, slot, enabled):
+        """
+        Adds to the menu the action of the text `key`, enabled or not, connected to `slot`.
+        """
         action = QAction(self.i18nNes('tab-result', 'status-menu', key), menu)
         action.setObjectName(key)
         action.setEnabled(enabled)
@@ -976,6 +1086,12 @@ def isAbandonedSender(self) -> bool:
 
 #Function to enable the "Abandon query" actions of the SQL menu and the tray (LUCK-082)
 def setAbandonEnabled(self, enabled, *args):
+    """
+    Enables or disables the Abandon actions of the menu and of the tray icon.
+
+    Args:
+        enabled (bool): True while a query runs.
+    """
     for action in (self.actionAbandonRun, self.trayAbandonAction):
         action.setEnabled(enabled)
 
@@ -1088,6 +1204,12 @@ def requestQueryCancel(self, *args):
 
 #Function to tell the user that the database could not cancel the query (LUCK-083)
 def showQueryCancelFailed(self, error, *args):
+    """
+    Tells the user that the running query could not be cancelled, with the error as details.
+
+    Args:
+        error (Exception): The error of the cancellation.
+    """
     msg = QMessageBox(self)
     msg.setStyleSheet(self.dict_styledSheets['QMessageBox'])
     msg.setWindowIcon(self.icon)
@@ -1100,6 +1222,13 @@ def showQueryCancelFailed(self, error, *args):
 #Function linked directly to execute.
 ##Find the inputs to run query between ';'
 def runAssist(self, *args):
+    """
+    Runs the assistant of the Assistants menu whose action sent the signal: its query
+    (``list_assist``) with ``{table}`` replaced by the word of the cursor. 'Explain' runs
+    ``explain`` with the query of the cursor; 'Count by ingestion' and 'Copy columns' first ask
+    the metadata worker for the columns of the table and continue in ``finishAssist``. A
+    connection is needed.
+    """
     #------------------------------------------------------------
     # Exit conditions
     #------------------------------------------------------------
@@ -1294,6 +1423,14 @@ def historyForDisplay(self, history, *args) -> pl.DataFrame:
 
 #Function to process and store query history
 def processHistory(self, queries, params, *args):
+    """
+    Adds `queries` to the query history (type, time, queries and parameters), keeps the last 100,
+    saves it and shows it in the history table.
+
+    Args:
+        queries (str): The queries executed.
+        params (dict): The parameters used.
+    """
     #Previous history in the internal format (empty if it does not exist)
     saved = self.actualSession.history if self.actualSession.sessionHistoryExists else None
     prev = self.normalizeHistory(saved)
@@ -1318,6 +1455,10 @@ def processHistory(self, queries, params, *args):
 
 #Function to add the template to the text
 def runTemplate(self, *args):
+    """
+    Inserts at the cursor of the current editor the template whose action sent the signal
+    (``list_tmplts``).
+    """
     #Terminating if there is no active tab
     if not self.tabWidget:
         return None
@@ -1335,6 +1476,10 @@ def runTemplate(self, *args):
 
 #Function linked to the query to file menu
 def saveResult(self, *args):
+    """
+    Executes the query of the cursor and saves its result to a CSV file in the data folder, which
+    is then opened (``toFile``). A connection is needed.
+    """
     #Verifying connection
     msg = self.verifyConn()
     if not msg:
@@ -1350,6 +1495,10 @@ def saveResult(self, *args):
 
 #Function linked to the query to file menu
 def saveResultAs(self, *args):
+    """
+    Executes the query of the cursor and saves its result to a file the user chooses: CSV with
+    comma, semicolon or pipe, or Excel (``toFile``). A connection is needed.
+    """
     #Verifying connection
     msg = self.verifyConn()
     if not msg:
@@ -1365,6 +1514,12 @@ def saveResultAs(self, *args):
 
 #Function to report info in the log file
 def reportLog(self, data, *args):
+    """
+    Writes `data` to the log file when the log is being recorded.
+
+    Args:
+        data (str): The entry, as the execution thread sends it.
+    """
     #Reporting in the log
     if not self.recordingLog:
         return
@@ -1375,6 +1530,16 @@ def reportLog(self, data, *args):
 
 #Function to report progress
 def reportData(self, data, tab_name, rType, *args):
+    """
+    Keeps the result of the execution in its tab and shows it in the results table of that tab.
+    The results of an abandoned query change nothing.
+
+    Args:
+        data (pl.DataFrame): The result.
+        tab_name (str): Key of the tab in ``tabInfo``.
+        rType (str): The type of the result: 'status' (the status table of the execution) or
+            'result' (the rows of a query).
+    """
     #Results of an abandoned query, already queued when it was abandoned (LUCK-082)
     if isAbandonedSender(self):
         return None
@@ -1389,6 +1554,20 @@ def reportData(self, data, tab_name, rType, *args):
 
 #Function to save the file (csv or xlsx)
 def toFile(self, data:pl.DataFrame, saveAs=False, *args):
+    """
+    Saves `data` to a file.
+
+    Without `saveAs`, it is a CSV with the separator of the system in the data folder, named
+    with the date and time, and it is opened (the user is told where it is when it cannot be
+    opened). With `saveAs`, the user chooses the name and the type: CSV with comma, semicolon or
+    pipe, or Excel; a typed ``.xlsx`` or ``.csv`` decides the type. An Excel file with more rows
+    than Excel holds is saved as CSV (``toFile_excelError``), and a cancelled dialog saves to the
+    data folder (``toFile_defaultSave``).
+
+    Args:
+        data (pl.DataFrame): The result to save.
+        saveAs (bool): Ask for the name and the type.
+    """
     #Labels
     _toFile1 = self.i18nNes('save-files', 'toFile1')
     _toFile2 = self.i18nNes('save-files', 'toFile2')
@@ -1467,6 +1646,18 @@ def showOpenExportError(self, path, *args):
 
 #toFile auxiliary function
 def toFile_save(self, data, fileName, download_folder, file_type='csv', sep=';', *args):
+    """
+    Writes `data` to `fileName`, as Excel or as CSV with `sep`, and tells the user. When the file
+    cannot be written for lack of permission, it is saved to `download_folder` instead
+    (``toFile_defaultSave``); other errors are not caught here.
+
+    Args:
+        data (pl.DataFrame): The result.
+        fileName (str): The file chosen by the user.
+        download_folder (str): The file of the data folder used instead.
+        file_type (str): 'excel' or 'csv'.
+        sep (str): The separator of the CSV.
+    """
     #Labels
     _save1 = self.i18nNes('save-files', 'save1')
     _saveM4 = self.i18nNes('save-files', 'saveM4')
@@ -1497,6 +1688,15 @@ def toFile_save(self, data, fileName, download_folder, file_type='csv', sep=';',
 
 #toFile auxiliary function
 def toFile_excelError(self, data, fileName, download_folder, *args):
+    """
+    Saves `data`, which has more rows than Excel holds, as a CSV with ``;`` and the name of
+    `fileName`, and tells the user. Without permission it goes to `download_folder`.
+
+    Args:
+        data (pl.DataFrame): The result.
+        fileName (str): The ``.xlsx`` file chosen by the user.
+        download_folder (str): The file of the data folder used instead.
+    """
     #Labels
     _saveM1 = self.i18nNes('save-files', 'saveM1')
     _error1 = self.i18nNes('save-files', 'error1')
@@ -1523,6 +1723,15 @@ def toFile_excelError(self, data, fileName, download_folder, *args):
 
 #toFile auxiliary function
 def toFile_defaultSave(self, data, download_folder, msg_text, *args):
+    """
+    Saves `data` as a CSV with ``;`` to `download_folder` and tells the user where, with
+    `msg_text` as the title; an error is shown to the user.
+
+    Args:
+        data (pl.DataFrame): The result.
+        download_folder (str): The file of the data folder.
+        msg_text (str): Title of the message.
+    """
     #Labels
     _saveM2 = self.i18nNes('save-files', 'saveM2')
     _error2 = self.i18nNes('save-files', 'error2')
@@ -1556,6 +1765,13 @@ def toFile_defaultSave(self, data, download_folder, msg_text, *args):
 
 #Function to obtain the user's full name
 def getFullUsername(self, *args):
+    """
+    Returns the full name of the user of the system: the display name on Windows, the first field
+    of the account information (GECOS) on Linux and macOS.
+
+    Returns:
+        str | None: The name, or None when the system does not give one.
+    """
     #Detecting the operating system   
     if platform.system() == 'Windows':
         #Defining the buffer and its maximum size
@@ -1581,6 +1797,13 @@ def getFullUsername(self, *args):
 
 #Function to record or log recording
 def recLog(self, *args):
+    """
+    Starts or ends the recording of the log.
+
+    To start, the user chooses the ``.log`` file, which gets a header with the date, the user and
+    the DSN; the queries are then written to it (``reportLog``) and an animation shows the
+    recording. To end, a closing line is written and the file is closed.
+    """
     #Labels
     _toFile5 = self.i18nNes('save-files', 'toFile5')
     _save2 = self.i18nNes('save-files', 'save2')
@@ -1639,6 +1862,9 @@ def recLog(self, *args):
 
 #Function to handle rec button animation
 def animationRec(self, *args):
+    """
+    Shows in the status bar that the log is being recorded and alternates the icon of its button.
+    """
     #Indicating the start of recording
     self.lbl_status.setText(self.i18nNes('status-bar', 'log-started'))
     #Exchanging icon according to status

@@ -196,7 +196,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-131 | The Sphinx reference is not connected to the rest of the documentation | Documentation | Improvement | 🔵 P3 | LUCK-130 | 🟩 VERIFIED |
 | LUCK-132 | 40 modules have no description, and nothing keeps the docstrings from decreasing | Documentation | Improvement | 🔵 P3 | LUCK-130 | 🟩 VERIFIED |
 | LUCK-133 | The Sphinx reference is only built by hand: nobody can read it without building it | Documentation | Decision | 🔵 P3 | LUCK-131 | 🟨 IMPLEMENTED |
-| LUCK-134 | About 260 classes and functions have no docstring | Documentation | Improvement | 🔵 P3 | LUCK-132 | ⬜ PENDING |
+| LUCK-134 | About 260 classes and functions have no docstring | Documentation | Improvement | 🔵 P3 | LUCK-132 | 🟩 VERIFIED |
 | LUCK-135 | `Updater.checkForUpdate_render` and `server_url` are never used | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-136 | The search window: Replace opens in another editor's window, and a selection of several lines becomes the text to find | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-137 | Go > Previous block does not wrap: with no block heading before the cursor, nothing is found | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
@@ -206,6 +206,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-141 | Tab does not complete the word chosen in the autocompletion list: it inserts the spaces of a tab | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-142 | The session is only saved on a few events: text typed since the last query is lost if LUCK is closed by force | Files and paths | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-143 | The text cursor of the editor stops being drawn after intensive use, while the editor keeps working | Interface | To verify | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-144 | The tooltip of a tab never says whether its result is partial or full | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-145 | Dropping several parameter files and not combining them fails | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 
 **Totals**
 
@@ -214,8 +216,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 23 | 0 | 23/25 |
 | 🟡 P2 | 3 | 0 | 31 | 0 | 31/34 |
-| 🔵 P3 | 1 | 4 | 68 | 4 | 68/73 |
-| **Total** | **6** | **4** | **130** | **4** | **130/140** |
+| 🔵 P3 | 2 | 4 | 69 | 4 | 69/75 |
+| **Total** | **7** | **4** | **131** | **4** | **131/142** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2443,7 +2445,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria status:** workflow and tests ✅ (2026-12-10: full suite Windows 1411 passed, 1 skipped; Linux 1406 passed, 6 skipped). Run on GitHub ⏳: it needs GitHub Pages enabled (source: GitHub Actions) by the developer and the workflow on `main`. GitHub Pages enabled by the developer (2026-12-10, source: GitHub Actions) ✅; the run waits for the workflow to reach `main`, so the task stays IMPLEMENTED. The steps were not run on GitHub; the same build passes on Linux (WSL, Ubuntu 24.04, Python 3.13.12) since `requirements-docs.txt` was installed there (2026-12-10).
 
 #### LUCK-134 — About 260 classes and functions have no docstring
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-11, Windows and Linux)
 - **Registered (2026-12-10):** split from LUCK-132, to be done in several rounds.
 - **Problem:** 260 of the 576 classes and functions of `src` have no docstring (2026-12-10). The ones with most: `utils/window_methods.py` (59 of 77), `MyResultTable.py` (43 of 57), `utils/execute_methods.py` (37 of 69), `MyPlainTextEdit.py` (34 of 35), `utils/plain_text_edit_methods.py` (31 of 38), `UploadDBWidget.py` (15 of 15).
 - **Recommended solution:** docstrings module by module, describing what each class or function does, as the code does it; the test of LUCK-132 lowers its limit each round.
@@ -2455,6 +2457,8 @@ Discarded tasks are not counted in "Verified / total".
 - **Remaining (172):** `utils/window_methods.py` (59), `MyResultTable.py` (43), `utils/execute_methods.py` (36), `MyPlainTextEdit.py` (34).
 - **Round 3 (2026-12-11, branch `feat/LUCK-134-docstrings-round-3`):** authorized by the developer ("Sí, implementa la tercera ronda de LUCK-134"). `MyPlainTextEdit.py` is complete: 34 docstrings (every method of the editor), written from the code; only docstrings were added. The limit of `tests/unit/test_docstrings.py` went from 172 to 138. After LUCK-137, every behavior that looked wrong was checked with the real editor before writing it down: three defects were confirmed and registered (LUCK-138, LUCK-139, LUCK-140), and the docstrings of `keyPressEvent`, `unindentSelection` and `manageAutocomplete` point to them. A fourth one, reported by the developer during the round (Tab does not complete), was confirmed and registered as LUCK-141. The callers of `commentSelection` were read to describe its `plus` (``'#'`` for the super comment). Full suite: Windows 1437 passed, 5 skipped; Linux 1440 passed, 2 skipped (the Sphinx build with `-W` included).
 - **Remaining (138):** `utils/window_methods.py` (59), `MyResultTable.py` (43), `utils/execute_methods.py` (36).
+- **Last rounds (2026-12-11, branch `feat/LUCK-134-docstrings-final-rounds`):** authorized by the developer ("realiza las rondas restantes de docstrings de LUCK-134"). The three modules left are complete: `utils/execute_methods.py` (36), `MyResultTable.py` (43: the delegate, the model and the table) and `utils/window_methods.py` (59, with the `__init__` of `NoValidProfileError`): 138 docstrings, written from the code. Only docstrings were added, and the docstring of `reportData` corrects the result type its comments give (`'result'`, not `'results'`). The limit of `tests/unit/test_docstrings.py` went from 138 to 0, so every new class or function needs a docstring. Found while writing them, and checked: the tooltip of a tab never shows its partial or full result line (LUCK-144, the type it looks for is never set) and dropping several parameter files without combining them fails (LUCK-145, `YamlHandler` rejects the list with `TypeError`); the docstrings of `buildTabTooltip` and `dropEventParam` point to them. Full suite: Windows 1474 passed, 5 skipped; Linux 1477 passed, 2 skipped (the Sphinx build with `-W` included).
+- **Verified (2026-12-11):** the completion criteria are met: no class or function of `src` without a docstring, and the limit of the test at zero; `test_docstrings.py` and `test_sphinxDocs.py` passed on Windows and on Linux (WSL), with the full suites.
 
 #### LUCK-135 — `Updater.checkForUpdate_render` and `server_url` are never used
 - **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10, Windows)
@@ -2611,6 +2615,27 @@ Discarded tasks are not counted in "Verified / total".
 - **Recommended solution:** first reproduce it, with the information above, on a desktop (Windows and Linux). If it is the missed focus-in, a possible protection is to restore the visibility of the cursor when the editor gets the focus or several cursors stop (for example, a focus-out and focus-in of the text control, or `setCursorWidth` again). Do not change the code before it is reproduced.
 - **Dependencies:** none. Related to LUCK-140 and LUCK-141 (autocompletion).
 - **Completion criteria:** reproduction steps recorded; a test that fails before the change; manual check on Windows and Linux with the steps found. If it cannot be reproduced after the information is collected, a decision with the developer.
+
+#### LUCK-144 — The tooltip of a tab never says whether its result is partial or full
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-11):** found during the last rounds of LUCK-134.
+- **Problem:**
+  - `buildTabTooltip` adds the line of the result ("Partial result" or "Full result") only when the type of the tab's result is `'results'`, but the type stored in `tabInfo` is `'base'`, `'status'` or `'result'` (`AsyncExecute` emits `'result'`, and `reportData` stores it): the line is never shown.
+  - Its label, `Resultado:`, is written in Spanish in the code, outside the translations.
+  - Comments document the wrong value: `MainWindow.py` (`'rType'` of the tab data) and `MyResultTable.py` (the `rType` of the delegate and its docstring) list `'results'`.
+- **Evidence:** `src/MyPackages/utils/window_methods.py` → `buildTabTooltip`; `src/MyPackages/AsyncExecute.py` (the emitted type); `src/MyPackages/utils/execute_methods.py` → `reportData` (`tab_data['rType'] = rType`). No other place sets the type of a tab.
+- **Recommended solution:** compare with `'result'`; take the label from the translations (`tab-tooltips`, a new key in `en-US` and `es-CO`), or show only the translated "Partial result" / "Full result" texts, which already say what they are; correct the comments. A test that builds the tooltip of a tab with a partial and with a full result.
+- **Dependencies:** none.
+- **Completion criteria:** a test that fails before the change; manual check of the tooltip of a tab after a query cut at the fetch limit and after a full one, on Windows and Linux.
+
+#### LUCK-145 — Dropping several parameter files and not combining them fails
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-11):** found during the last rounds of LUCK-134.
+- **Problem:** when several parameter files (.sqlp or .txt) are dropped on the parameter bar, LUCK asks whether to open them in a single block. Answering No calls `openFileP(False, final_list)`, which loads the whole list as if it were one file (`addParmScriptTab(list)`); `YamlHandler` rejects a list with `TypeError` (checked: `path should be string, bytes, os.PathLike or integer, not list`). `dropEventParam` only catches `ValueError`, so the error reaches the exception hook of LUCK (LUCK-078): it is logged and shown, and no parameters are loaded.
+- **Evidence:** `src/MyPackages/utils/window_methods.py` → `dropEventParam`, `openFileP`; `src/MyPackages/utils/plain_text_edit_methods.py` → `addParmScriptTab`.
+- **Recommended solution:** a tab has one parameter file, so not combining several has no meaning of its own: decide with the developer between not asking (always combining them, as Yes does) or, with No, loading none (cancel). A test with the real window that drops two files and answers No.
+- **Dependencies:** none.
+- **Completion criteria:** a test that fails before the change; manual check of dropping one and several parameter files on Windows and Linux.
 
 ## 4. Recorded observations (no associated task)
 

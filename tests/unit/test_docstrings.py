@@ -2,8 +2,8 @@
 
 The code reference (docs/source) is built from the docstrings. Every module has one,
 so its page says what it holds. The classes and functions without one are counted:
-their number may only go down. LUCK-134 adds the missing ones in rounds; each round
-lowers `undocumentedLimit` to the new count.
+their number may only go down. LUCK-134 added the missing ones in rounds, lowering
+`undocumentedLimit` each time; it is 0 now, so every new class or function needs one.
 """
 import ast
 from pathlib import Path
@@ -12,8 +12,9 @@ import pytest
 
 srcDir = Path(__file__).resolve().parents[2] / 'src'
 #Classes and functions of src without a docstring (2026-12-10: 260 of 576; 244 since
-##LUCK-019 removed UploadDBWidget; 203 after the first round of LUCK-134, 172 after the second, 138 after the third)
-undocumentedLimit = 138
+##LUCK-019 removed UploadDBWidget; 203 after the first round of LUCK-134, 172 after the second, 138 after the third,
+##0 after the last one)
+undocumentedLimit = 0
 
 
 def sourceFiles():

@@ -4277,3 +4277,16 @@
 - **Files modified:** `src/MyPackages/MyPlainTextEdit.py`; `tests/gui/test_unindent.py` (new); the roadmap and this log.
 - **Manual check (2026-12-11):** done by the developer on Windows and on Linux (WSL, xcb): selected lines with 8 spaces keep 4, with 2 spaces keep none, Ctrl+Z restores them, and one line without a selection is unindented as before.
 - **Final status:** LUCK-139 VERIFIED. No commit: single task.
+
+
+## 2026-12-11 — LUCK-134 — Last rounds: docstrings of execute_methods, MyResultTable and window_methods
+
+- **Task:** LUCK-134 (branch `feat/LUCK-134-docstrings-final-rounds`), single task, the remaining rounds; authorized by the developer ("realiza las rondas restantes de docstrings de LUCK-134").
+- **Change:** 138 docstrings, written from the code; no code changed: `src/MyPackages/utils/execute_methods.py` (36), `src/MyPackages/MyResultTable.py` (43) and `src/MyPackages/utils/window_methods.py` (59). The docstring of `reportData` gives the result types as they are (`'status'` or `'result'`). The limit of `tests/unit/test_docstrings.py` lowered from 138 to 0, and its comments say so.
+- **Checks before writing:** the behaviors that looked wrong were checked through their callers, or with a probe, before writing them down. Confirmed and registered:
+  - LUCK-144: the tooltip of a tab compares the type of its result with `'results'`, which is never set (`'result'` is), so the partial or full result line never shows; its label is Spanish text in the code.
+  - LUCK-145: dropping several parameter files and answering No loads the list as one file; `YamlHandler` raises `TypeError` with a list (checked with a probe).
+  - The docstrings of `buildTabTooltip` and `dropEventParam` describe the behavior as it is and point to these tasks.
+- **Tests:** `tests/unit/test_docstrings.py` (0 left) and `tests/unit/test_sphinxDocs.py` (build with `-W`): 59 passed. Full suite: Windows 1474 passed, 5 skipped; Linux (WSL) 1477 passed, 2 skipped.
+- **Files modified:** `src/MyPackages/utils/execute_methods.py`, `src/MyPackages/MyResultTable.py`, `src/MyPackages/utils/window_methods.py` (docstrings only); `tests/unit/test_docstrings.py`; the roadmap and this log.
+- **Final status:** LUCK-134 VERIFIED (its completion criteria are the tests, run on Windows and Linux); LUCK-144 and LUCK-145 registered, PENDING. No commit: single task.
