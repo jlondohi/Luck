@@ -208,7 +208,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-143 | The text cursor of the editor stops being drawn after intensive use, while the editor keeps working | Interface | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-144 | The tooltip of a tab never says whether its result is partial or full | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-145 | Dropping several parameter files and not combining them fails | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-146 | The test of debug `print` calls does not check the entry point `src/Luck.py` | Quality | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-146 | The test of debug `print` calls does not check the entry point `src/Luck.py` | Quality | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-147 | Unused Sphinx make files in `docs` build without treating warnings as errors | Documentation | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-148 | The `^` that points to the position of an SQL error is not highlighted in the cell window | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-149 | No backup copy of the editor session in a folder chosen by the user | Files and paths | Improvement | 🟡 P2 | — | 🟩 VERIFIED |
@@ -222,8 +222,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 23 | 0 | 23/25 |
 | 🟡 P2 | 2 | 0 | 34 | 0 | 34/36 |
-| 🔵 P3 | 1 | 4 | 74 | 4 | 74/79 |
-| **Total** | **5** | **4** | **139** | **4** | **139/148** |
+| 🔵 P3 | 0 | 4 | 75 | 4 | 75/79 |
+| **Total** | **4** | **4** | **140** | **4** | **140/148** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -560,13 +560,14 @@ Discarded tasks are not counted in "Verified / total".
   - Full suite on Windows and Linux. ✅ (2026-12-07: Windows 702 passed, 1 skipped; Linux 701 passed, 2 skipped)
 
 #### LUCK-146 — The test of debug `print` calls does not check the entry point `src/Luck.py`
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED
 - **Registered (2026-12-11):** found while documenting in `CLAUDE.md` the conventions enforced by the tests; authorized by the developer.
 - **Problem:** `tests/unit/test_noDebugPrints.py` (from LUCK-006) only reads `src/MyPackages`. `src/Luck.py`, the entry point of the application, follows the same rule (it has no `print` calls today; checked with `ast` on 2026-12-11), but a `print` added there would not be detected. The scripts outside `src/` (`packaging/build.py`, `tests/manual/wikiScreenshots.py`) print on purpose: they are command-line tools and stay out of the rule.
 - **Evidence:** `tests/unit/test_noDebugPrints.py` → `printCalls` (`(srcPath / 'MyPackages').rglob('*.py')`).
 - **Recommended solution:** make `printCalls` read every `.py` file of `src/`, keeping `SilentRun.say` as the only allowed call; adapt the test of the helper itself if needed. No change to the application code.
 - **Dependencies:** none (related to LUCK-006).
-- **Completion criteria:** a test that fails when a `print` call is added to `src/Luck.py` (checked by hand, then removed) and passes on the current code; full unit suite on Windows and Linux.
+- **Completion criteria:** a test that fails when a `print` call is added to `src/Luck.py` (checked by hand, then removed) and passes on the current code; full unit suite on Windows and Linux. ✅ (2026-12-11)
+- **Implementation (2026-12-11, branch `test/LUCK-146-print-entry-point`):** started at the developer's request ("iniciemos con LUCK-146"). `printCalls` of `tests/unit/test_noDebugPrints.py` reads every `.py` file of `src/` (`Luck.py`, `__init__.py` and `MyPackages`), with `SilentRun.say` still the only allowed call; new test `testTheEntryPointIsChecked`, and `testThePackageHasNoPrintCalls` renamed `testTheApplicationHasNoPrintCalls` (it also checks that `Luck.py` exists). No change to the application code. Check by hand: a `print` appended to `src/Luck.py` made the test fail (`Luck.py:681`), and the file was restored from Git. Full suite: Windows 1612 passed, 5 skipped; Linux (WSL) 1615 passed, 2 skipped.
 
 ### 3.3 Python and PyQt6
 

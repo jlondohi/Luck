@@ -1,7 +1,7 @@
-"""No debug ``print`` calls in the application package.
+"""No debug ``print`` calls in the application code.
 
-The source of src/MyPackages is read with ``ast``, so a ``print(`` inside a string or
-a comment is not counted. Messages for the user go through Qt dialogs and diagnostic
+Every ``.py`` file of src (the entry point ``Luck.py`` and the package ``MyPackages``) is
+read with ``ast``, so a ``print(`` inside a string or a comment is not counted. Messages for the user go through Qt dialogs and diagnostic
 messages through ``logging``. The console output of the ``--silent`` mode
 is the only ``print``: the function ``say`` of ``MyPackages/SilentRun.py``.
 """
@@ -13,7 +13,7 @@ consoleOutput = {('SilentRun.py', 'say')}
 
 def printCalls(srcPath) -> list[str]:
     calls = []
-    for file in sorted((srcPath / 'MyPackages').rglob('*.py')):
+    for file in sorted(srcPath.rglob('*.py')):
         tree = ast.parse(file.read_text(encoding='utf-8'))
         allowed = {id(node) for function in ast.walk(tree)
                    if isinstance(function, ast.FunctionDef) and (file.name, function.name) in consoleOutput
@@ -33,7 +33,17 @@ def testTheCheckFindsAPrintCall(tmp_path):
     assert [call.replace('\\', '/') for call in printCalls(tmp_path)] == ['MyPackages/module.py:2']
 
 
-def testThePackageHasNoPrintCalls(srcPath):
+def testTheEntryPointIsChecked(tmp_path):
+    (tmp_path / 'Luck.py').write_text("import sys\nprint('debug')\n", encoding='utf-8')
+    package = tmp_path / 'MyPackages'
+    package.mkdir()
+    (package / 'module.py').write_text('x = 1\n', encoding='utf-8')
+
+    assert printCalls(tmp_path) == ['Luck.py:2']
+
+
+def testTheApplicationHasNoPrintCalls(srcPath):
+    assert (srcPath / 'Luck.py').is_file()
     assert printCalls(srcPath) == []
 
 
