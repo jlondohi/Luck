@@ -41,7 +41,7 @@ The project's established environment is:
 - GUI Framework: PyQt6
 - Primary development environment: Visual Studio Code
 - Supported operating systems: Windows and Linux.
-- Windows distribution: Local execution and Microsoft Store (MSIX).
+- Distribution: PyInstaller builds. On Windows, the build outside the Microsoft Store is the main channel, because corporate users cannot rely on the Store; the Store (MSIX) is kept as a secondary channel. On Linux, a `.tar.gz` package. Local execution from the source code is also supported.
 
 Do not upgrade Python, PyQt6, or other dependencies without explicit authorization.
 
@@ -73,7 +73,7 @@ Project consistency takes priority over imposing alternative naming conventions.
 7. Keep responsibilities clearly separated between modules.
 8. Use meaningful names and appropriate type hints.
 9. Handle exceptions explicitly and appropriately.
-10. Avoid silent failures and unnecessary exception suppression.
+10. Avoid silent failures and unnecessary exception suppression. A silent `except` block that is truly needed is listed, with its reason, in `tests/unit/test_silencedExceptions.py`.
 
 ## 6. Existing Code Protection
 
@@ -204,6 +204,15 @@ After receiving authorization:
 
 Do not claim that a test passed if it was not actually executed.
 
+### Conventions checked by the test suite
+
+These rules are enforced by tests in `tests/unit`; follow them from the start:
+
+- Every module, class, and function of `src` has a docstring (`test_docstrings.py`).
+- No `print` calls in the application code (`src/`): messages for the user go through Qt dialogs, diagnostics through `logging`. The only exception is the console output of the silent mode (`SilentRun.say`). Command-line scripts outside `src/` (`packaging/`, `tests/manual/`) may print (`test_noDebugPrints.py`).
+- Text shown in the interface goes through `i18nNes(...)`, with its key in both `src/resources/i18n/en-US.yaml` and `es-CO.yaml` (`test_i18nKeys.py`).
+- The user pages of the wiki name menus, buttons, shortcuts, and command-line options exactly as LUCK shows them, and the tests compare them with the code. When the interface changes, update the English and Spanish pages (`test_wiki.py`).
+
 ## 13. Git and Version Control
 
 - Respect the existing Git history and branching strategy.
@@ -213,6 +222,7 @@ Do not claim that a test passed if it was not actually executed.
 - Keep changes focused and easy to review.
 - Use Conventional Commits when suggesting commit messages.
 - Write Git commit messages in English.
+- Do not commit a single task without the developer's explicit authorization: leave the changes uncommitted (staging is allowed), suggest the commit message, and wait. Committing is part of the workflow only for an authorized batch of several tasks, with one commit per task. Push, merge, branch deletion, and history rewrites always need their own authorization.
 - Do not include task identifiers (`LUCK-` followed by a number) in commit messages: describe the technical change, also in commits that only update the roadmap (for example `docs(roadmap): register the editor drop indicator defect`). The log records which commit belongs to each task.
 
 ### Branches and integration
@@ -225,11 +235,15 @@ Integration flow:
 
 1. Work on a local task branch when the task benefits from isolation.
 2. Validate the task and run its tests.
-3. Integrate the completed task into the development branch.
+3. Integrate the completed task into the development branch. The default is a fast-forward merge, which keeps the history of the development branch linear; then delete the task branch.
 4. Open a Pull Request from the development branch into `main`.
-5. Merge it with a squash merge (as for v1.1.0), so that `main` receives one consolidated commit per version.
+5. Merge the Pull Request. The default is a squash merge (as for v1.1.0), so that `main` receives one consolidated commit per version.
 
-A squash merge only brings into `main` the final snapshot of the development branch; files that are not tracked in that snapshot are not included. It does not remove anything else: the original commits stay in the development branch, on the remote repository, and in the commit list of the Pull Request. A squash merge alone does not keep earlier commits, their messages, or files they once contained private.
+These defaults are not automatic: when the characteristics of the changes or the desired history call for another strategy (merge commit or rebase), propose it to the developer and explain the trade-offs.
+
+Regardless of the integration strategy, only the changes included in the resulting target branch snapshot become part of that branch. Files that are not present in the final snapshot are not included.
+
+A squash merge consolidates the changes into a single commit in the target branch, but it does not remove the original commits from the source branch or necessarily remove their visibility from the Pull Request. A squash merge alone does not keep earlier commits, their messages, or files they once contained private.
 
 ## 14. Feature Implementation
 
@@ -273,7 +287,7 @@ Always distinguish between implemented, tested, and merely proposed changes.
 The project keeps a permanent record of pending work and completed work. These files persist across conversations and must always be consulted, even when a new conversation starts.
 
 - `docs/DEVELOPMENT_ROADMAP.md` is the primary source for pending tasks (LUCK-XXX identifiers, priorities P0–P3, dependencies, completion criteria, and status). It is public: write its entries so that a reader outside the project understands the objective and the progress of each task.
-- `docs/DEVELOPMENT_LOG.md` is the detailed, chronological record of every intervention (files, tests run, results, commits). It is an internal development record, kept as a local copy in the working tree: it is listed in `.gitignore` and is not tracked by Git, so new commits and what is merged into `main` do not include it. Never add it back to Git, and do not link to it from public documentation (wiki, README, development guide, roadmap). Git does not back it up, so a copy must be kept outside the repository. Versions committed before it was untracked remain in the history of `dev_1.2.0` (see section 13). It remains the place where every intervention is recorded; if it is not present in the working tree, ask the developer where to record the intervention instead of creating it.
+- `docs/DEVELOPMENT_LOG.md` is the detailed, chronological record of every intervention (files, tests run, results, commits). It is an internal development record, kept as a local copy in the working tree: it is listed in `.gitignore` and is not tracked by Git, so new commits and what is merged into `main` do not include it. Never add it back to Git, and do not link to it from public documentation (wiki, README, development guide, roadmap). Git does not back it up, so a copy must be kept outside the repository. Versions committed before it was untracked remain in the earlier Git history of the development branches (see section 13). It remains the place where every intervention is recorded; if it is not present in the working tree, ask the developer where to record the intervention instead of creating it.
 - `docs/audits/` preserves the original audit reports. Do not edit or alter their conclusions; add new audits as new files. New audits state the status of each finding: **Confirmed** (verified, with evidence), **Needs verification** (possible issue not yet confirmed), **Recommendation** (suggested improvement, not necessarily a defect), or **Resolved** (a confirmed issue that was corrected and verified). A finding of an existing audit becomes Resolved through the status of its roadmap task (VERIFIED), never by editing the audit.
 - Other documentation: `docs/DEVELOPMENT.md` (development setup, tests, builds), `docs/wiki/` (user and contributor wiki), `docs/source/` (API documentation built with Sphinx), and `docs/AI_USAGE.md` (use of AI assistance in the project).
 
@@ -289,7 +303,13 @@ Actual task identifiers (`LUCK-` followed by the number of a task) may only appe
 - Text shown to users, including the messages of the build scripts.
 - Commit messages and the names of published branches (section 13).
 
-The generic placeholder `LUCK-XXX`, which names no task, describes the format and is not an identifier. The only exception to the list above is narrow: `CLAUDE.md` may describe the format and the search expression `LUCK-[0-9]` as part of these instructions, but it must never contain the identifier of an actual task.
+The generic placeholder `LUCK-XXX`, which names no task, describes the format and is not an identifier.
+
+The following narrow exceptions apply:
+- `CLAUDE.md` may describe the format and the search expression `LUCK-[0-9]` as part of these instructions, but it must never contain the identifier of an actual task.
+- Local, unpublished task branch names may contain actual task identifiers, as permitted in section 13.
+
+Actual task identifiers must never appear in published branch names, commit messages, source code, or any other repository content outside the three authorized documentation locations.
 
 When a known defect is kept as an `xfail` test, its reason describes the defect, and the roadmap task names the test. Before finishing an intervention, search the repository for `LUCK-[0-9]` outside the three allowed places and remove any occurrence that was introduced.
 
@@ -313,7 +333,7 @@ When the developer asks for the next task, follow these steps. When the develope
 5. Wait for authorization.
 6. Implement only the authorized task.
 7. Run the relevant tests.
-8. Update the roadmap and the log.
+8. Update the log and the task's status in the roadmap (rule 2).
 
 ## 18. Fundamental Rule
 

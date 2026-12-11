@@ -208,6 +208,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-143 | The text cursor of the editor stops being drawn after intensive use, while the editor keeps working | Interface | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-144 | The tooltip of a tab never says whether its result is partial or full | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-145 | Dropping several parameter files and not combining them fails | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
+| LUCK-146 | The test of debug `print` calls does not check the entry point `src/Luck.py` | Quality | Improvement | 🔵 P3 | — | ⬜ PENDING |
 
 **Totals**
 
@@ -216,8 +217,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 23 | 0 | 23/25 |
 | 🟡 P2 | 2 | 0 | 32 | 0 | 32/34 |
-| 🔵 P3 | 0 | 4 | 71 | 4 | 71/75 |
-| **Total** | **4** | **4** | **134** | **4** | **134/142** |
+| 🔵 P3 | 1 | 4 | 71 | 4 | 71/76 |
+| **Total** | **5** | **4** | **134** | **4** | **134/143** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -552,6 +553,15 @@ Discarded tasks are not counted in "Verified / total".
   - The file is no longer distributed, and no code or comment refers to it. ✅ (2026-12-07: a code search finds it only in the new tests that check its absence and the kept user copy, and in the roadmap and the log)
   - Test that a new user folder is created complete without it. ✅ (2026-12-07: 4 new tests in `tests/unit/test_prepareEnvironment.py`: the distributed settings have no `.sqlfluff`; a new user folder built from the real distributed settings has exactly the distributed files; a user copy of `.sqlfluff` is kept byte for byte on a version change and on a start of the same version)
   - Full suite on Windows and Linux. ✅ (2026-12-07: Windows 702 passed, 1 skipped; Linux 701 passed, 2 skipped)
+
+#### LUCK-146 — The test of debug `print` calls does not check the entry point `src/Luck.py`
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-11):** found while documenting in `CLAUDE.md` the conventions enforced by the tests; authorized by the developer.
+- **Problem:** `tests/unit/test_noDebugPrints.py` (from LUCK-006) only reads `src/MyPackages`. `src/Luck.py`, the entry point of the application, follows the same rule (it has no `print` calls today; checked with `ast` on 2026-12-11), but a `print` added there would not be detected. The scripts outside `src/` (`packaging/build.py`, `tests/manual/wikiScreenshots.py`) print on purpose: they are command-line tools and stay out of the rule.
+- **Evidence:** `tests/unit/test_noDebugPrints.py` → `printCalls` (`(srcPath / 'MyPackages').rglob('*.py')`).
+- **Recommended solution:** make `printCalls` read every `.py` file of `src/`, keeping `SilentRun.say` as the only allowed call; adapt the test of the helper itself if needed. No change to the application code.
+- **Dependencies:** none (related to LUCK-006).
+- **Completion criteria:** a test that fails when a `print` call is added to `src/Luck.py` (checked by hand, then removed) and passes on the current code; full unit suite on Windows and Linux.
 
 ### 3.3 Python and PyQt6
 
