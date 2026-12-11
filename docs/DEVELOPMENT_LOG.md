@@ -4205,3 +4205,19 @@
 - **Recommendation registered:** a light save of the text (only the JSON session file) after typing stops, every few minutes when there are changes, and on specific events (new or opened tab, saved file, LUCK losing the focus, end of the user's session or shutdown); the results written only when they change, reusing their files; the interval optionally configurable.
 - **Files modified:** the roadmap and this log. No code changed.
 - **Final status:** LUCK-142 PENDING (P1).
+
+## 2026-12-11 — LUCK-142 — Session autosave
+
+- **Task:** LUCK-142 (branch `feat/LUCK-142-autosave`), single task; authorized by the developer ("Sí, implementa LUCK-142") with the plan approved: 3 s after typing stops, every 2 minutes, no setting for the interval.
+- **Problem:** the session was saved only when a query was executed, a tab closed, an ETL reloaded and the window closed; text typed since then was lost on a forced end. Every save wrote all the results again, so saving more often was not possible as it was.
+- **Change:**
+  - `src/MyPackages/SessionHandler.py`: a result already written keeps its file (also the results read when loading); a session equal to the last one written is not written again (comparison of the JSON bytes); new `jsonContent`, shared with `writeJson`.
+  - `src/MyPackages/MainWindow.py`: the two autosave timers and their constants; the autosave starts after the previous session is restored; attributes documented in the class docstring.
+  - `src/MyPackages/utils/window_methods.py`: `startAutosave`, `stopAutosave` (called in `closeEvent` after the last save), `autosaveSession`, `autosaveOnStateChange`.
+  - `src/MyPackages/utils/plain_text_edit_methods.py`: each editor restarts the 3-second timer as its text changes; a new or opened tab saves at once.
+  - `src/MyPackages/utils/tabs_methods.py`: saving a script saves the session.
+- **Found while implementing:** a save during the restore of the previous session would write it half restored and remove the result files of the tabs not restored yet; the autosave starts only after the restore (tested).
+- **Tests:** 5 new in `tests/unit/test_SessionHandler.py` and new `tests/gui/test_autosave.py` (10, real window); three unit tests and the 10 window tests fail without the change (checked). Fake windows of three test modules got `stopAutosave`; the close order checked by `test_restartApp.py` includes it. Full suite: Windows 1452 passed, 5 skipped; Linux (WSL) 1455 passed, 2 skipped.
+- **Files modified:** the five source files above; `tests/unit/test_SessionHandler.py`, `tests/gui/test_autosave.py` (new), `tests/gui/test_closeThreads.py`, `tests/gui/test_restartApp.py`, `tests/sql/test_connectionLifecycle.py`; the roadmap and this log.
+- **Manual check (2026-12-11):** done by the developer on Windows and on Linux (WSL, xcb): the text typed without executing came back after LUCK was ended by force (Task Manager on Windows; `kill -9` on Linux, run by Claude at the developer's request, after checking the process was the LUCK started for the test), typing with a large result did not freeze, and the result was kept after a normal close and start.
+- **Final status:** LUCK-142 VERIFIED. No commit: single task.

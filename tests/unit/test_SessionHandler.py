@@ -370,3 +370,89 @@ def testATreeWithTheExpectedShapeIsLoaded(sessionsDir, tree):
 
     assert handler.tree == tree
     assert handler.sessionTreeExists is True
+
+
+#Saves that can run often (LUCK-142): a result that did not change keeps its file, and a
+##session equal to the last one written is not written again
+def resultFiles(sessionsDir):
+    return sorted(path.name for path in (sessionsDir / 'results').glob('*.arrow'))
+
+
+def countWrites(monkeypatch, handler):
+    """Count the files the handler writes, by name."""
+    writes = []
+    original = handler.writeAtomically
+    monkeypatch.setattr(handler, 'writeAtomically',
+                        lambda path, writer: (writes.append(Path(path).name), original(path, writer))[1])
+    return writes
+
+
+def testAResultThatDidNotChangeKeepsItsFile(sessionsDir, monkeypatch):
+    tabInfo = {'tab_1': makeTab('SELECT 1', result_data=pl.DataFrame({'n': [1]}), rType='result')}
+    handler = SessionHandler(makeParent(tabs=[('tab_1', 'Script 1')]))
+    handler.saveSession(tabInfo)
+    [firstFile] = resultFiles(sessionsDir)
+    writes = countWrites(monkeypatch, handler)
+
+    tabInfo['tab_1']['text_editor'].toPlainText.return_value = 'SELECT 1 -- edited'
+    handler.saveSession(tabInfo)
+
+    assert writes == ['session.json']
+    assert resultFiles(sessionsDir) == [firstFile]
+    assert SessionHandler(makeParent()).session[0]['text_editor'] == 'SELECT 1 -- edited'
+
+
+def testANewResultGetsANewFileAndTheOldOneIsRemoved(sessionsDir):
+    tabInfo = {'tab_1': makeTab('SELECT 1', result_data=pl.DataFrame({'n': [1]}), rType='result')}
+    handler = SessionHandler(makeParent(tabs=[('tab_1', 'Script 1')]))
+    handler.saveSession(tabInfo)
+    [firstFile] = resultFiles(sessionsDir)
+
+    #An execution replaces the DataFrame of the tab, even with the same values
+    tabInfo['tab_1']['result_data'] = pl.DataFrame({'n': [1]})
+    handler.saveSession(tabInfo)
+
+    [secondFile] = resultFiles(sessionsDir)
+    assert secondFile != firstFile
+
+
+def testTheFirstSaveAfterLoadingKeepsTheResultFiles(sessionsDir, monkeypatch):
+    tabInfo = {'tab_1': makeTab('SELECT 1', result_data=pl.DataFrame({'n': [1]}), rType='result')}
+    SessionHandler(makeParent(tabs=[('tab_1', 'Script 1')])).saveSession(tabInfo)
+    [savedFile] = resultFiles(sessionsDir)
+    handler = SessionHandler(makeParent(tabs=[('tab_1', 'Script 1')]))
+    restored = {'tab_1': makeTab('SELECT 1 -- edited', rType='result',
+                                 result_data=handler.session[0]['result_data'])}
+    writes = countWrites(monkeypatch, handler)
+
+    handler.saveSession(restored)
+
+    assert writes == ['session.json']
+    assert resultFiles(sessionsDir) == [savedFile]
+
+
+def testASessionEqualToTheLastOneIsNotWrittenAgain(sessionsDir, monkeypatch):
+    tabInfo = {'tab_1': makeTab('SELECT 1', dict_paramsEtl={'{year}': '2026'})}
+    handler = SessionHandler(makeParent(tabs=[('tab_1', 'Script 1')]))
+    handler.saveSession(tabInfo)
+    writes = countWrites(monkeypatch, handler)
+
+    handler.saveSession(tabInfo)
+    assert writes == []
+
+    #A value changed in place is written: the comparison uses the JSON written, not the data
+    tabInfo['tab_1']['dict_paramsEtl']['{year}'] = '2027'
+    handler.saveSession(tabInfo)
+    assert writes == ['session.json']
+    assert SessionHandler(makeParent()).session[0]['dict_paramsEtl'] == {'{year}': '2027'}
+
+
+def testASessionFileRemovedIsWrittenAgain(sessionsDir):
+    tabInfo = {'tab_1': makeTab('SELECT 1')}
+    handler = SessionHandler(makeParent(tabs=[('tab_1', 'Script 1')]))
+    handler.saveSession(tabInfo)
+    (sessionsDir / 'session.json').unlink()
+
+    handler.saveSession(tabInfo)
+
+    assert SessionHandler(makeParent()).session[0]['text_editor'] == 'SELECT 1'

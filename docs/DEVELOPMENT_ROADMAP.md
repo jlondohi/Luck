@@ -204,17 +204,17 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-139 | Shift+Tab on selected lines removes one space more than a tab | Interface | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-140 | The autocompletion list is one key behind: it appears at the fourth letter, filtered by the first three | Interface | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-141 | Tab does not complete the word chosen in the autocompletion list: it inserts the spaces of a tab | Interface | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
-| LUCK-142 | The session is only saved on a few events: text typed since the last query is lost if LUCK is closed by force | Files and paths | Confirmed (code reading) | 🟠 P1 | — | ⬜ PENDING |
+| LUCK-142 | The session is only saved on a few events: text typed since the last query is lost if LUCK is closed by force | Files and paths | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 
 **Totals**
 
 | Priority | ⬜ Pending | 🟨 Implemented | 🟩 Verified | ⬛ Discarded | Verified / total |
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
-| 🟠 P1 | 3 | 0 | 22 | 0 | 22/25 |
+| 🟠 P1 | 2 | 0 | 23 | 0 | 23/25 |
 | 🟡 P2 | 3 | 0 | 30 | 0 | 30/33 |
 | 🔵 P3 | 4 | 4 | 65 | 4 | 65/73 |
-| **Total** | **10** | **4** | **125** | **4** | **125/139** |
+| **Total** | **9** | **4** | **126** | **4** | **126/139** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2540,7 +2540,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** a test that fails before the change (Tab with the list open inserts the item); Tab without the list still indents; manual check on Windows and Linux, also with several cursors.
 
 #### LUCK-142 — The session is only saved on a few events: text typed since the last query is lost if LUCK is closed by force
-- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** 🟩 VERIFIED
 - **Registered (2026-12-11):** requested by the developer ("que autoguardar lo haga en más eventos específicos y cada tanto tiempo"); registered with the recommendation below, approved by the developer, and as P1 (risk of loss of data).
 - **Problem:** the session (text, parameters and results of every script tab) is saved only when a query is executed, a tab is closed, an ETL is reloaded from its file, and the window is closed. Text typed since then is lost if LUCK ends without its normal close: a forced close, a power failure, a crash, or a Windows restart for updates. The end of the user's session or the shutdown of the system is not handled either, so the save of the window close may not run. Nothing is saved after typing, after opening or creating a tab, or after saving a file.
 - **Constraint found:** every save writes again the results of every tab to new Arrow files (`SessionHandler.writeSessionFiles`, a new name on every save), in the interface thread. With large results a save is slow, so saving the whole session more often would freeze LUCK periodically. The writes are already atomic (`file_methods.writeAtomically`, LUCK-035, LUCK-095): an interrupted save does not damage the session.
@@ -2555,6 +2555,16 @@ Discarded tasks are not counted in "Verified / total".
   - Keep the current saves and the atomic writes; no work blocks the interface noticeably. Windows and Linux: the Qt signals above exist on both; check `commitDataRequest` with the desktop environments of Linux.
 - **Dependencies:** none. Related to LUCK-035 and LUCK-095 (atomic writes).
 - **Completion criteria:** tests for: the light save after typing stops and on the events above; the periodic save only with changes; a result file reused while the result does not change and rewritten after an execution; a session restored after a forced end (the process ended without its close) with the text typed up to the last light save. Full suite on Windows and Linux. Manual check on Windows and Linux: type without executing, end LUCK by force, start it again and find the text; a large result does not freeze the typing.
+- **Implementation (2026-12-11, branch `feat/LUCK-142-autosave`):** authorized by the developer ("Sí, implementa LUCK-142"), with the plan approved: 3 s after typing stops, every 2 minutes, no setting for the interval.
+  - `SessionHandler`: the save reuses the file of a result already written (`writtenResults`: the same DataFrame object, whose file still exists; the results only change by replacement, in `execute_methods`, line 1385 at that date), also for the results read when loading. A session whose JSON is equal to the last one written is not written again (`lastSessionContent`; the JSON bytes are compared, so a value changed in place is still written). The JSON is built by the new `jsonContent`, shared with `writeJson`. So a save without new results only writes `session.json`, and one without changes writes nothing: the single save path stays, light enough to run often.
+  - `MainWindow`: `autosaveTimer` (single shot, 3 s, restarted by the `textChanged` of every editor) and `autosavePeriodicTimer` (2 minutes), with the constants `autosaveDelay` and `autosaveInterval`. Both call `autosaveSession`.
+  - `window_methods`: `startAutosave` (after the previous session is restored: enables the autosave, starts the periodic timer and connects `applicationStateChanged` and `commitDataRequest`), `stopAutosave` (in `closeEvent`, after the last save), `autosaveSession` (saves only when enabled) and `autosaveOnStateChange` (saves when LUCK stops being the active application).
+  - Events: a new or opened tab (end of `newScriptTab`) and a script saved (`savingChanges`, both successful paths) save at once.
+  - **Risk avoided:** the autosave is off while the previous session is restored: a save in the middle would have written the session half restored and removed the result files of the tabs not restored yet.
+  - The saves that existed (executing, closing a tab, reloading an ETL, closing the window) are unchanged.
+  - Tests: 5 new in `tests/unit/test_SessionHandler.py` (a result that did not change keeps its file; a new result gets a new file and the old one is removed; the first save after loading keeps the result files; an equal session is not written again, and a value changed in place is; a removed session file is written again) and new `tests/gui/test_autosave.py` (10, real window: started with the window and its intervals, save after typing stops, periodic save only with changes, new tab, LUCK not active, end of the user's session, text restored after a forced end, nothing saved while the session is restored, close stops the autosave, saving a script). Three of the unit tests and the 10 window tests fail without the change (checked). The fake windows of `test_closeThreads.py`, `test_restartApp.py` and `tests/sql/test_connectionLifecycle.py` got `stopAutosave`, and the order of the close steps of `test_restartApp.py` includes it (after the last save, before the new process).
+  - Full suite: Windows 1452 passed, 5 skipped; Linux 1455 passed, 2 skipped.
+  - **Verified (2026-12-11):** the developer checked on Windows and on Linux (WSL, xcb): text typed without executing is restored after LUCK is ended by force (on Windows from the Task Manager; on Linux with `kill -9`, run at the developer's request), typing with a large result does not freeze, and the result is kept after a normal close and start. Everything worked.
 
 ## 4. Recorded observations (no associated task)
 

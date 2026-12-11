@@ -31,6 +31,10 @@ from MyPackages.utils import (ai_methods, create_menus, set_shortcuts
     , ecosystem_methods, execute_methods, font_methods, plain_text_edit_methods
     , results_table_methods, tabs_methods, window_methods)
 
+#Session autosave (LUCK-142): milliseconds after typing stops, and between periodic saves
+autosaveDelay    = 3 * 1000
+autosaveInterval = 2 * 60 * 1000
+
 def restartCommand() -> list[str]:
     """
     Return the command that starts LUCK again with the arguments it received (LUCK-080).
@@ -118,6 +122,9 @@ class MainWindow(QMainWindow):
         animationTimer (QTimer): Timer for execution worker animation.
         animationW_state (bool): State for execution worker animation.
         timerRec (QTimer): Timer for recording animation.
+        autosaveEnabled (bool): Whether the session autosave runs (after the session is restored).
+        autosaveTimer (QTimer): Saves the session a few seconds after typing stops.
+        autosavePeriodicTimer (QTimer): Saves the session every few minutes.
         animationR_state (bool): State for recording animation.
         recordingLog (bool): Flag for recording log.
         trayIcon (QSystemTrayIcon): System tray icon.
@@ -490,6 +497,17 @@ class MainWindow(QMainWindow):
         self.timerRec.timeout.connect(self.animationRec)
         self.animationR_state = False
         self.recordingLog = False
+        #Session autosave (LUCK-142): a few seconds after typing stops (restarted by the
+        ##editors) and every few minutes. Enabled once the previous session is restored: a
+        ##save in the middle would write it half restored and remove its results
+        self.autosaveEnabled = False
+        self.autosaveTimer = QTimer(self)
+        self.autosaveTimer.setSingleShot(True)
+        self.autosaveTimer.setInterval(autosaveDelay)
+        self.autosaveTimer.timeout.connect(self.autosaveSession)
+        self.autosavePeriodicTimer = QTimer(self)
+        self.autosavePeriodicTimer.setInterval(autosaveInterval)
+        self.autosavePeriodicTimer.timeout.connect(self.autosaveSession)
 
         #==================================================================
         #Settings to create menu and system tray icon
@@ -751,6 +769,9 @@ class MainWindow(QMainWindow):
         else:
             self.newScriptTab()
         
+        #The previous session is restored: the autosave can start (LUCK-142)
+        self.startAutosave()
+
         #Restoring last state of Basetter
         if self.cfg_session.index.get('baseSetter', False):
             self.baseSetter(None)
@@ -788,6 +809,10 @@ MainWindow.dropEvent = window_methods.dropEvent
 MainWindow.mousePressEvent = window_methods.mousePressEvent
 MainWindow.mouseReleaseEvent = window_methods.mouseReleaseEvent
 MainWindow.closeEvent = window_methods.closeEvent
+MainWindow.startAutosave = window_methods.startAutosave
+MainWindow.stopAutosave = window_methods.stopAutosave
+MainWindow.autosaveSession = window_methods.autosaveSession
+MainWindow.autosaveOnStateChange = window_methods.autosaveOnStateChange
 MainWindow.askCloseWithRunningQuery = window_methods.askCloseWithRunningQuery
 MainWindow.leaveEvent = window_methods.leaveEvent
 

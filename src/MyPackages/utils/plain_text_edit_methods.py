@@ -90,6 +90,8 @@ def newScriptTab(self, origin = '', *args):
     splitter_v.addWidget(textEditor)
     #Wire textChanged signal from textEditor to findSpecialEntries method
     textEditor.textReady.connect(self.findSpecialEntries)
+    #Saving the session a few seconds after typing stops (LUCK-142)
+    textEditor.textChanged.connect(self.autosaveTimer.start)
 
     #Creating a QWidget to manage the parameters
     #All parameters are sorted here
@@ -198,6 +200,8 @@ def newScriptTab(self, origin = '', *args):
     self.findSpecialEntries(textEditor, textEditor.toPlainText()) #Only run after updating tabInfo
     #Showing the parameters of the companion file, if any
     self.updatePManager()
+    #Saving the session with the new tab (LUCK-142)
+    self.autosaveSession()
 
 
 #Function to add the parameters to the corresponding parameter segment

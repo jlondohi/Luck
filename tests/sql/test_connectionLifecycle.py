@@ -150,7 +150,7 @@ def testCloseFailureIsLoggedAndDoesNotStopLuck(caplog):
 
 def makeClosingWindow(**attributes):
     window = makeWindow(
-        actualSession=MagicMock(), editorThread=MagicMock(),
+        actualSession=MagicMock(), stopAutosave=MagicMock(), editorThread=MagicMock(),
         asyncExecute=MagicMock(isRunning=MagicMock(return_value=False)),
         asyncConnMan=MagicMock(), asynTree=MagicMock(), metadataThread=MagicMock(isRunning=MagicMock(return_value=False)),
         **attributes)

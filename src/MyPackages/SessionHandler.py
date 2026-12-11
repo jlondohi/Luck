@@ -73,6 +73,11 @@ class SessionHandler:
         self.session      = None
         self.tree         = None
         self.history      = None
+        #Results already in a file of the session, as (DataFrame, file name) pairs, and the
+        ##last JSON written: a save reuses the file of a result that did not change and skips
+        ##a session equal to the last one, so it can run often (LUCK-142)
+        self.writtenResults = []
+        self.lastSessionContent = None
 
         #Language. Before loading: the load errors are logged with these messages
         self.i18nNes = parent.i18nNes
@@ -124,6 +129,22 @@ class SessionHandler:
             data (object): The data to write.
             *args: Additional arguments (unused).
         """
+        content = self.jsonContent(data)
+        self.writeAtomically(path, lambda file: file.write(content))
+
+    #Function to turn data into the content of a JSON file
+    def jsonContent(self, data, *args):
+        """
+        Returns `data` as UTF-8 JSON bytes, as ``writeJson`` writes them: dates become ISO texts
+        and other values that JSON cannot store become texts.
+
+        Args:
+            data (object): The data to turn into JSON.
+            *args: Additional arguments (unused).
+
+        Returns:
+            bytes: The JSON content.
+        """
         def toText(value):
             """
             Return `value` as text for JSON: dates in ISO format, any other value with ``str``
@@ -134,8 +155,7 @@ class SessionHandler:
             logging.debug(f'Session value of type {type(value).__name__} saved as text')
             return str(value)
 
-        content = json.dumps(data, ensure_ascii=False, indent=1, default=toText).encode('utf-8')
-        self.writeAtomically(path, lambda file: file.write(content))
+        return json.dumps(data, ensure_ascii=False, indent=1, default=toText).encode('utf-8')
 
     #Function to read a JSON file
     def readJson(self, path, *args):
@@ -219,6 +239,9 @@ class SessionHandler:
                 except Exception as exc:
                     logging.error(f'{self._errorL}: {resultFile}: {exc}')
                     tab['rType'] = 'base'
+                else:
+                    #The first save keeps this file while the result does not change
+                    self.writtenResults.append((tab['result_data'], resultFile))
             session[count] = tab
         return session
 
@@ -339,16 +362,20 @@ class SessionHandler:
     def writeSessionFiles(self, session, *args):
         """
         Writes the session: the result of each tab to its own Arrow IPC file and the
-        rest to the JSON session file, which names those files. The result files get
-        new names on every save and the ones no longer named are removed after the
-        session file is written, so the saved session never names a missing or newer
-        result. A result that cannot be written is left out with a warning.
+        rest to the JSON session file, which names those files. A new result gets a file
+        with a new name; a result already written (the same DataFrame, whose file still
+        exists) keeps its file, so a save without new results only writes the JSON
+        (LUCK-142). The files no longer named are removed after the session file is
+        written, so the saved session never names a missing or newer result. Nothing is
+        written when the session is the same as the last one written. A result that
+        cannot be written is left out with a warning.
 
         Args:
             session (dict): The session, with the tabs under the keys 0, 1, ...
             *args: Additional arguments (unused).
         """
         tabs = []
+        written = []
         for key, tab in session.items():
             if key == 'version':
                 continue
@@ -356,18 +383,31 @@ class SessionHandler:
             stored['resultFile'] = None
             result = tab.get('result_data')
             if isinstance(result, pl.DataFrame) and result.width:
-                resultFile = f'{uuid.uuid4().hex}.arrow'
-                try:
-                    self.writeFrame(self.resultsPath / resultFile, result)
-                except Exception as exc:
-                    logging.warning(f'The result of the tab {key} was not saved in the session: {exc}')
-                    stored['rType'] = 'base'
-                else:
+                #The file of the same DataFrame, when it was already written (LUCK-142)
+                resultFile = next((name for frame, name in self.writtenResults
+                                   if frame is result and (self.resultsPath / name).exists()), None)
+                if resultFile is None:
+                    resultFile = f'{uuid.uuid4().hex}.arrow'
+                    try:
+                        self.writeFrame(self.resultsPath / resultFile, result)
+                    except Exception as exc:
+                        logging.warning(f'The result of the tab {key} was not saved in the session: {exc}')
+                        stored['rType'] = 'base'
+                        resultFile = None
+                if resultFile:
                     stored['resultFile'] = resultFile
+                    written.append((result, resultFile))
             tabs.append(stored)
+        #Only the results of this save are kept: the replaced DataFrames are released
+        self.writtenResults = written
 
-        self.writeJson(self.sessionPath, {'format': sessionFormat, 'version': session['version'],
-                                          'tabs': tabs})
+        content = self.jsonContent({'format': sessionFormat, 'version': session['version'],
+                                    'tabs': tabs})
+        #The same session as the last one written: nothing to write (LUCK-142)
+        if content == self.lastSessionContent and os.path.exists(self.sessionPath):
+            return
+        self.writeAtomically(self.sessionPath, lambda file: file.write(content))
+        self.lastSessionContent = content
 
         #Removing the results of the previous saves
         named = {tab['resultFile'] for tab in tabs if tab['resultFile']}

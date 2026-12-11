@@ -41,6 +41,7 @@ class ClosingWindow(QMainWindow):
         self.cfg_session.save = MagicMock()
         self.actualSession = MagicMock()
         self.actualSession.saveSession.side_effect = lambda *args: steps.append('session saved')
+        self.stopAutosave = MagicMock(side_effect=lambda *args: steps.append('autosave stopped'))
         self.tabInfo = {'tab-1': {}}
         self.recordingLog = True
         self.recLog = MagicMock(side_effect=lambda *args: steps.append('log saved'))
@@ -82,7 +83,8 @@ def testTheClosingTasksRunBeforeTheNewProcessStarts(qtbot, restart, caplog):
     with caplog.at_level(logging.INFO):
         window.restartApp()
 
-    assert steps == ['session saved', 'log saved', 'new process', 'exit']
+    #The autosave stops after the last save, before the new process reads the session (LUCK-142)
+    assert steps == ['session saved', 'autosave stopped', 'log saved', 'new process', 'exit']
     window.actualSession.saveSession.assert_called_once_with(window.tabInfo)
     assert connection.closed
     assert 'Luck ended well' in caplog.text

@@ -705,6 +705,47 @@ def showMenu(self, cls, *args):
     elif cls == 'ai':
         self.menuAI.exec(self.fm_title.bt_ai.mapToGlobal(self.fm_title.bt_ai.rect().bottomLeft()))
 
+#Functions of the session autosave (LUCK-142)
+def startAutosave(self, *args):
+    """
+    Starts the session autosave, once the previous session is restored: the periodic save,
+    and a save when LUCK stops being the active application or when the system ends the
+    user's session or shuts down. The editors restart ``autosaveTimer`` as the text changes.
+    """
+    self.autosaveEnabled = True
+    self.autosavePeriodicTimer.start()
+    self.app.applicationStateChanged.connect(self.autosaveOnStateChange)
+    self.app.commitDataRequest.connect(self.autosaveSession)
+
+def stopAutosave(self, *args):
+    """Stops the session autosave, when the window closes after its last save."""
+    if not self.autosaveEnabled:
+        return
+    self.autosaveEnabled = False
+    self.autosaveTimer.stop()
+    self.autosavePeriodicTimer.stop()
+    self.app.applicationStateChanged.disconnect(self.autosaveOnStateChange)
+    self.app.commitDataRequest.disconnect(self.autosaveSession)
+
+def autosaveSession(self, *args):
+    """
+    Saves the session when the autosave is enabled. Cheap when nothing changed: the results
+    already saved keep their files, and a session equal to the last one is not written.
+    """
+    if not self.autosaveEnabled:
+        return
+    self.actualSession.saveSession(self.tabInfo)
+
+def autosaveOnStateChange(self, state, *args):
+    """
+    Saves the session when LUCK stops being the active application.
+
+    Args:
+        state (Qt.ApplicationState): The new state of the application.
+    """
+    if state != Qt.ApplicationState.ApplicationActive:
+        self.autosaveSession()
+
 #Defining what to do when closing the window
 def closeEvent(self, event, *args):
     #A query is running: the user chooses what to do (LUCK-014)
@@ -725,6 +766,8 @@ def closeEvent(self, event, *args):
     self.cfg_session.save()
     #Saving session
     self.actualSession.saveSession(self.tabInfo)
+    #The last save is done: no autosave after it (LUCK-142)
+    self.stopAutosave()
     #Saving log
     if self.recordingLog:
         self.recLog()

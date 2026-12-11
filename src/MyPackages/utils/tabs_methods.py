@@ -184,6 +184,8 @@ def savingChanges(self, tab_name = '', cls = 'save', *args):
             self.updateTabTooltips()
             #Updating tab icons
             self.updateTabIcons()
+            #Saving the session with the saved state of the tab (LUCK-142)
+            self.autosaveSession()
             return True
     if (cls == 'saveAs') or (tab_data['origin'] == ''):
         origin = self.saveFileAs()
@@ -210,6 +212,8 @@ def savingChanges(self, tab_name = '', cls = 'save', *args):
                 self.updateTabTooltips()
                 #Updating tab icons
                 self.updateTabIcons()
+                #Saving the session with the file of the tab (LUCK-142)
+                self.autosaveSession()
                 return True
 
 #Saving parameter changes
