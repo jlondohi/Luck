@@ -48,6 +48,7 @@ Si cierras LUCK mientras una consulta se ejecuta, pregunta si quieres **Seguir t
 | **Editar** > **Reemplazar** | `Ctrl+H` |
 | **Editar** > **Comentar/Descomentar** | `Ctrl+}` |
 | **Editar** > **Insertar super comentario** | `Ctrl+Shift+}` |
+| **Editar** > **Convertir palabras clave a mayúsculas** | |
 | **Seleccionar** > **Sel. hasta consulta anterior** | `Ctrl+Shift+Up` |
 | **Seleccionar** > **Sel. hasta consulta siguiente** | `Ctrl+Shift+Down` |
 | **Seleccionar** > **Sel. sig. ocurrencia** | `Ctrl+D` |
@@ -58,6 +59,8 @@ Si cierras LUCK mientras una consulta se ejecuta, pregunta si quieres **Seguir t
 | **Vista** > **Ajuste de línea** | `Alt+Z` |
 
 Con varios cursores, lo que escribes se escribe en cada cursor. Las teclas habituales de edición también funcionan: `Ctrl+Z` deshace, `Ctrl+Y` rehace, `Ctrl+A` selecciona todo, y `Ctrl+C`, `Ctrl+X` y `Ctrl+V` copian, cortan y pegan.
+
+El perfil de estilo puede mostrar algunas palabras clave en mayúsculas sin cambiar lo que escribiste. **Editar** > **Convertir palabras clave a mayúsculas** las escribe en mayúsculas en el texto, para que un script guardado o copiado las tenga como las ves: en la selección, o en todo el script si no hay una. Las cadenas, los comentarios y los parámetros no cambian, y `Ctrl+Z` deshace toda la conversión.
 
 ## Desplazarse
 

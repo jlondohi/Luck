@@ -212,7 +212,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-147 | Unused Sphinx make files in `docs` build without treating warnings as errors | Documentation | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-148 | The `^` that points to the position of an SQL error is not highlighted in the cell window | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-149 | No backup copy of the editor session in a folder chosen by the user | Files and paths | Improvement | 🟡 P2 | — | 🟩 VERIFIED |
-| LUCK-150 | No menu to convert permanently the keywords the editor shows in uppercase | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-150 | No menu to convert permanently the keywords the editor shows in uppercase | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-151 | The resize cursors of the window edges stay on after the pointer leaves the edge | Interface | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 
 **Totals**
@@ -222,8 +222,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 23 | 0 | 23/25 |
 | 🟡 P2 | 2 | 0 | 34 | 0 | 34/36 |
-| 🔵 P3 | 2 | 4 | 73 | 4 | 73/79 |
-| **Total** | **6** | **4** | **138** | **4** | **138/148** |
+| 🔵 P3 | 1 | 4 | 74 | 4 | 74/79 |
+| **Total** | **5** | **4** | **139** | **4** | **139/148** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1228,7 +1228,7 @@ Discarded tasks are not counted in "Verified / total".
   - **Verified (2026-12-11):** the same checks done by the developer on Linux (WSL, xcb) passed.
 
 #### LUCK-150 — No menu to convert permanently the keywords the editor shows in uppercase
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED
 - **Registered (2026-12-11):** requested by the developer; the scope (selection or whole editor) was chosen by the developer among the proposed options.
 - **Problem:** the editor shows the keywords of some groups of the syntax list in uppercase (the third value, `true`, of `command_format` and `operator_format` in `other_colors` of the profile), but only as a display format: the text keeps the case typed by the user, so a saved or copied script does not have the uppercase keywords shown.
 - **Evidence:** `src/MyPackages/MySyntaxHighlighter.py` → `myFormat` (`QFont.Capitalization.AllUppercase`) and `updateSettings` (the rules: strings, parameters and comments are applied after the keywords, so their words are not shown in uppercase).
@@ -1238,6 +1238,11 @@ Discarded tasks are not counted in "Verified / total".
   - Texts of the action in `en-US` and `es-CO`; the wiki pages (English and Spanish) that list the Edit menu updated (checked by `test_wiki.py`). A shortcut only if the developer asks for one.
 - **Dependencies:** none.
 - **Completion criteria:** tests with the real editor: keywords converted in the whole text and only in a selection; strings, comments and parameters unchanged; one undo step restores the text. Manual check on Windows and Linux.
+- **Implementation (2026-12-11, branch `feat/LUCK-150-uppercase-keywords`):** started at the developer's request ("iniciemos luck-150"), following the recommended solution.
+  - **Edit** > **Convert keywords to uppercase** (`plain_text_edit_methods.convertKeywordsToUppercase`, no shortcut): the blocks of the selection, or of the whole text, are highlighted again and the ranges whose format has `AllUppercase` are written in uppercase, in one edit block (one undo step); the cursor and the selection are restored. Only ranges that change are written, so a text already in uppercase leaves no undo step. A character whose uppercase has another length (such as `ß`) is kept, so the positions do not move. A partial selection converts only the selected characters of a keyword.
+  - Texts in `en-US` and `es-CO`; the Edit tables and a paragraph in the wiki pages of the editor (English and Spanish).
+  - Tests: new `tests/gui/test_uppercaseKeywords.py` (10 tests with the real editor: the whole text, a selection kept selected, one undo, the tab marked as changed, nothing changed in uppercase text or with a profile without uppercase, the length kept, the action in the menu); they fail without the change (checked). Full suite: Windows 1611 passed, 5 skipped; Linux (WSL) 1614 passed, 2 skipped.
+  - Manual check on Windows (2026-12-11): done by the developer, passed (whole text, partial selection, one undo, strings, comments and parameters unchanged). Manual check on Linux (WSL, X11, 2026-12-11): done by the developer, all passed, after first deciding not to repeat it and then asking for it.
 
 #### LUCK-151 — The resize cursors of the window edges stay on after the pointer leaves the edge
 - **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED

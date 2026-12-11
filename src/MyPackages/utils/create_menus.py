@@ -67,6 +67,7 @@ def createPMenu(self, *args):
     self.actionReplace      = QAction(self.i18nNes('edit', 'replace'), self)
     self.actionComment      = QAction(self.i18nNes('edit', 'comment'), self)
     self.actionSuperComment = QAction(self.i18nNes('edit', 'super-com'), self)
+    self.actionUppercase    = QAction(self.i18nNes('edit', 'uppercase'), self)
     
     #Select menu actions
     self.actionSelectToPrevQuery = QAction(self.i18nNes('select', 'stpq'), self)
@@ -152,6 +153,7 @@ def createPMenu(self, *args):
     self.menuEdit.addAction(self.actionComment)
     self.menuEdit.addAction(self.actionSuperComment)
     self.menuEdit.addSeparator()
+    self.menuEdit.addAction(self.actionUppercase)
 
     self.menuSelect = QMenu(self)
     self.menuSelect.addAction(self.actionSelectToPrevQuery)
@@ -380,6 +382,7 @@ def createPMenu(self, *args):
     self.actionReplace.triggered.connect(self.replaceText)
     self.actionComment.triggered.connect(self.commentText)
     self.actionSuperComment.triggered.connect(self.insertSuperComment)
+    self.actionUppercase.triggered.connect(self.convertKeywordsToUppercase)
 
     #Select actions
     self.actionSelectToNextQuery.triggered.connect(self.selectUpToNextQuery)

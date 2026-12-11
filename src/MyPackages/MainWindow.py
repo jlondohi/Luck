@@ -889,6 +889,7 @@ MainWindow.closeMySearchWidget = plain_text_edit_methods.closeMySearchWidget
 MainWindow.replaceText = plain_text_edit_methods.replaceText
 MainWindow.commentText = plain_text_edit_methods.commentText
 MainWindow.insertSuperComment = plain_text_edit_methods.insertSuperComment
+MainWindow.convertKeywordsToUppercase = plain_text_edit_methods.convertKeywordsToUppercase
 MainWindow.specialFind = plain_text_edit_methods.specialFind
 MainWindow.selectUpToPreviousQuery = plain_text_edit_methods.selectUpToPreviousQuery
 MainWindow.selectUpToNextQuery = plain_text_edit_methods.selectUpToNextQuery

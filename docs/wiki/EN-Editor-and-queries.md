@@ -48,6 +48,7 @@ If you close LUCK while a query runs, it asks whether to **Keep working**, **Can
 | **Edit** > **Replace** | `Ctrl+H` |
 | **Edit** > **Comment/Uncomment** | `Ctrl+}` |
 | **Edit** > **Insert super comment** | `Ctrl+Shift+}` |
+| **Edit** > **Convert keywords to uppercase** | |
 | **Selection** > **Sel. up to previous query** | `Ctrl+Shift+Up` |
 | **Selection** > **Sel. until next query** | `Ctrl+Shift+Down` |
 | **Selection** > **Sel. sig. occurrence** | `Ctrl+D` |
@@ -58,6 +59,8 @@ If you close LUCK while a query runs, it asks whether to **Keep working**, **Can
 | **View** > **Word wrap** | `Alt+Z` |
 
 With several cursors, what you type is written at every cursor. The usual editing keys also work: `Ctrl+Z` undoes, `Ctrl+Y` redoes, `Ctrl+A` selects everything, and `Ctrl+C`, `Ctrl+X` and `Ctrl+V` copy, cut and paste.
+
+The style profile may show some keywords in uppercase without changing what you typed. **Edit** > **Convert keywords to uppercase** writes them in uppercase in the text, so that a saved or copied script has them as you see them: in the selection, or in the whole script without one. Strings, comments and parameters are not changed, and `Ctrl+Z` undoes the whole conversion.
 
 ## Moving around
 

@@ -28,6 +28,7 @@ edit:
   replace: Replace
   comment: Comment/Uncomment
   super-com: Insert super comment
+  uppercase: Convert keywords to uppercase
 select:
   stpq: Sel. up to previous query
   stnq: Sel. until next query

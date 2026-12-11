@@ -28,6 +28,7 @@ edit:
   replace: Reemplazar
   comment: Comentar/Descomentar
   super-com: Insertar super comentario
+  uppercase: Convertir palabras clave a mayúsculas
 select:
   stpq: Sel. hasta consulta anterior
   stnq: Sel. hasta consulta siguiente

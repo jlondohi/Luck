@@ -911,6 +911,98 @@ def commentText(self, *args):
         textEditor.commentSelection()
     return None
 
+#Converting to uppercase the words that the editor shows in uppercase
+def uppercaseRanges(editor, start: int, end: int) -> list:
+    """
+    The ranges of the text between `start` and `end` that the highlighter of `editor` shows in
+    uppercase (the keywords of the groups with uppercase in the profile): strings, comments
+    and parameters have their own format, so they are never among them. The blocks are
+    highlighted again first, so the ranges are those of the text as it is now.
+
+    Args:
+        editor (MyPlainTextEdit): The editor.
+        start (int): The first position, in the document.
+        end (int): The position after the last one.
+
+    Returns:
+        list: The (start, end) positions of each range, in the document.
+    """
+    document = editor.document()
+    ranges = []
+    block = document.findBlock(start)
+    while block.isValid() and block.position() <= end:
+        editor.highlighter.rehighlightBlock(block)
+        for formatRange in block.layout().formats():
+            if formatRange.format.fontCapitalization() != QFont.Capitalization.AllUppercase:
+                continue
+            rangeStart = max(block.position() + formatRange.start, start)
+            rangeEnd = min(block.position() + formatRange.start + formatRange.length, end)
+            if rangeStart < rangeEnd:
+                ranges.append((rangeStart, rangeEnd))
+        block = block.next()
+    return ranges
+
+def upperKeepingLength(text: str) -> str:
+    """
+    `text` in uppercase, character by character; a character whose uppercase has another
+    length (such as ``ß``) is kept, so the positions of the text do not change.
+
+    Args:
+        text (str): The text.
+
+    Returns:
+        str: The text in uppercase.
+    """
+    return ''.join(char.upper() if len(char.upper()) == 1 else char for char in text)
+
+def convertKeywordsToUppercase(self, *args):
+    """
+    Writes in uppercase the words that the editor of the current tab shows in uppercase: those
+    of the selection, or of the whole text without one. Strings, comments and parameters are
+    not changed, and with a profile without uppercase keywords nothing changes. The change is
+    one undo step, and the cursor and the selection are kept.
+    """
+    textEditor = getattr(self, 'current_etlEditor', None)
+    if textEditor is None or sip.isdeleted(textEditor):
+        return None
+    cursor = textEditor.textCursor()
+    anchor, position = cursor.anchor(), cursor.position()
+    if cursor.hasSelection():
+        start, end = cursor.selectionStart(), cursor.selectionEnd()
+    else:
+        start, end = 0, textEditor.document().characterCount() - 1
+    #Highlighting again does not change the text: the tab is not marked as changed
+    textEditor.suppressTextChanged = True
+    try:
+        ranges = uppercaseRanges(textEditor, start, end)
+    finally:
+        textEditor.suppressTextChanged = False
+    document = textEditor.document()
+    changes = []
+    for rangeStart, rangeEnd in ranges:
+        edit = QTextCursor(document)
+        edit.setPosition(rangeStart)
+        edit.setPosition(rangeEnd, QTextCursor.MoveMode.KeepAnchor)
+        original = edit.selectedText()
+        upper = upperKeepingLength(original)
+        if upper != original:
+            changes.append((rangeStart, rangeEnd, upper))
+    if not changes:
+        return 0
+    edit = QTextCursor(document)
+    edit.beginEditBlock()
+    for rangeStart, rangeEnd, upper in changes:
+        edit.setPosition(rangeStart)
+        edit.setPosition(rangeEnd, QTextCursor.MoveMode.KeepAnchor)
+        edit.insertText(upper)
+    edit.endEditBlock()
+    #The text keeps its length: the cursor and the selection go back where they were
+    cursor = textEditor.textCursor()
+    cursor.setPosition(anchor)
+    cursor.setPosition(position, QTextCursor.MoveMode.KeepAnchor)
+    textEditor.setTextCursor(cursor)
+    return len(changes)
+
 #Function to insert a super comment
 def insertSuperComment(self, *args):
     """
