@@ -4171,3 +4171,14 @@
 - **Files modified:** `src/MyPackages/utils/plain_text_edit_methods.py`; `tests/gui/test_searchWindow.py` (new); the roadmap and this log.
 - **Manual check (2026-12-11):** done by the developer on Windows and on Linux (WSL, xcb): Replace opens its field in the search window of the current tab, a selection of two lines leaves the field empty and a selection of one line fills it.
 - **Final status:** LUCK-136 VERIFIED. No commit: single task.
+
+## 2026-12-11 — LUCK-137 — Go > Previous block wraps to the last heading
+
+- **Task:** LUCK-137 (branch `fix/LUCK-137-previous-block`), single task; authorized by the developer ("Sí, implementa LUCK-137").
+- **Correction of the registration:** LUCK-137 was registered during the second round of LUCK-134 as an unused search in `specialFind` (see the entry of that round). Before implementing it, the callers were read again: `create_menus.py` lines 393–394 connect Go > Previous block and Next block to `specialFind` with `'--#-'`, so the search is used. The task was rewritten in the roadmap (title, type, problem, solution), keeping a note of the first version; the wrong sentence of the `specialFind` docstring is corrected here.
+- **Problem:** with no `--#-` heading before the cursor, Previous block moved to the start of the document and searched backwards again, so it found nothing (reproduced: the selection stayed at (0, 0)).
+- **Change (`src/MyPackages/utils/plain_text_edit_methods.py`):** `specialFind` moves to the end before the second backward search; corrected docstring.
+- **Tests:** two new tests in `tests/gui/test_queryNavigation.py` (previous heading; wrap to the last heading), the second fails without the change (checked). Full suite: Windows 1437 passed, 5 skipped; Linux (WSL) 1440 passed, 2 skipped.
+- **Files modified:** `src/MyPackages/utils/plain_text_edit_methods.py`; `tests/gui/test_queryNavigation.py`; the roadmap and this log.
+- **Manual check (2026-12-11):** done by the developer on Windows and on Linux (WSL, xcb): with two files opened in a block, Previous block from the start goes to the last heading, Previous and Next block wrap in both directions, and Previous and Next query work as before.
+- **Final status:** LUCK-137 VERIFIED. No commit: single task.

@@ -103,6 +103,29 @@ def testBlockMarkersStillUseTheTextSearch(window):
     assert selection(editor) == (start, start + 4)
 
 
+blockText = '--#- block 1\nselect 1;\n--#- block 2\nselect 2'
+
+
+def testPreviousBlockSelectsTheHeadingBeforeTheCursor(window):
+    editor = window.current_etlEditor
+    setText(editor, blockText, len(blockText))
+
+    plain_text_edit_methods.specialFind(window, '--#-', False)
+
+    start = blockText.rindex('--#-')
+    assert selection(editor) == (start, start + 4)
+
+
+def testPreviousBlockWrapsToTheLastHeading(window):
+    #No heading before the cursor: the search starts again from the end (LUCK-137)
+    editor = window.current_etlEditor
+    setText(editor, blockText, 0)
+
+    plain_text_edit_methods.specialFind(window, '--#-', False)
+
+    start = blockText.rindex('--#-')
+    assert selection(editor) == (start, start + 4)
+
 def testSelectUpToNextQueryStopsBeforeTheRealSeparator(window):
     text = "select 'a;b' as x; select 2"
     editor = window.current_etlEditor

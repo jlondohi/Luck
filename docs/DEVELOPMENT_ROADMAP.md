@@ -199,7 +199,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-134 | About 260 classes and functions have no docstring | Documentation | Improvement | 🔵 P3 | LUCK-132 | ⬜ PENDING |
 | LUCK-135 | `Updater.checkForUpdate_render` and `server_url` are never used | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-136 | The search window: Replace opens in another editor's window, and a selection of several lines becomes the text to find | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-137 | `specialFind` keeps an unused search of any character, which does not wrap backwards | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-137 | Go > Previous block does not wrap: with no block heading before the cursor, nothing is found | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 
 **Totals**
 
@@ -208,8 +208,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 2 | 0 | 30 | 0 | 30/32 |
-| 🔵 P3 | 2 | 4 | 64 | 4 | 64/70 |
-| **Total** | **6** | **4** | **124** | **4** | **124/134** |
+| 🔵 P3 | 1 | 4 | 65 | 4 | 65/70 |
+| **Total** | **5** | **4** | **125** | **4** | **125/134** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2481,14 +2481,20 @@ Discarded tasks are not counted in "Verified / total".
   - Full suite: Windows 1435 passed, 5 skipped; Linux 1438 passed, 2 skipped.
   - **Verified (2026-12-11):** the developer checked Find and Replace in two tabs, and the selections of several lines and of one line, on Windows and on Linux (WSL, xcb): everything worked.
 
-#### LUCK-137 — `specialFind` keeps an unused search of any character, which does not wrap backwards
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+#### LUCK-137 — Go > Previous block does not wrap: with no block heading before the cursor, nothing is found
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED
 - **Registered (2026-12-11):** found during the second round of LUCK-134.
-- **Problem:** `specialFind(character, forward)` is only called with `';'` (Go > Previous query, Next query), which goes to `findQuerySeparator`. Its search of any other character is never used, and its backward search would not wrap: when nothing is found before the cursor, it moves to the start of the document and searches backwards again, which finds nothing.
-- **Evidence:** `src/MyPackages/utils/plain_text_edit_methods.py` → `specialFind`; its only callers are `create_menus.py` (`partial(self.specialFind, ';', False/True)`) and `selectUpToPreviousQuery` / `selectUpToNextQuery`, all with `';'` (2026-12-11).
-- **Recommended solution:** developer decision: remove the search of other characters, so `specialFind` only moves between query separators; or keep it and make the backward search start again from the end.
+- **Correction of the registration (2026-12-11):** the task was first registered as "`specialFind` keeps an unused search of any character, which does not wrap backwards" (Quality, Confirmed by code reading), with a decision to remove that search. The premise was wrong: only lines 391–392 of `create_menus.py` were read, and lines 393–394 connect Go > Previous block and Next block to `specialFind(self, '--#-', ...)`, which use that search. Removing it would have broken both menus. The docstring of `specialFind` added in the second round of LUCK-134 said the same and is corrected with this task.
+- **Problem:** Go > Previous block looks for the previous `--#-` heading (the headings written when files are opened in a block). When there is none before the cursor, `specialFind` moves the cursor to the **start** of the document and searches backwards again, which finds nothing: the cursor stays at the start instead of going to the last heading. Go > Next block wraps correctly (to the start).
+- **Evidence:** `src/MyPackages/utils/plain_text_edit_methods.py` → `specialFind`; `create_menus.py` lines 393–394. Reproduced on 2026-12-11 with a real editor: `--#- block` after the cursor at position 0, Previous block → the selection stays at (0, 0).
+- **Recommended solution:** move the cursor to the end of the document before the second backward search. Query navigation (`;`, `findQuerySeparator`) is not affected.
 - **Dependencies:** none. Related to LUCK-058.
-- **Completion criteria:** decision recorded; the query navigation tests still pass; if kept, a test of the backward wrap.
+- **Completion criteria:** a test of the backward wrap that fails before the change; the query and block navigation tests still pass; manual check of Previous and Next block on Windows and Linux.
+- **Implementation (2026-12-11, branch `fix/LUCK-137-previous-block`):** authorized by the developer ("Sí, implementa LUCK-137").
+  - `specialFind` moves to the end (`MoveOperation.End`) before the second backward search. Its docstring now says that any other text is found as it is, and that the menus use it for the `--#-` block headings.
+  - Two new tests in `tests/gui/test_queryNavigation.py`: Previous block from the end selects the last heading; from the start, with no heading before the cursor, it wraps to the last heading. The second fails without the change (checked); the first passes before and after.
+  - Full suite: Windows 1437 passed, 5 skipped; Linux 1440 passed, 2 skipped.
+  - **Verified (2026-12-11):** the developer checked, with two files opened in a block, Previous block from the start (it goes to the last heading), Previous and Next block in both directions, and Previous and Next query, on Windows and on Linux (WSL, xcb): everything worked.
 
 ## 4. Recorded observations (no associated task)
 

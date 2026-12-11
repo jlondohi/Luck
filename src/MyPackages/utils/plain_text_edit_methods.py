@@ -932,11 +932,13 @@ def insertSuperComment(self, *args):
 #Generalized function to search for a specific character
 def specialFind(self, character=';', forward=True, *args):
     """
-    Moves the cursor of the current editor to the previous or next `character`.
+    Selects the previous or next `character` in the current editor, starting again from the
+    other end of the document when there is none in that direction.
 
-    For ``;``, the only character the menus use, the cursor moves to the ``;`` that separates
+    For ``;`` (Go > Previous query, Next query), the cursor moves to the ``;`` that separates
     queries as the execution sees them, skipping those in quotes and comments
-    (``findQuerySeparator``). The search of any other character is not used (LUCK-137).
+    (``findQuerySeparator``). Any other text is found as it is: the menus use it for the
+    ``--#-`` headings of the blocks (Go > Previous block, Next block).
 
     Args:
         character (str): The character to find.
@@ -955,7 +957,8 @@ def specialFind(self, character=';', forward=True, *args):
         textEditor = self.current_etlEditor
         status = textEditor.find(character, QTextDocument.FindFlag.FindBackward)
         if status == False:
-            textEditor.moveCursor(QTextCursor.MoveOperation.Start)
+            #Starting again from the end (LUCK-137)
+            textEditor.moveCursor(QTextCursor.MoveOperation.End)
             textEditor.find(character, QTextDocument.FindFlag.FindBackward)
     #going forward
     elif forward==True:
