@@ -301,6 +301,7 @@ open-file:
   openP1: Abrir parámetros
   openP2: ¿Abrimos en un solo bloque?
   openP3: Archivos de parámetros SQL
+  block-heading: 'Bloque {}: {}'
   folder-error: 'No fue posible abrir la carpeta. Puedes abrirla manualmente:'
   file-error: 'El archivo se guardó, pero no fue posible abrirlo. Puedes abrirlo manualmente:'
 save-files:

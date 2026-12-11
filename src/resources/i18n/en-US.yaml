@@ -301,6 +301,7 @@ open-file:
   openP1: Open parameters
   openP2: Open in a single block?
   openP3: SQL parameter files
+  block-heading: 'Block {}: {}'
   folder-error: 'Unable to open the folder. You can open it manually:'
   file-error: 'The file was saved, but it could not be opened. You can open it manually:'
 save-files:

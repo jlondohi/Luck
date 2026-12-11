@@ -3977,3 +3977,16 @@
 - **Task:** LUCK-126, batch LUCK-123, LUCK-124, LUCK-125 and LUCK-126 (branch `feat/batch-LUCK-123-126`).
 - **Check:** the developer reviewed the pages and confirmed the verification ("marcala como verificada"). Automated: full suite on Windows 1335 passed, 1 skipped; Linux 1334 passed, 2 skipped.
 - **Final status:** LUCK-126 VERIFIED. LUCK-123 stays IMPLEMENTED: its completion criteria need a run of the wiki workflow on GitHub, which happens once the pages reach `main`.
+
+## 2026-12-10 — LUCK-127 — "Open in block" writes its headings in the language of LUCK
+
+- **Task:** LUCK-127 (branch `feat/LUCK-127-block-heading`), single task.
+- **Change:** new text `open-file.block-heading` in `en-US.yaml` and `es-CO.yaml`; `openBlockFiles` (`window_methods.py`) builds the heading of each file with it, keeping the `--#- ` prefix in the code.
+- **Tests:** new `tests/unit/test_openBlockFiles.py`, 4 tests (the English case fails without the change). Full suite: Windows 1339 passed, 1 skipped; Linux (WSL) 1338 passed, 2 skipped.
+- **Final status:** LUCK-127 IMPLEMENTED (confirmation of the developer pending). No commit: single task.
+
+## 2026-12-10 — LUCK-127 — Verified: "Open in block" headings in the language of LUCK
+
+- **Task:** LUCK-127 (branch `feat/LUCK-127-block-heading`), single task.
+- **Check:** manual check by the developer on Windows (LUCK started from the task branch): "Todo funcionó en Windows"; and on Linux (WSL, the changes applied to the WSL clone and LUCK started there): "Todo funcionó en Linux". Automated: full suite on Windows 1339 passed, 1 skipped; Linux 1338 passed, 2 skipped.
+- **Final status:** LUCK-127 VERIFIED. No commit: single task.

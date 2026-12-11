@@ -900,6 +900,9 @@ def openBlockFiles(self, dialog=True, fileNames=[], *args):
         #Changing mouse pointer to standby state
         self.app.setOverrideCursor(Qt.CursorShape.WaitCursor)
         combined_content = ''
+        #Heading of each file, in the language of LUCK (LUCK-127); the '--#- ' prefix is
+        ##what "Previous block" and "Next block" look for, so it is not translated
+        heading = self.i18nNes('open-file', 'block-heading')
         #Opening files in order
         count = 0
         for fileName in fileNames:
@@ -908,7 +911,7 @@ def openBlockFiles(self, dialog=True, fileNames=[], *args):
                 content = file.read()
                 combined_content += \
                     '--'+'#'*40 + '\n' \
-                    + '--#- Bloque {}: {}'.format(count, str(fileName).rsplit('/', 1)[-1]) \
+                    + '--#- ' + heading.format(count, str(fileName).rsplit('/', 1)[-1]) \
                     + '\n' + '--'+'#'*40 + '\n'*2 \
                     + content \
                     + '\n'*2

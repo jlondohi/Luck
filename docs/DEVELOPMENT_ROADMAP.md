@@ -189,7 +189,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-124 | No user guide | Documentation | Improvement | 🔵 P3 | LUCK-123 | 🟩 VERIFIED |
 | LUCK-125 | No guide for other developers beyond the setup guide | Documentation | Improvement | 🔵 P3 | LUCK-123 | 🟩 VERIFIED |
 | LUCK-126 | The user guide has no screenshots | Documentation | Improvement | 🔵 P3 | LUCK-124 | 🟩 VERIFIED |
-| LUCK-127 | "Open in block" writes the heading of each file in Spanish | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-127 | "Open in block" writes the heading of each file in Spanish | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-128 | "Go to line, block" calls the column a block | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
 
 **Totals**
@@ -199,8 +199,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 2 | 0 | 30 | 0 | 30/32 |
-| 🔵 P3 | 6 | 2 | 54 | 3 | 54/63 |
-| **Total** | **10** | **2** | **114** | **3** | **114/127** |
+| 🔵 P3 | 5 | 2 | 55 | 3 | 55/63 |
+| **Total** | **9** | **2** | **115** | **3** | **115/127** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1136,13 +1136,15 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria status:** the sort disabled by decision of the developer, with tests ✅ (2026-12-10). Full suite: ✅ (2026-12-10: Windows 1071 passed, 1 skipped; Linux 1070 passed, 2 skipped). Manual check on Windows and Linux (the column menu of a status table only offers "Copy column"; the row menu keeps its copy actions; tables of results keep sorting and filters): ✅ (2026-12-10, by the developer: Windows, LUCK started from the task branch, "Todo funcionó en Windows"; Linux (WSL), the changes applied to the WSL clone and LUCK started there, "Todo funcionó en Linux").
 
 #### LUCK-127 — "Open in block" writes the heading of each file in Spanish
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10, manual check by the developer on Windows and Linux)
 - **Registered (2026-12-10):** found while writing the user guide (LUCK-124).
 - **Problem:** "Open in block" joins the files in one script and writes before each one the heading `--#- Bloque <number>: <file name>`, with the Spanish word "Bloque" in every language of LUCK.
 - **Evidence:** `openBlockFiles` in `src/MyPackages/utils/window_methods.py` builds the heading with the literal `'--#- Bloque {}: {}'`.
 - **Recommended solution:** take the word from the language file, keeping the `--#-` prefix that "Previous block" and "Next block" look for.
 - **Dependencies:** none.
 - **Completion criteria:** a test that the heading follows the language of LUCK; the block navigation still finds it.
+- **Implementation (2026-12-10, branch `feat/LUCK-127-block-heading`):** new key `open-file.block-heading` (`Block {}: {}` in `en-US.yaml`, `Bloque {}: {}` in `es-CO.yaml`); `openBlockFiles` writes `'--#- ' + heading.format(number, file name)`, so the `--#- ` prefix that "Previous block" and "Next block" look for stays in the code and no translation can break the navigation. Scripts saved before keep working: the navigation only looks at the prefix. New `tests/unit/test_openBlockFiles.py` (4 tests): with the real language files, the headings of two joined files are `--#- Block 1: sales.sql` and `--#- Block 2: stock.sql` in English and `--#- Bloque ...` in Spanish, and each file has one heading with the `--#- ` prefix. Without the change, the English case fails.
+- **Completion criteria status:** test of the language and of the prefix ✅ (2026-12-10). Full suite: ✅ (2026-12-10: Windows 1339 passed, 1 skipped; Linux 1338 passed, 2 skipped). Manual check ("Open in block" in English and Spanish, and the block navigation): ✅ (2026-12-10, by the developer: Windows, LUCK started from the task branch, "Todo funcionó en Windows"; Linux (WSL), the changes applied to the WSL clone and LUCK started there, "Todo funcionó en Linux").
 
 #### LUCK-128 — "Go to line, block" calls the column a block
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
