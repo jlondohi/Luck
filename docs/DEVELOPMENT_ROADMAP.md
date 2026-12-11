@@ -207,7 +207,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-142 | The session is only saved on a few events: text typed since the last query is lost if LUCK is closed by force | Files and paths | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-143 | The text cursor of the editor stops being drawn after intensive use, while the editor keeps working | Interface | Confirmed (test) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-144 | The tooltip of a tab never says whether its result is partial or full | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-145 | Dropping several parameter files and not combining them fails | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-145 | Dropping several parameter files and not combining them fails | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 
 **Totals**
 
@@ -216,8 +216,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 23 | 0 | 23/25 |
 | 🟡 P2 | 3 | 0 | 31 | 0 | 31/34 |
-| 🔵 P3 | 1 | 4 | 70 | 4 | 70/75 |
-| **Total** | **6** | **4** | **132** | **4** | **132/142** |
+| 🔵 P3 | 0 | 4 | 71 | 4 | 71/75 |
+| **Total** | **5** | **4** | **133** | **4** | **133/142** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2644,13 +2644,21 @@ Discarded tasks are not counted in "Verified / total".
   - Not part of this task: the `Saved:` line shows Python's `True` or `False`, not a translated text (noticed while preparing the proposal; not registered: offered to the developer as a separate task).
 
 #### LUCK-145 — Dropping several parameter files and not combining them fails
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED
 - **Registered (2026-12-11):** found during the last rounds of LUCK-134.
 - **Problem:** when several parameter files (.sqlp or .txt) are dropped on the parameter bar, LUCK asks whether to open them in a single block. Answering No calls `openFileP(False, final_list)`, which loads the whole list as if it were one file (`addParmScriptTab(list)`); `YamlHandler` rejects a list with `TypeError` (checked: `path should be string, bytes, os.PathLike or integer, not list`). `dropEventParam` only catches `ValueError`, so the error reaches the exception hook of LUCK (LUCK-078): it is logged and shown, and no parameters are loaded.
 - **Evidence:** `src/MyPackages/utils/window_methods.py` → `dropEventParam`, `openFileP`; `src/MyPackages/utils/plain_text_edit_methods.py` → `addParmScriptTab`.
 - **Recommended solution:** a tab has one parameter file, so not combining several has no meaning of its own: decide with the developer between not asking (always combining them, as Yes does) or, with No, loading none (cancel). A test with the real window that drops two files and answers No.
 - **Dependencies:** none.
 - **Completion criteria:** a test that fails before the change; manual check of dropping one and several parameter files on Windows and Linux.
+- **Decision (2026-12-11):** the developer chose not to ask and always combine the files ("autorizo opcion A").
+- **Implementation (2026-12-11, branch `fix/LUCK-145-drop-parameter-files`):**
+  - `dropEventParam` combines several dropped files with `openBlockFilesP`, as the Yes answer did, without the question; one file is loaded as before. `openFileP` and `openBlockFilesP` are unchanged. Its docstring describes the behavior.
+  - The texts `open-file.openP1` and `open-file.openP2` of the question are no longer used; they stay in the language files.
+  - New `tests/gui/test_dropParameterFiles.py` (2 tests, real window, the folder of LUCK's files in a temporary folder, a question answered No): two dropped files are combined into `combined_params.sqlp` without a question, the last file winning for a shared parameter; one dropped file is loaded as it is, without a question or a combined file. The first fails without the change with the `TypeError` of the task (checked).
+  - Full suite: Windows 1482 passed, 5 skipped; Linux 1485 passed, 2 skipped.
+  - **Manual check on Windows (2026-12-11):** done by the developer: one `.sqlp` file dropped on the parameter bar is loaded without a question, several are combined into a new `combined_params` file without a question, and a file of another type does nothing.
+  - **Verified (2026-12-11):** the same checks done by the developer on Linux (WSL, xcb) passed.
 
 ## 4. Recorded observations (no associated task)
 

@@ -4305,6 +4305,17 @@
 - **Final status:** LUCK-144 VERIFIED. No commit: single task.
 
 
+## 2026-12-11 — LUCK-145 — Several dropped parameter files are always combined
+
+- **Task:** LUCK-145 (branch `fix/LUCK-145-drop-parameter-files`), single task; authorized by the developer, who chose option A: always combine, without asking ("autorizo opcion A").
+- **Problem:** dropping several parameter files asked whether to open them in a single block; answering No loaded the list as one file and failed with `TypeError` (shown by the exception hook, no parameters loaded).
+- **Change (`src/MyPackages/utils/window_methods.py`, `dropEventParam`):** several files are combined with `openBlockFilesP` without asking; one file is loaded as before. The texts `openP1` and `openP2` stay in the language files, unused.
+- **Tests:** new `tests/gui/test_dropParameterFiles.py`, 2 tests with the real window; the test of several files fails without the change with the `TypeError` (checked). Full suite: Windows 1482 passed, 5 skipped; Linux (WSL) 1485 passed, 2 skipped.
+- **Files modified:** `src/MyPackages/utils/window_methods.py`; `tests/gui/test_dropParameterFiles.py` (new); the roadmap and this log.
+- **Manual check (2026-12-11):** done by the developer on Windows and on Linux (WSL, xcb), dropping on the parameter bar: one `.sqlp` file is loaded without a question, several are combined into a new `combined_params` file without a question, a file of another type does nothing.
+- **Final status:** LUCK-145 VERIFIED. No commit: single task.
+
+
 ## 2026-12-11 — LUCK-143 — Reproduced: the drop indicator of the editor stays after a file is dropped on it
 
 - **Task:** LUCK-143, record of the reproduction; no code changed.

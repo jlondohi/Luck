@@ -585,10 +585,9 @@ def dropEventParam(self, event:QDropEvent, *args):
     """
     Loads the parameter files (.sqlp or .txt) dropped on the parameter bar.
 
-    One file is loaded into the current tab. With several, the user chooses to combine them
-    in a single file (``openBlockFilesP``) or not; not combining them fails, because the
-    list of files is loaded as if it were one file (LUCK-145). A file that cannot be loaded
-    shows an error.
+    One file is loaded into the current tab. Several are always combined into a single file
+    (``openBlockFilesP``), without asking: a tab has one parameter file (LUCK-145). A file
+    that cannot be loaded shows an error.
 
     Args:
         event (QDropEvent): The drop event.
@@ -611,18 +610,9 @@ def dropEventParam(self, event:QDropEvent, *args):
             msg.exec()
         return None
     elif len(final_list)>1:
-        msg = QMessageBox(self)
-        msg.setWindowIcon(self.icon)
-        msg.setWindowTitle(self.i18nNes('open-file', 'openP1'))
-        msg.setText(self.i18nNes('open-file', 'openP2'))
-        msg.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
-        msg.setDefaultButton(QMessageBox.StandardButton.Yes)
-        answer = msg.exec()
-        #Dilemma according to answer from the previous message
-        if answer == QMessageBox.StandardButton.Yes:
-            self.openBlockFilesP(False, final_list)
-        else:
-            self.openFileP(False, final_list)
+        #A tab has one parameter file, so several are always combined into one. Asking
+        ##offered not combining them, which loaded the list as one file and failed (LUCK-145)
+        self.openBlockFilesP(False, final_list)
         event.acceptProposedAction()
     else:
         event.ignore()
