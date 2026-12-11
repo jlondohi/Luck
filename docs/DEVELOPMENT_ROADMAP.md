@@ -191,6 +191,12 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-126 | The user guide has no screenshots | Documentation | Improvement | 🔵 P3 | LUCK-124 | 🟩 VERIFIED |
 | LUCK-127 | "Open in block" writes the heading of each file in Spanish | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-128 | "Go to line, block" calls the column a block | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
+| LUCK-129 | The Sphinx build writes to the user folder, imports every module twice and fails with -W | Documentation | Confirmed (test) | 🔵 P3 | — | 🟨 IMPLEMENTED |
+| LUCK-130 | The Sphinx reference lacks 17 modules and repeats the functions of utils in MainWindow | Documentation | Confirmed (test) | 🔵 P3 | LUCK-129 | ⬜ PENDING |
+| LUCK-131 | The Sphinx reference is not connected to the rest of the documentation | Documentation | Improvement | 🔵 P3 | LUCK-130 | ⬜ PENDING |
+| LUCK-132 | 40 modules have no description, and nothing keeps the docstrings from decreasing | Documentation | Improvement | 🔵 P3 | LUCK-130 | ⬜ PENDING |
+| LUCK-133 | The Sphinx reference is only built by hand: nobody can read it without building it | Documentation | Decision | 🔵 P3 | LUCK-131 | ⬜ PENDING |
+| LUCK-134 | About 260 classes and functions have no docstring | Documentation | Improvement | 🔵 P3 | LUCK-132 | ⬜ PENDING |
 
 **Totals**
 
@@ -199,8 +205,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 2 | 0 | 30 | 0 | 30/32 |
-| 🔵 P3 | 4 | 2 | 56 | 3 | 56/63 |
-| **Total** | **8** | **2** | **116** | **3** | **116/127** |
+| 🔵 P3 | 9 | 3 | 56 | 3 | 56/69 |
+| **Total** | **13** | **3** | **116** | **3** | **116/133** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2313,6 +2319,65 @@ Discarded tasks are not counted in "Verified / total".
   - `tests/unit/test_wiki.py`: the images of an English page are under `images/en/` and those of its Spanish page under `images/es/`, with the same names in the same order; both folders hold the same files and `images/` holds nothing else; every image is one that the script makes. Each check was shown to fail on an image of the wrong language or the wrong name.
   - The guide now says that "Run all" asks for confirmation (found while writing the script).
 - **Completion criteria status:** script and images in the repository, fictitious data only, shown by the pages ✅ (2026-12-10: full suite Windows 1335 passed, 1 skipped; Linux 1334 passed, 2 skipped). Review by the developer: ✅ (2026-12-10, "marcala como verificada").
+
+#### LUCK-129 — The Sphinx build writes to the user folder, imports every module twice and fails with -W
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED
+- **Registered (2026-12-10):** at the developer's request: review the Sphinx documentation, which is incomplete, disconnected from the rest of the documentation and does not work as it should.
+- **Problem:**
+  - The `.rst` files document `src.Luck`, and importing `Luck.py` creates the `Settings`, `Sessions` and `Logs` folders in the real user folder of LUCK: building the documentation changes the developer's LUCK folder.
+  - The modules are documented as `src.MyPackages.*`, but the code imports them as `MyPackages.*`: every module is imported twice (`conf.py` puts both the repository and `src` on `sys.path`), and the type hints of the signatures (`MyPackages.X`) do not link to the documented objects.
+  - Two docstrings of `MySyntaxHighlighter` break the reStructuredText ("Inline emphasis start-string without end-string"), so the command of `docs/DEVELOPMENT.md`, with `-W`, fails.
+- **Evidence:** build of 2026-12-10 (Sphinx 9.1.0) with `LOCALAPPDATA` pointed to an empty temporary folder: a `Luck` folder was created in it; 2 warnings in `MySyntaxHighlighter.MySyntaxHighlighter` and `blockCommentRanges`.
+- **Recommended solution:** document the modules with the names the code uses (`MyPackages.*`, `Luck`), with only `src` on `sys.path`; point the user folder (`LOCALAPPDATA`, `XDG_DATA_HOME`) to a temporary folder in `conf.py` before anything is imported; fix the two docstrings; a test that builds the documentation with `-W` when Sphinx is installed (skipped otherwise).
+- **Dependencies:** none. LUCK-130 depends on it. Related to LUCK-008 and LUCK-090.
+- **Completion criteria:** the build with `-W` passes on Windows and Linux without writing to the user folder; the test.
+- **Correction (2026-12-10):** the type hints did link to the documented objects before the change: Sphinx found `src.MyPackages.X` from `MyPackages.X` by searching for the end of the name. The build gives the same 29 links before and after; they now point to the names the code uses. The other two problems were confirmed.
+- **Implementation (2026-12-10, branch `feat/batch-LUCK-129-133`):**
+  - `docs/source/conf.py`: only `src` is on `sys.path`; before anything of LUCK is imported, `LOCALAPPDATA` and `XDG_DATA_HOME` point to a temporary folder, deleted when the build ends.
+  - `docs/source/src.rst` and `src.MyPackages.rst`: the modules are documented as `Luck`, `MyPackages` and `MyPackages.*`; the `automodule:: src` block was removed (`src/__init__.py` is empty).
+  - `MySyntaxHighlighter.py`: `/* */`, `/*` and `--` written as code in two docstrings.
+  - New `tests/unit/test_sphinxDocs.py`, 4 tests: no module documented as `src.*`; only `srcDir` on the path; the build with `-W` passes; the build leaves the temporary `LOCALAPPDATA`/`XDG_DATA_HOME` it receives empty. The two build tests are skipped when the packages of `requirements-docs.txt` are not installed. The last two were shown to fail without the redirection and with one of the two docstrings as before.
+- **Completion criteria status:** build with `-W` on Windows without writing to the user folder ✅ (2026-12-10: full suite Windows 1355 passed, 1 skipped). Linux: full suite 1352 passed, 4 skipped; the two build tests were skipped there because Sphinx is not installed in the WSL environment (installing `requirements-docs.txt` there needs authorization) ⏳.
+
+#### LUCK-130 — The Sphinx reference lacks 17 modules and repeats the functions of utils in MainWindow
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-10):** see LUCK-129.
+- **Problem:** the `.rst` files were written once and not kept up to date: `AdminPolicy`, `ResultCopyWindow`, `SilentRun`, `UnlinkedResultsWindow` and the 13 modules of `MyPackages/utils` are not documented. The page of `MainWindow` lists 185 members, because the functions of `utils/*_methods.py` bound to the class are listed as its own, without their module.
+- **Recommended solution:** one page for each module, grouped by area (start, main window and its functions, widgets and windows, workers, settings and files, silent mode); `MainWindow` lists only the members defined in its module, and the functions are documented in their `utils` modules; a test that fails when a module of `src` is not in the reference.
+- **Dependencies:** depends on LUCK-129.
+- **Completion criteria:** every module in the reference; the test; the build with `-W` passes.
+
+#### LUCK-131 — The Sphinx reference is not connected to the rest of the documentation
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-10):** see LUCK-129.
+- **Problem:** the home page of the Sphinx documentation still has the text of `sphinx-quickstart` ("Add your content using reStructuredText syntax"); it does not say what LUCK is or how the reference is organized, and it does not link to the wiki, the README, `docs/DEVELOPMENT.md`, `docs/ODBC_REQUIREMENTS.md` or `tests/README.md`. Nothing links to the reference either.
+- **Recommended solution:** a home page with a short presentation, the map of the reference and the links to the rest of the documentation; the guides stay in the wiki and the repository, not repeated; links to the reference from the architecture page of the wiki and from `docs/DEVELOPMENT.md`.
+- **Dependencies:** depends on LUCK-130.
+- **Completion criteria:** the home page and the links, checked by tests; the build with `-W` passes.
+
+#### LUCK-132 — 40 modules have no description, and nothing keeps the docstrings from decreasing
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-10):** see LUCK-129.
+- **Problem:** 40 modules of `src` have no module docstring, so their page of the reference starts without saying what they hold; 260 of the 576 classes and functions have no docstring (LUCK-134), and nothing stops new code from adding more.
+- **Recommended solution:** a docstring for every module; a test that fails when a module has no docstring or when the number of classes and functions without one grows.
+- **Dependencies:** depends on LUCK-130. LUCK-134 depends on it.
+- **Completion criteria:** every module with a docstring; the test; the build with `-W` passes.
+
+#### LUCK-133 — The Sphinx reference is only built by hand: nobody can read it without building it
+- **Type:** Decision · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-10):** see LUCK-129.
+- **Problem:** the reference is built on each computer with `requirements-docs.txt`; it is not published anywhere.
+- **Recommended solution:** a GitHub Actions workflow that builds the reference with `-W` and publishes it to GitHub Pages when it changes on `main`, like the wiki workflow (LUCK-123). GitHub Pages must be enabled in the settings of the repository (source: GitHub Actions), a decision and a step of the developer.
+- **Dependencies:** depends on LUCK-131. Related to LUCK-123 and LUCK-104.
+- **Completion criteria:** the workflow in the repository, checked by tests; a run on GitHub that publishes the reference, once Pages is enabled and the workflow is on `main`.
+
+#### LUCK-134 — About 260 classes and functions have no docstring
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-10):** split from LUCK-132, to be done in several rounds.
+- **Problem:** 260 of the 576 classes and functions of `src` have no docstring (2026-12-10). The ones with most: `utils/window_methods.py` (59 of 77), `MyResultTable.py` (43 of 57), `utils/execute_methods.py` (37 of 69), `MyPlainTextEdit.py` (34 of 35), `utils/plain_text_edit_methods.py` (31 of 38), `UploadDBWidget.py` (15 of 15).
+- **Recommended solution:** docstrings module by module, describing what each class or function does, as the code does it; the test of LUCK-132 lowers its limit each round.
+- **Dependencies:** depends on LUCK-132.
+- **Completion criteria:** every public class and function with a docstring; the limit of the test at zero.
 
 ## 4. Recorded observations (no associated task)
 

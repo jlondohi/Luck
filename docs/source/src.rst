@@ -12,18 +12,10 @@ Subpackages
 Submodules
 ----------
 
-src.Luck module
+Luck module
 ---------------
 
-.. automodule:: src.Luck
-   :members:
-   :show-inheritance:
-   :undoc-members:
-
-Module contents
----------------
-
-.. automodule:: src
+.. automodule:: Luck
    :members:
    :show-inheritance:
    :undoc-members:

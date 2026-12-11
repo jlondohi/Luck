@@ -1,189 +1,189 @@
-src.MyPackages package
+MyPackages package
 ======================
 
 Submodules
 ----------
 
-src.MyPackages.AboutWidget module
+MyPackages.AboutWidget module
 ---------------------------------
 
-.. automodule:: src.MyPackages.AboutWidget
+.. automodule:: MyPackages.AboutWidget
    :members:
    :show-inheritance:
    :undoc-members:
 
-src.MyPackages.AppPaths module
+MyPackages.AppPaths module
 ------------------------------
 
-.. automodule:: src.MyPackages.AppPaths
+.. automodule:: MyPackages.AppPaths
    :members:
    :show-inheritance:
    :undoc-members:
 
-src.MyPackages.AsynTree module
+MyPackages.AsynTree module
 ------------------------------
 
-.. automodule:: src.MyPackages.AsynTree
+.. automodule:: MyPackages.AsynTree
    :members:
    :show-inheritance:
    :undoc-members:
 
-src.MyPackages.AsyncConnectionManager module
+MyPackages.AsyncConnectionManager module
 --------------------------------------------
 
-.. automodule:: src.MyPackages.AsyncConnectionManager
+.. automodule:: MyPackages.AsyncConnectionManager
    :members:
    :show-inheritance:
    :undoc-members:
 
-src.MyPackages.AsyncEditor module
+MyPackages.AsyncEditor module
 ---------------------------------
 
-.. automodule:: src.MyPackages.AsyncEditor
+.. automodule:: MyPackages.AsyncEditor
    :members:
    :show-inheritance:
    :undoc-members:
 
-src.MyPackages.AsyncMetadata module
+MyPackages.AsyncMetadata module
 -----------------------------------
 
-.. automodule:: src.MyPackages.AsyncMetadata
+.. automodule:: MyPackages.AsyncMetadata
    :members:
    :show-inheritance:
    :undoc-members:
 
-src.MyPackages.AsyncExecute module
+MyPackages.AsyncExecute module
 ----------------------------------
 
-.. automodule:: src.MyPackages.AsyncExecute
+.. automodule:: MyPackages.AsyncExecute
    :members:
    :show-inheritance:
    :undoc-members:
 
-src.MyPackages.CssHandler module
+MyPackages.CssHandler module
 --------------------------------
 
-.. automodule:: src.MyPackages.CssHandler
+.. automodule:: MyPackages.CssHandler
    :members:
    :show-inheritance:
    :undoc-members:
 
-src.MyPackages.MainWindow module
+MyPackages.MainWindow module
 --------------------------------
 
-.. automodule:: src.MyPackages.MainWindow
+.. automodule:: MyPackages.MainWindow
    :members:
    :show-inheritance:
    :undoc-members:
 
-src.MyPackages.MyLineNumberArea module
+MyPackages.MyLineNumberArea module
 --------------------------------------
 
-.. automodule:: src.MyPackages.MyLineNumberArea
+.. automodule:: MyPackages.MyLineNumberArea
    :members:
    :show-inheritance:
    :undoc-members:
 
-src.MyPackages.MyParamsManager module
+MyPackages.MyParamsManager module
 -------------------------------------
 
-.. automodule:: src.MyPackages.MyParamsManager
+.. automodule:: MyPackages.MyParamsManager
    :members:
    :show-inheritance:
    :undoc-members:
 
-src.MyPackages.MyPlainTextEdit module
+MyPackages.MyPlainTextEdit module
 -------------------------------------
 
-.. automodule:: src.MyPackages.MyPlainTextEdit
+.. automodule:: MyPackages.MyPlainTextEdit
    :members:
    :show-inheritance:
    :undoc-members:
 
-src.MyPackages.MyResultTable module
+MyPackages.MyResultTable module
 -----------------------------------
 
-.. automodule:: src.MyPackages.MyResultTable
+.. automodule:: MyPackages.MyResultTable
    :members:
    :show-inheritance:
    :undoc-members:
 
-src.MyPackages.MySearchWidget module
+MyPackages.MySearchWidget module
 ------------------------------------
 
-.. automodule:: src.MyPackages.MySearchWidget
+.. automodule:: MyPackages.MySearchWidget
    :members:
    :show-inheritance:
    :undoc-members:
 
-src.MyPackages.MySplashScreen module
+MyPackages.MySplashScreen module
 ------------------------------------
 
-.. automodule:: src.MyPackages.MySplashScreen
+.. automodule:: MyPackages.MySplashScreen
    :members:
    :show-inheritance:
    :undoc-members:
 
-src.MyPackages.MySyntaxHighlighter module
+MyPackages.MySyntaxHighlighter module
 -----------------------------------------
 
-.. automodule:: src.MyPackages.MySyntaxHighlighter
+.. automodule:: MyPackages.MySyntaxHighlighter
    :members:
    :show-inheritance:
    :undoc-members:
 
-src.MyPackages.MyTitleBar module
+MyPackages.MyTitleBar module
 --------------------------------
 
-.. automodule:: src.MyPackages.MyTitleBar
+.. automodule:: MyPackages.MyTitleBar
    :members:
    :show-inheritance:
    :undoc-members:
 
-src.MyPackages.MyTooltip module
+MyPackages.MyTooltip module
 -------------------------------
 
-.. automodule:: src.MyPackages.MyTooltip
+.. automodule:: MyPackages.MyTooltip
    :members:
    :show-inheritance:
    :undoc-members:
 
-src.MyPackages.MyTreeView module
+MyPackages.MyTreeView module
 --------------------------------
 
-.. automodule:: src.MyPackages.MyTreeView
+.. automodule:: MyPackages.MyTreeView
    :members:
    :show-inheritance:
    :undoc-members:
 
-src.MyPackages.SessionHandler module
+MyPackages.SessionHandler module
 ------------------------------------
 
-.. automodule:: src.MyPackages.SessionHandler
+.. automodule:: MyPackages.SessionHandler
    :members:
    :show-inheritance:
    :undoc-members:
 
-src.MyPackages.Updater module
+MyPackages.Updater module
 -----------------------------
 
-.. automodule:: src.MyPackages.Updater
+.. automodule:: MyPackages.Updater
    :members:
    :show-inheritance:
    :undoc-members:
 
-src.MyPackages.UploadDBWidget module
+MyPackages.UploadDBWidget module
 ------------------------------------
 
-.. automodule:: src.MyPackages.UploadDBWidget
+.. automodule:: MyPackages.UploadDBWidget
    :members:
    :show-inheritance:
    :undoc-members:
 
-src.MyPackages.YamlHandler module
+MyPackages.YamlHandler module
 ---------------------------------
 
-.. automodule:: src.MyPackages.YamlHandler
+.. automodule:: MyPackages.YamlHandler
    :members:
    :show-inheritance:
    :undoc-members:
@@ -191,7 +191,7 @@ src.MyPackages.YamlHandler module
 Module contents
 ---------------
 
-.. automodule:: src.MyPackages
+.. automodule:: MyPackages
    :members:
    :show-inheritance:
    :undoc-members:

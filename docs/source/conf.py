@@ -6,22 +6,33 @@
 # -- Project information -----------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
 
+import atexit
 import os
 import re
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 import yaml
 import sphinx_rtd_theme
 
 #Paths from this file, so the build works from any folder and on any system.
-##The .rst files import 'src.MyPackages.*' (repository root) and the modules
-##import each other as 'MyPackages.*' (src folder), so both are needed (LUCK-008)
+##The modules are documented with the names the code imports them with: 'Luck' and
+##'MyPackages.*', from the src folder. Only src is on the path, so every module is
+##imported once and the type hints link to the documented objects (LUCK-129)
 docsSourceDir = Path(__file__).resolve().parent
 repoDir = docsSourceDir.parents[1]
 srcDir = repoDir / 'src'
 sys.path.insert(0, str(srcDir))
-sys.path.insert(0, str(repoDir))
+
+#Importing Luck.py creates the folders of LUCK in the user folder: during the build,
+##the user folder is a temporary one, deleted at the end, so the build never touches
+##the developer's own LUCK folder (LUCK-129)
+buildUserDir = tempfile.mkdtemp(prefix='luck-docs-')
+atexit.register(shutil.rmtree, buildUserDir, ignore_errors=True)
+for userDirVariable in ('LOCALAPPDATA', 'XDG_DATA_HOME'):
+    os.environ[userDirVariable] = buildUserDir
 
 #The Qt widgets are only imported, never shown: no display is needed
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')

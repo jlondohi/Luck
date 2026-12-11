@@ -4010,3 +4010,15 @@
 - **Task:** LUCK-128 (branch `feat/LUCK-128-column-label`), single task.
 - **Check:** manual check by the developer on Windows ("Todo funcionó en Windows"); on Linux, the full suite only (1350 passed, 2 skipped), by decision of the developer, as only texts changed. The developer confirmed the verification ("Márcala como verificada").
 - **Final status:** LUCK-128 VERIFIED. No commit: single task.
+
+## 2026-12-10 — LUCK-129 — The Sphinx build no longer writes to the user folder and passes with -W
+
+- **Task:** LUCK-129 (branch `feat/batch-LUCK-129-133`), batch LUCK-129 to LUCK-133, authorized by the developer ("Sí, regístralas e implementa el lote"). LUCK-129 to LUCK-134 were registered in the roadmap in this batch, at the developer's request to review the Sphinx documentation; LUCK-134 is not part of the batch.
+- **Change:**
+  - `docs/source/conf.py`: only `src` on `sys.path`; `LOCALAPPDATA` and `XDG_DATA_HOME` pointed to a temporary folder, removed at the end of the build, before anything of LUCK is imported.
+  - `docs/source/src.rst` and `src.MyPackages.rst`: modules documented as `Luck`, `MyPackages` and `MyPackages.*` instead of `src.*`; `automodule:: src` removed.
+  - `src/MyPackages/MySyntaxHighlighter.py`: two docstrings write `/* */`, `/*` and `--` as code, so the reStructuredText no longer breaks.
+- **Correction:** the roadmap said that the type hints did not link to the documented objects; they did, through the name search of Sphinx (29 links before and after). Recorded in the roadmap.
+- **Tests:** new `tests/unit/test_sphinxDocs.py`, 4 tests; the build test failed with one docstring as before, and the user-folder test failed without the redirection. Full suite: Windows 1355 passed, 1 skipped; Linux (WSL) 1352 passed, 4 skipped (the two build tests, because Sphinx is not installed there).
+- **Files modified:** `docs/source/conf.py`, `docs/source/src.rst`, `docs/source/src.MyPackages.rst`; `src/MyPackages/MySyntaxHighlighter.py`; `tests/unit/test_sphinxDocs.py` (new); the roadmap and this log.
+- **Final status:** LUCK-129 IMPLEMENTED: the build with `-W` was not run on Linux.

@@ -27,7 +27,7 @@ class MySyntaxHighlighter(QSyntaxHighlighter):
         myFormatB(self, elemnt:int, *args): Returns a QTextCharFormat for a block element.
         updateSettings(self, profileName, *args): Updates the highlighter settings and rules.
         wordPattern(word: str) -> str: Returns the escaped pattern of a word of the syntax lists.
-        blockCommentRanges(text: str, inComment: bool) -> tuple: Finds the /* */ comments of a line.
+        blockCommentRanges(text: str, inComment: bool) -> tuple: Finds the ``/* */`` comments of a line.
         highlightBlock(self, text, *args): Applies syntax highlighting to a block of text.
         getParenFormat(self, colorIndex: int, *args) -> QTextCharFormat: Returns a QTextCharFormat for parenthesis coloring.
     """
@@ -144,9 +144,9 @@ class MySyntaxHighlighter(QSyntaxHighlighter):
     @staticmethod
     def blockCommentRanges(text: str, inComment: bool) -> tuple:
         """
-        Finds the /* */ comments of a line, which can start on a previous line.
+        Finds the ``/* */`` comments of a line, which can start on a previous line.
 
-        A /* written inside quotes or after -- does not start a comment, as in the
+        A ``/*`` written inside quotes or after ``--`` does not start a comment, as in the
         query preparation.
 
         Args:
