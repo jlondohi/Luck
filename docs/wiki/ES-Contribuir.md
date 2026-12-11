@@ -33,8 +33,8 @@ Para trabajar en una tarea:
 
 ## Ramas y commits
 
-- `main` es la rama por defecto. El trabajo se integra en la rama de desarrollo de la próxima versión (como `dev_1.2.0`).
-- Crea una rama por tarea desde la rama de desarrollo, como `feat/<tarea>-nombre-corto`, o `feat/batch-<primera tarea>-<última tarea>` para un grupo de tareas con un commit por tarea.
+- `main` es la rama por defecto, con un commit y una etiqueta (`v1.2.0`) por versión. El trabajo se integra en la rama de la próxima versión (como `release/1.3.0`), y las correcciones de una versión publicada en una rama de parche (como `hotfix/1.2.1`).
+- Crea una rama por tarea desde la rama de la versión, como `feat/<tarea>-nombre-corto`, o `feat/batch-<primera tarea>-<última tarea>` para un grupo de tareas con un commit por tarea.
 - Escribe los mensajes de commit como [Conventional Commits](https://www.conventionalcommits.org/): `feat(results): ...`, `fix(editor): ...`, `docs(wiki): ...`, `test(...)`, `refactor(...)`.
 - Nunca reescribas historia publicada y nunca descartes cambios que no son tuyos.
 

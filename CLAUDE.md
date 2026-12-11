@@ -227,17 +227,24 @@ These rules are enforced by tests in `tests/unit`; follow them from the start:
 
 ### Branches and integration
 
-- **Local task branches** isolate one roadmap task (or an authorized batch). They are temporary: never pushed to the remote repository, and deleted once integrated. Only they may carry the task identifier in their name (for example `fix/<task>-editor-drop-indicator`).
-- **Development branches** (`dev_<version>`, such as `dev_1.2.0`) collect the completed tasks of the next version. They are pushed to the remote repository and are the source of the Pull Request into `main`.
-- **`main`** is the stable branch. It only receives reviewed and approved changes, through a Pull Request.
+Branch names use a prefix and a slash, so that tools group them and protection rules can match them (`release/*`). A branch is never named like a tag (such as `v1.2.0`).
+
+- **Local task branches** isolate one roadmap task (or an authorized batch). They are temporary: never pushed to the remote repository, and deleted once integrated. Their prefix is the Conventional Commits type (`feat/`, `fix/`, `docs/`, `test/`, `refactor/`, `chore/`). Only they may carry the task identifier in their name (for example `fix/<task>-editor-drop-indicator`).
+- **Release branches** (`release/<version>`, such as `release/1.3.0`) collect the completed tasks of the next version. They are created from `main` once the previous version is integrated, pushed to the remote repository, and are the source of the Pull Request into `main`. After the integration they stay in the remote repository as the detailed history of their version: never delete them. Earlier versions used `dev_<version>` (`dev_1.2.0` became `release/1.2.0`).
+- **Hotfix branches** (`hotfix/<version>`, such as `hotfix/1.2.1`) fix a published version. They are created from `main`, hold only fixes and the new version number in `src/resources/settings/version.yaml`, and are integrated like a release branch.
+- **`main`** is the stable branch. It only receives reviewed and approved changes, through a Pull Request: one commit per version, each with its version tag.
+- **Tags:** an annotated tag `v<version>` marks each version on `main`. A snapshot to keep is an annotated tag (`archive/<name>`, such as `archive/release-1.2.0`), not a copy branch. Never delete or move version or archive tags.
 
 Integration flow:
 
 1. Work on a local task branch when the task benefits from isolation.
 2. Validate the task and run its tests.
-3. Integrate the completed task into the development branch. The default is a fast-forward merge, which keeps the history of the development branch linear; then delete the task branch.
-4. Open a Pull Request from the development branch into `main`.
-5. Merge the Pull Request. The default is a squash merge (as for v1.1.0), so that `main` receives one consolidated commit per version.
+3. Integrate the completed task into the release branch. The default is a fast-forward merge, which keeps the history of the release branch linear; then delete the task branch.
+4. Before the Pull Request, set the version and its date in `src/resources/settings/version.yaml`: the update check of LUCK compares it with the tags of GitHub.
+5. Open a Pull Request from the release (or hotfix) branch into `main`.
+6. Merge the Pull Request. The default is a squash merge (as for v1.1.0 and v1.2.0), so that `main` receives one consolidated commit per version. Do not delete the source branch.
+7. Tag the new commit of `main` (`v<version>`); the tag builds the packages of the release.
+8. Create the next release branch from the new `main`, never from the previous release branch: after a squash merge their histories differ. After a hotfix, merge `main` into the release branch in progress, so that the fix is not lost.
 
 These defaults are not automatic: when the characteristics of the changes or the desired history call for another strategy (merge commit or rebase), propose it to the developer and explain the trade-offs.
 
@@ -287,7 +294,7 @@ Always distinguish between implemented, tested, and merely proposed changes.
 The project keeps a permanent record of pending work and completed work. These files persist across conversations and must always be consulted, even when a new conversation starts.
 
 - `docs/DEVELOPMENT_ROADMAP.md` is the primary source for pending tasks (LUCK-XXX identifiers, priorities P0–P3, dependencies, completion criteria, and status). It is public: write its entries so that a reader outside the project understands the objective and the progress of each task.
-- `docs/DEVELOPMENT_LOG.md` is the detailed, chronological record of every intervention (files, tests run, results, commits). It is an internal development record, kept as a local copy in the working tree: it is listed in `.gitignore` and is not tracked by Git, so new commits and what is merged into `main` do not include it. Never add it back to Git, and do not link to it from public documentation (wiki, README, development guide, roadmap). Git does not back it up, so a copy must be kept outside the repository. Versions committed before it was untracked remain in the earlier Git history of the development branches (see section 13). It remains the place where every intervention is recorded; if it is not present in the working tree, ask the developer where to record the intervention instead of creating it.
+- `docs/DEVELOPMENT_LOG.md` is the detailed, chronological record of every intervention (files, tests run, results, commits). It is an internal development record, kept as a local copy in the working tree: it is listed in `.gitignore` and is not tracked by Git, so new commits and what is merged into `main` do not include it. Never add it back to Git, and do not link to it from public documentation (wiki, README, development guide, roadmap). Git does not back it up, so a copy must be kept outside the repository. Versions committed before it was untracked remain in the earlier Git history of the release branches, such as `release/1.2.0` (see section 13). It remains the place where every intervention is recorded; if it is not present in the working tree, ask the developer where to record the intervention instead of creating it.
 - `docs/audits/` preserves the original audit reports. Do not edit or alter their conclusions; add new audits as new files. New audits state the status of each finding: **Confirmed** (verified, with evidence), **Needs verification** (possible issue not yet confirmed), **Recommendation** (suggested improvement, not necessarily a defect), or **Resolved** (a confirmed issue that was corrected and verified). A finding of an existing audit becomes Resolved through the status of its roadmap task (VERIFIED), never by editing the audit.
 - Other documentation: `docs/DEVELOPMENT.md` (development setup, tests, builds), `docs/wiki/` (user and contributor wiki), `docs/source/` (API documentation built with Sphinx), and `docs/AI_USAGE.md` (use of AI assistance in the project).
 

@@ -33,8 +33,8 @@ To work on a task:
 
 ## Branches and commits
 
-- `main` is the default branch. Work is integrated in the development branch of the next version (such as `dev_1.2.0`).
-- Create a branch for each task from the development branch, such as `feat/<task>-short-name`, or `feat/batch-<first task>-<last task>` for a group of tasks with one commit per task.
+- `main` is the default branch, with one commit and one tag (`v1.2.0`) per version. Work is integrated in the release branch of the next version (such as `release/1.3.0`), and fixes of a published version in a hotfix branch (such as `hotfix/1.2.1`).
+- Create a branch for each task from the release branch, such as `feat/<task>-short-name`, or `feat/batch-<first task>-<last task>` for a group of tasks with one commit per task.
 - Write commit messages as [Conventional Commits](https://www.conventionalcommits.org/): `feat(results): ...`, `fix(editor): ...`, `docs(wiki): ...`, `test(...)`, `refactor(...)`.
 - Never rewrite published history and never discard changes that are not yours.
 
