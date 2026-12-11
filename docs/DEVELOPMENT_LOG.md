@@ -4239,3 +4239,13 @@
 - **Files modified:** `src/MyPackages/MyPlainTextEdit.py`; `tests/gui/test_editorPaste.py` (new); the roadmap and this log.
 - **Manual check (2026-12-11):** done by the developer on Windows and on Linux (WSL, xcb): an image copied and Ctrl+V, with one cursor and with several, without an error message and without changing the text; a text that ends in a line feed pasted without it.
 - **Final status:** LUCK-138 VERIFIED. No commit: single task.
+
+## 2026-12-11 — LUCK-140 — The autocompletion list follows the word being typed
+
+- **Task:** LUCK-140 (branch `fix/LUCK-140-autocomplete-lag`), single task; requested by the developer ("implementemos Luck-140").
+- **Problem:** the list was updated before the key was applied, so it appeared at the fourth letter, filtered by the first three, and stayed one letter behind.
+- **Change (`src/MyPackages/MyPlainTextEdit.py`):** the body of `keyPressEvent` moved to the new `handleKeyPress`, without changes except the first call to `manageAutocomplete`; `keyPressEvent` handles the key and then updates the list when the key was accepted (ignored shortcuts still go to the window without updating it). Docstrings updated.
+- **Tests:** new `tests/gui/test_autocomplete.py`, 4 tests with the real window; three fail without the change (checked). Full suite: Windows 1460 passed, 5 skipped; Linux (WSL) 1463 passed, 2 skipped.
+- **Files modified:** `src/MyPackages/MyPlainTextEdit.py`; `tests/gui/test_autocomplete.py` (new); the roadmap and this log.
+- **Manual check (2026-12-11):** done by the developer on Windows and on Linux (WSL, xcb): the list appears at the third letter and filters with each letter, a click inserts the item, a space hides the list, and deleting letters down to one or two behaves well. Tab and Enter do not complete: that is LUCK-141 (recorded there).
+- **Final status:** LUCK-140 VERIFIED. No commit: single task.

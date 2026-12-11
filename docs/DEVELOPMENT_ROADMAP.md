@@ -202,7 +202,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-137 | Go > Previous block does not wrap: with no block heading before the cursor, nothing is found | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-138 | Ctrl+V in the editor with no text in the clipboard raises an error | Interface | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-139 | Shift+Tab on selected lines removes one space more than a tab | Interface | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
-| LUCK-140 | The autocompletion list is one key behind: it appears at the fourth letter, filtered by the first three | Interface | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-140 | The autocompletion list is one key behind: it appears at the fourth letter, filtered by the first three | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-141 | Tab does not complete the word chosen in the autocompletion list: it inserts the spaces of a tab | Interface | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-142 | The session is only saved on a few events: text typed since the last query is lost if LUCK is closed by force | Files and paths | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-143 | The text cursor of the editor stops being drawn after intensive use, while the editor keeps working | Interface | To verify | 🟡 P2 | — | ⬜ PENDING |
@@ -214,8 +214,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 23 | 0 | 23/25 |
 | 🟡 P2 | 3 | 0 | 31 | 0 | 31/34 |
-| 🔵 P3 | 4 | 4 | 65 | 4 | 65/73 |
-| **Total** | **9** | **4** | **127** | **4** | **127/140** |
+| 🔵 P3 | 3 | 4 | 66 | 4 | 66/73 |
+| **Total** | **8** | **4** | **128** | **4** | **128/140** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2528,13 +2528,20 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** a test that fails before the change (lines with 8 spaces, 2 spaces and a tab); manual check on Windows and Linux.
 
 #### LUCK-140 — The autocompletion list is one key behind: it appears at the fourth letter, filtered by the first three
-- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED
 - **Registered (2026-12-11):** found during the third round of LUCK-134.
 - **Problem:** `MyPlainTextEdit.keyPressEvent` calls `manageAutocomplete` before the key is applied, so the word under the cursor does not include the letter just typed. The list is meant to appear from three letters on, but it appears when the fourth is typed, filtered by the first three; the filter stays one letter behind while typing.
 - **Evidence:** `src/MyPackages/MyPlainTextEdit.py` → `keyPressEvent`, `manageAutocomplete`. Reproduced on 2026-12-11 with the real editor: typing `s`, `se`, `sel` → no list; `sele` → list shown with the prefix `sel`.
 - **Recommended solution:** update the list after the key is applied (for example, call `manageAutocomplete` after the default handling of the key, or from the text change), keeping the keys of several cursors and the shortcuts as they are. Check the interaction with the keys that close quotes and parentheses.
 - **Dependencies:** none.
 - **Completion criteria:** a test that fails before the change (the list appears at the third letter with that prefix); manual check of typing and of choosing a word on Windows and Linux.
+- **Implementation (2026-12-11, branch `fix/LUCK-140-autocomplete-lag`):** requested by the developer ("implementemos Luck-140").
+  - `MyPlainTextEdit.keyPressEvent` now calls `handleKeyPress` (the previous body of `keyPressEvent`, unchanged except that it no longer calls `manageAutocomplete` first) and then `manageAutocomplete`, only when the editor accepted the key: a shortcut the editor ignores, so that the window gets it, does not update the list, as before. The keys of several cursors, the shortcuts and the closing of quotes and parentheses are unchanged.
+  - Docstrings of `keyPressEvent`, `handleKeyPress` and `manageAutocomplete` and the method list of the class updated; the note about this task was removed.
+  - New `tests/gui/test_autocomplete.py` (4 tests, real window): the list appears at the third letter with that prefix; the filter follows each letter; the list is hidden after a space; an ignored shortcut does not update it. The first three fail without the change (checked); the last one passes before and after.
+  - Full suite: Windows 1460 passed, 5 skipped; Linux 1463 passed, 2 skipped.
+  - Not changed (separate tasks): Tab does not complete (LUCK-141).
+  - **Verified (2026-12-11):** the developer checked on Windows and on Linux (WSL, xcb): the list appears at the third letter and filters with each letter, a click inserts the item, a space hides the list, and deleting letters down to one or two behaves well. Everything worked. During the check on Windows the developer also confirmed that Tab and Enter do not complete (LUCK-141, recorded there).
 
 #### LUCK-141 — Tab does not complete the word chosen in the autocompletion list: it inserts the spaces of a tab
 - **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING

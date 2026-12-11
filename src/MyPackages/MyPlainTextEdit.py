@@ -78,7 +78,8 @@ class MyPlainTextEdit(QPlainTextEdit):
         mousePressEvent(self, event, *args): Handles mouse press events for multicursor and context menu.
         cursorChanged(self, *args): Updates the status bar with cursor/selection info.
         manageAutocomplete(self, event): Handles autocomplete popup logic.
-        keyPressEvent(self, event, *args): Handles key press events, including multicursor and autocomplete logic.
+        keyPressEvent(self, event, *args): Handles a key, then updates the autocompletion list.
+        handleKeyPress(self, event, *args): Handles key press events, including multicursor logic.
         nextChar(self, cursor=None, *args): Returns the next character after the cursor.
         identifyBlocks(self, *args): Identifies the start and end blocks of the selection.
         indentSelection(self, *args): Indents selected lines.
@@ -113,9 +114,9 @@ class MyPlainTextEdit(QPlainTextEdit):
         """
         super().__init__()
         #Slots
-        self.multiCursorList    = []
+        self.multiCursorList     = []
         self.multiCursorEnabled  = False
-        self.searchedWord       = None
+        self.searchedWord        = None
         self.suppressTextChanged = False
         
         self.app = QApplication.instance()
@@ -520,9 +521,9 @@ class MyPlainTextEdit(QPlainTextEdit):
     def manageAutocomplete(self, event):
         """
         Shows the autocompletion list for the word before the cursor when it has three or more
-        letters, and hides it when there is none. It is called before the key is applied, so
-        the word does not include the key just pressed (LUCK-140). Tab does not complete the
-        word chosen in the list: it indents, and the list stays open (LUCK-141).
+        letters, and hides it when there is none. It is called after the key is applied
+        (``keyPressEvent``), so the word includes the key just pressed. Tab does not complete
+        the word chosen in the list: it indents, and the list stays open (LUCK-141).
 
         Args:
             event (QKeyEvent): The key pressed.
@@ -563,6 +564,19 @@ class MyPlainTextEdit(QPlainTextEdit):
     #Defining event for when special keys are pressed
     def keyPressEvent(self, event, *args):
         """
+        Handles the key (``handleKeyPress``) and then updates the autocompletion list with the
+        text as it is after the key (LUCK-140). A key the editor leaves to the window (an
+        ignored shortcut) does not update it.
+
+        Args:
+            event (QKeyEvent): The key pressed.
+        """
+        self.handleKeyPress(event)
+        if event.isAccepted():
+            self.manageAutocomplete(event)
+
+    def handleKeyPress(self, event, *args):
+        """
         Handles the keys of the editor.
 
         - Shortcuts with Ctrl or Alt that the editor does not keep (``reservedShortcuts``) are
@@ -602,10 +616,8 @@ class MyPlainTextEdit(QPlainTextEdit):
             if clipboard_mod.endswith('\n'):
                 clipboard_mod = clipboard_mod[:-1]
         
-        #Defining autocomplete
-        #------------------------
-        self.manageAutocomplete(event)
-        
+        #The autocompletion list is updated after the key, in keyPressEvent (LUCK-140)
+
         #If multicursor is active
         #------------------------
         if self.multiCursorEnabled:
