@@ -2548,7 +2548,13 @@ Discarded tasks are not counted in "Verified / total".
 - **Registered (2026-12-11):** reported by the developer during the third round of LUCK-134 ("Con tab debería completar, pero no lo hace") and confirmed.
 - **Problem:** with the autocompletion list open, Tab should insert the word chosen in it. Instead, the key reaches the Tab handling of `MyPlainTextEdit.keyPressEvent`, which inserts the spaces of a tab, and the list stays open. The handling of Tab (and of Enter and Escape) in the list was written in `manageAutocomplete` but is commented out with the note "PENDING -- It doesn work".
 - **Evidence:** `src/MyPackages/MyPlainTextEdit.py` → `manageAutocomplete` (commented block), `keyPressEvent` (Tab). Reproduced on 2026-12-11 with the real editor (offscreen): typing `sele` opens the list with `SELECT count(*) FROM` as the current item; Tab → the text is `'sele    '` and the list is still visible. The keyboard navigation inside the list could not be checked offscreen (the popup does not take the keys there): to be checked by hand.
-- **Recommended solution:** when the list is visible, Tab inserts the current item with `insertCompletion` and hides the list, before the Tab of the editor (indentation stays when the list is hidden). Decide with the developer what Enter and Escape do with the list open (the commented code meant: Enter always a new line, Escape closes the list). Remove the commented block once replaced.
+- **Confirmed by hand (2026-12-11, Windows, during the manual check of LUCK-140):** the list opens with its first item selected and Down moves the selection, but neither Tab nor Enter completes: Tab inserts the spaces of a tab and Enter a new line. A click on an item completes it.
+- **Recommended solution (registered at the developer's request, 2026-12-11):** with the list visible:
+  - **Tab** inserts the selected item with `insertCompletion` and hides the list, instead of the Tab of the editor;
+  - **Enter** also inserts the selected item and hides the list, as most editors do (to get a new line instead, Escape closes the list first). The alternative, that Enter always makes a new line, was the intent of the commented code; it remains open to the developer's choice when the task is implemented;
+  - **Escape** hides the list without inserting anything (and, with several cursors, does not stop them in the same key press);
+  - with the list hidden, Tab indents and Enter makes a new line as now.
+  - Remove the commented block of `manageAutocomplete` once replaced. Check the keys with several cursors.
 - **Dependencies:** none. Related to LUCK-140 (same code, separate task).
 - **Completion criteria:** a test that fails before the change (Tab with the list open inserts the item); Tab without the list still indents; manual check on Windows and Linux, also with several cursors.
 

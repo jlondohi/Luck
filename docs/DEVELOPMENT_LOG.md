@@ -4249,3 +4249,11 @@
 - **Files modified:** `src/MyPackages/MyPlainTextEdit.py`; `tests/gui/test_autocomplete.py` (new); the roadmap and this log.
 - **Manual check (2026-12-11):** done by the developer on Windows and on Linux (WSL, xcb): the list appears at the third letter and filters with each letter, a click inserts the item, a space hides the list, and deleting letters down to one or two behaves well. Tab and Enter do not complete: that is LUCK-141 (recorded there).
 - **Final status:** LUCK-140 VERIFIED. No commit: single task.
+
+## 2026-12-11 — LUCK-141 — Recommendation for the keys of the autocompletion list
+
+- **Task:** LUCK-141, record only; requested by the developer ("registra tus recomendaciones para la implementación").
+- **Observation:** during the manual check of LUCK-140 on Windows, the developer confirmed that Tab and Enter do not complete the selected item of the list (Tab indents, Enter makes a new line), while a click does.
+- **Recommendation registered:** with the list visible, Tab and Enter insert the selected item and hide the list, and Escape hides it; with the list hidden, Tab and Enter keep their behavior. Enter always making a new line stays as an alternative for the developer to choose when the task is implemented.
+- **Files modified:** the roadmap and this log. No code changed.
+- **Final status:** LUCK-141 PENDING.
