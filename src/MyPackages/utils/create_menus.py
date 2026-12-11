@@ -1,13 +1,47 @@
+"""
+The menus of the main window (``createPMenu``): their actions and the lists of data
+sources, fonts, languages and style profiles. Its functions are bound to ``MainWindow``
+as methods, so they take the window as ``self``.
+"""
+import logging
 import pyodbc
 from functools import partial
 #Importing PyQt6 packages
 from PyQt6.QtWidgets import QMenu
 from PyQt6.QtGui import (QAction, QActionGroup, QKeySequence)
 
+from MyPackages.utils import font_methods
+
 #===========================================================
 #Creating menus and submenus of the main window
 #===========================================================
+def addFontActions(self, font, group_fontEditor, group_fontResult):
+    """
+    Add the font `font` to the font menus of the editor and of the results.
+
+    Args:
+        font (str): Font family.
+        group_fontEditor (QActionGroup): Exclusive group of the editor fonts.
+        group_fontResult (QActionGroup): Exclusive group of the result fonts.
+    """
+    #font for Editor and Parameters
+    action_fontEditor = QAction(font, self)
+    action_fontEditor.setCheckable(True)
+    group_fontEditor.addAction(action_fontEditor)
+    action_fontEditor.triggered.connect(self.applyEditorFont)
+    self.menuFontEditor.addAction(action_fontEditor)
+    #font for Results
+    accion_fontResult = QAction(font, self)
+    accion_fontResult.setCheckable(True)
+    group_fontResult.addAction(accion_fontResult)
+    accion_fontResult.triggered.connect(self.applyFontResult)
+    self.menuFontResult.addAction(accion_fontResult)
+
 def createPMenu(self, *args):
+    """
+    Builds the menus of the main window: creates every action, the submenus of data sources,
+    fonts, languages and style profiles, and connects the actions to their functions.
+    """
     #1. Creating all actions
     #-----------------------
     #File menu actions
@@ -22,12 +56,18 @@ def createPMenu(self, *args):
     self.actionSaveP        = QAction(self.i18nNes('file', 'save-param'), self)
     self.actionSaveAsP      = QAction(self.i18nNes('file', 'save-param-as'), self)
     self.actionClose        = QAction(self.i18nNes('file', 'close'), self)
+    #Backup copy of the session in a folder chosen by the user
+    self.menuSessionBackup   = QMenu(self.i18nNes('file', 'session-backup'), self)
+    self.actionBackupChoose  = QAction(self.i18nNes('file', 'backup-choose'), self)
+    self.actionBackupStop    = QAction(self.i18nNes('file', 'backup-stop'), self)
+    self.actionBackupRestore = QAction(self.i18nNes('file', 'backup-restore'), self)
     
     #Edit Menu Actions
     self.actionSearch       = QAction(self.i18nNes('edit', 'search'), self)
     self.actionReplace      = QAction(self.i18nNes('edit', 'replace'), self)
     self.actionComment      = QAction(self.i18nNes('edit', 'comment'), self)
     self.actionSuperComment = QAction(self.i18nNes('edit', 'super-com'), self)
+    self.actionUppercase    = QAction(self.i18nNes('edit', 'uppercase'), self)
     
     #Select menu actions
     self.actionSelectToPrevQuery = QAction(self.i18nNes('select', 'stpq'), self)
@@ -62,11 +102,14 @@ def createPMenu(self, *args):
     #SQL Menu Actions
     self.actionConnectDSN   = QAction(self.i18nNes('sql', 'con-dsn'), self)
     self.actionStopRun      = QAction(self.i18nNes('sql', 'stop-run'), self)
+    self.actionAbandonRun   = QAction(self.i18nNes('sql', 'abandon-run'), self)
     self.actionRun          = QAction(self.i18nNes('sql', 'run-query'), self)
+    self.actionRunSelected  = QAction(self.i18nNes('sql', 'run-selected'), self)
     self.actionRunAll       = QAction(self.i18nNes('sql', 'run-all'), self)
+    self.actionRunAbove     = QAction(self.i18nNes('sql', 'run-above'), self)
+    self.actionRunBelow     = QAction(self.i18nNes('sql', 'run-below'), self)
     self.actionSaveResult   = QAction(self.i18nNes('sql', 'save-result'), self)
     self.actionSaveResultAs = QAction(self.i18nNes('sql', 'save-result-as'), self)
-    self.actionFile_to_lz   = QAction(self.i18nNes('sql', 'ufftlz'), self)
     self.actionRecLog       = QAction(self.i18nNes('sql', 'start-log'), self)
 
     #AI Menu Actions
@@ -95,6 +138,12 @@ def createPMenu(self, *args):
     self.menuFile.addAction(self.actionSaveP)
     self.menuFile.addAction(self.actionSaveAsP)
     self.menuFile.addSeparator()
+    self.menuSessionBackup.addAction(self.actionBackupChoose)
+    self.menuSessionBackup.addAction(self.actionBackupStop)
+    self.menuSessionBackup.addSeparator()
+    self.menuSessionBackup.addAction(self.actionBackupRestore)
+    self.menuFile.addMenu(self.menuSessionBackup)
+    self.menuFile.addSeparator()
     self.menuFile.addAction(self.actionClose)
 
     self.menuEdit   = QMenu(self)
@@ -104,6 +153,7 @@ def createPMenu(self, *args):
     self.menuEdit.addAction(self.actionComment)
     self.menuEdit.addAction(self.actionSuperComment)
     self.menuEdit.addSeparator()
+    self.menuEdit.addAction(self.actionUppercase)
 
     self.menuSelect = QMenu(self)
     self.menuSelect.addAction(self.actionSelectToPrevQuery)
@@ -164,12 +214,16 @@ def createPMenu(self, *args):
     self.menuSQL.addAction(self.actionConnectDSN)
     self.menuSQL.addSeparator()
     self.menuSQL.addAction(self.actionStopRun)
+    self.menuSQL.addAction(self.actionAbandonRun)
+    self.menuSQL.addSeparator()
     self.menuSQL.addAction(self.actionRun)
+    self.menuSQL.addAction(self.actionRunSelected)
     self.menuSQL.addAction(self.actionRunAll)
+    self.menuSQL.addAction(self.actionRunAbove)
+    self.menuSQL.addAction(self.actionRunBelow)
     self.menuSQL.addSeparator()
     self.menuSQL.addAction(self.actionSaveResult)
     self.menuSQL.addAction(self.actionSaveResultAs)
-    self.menuSQL.addAction(self.actionFile_to_lz)
     self.menuSQL.addSeparator()
     self.menuSQL.addMenu(self.manuTemplates)
     self.menuSQL.addMenu(self.menuAssistant)
@@ -189,7 +243,9 @@ def createPMenu(self, *args):
     #Creating submenus to select dsn
     try:
         dict_dsn = pyodbc.dataSources()
-    except:
+    except Exception as e:
+        #For example, without unixODBC on Linux; the reason is logged
+        logging.warning(f'Unable to read the ODBC data sources: {type(e).__name__}: {e}')
         dict_dsn = {'None':self.i18nNes('msgs', 'msg1')}
     
     dsnGroup = QActionGroup(self)
@@ -213,26 +269,22 @@ def createPMenu(self, *args):
     list_assist = self.list_assist.index
     list_tmplts = self.list_tmplts.index
     
-    #Creating actions for Editor fonts
+    #Creating actions for Editor fonts: the bundled fonts first, then the fonts of the
+    ##list that are installed; a font that is not installed is not offered
     group_fontEditor = QActionGroup(self)
     group_fontEditor.setExclusive(True)
     group_fontResult = QActionGroup(self)
     group_fontResult.setExclusive(True)
+    bundledFonts, otherFonts = font_methods.fontMenuFamilies(list_fonts, self.bundledFonts)
+    for font in bundledFonts:
+        addFontActions(self, font, group_fontEditor, group_fontResult)
+    if bundledFonts and otherFonts:
+        self.menuFontEditor.addSeparator()
+        self.menuFontResult.addSeparator()
     count = 10
-    for font in sorted(list_fonts):
+    for font in otherFonts:
         count += 1
-        #font for Editor and Parameters
-        action_fontEditor = QAction(font, self)
-        action_fontEditor.setCheckable(True)
-        group_fontEditor.addAction(action_fontEditor)
-        action_fontEditor.triggered.connect(self.applyEditorFont)
-        self.menuFontEditor.addAction(action_fontEditor)
-        #font for Results
-        accion_fontResult = QAction(font, self)
-        accion_fontResult.setCheckable(True)
-        group_fontResult.addAction(accion_fontResult)
-        accion_fontResult.triggered.connect(self.applyFontResult)
-        self.menuFontResult.addAction(accion_fontResult)
+        addFontActions(self, font, group_fontEditor, group_fontResult)
         if count % 4 == 0:
             self.menuFontEditor.addSeparator()
             self.menuFontResult.addSeparator()
@@ -262,7 +314,10 @@ def createPMenu(self, *args):
         self.menuProfile.addSeparator() if count % 4 == 0 else None
     #Creating actions for assistance
     self.menuAssistant.addAction(self.actionRun)
+    self.menuAssistant.addAction(self.actionRunSelected)
     self.menuAssistant.addAction(self.actionRunAll)
+    self.menuAssistant.addAction(self.actionRunAbove)
+    self.menuAssistant.addAction(self.actionRunBelow)
     self.menuAssistant.addSeparator()
     count = 10
     for assist in list_assist.keys():
@@ -276,10 +331,10 @@ def createPMenu(self, *args):
         self.menuAssistant.addSeparator() if count % 4 == 0 else None
     #Creating actions for templates
     count = 10
-    for plantilla in list_tmplts.keys():
+    for template in list_tmplts.keys():
         count += 1
         shortcut = 'Alt+P,{}'.format(','.join(list(str(count))))
-        template_assist = QAction(plantilla, self)
+        template_assist = QAction(template, self)
         template_assist.setShortcut(QKeySequence(str(count)))
         template_assist.triggered.connect(self.runTemplate)
         template_assist.setShortcut(QKeySequence(shortcut))
@@ -317,12 +372,17 @@ def createPMenu(self, *args):
     self.actionSaveP.triggered.connect(partial(self.savingChangesP, '', 'save'))
     self.actionSaveAsP.triggered.connect(partial(self.savingChangesP, '', 'saveAs'))
     self.actionClose.triggered.connect(self.close)
+    self.actionBackupChoose.triggered.connect(self.chooseSessionBackupFolder)
+    self.actionBackupStop.triggered.connect(self.stopSessionBackup)
+    self.actionBackupRestore.triggered.connect(self.restoreSessionBackup)
+    self.menuFile.aboutToShow.connect(self.updateSessionBackupActions)
 
     #Edit actions
     self.actionSearch.triggered.connect(self.searchText)
     self.actionReplace.triggered.connect(self.replaceText)
     self.actionComment.triggered.connect(self.commentText)
     self.actionSuperComment.triggered.connect(self.insertSuperComment)
+    self.actionUppercase.triggered.connect(self.convertKeywordsToUppercase)
 
     #Select actions
     self.actionSelectToNextQuery.triggered.connect(self.selectUpToNextQuery)
@@ -356,14 +416,17 @@ def createPMenu(self, *args):
     #menuSQL actions
     self.actionConnectDSN.triggered.connect(self.asyncConnMan.start)
     self.actionRun.triggered.connect(self.runShortTask)
+    self.actionRunSelected.triggered.connect(self.runLongTaskSelected)
     self.actionRunAll.triggered.connect(self.runLongTask)
+    self.actionRunAbove.triggered.connect(self.runLongTaskAbove)
+    self.actionRunBelow.triggered.connect(self.runLongTaskBelow)
     self.actionSaveResult.triggered.connect(self.saveResult)
     self.actionSaveResultAs.triggered.connect(self.saveResultAs)
-    self.actionFile_to_lz.triggered.connect(self.runFile_to_lz)
     self.actionStopRun.triggered.connect(self.stopExcWorker)
+    #Abandon the running query: enabled only while a query runs
+    self.actionAbandonRun.triggered.connect(self.abandonQuery)
+    self.actionAbandonRun.setEnabled(False)
     self.actionRecLog.triggered.connect(self.recLog)
-    
-    self.actionFile_to_lz.setDisabled(True)
     
     #AI Menu Actions
 

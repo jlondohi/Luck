@@ -1,0 +1,4 @@
+MyPackages
+==========
+
+.. automodule:: MyPackages

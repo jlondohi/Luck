@@ -1,3 +1,7 @@
+"""
+The parameter bar of a tab: a field for each ``{parameter}`` of the script, with the
+values remembered by the tab, laid out by ``MyFlowLayout``.
+"""
 import json
 from functools import partial
 from collections import OrderedDict
@@ -150,6 +154,7 @@ class MyParamsManager(QWidget):
         menu.addAction(actionDelBag)
         menu.addSeparator()
         menu.addAction(actionOpen)
+        menu.addAction(actionSave)
         menu.addAction(actionSaveAss)
         return menu
             
@@ -189,10 +194,14 @@ class MyParamsManager(QWidget):
             params = json.loads(txt_json)
         except json.JSONDecodeError:
             return
+        #Only a JSON object holds parameters (a list, a number or a text is ignored, as
+        ##text that is not JSON)
+        if not isinstance(params, dict):
+            return
 
         params = {**self.parent.current_paramsEtl, **params}
         #Getting the name of the current tab
-        tab_name = self.parent.tabWidget.currentWidget().objectName
+        tab_name = self.parent.tabWidget.currentWidget().objectName()
         tab_data = self.parent.tabInfo.get(tab_name)
         if tab_data:
             tab_data['dict_paramsEtl'] = params
@@ -212,7 +221,7 @@ class MyParamsManager(QWidget):
             self.parent.current_paramsEtl[key] = ''
 
         #Getting the name of the current tab
-        tab_name = self.parent.tabWidget.currentWidget().objectName
+        tab_name = self.parent.tabWidget.currentWidget().objectName()
         tab_data = self.parent.tabInfo.get(tab_name)
         if tab_data:
             tab_data['dict_paramsEtl'] = self.parent.current_paramsEtl

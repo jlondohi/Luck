@@ -1,0 +1,61 @@
+# Results
+
+[Español](ES-Resultados)
+
+The rows of a query appear in the results table of its tab, below the editor.
+
+## How many rows are shown
+
+To keep LUCK fast, the results table shows at most 10,000 rows. The tooltip of the tab says whether the table holds a **Partial result** or the **Full result**. Change the limit in **View** > **Set results fetch limit**; it applies from the next query. To get every row, save the result to a file (see [Saving results](#saving-results)).
+
+## Copying
+
+Select cells and press `Ctrl+C` to copy them as text separated by tabs, ready to paste in a spreadsheet. When whole rows or columns are selected, the column names are copied too.
+
+Right-click a cell:
+
+| Option | What it copies |
+|---|---|
+| **Copy value** | The selected cells |
+| **Copy value with header** | The selected cells and their column names |
+| **Copy as filter** | A SQL condition for the selected values, such as `region = 'North'` or `year IN (2025, 2026)`, ready for a `WHERE` |
+| **Copy full table** | Every row, with the column names |
+
+Right-click a row number for **Copy row** and **Copy row with header**.
+
+## Sorting and filtering
+
+Right-click a column name:
+
+| Option | What it does |
+|---|---|
+| **Copy column** | Copies the column name and its values |
+| **Sort ascending** / **Sort descending** | Sorts the rows by the column |
+| **Number filters** | Keeps the rows whose number is equal or not equal to a value, greater or less than it, between two values, in the top ten, or above or below the average |
+| **Text filters** | Keeps the rows whose text is equal or not equal to a value, starts or ends with it, or contains it or not |
+| **Restore original table** | Removes the sorting and the filters |
+
+Sorting and filtering change only what you see: the query does not run again. The status table of a [block execution](EN-Block-execution) cannot be sorted or filtered.
+
+## Saving results
+
+| Menu | Shortcut | What it does |
+|---|---|---|
+| **SQL** > **Query and save** | `F5` | Runs the query at the cursor and saves all its rows as a CSV file in your Downloads folder, then opens it |
+| **SQL** > **Query and save as** | `Shift+F5` | Runs the query at the cursor and asks where to save all its rows: CSV separated by commas, semicolons or pipes, or Excel |
+
+These commands always save every row, whatever the limit of the results table. The CSV of **Query and save** is separated by `;` where the decimal separator of the system is a comma, and by `,` otherwise. Excel holds about one million rows: a larger result is saved as CSV instead, next to the name you chose. If you cancel the dialog, the file is saved in your Downloads folder.
+
+The **Open downloads folder** button of the title bar opens that folder.
+
+## Buttons of the title bar
+
+![A copy of the results in its own window, with its note](images/en/results-copy.png)
+
+| Button | What it does |
+|---|---|
+| **Copy the results to a separate window** | Opens a copy of the current results in their own window, with a note to remember what they are. **Keep this window above LUCK** pins it over the main window. The copy stays while you run other queries. |
+| **Show the results in a separate window** | Moves the results of every tab to a second window, for example on another screen. It always shows the results of the current tab. **Collapse** or **Expand** brings them back. |
+| **Expand** / **Collapse** (`F12`) | Gives the whole window to the results, or restores the editor |
+| **Highlight** / **Normalize** (`F11`) | Shows the results with light colors for a moment, or returns to your style profile |
+| **Basic mode** / **Styled mode** | Shows the cells plain or with the colors of their type |

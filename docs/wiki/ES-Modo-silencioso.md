@@ -1,0 +1,57 @@
+# Modo silencioso
+
+[English](EN-Silent-mode)
+
+El modo silencioso ejecuta un archivo `.sql` sin abrir la ventana: por ejemplo desde un script, el Programador de tareas de Windows o `cron`. Ejecuta las sentencias del archivo en orden, como **Ejecutar todo**, y se detiene en la primera que falla.
+
+## Ejecutar un archivo
+
+Windows:
+
+```
+Luck.exe --silent --path C:\scripts\load.sql --dsn MY_DSN --output C:\exports --log C:\exports\load.log
+```
+
+Linux:
+
+```
+./Luck --silent --path ~/scripts/load.sql --dsn MY_DSN --output ~/exports --log ~/exports/load.log
+```
+
+| Opción | Qué hace |
+|---|---|
+| `-s`, `--silent` | Ejecuta sin la ventana |
+| `-p`, `--path` | El archivo `.sql` que se ejecuta (obligatorio) |
+| `--dsn` | El origen de datos ODBC en el que se ejecuta (obligatorio) |
+| `-j`, `--params` | Los [parámetros](ES-Parametros), como un objeto JSON |
+| `-o`, `--output` | Una carpeta donde cada consulta que devuelve filas se guarda como archivo CSV |
+| `-l`, `--log` | Un archivo al que se agrega la entrada de log de cada consulta |
+| `-d`, `--debug` | Escribe más detalles en el log de depuración |
+
+## Parámetros
+
+`--params` recibe un objeto JSON cuyas claves son los nombres de los parámetros:
+
+```
+Luck.exe --silent --path report.sql --dsn MY_DSN --params "{\"year\": 2026, \"region\": \"North\"}"
+```
+
+Un parámetro del archivo sin valor se deja tal como está escrito, con una advertencia.
+
+## Resultados y log
+
+Con `--output`, cada consulta que devuelve filas se guarda como `<nombre del archivo>-<número>.csv`, como `report-01.csv` y `report-02.csv`. La carpeta se crea si no existe. El separador es `;` donde el separador decimal del sistema es la coma, y `,` en otro caso. Sin `--output`, las filas no se guardan.
+
+Con `--log`, la entrada de cada consulta se agrega al archivo, con el mismo formato e idioma que [un log grabado desde la ventana](ES-Pestanas-sesiones-e-historial#grabar-un-log).
+
+## Códigos de salida
+
+| Código | Significado |
+|---|---|
+| 0 | Todas las sentencias se ejecutaron |
+| 1 | Una sentencia falló, o sus filas no se pudieron guardar; las siguientes no se ejecutaron |
+| 2 | Una opción, el archivo, los parámetros, la carpeta de salida o el archivo de log no son válidos |
+| 3 | No se pudo conectar el DSN |
+| 130 | Se detuvo con `Ctrl+C` |
+
+La compilación de Windows no muestra mensajes en la consola. Lee su código de salida con `start /wait Luck.exe --silent ...` seguido de `echo %ERRORLEVEL%` en `cmd`, o con `(Start-Process Luck.exe -ArgumentList ... -Wait -PassThru).ExitCode` en PowerShell, y lee los detalles en el archivo de `--log` o en el log de depuración.

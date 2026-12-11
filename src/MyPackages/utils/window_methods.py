@@ -1,28 +1,49 @@
+"""
+The window functions of the main window: the window and its frames, the icons and
+tooltips of the tabs, styles and profiles, languages, opening and saving files, drag and
+drop, the copies of the results, closing LUCK and the update check. Its functions are
+bound to ``MainWindow`` as methods, so they take the window as ``self``.
+"""
 
 #Importing native packages
-import os, sys, platform, subprocess, tempfile, winreg \
-    , string, random, base64, getpass, socket
-from datetime import datetime
+import os, sys, platform, subprocess, tempfile \
+    , string, random, base64, getpass, socket \
+    , logging, threading, time
+from datetime import datetime, date
 from Crypto.Cipher import AES
 from Crypto.Util.Padding import pad, unpad
 from functools import partial
 #Importing PyQt6 packages
-from PyQt6.QtWidgets import (QFileDialog, QMessageBox, QTabBar, QToolButton)
-from PyQt6.QtGui import (QCursor, QDragEnterEvent, QDropEvent, QIcon, QDesktopServices)
-from PyQt6.QtCore import (Qt, QUrl)
+from PyQt6.QtWidgets import (QApplication
+    , QFileDialog, QMessageBox, QTabBar, QToolButton)
+from PyQt6.QtGui import (QCursor
+    , QDragEnterEvent, QDragMoveEvent, QDropEvent, QIcon, QDesktopServices)
+from PyQt6.QtCore import (Qt, QUrl, QMetaObject, QDateTime, QLocale)
 #Importing custom classes and methods
 from MyPackages import (AboutWidget, Updater, YamlHandler
     , MyResultTable, MyPlainTextEdit, MyParamsManager
     , MyTooltip, MySearchWidget)
+from MyPackages.MyTooltip import errorPointerKey
+from MyPackages.AdminPolicy import AdminPolicy
+from MyPackages.ResultCopyWindow import ResultCopyWindow
+from MyPackages.UnlinkedResultsWindow import UnlinkedResultsWindow
+from MyPackages.SessionHandler import backupSetting, backupFileName, checkBackupFolder
 
 #==================================================================
 #Creating functions related to the main window
 #==================================================================
 #Function to create custom buttons for tabs
 def createCustomCloseButton(self, tabIndex):
+    """
+    Puts the close button on the right of a tab. The button closes the tab by its name, so it
+    keeps working after the tabs are moved.
+
+    Args:
+        tabIndex (int): The index of the tab.
+    """
     tabWidget = self.tabWidget
     tabBar = tabWidget.tabBar()
-    tab_name = tabWidget.widget(tabIndex).objectName
+    tab_name = tabWidget.widget(tabIndex).objectName()
     btn = QToolButton(tabBar)
     btn.setObjectName("tabCloser")
     btn.setAutoRaise(True)
@@ -39,17 +60,27 @@ def createCustomCloseButton(self, tabIndex):
 
 #Function to close the tab to which the close button belongs
 def onTabCloseClicked(self, tab_name):
+    """
+    Closes the tab with a name, wherever it is now.
+
+    Args:
+        tab_name (str): The object name of the tab's widget.
+    """
     #Searching among all the tabs which index corresponds to the name
     for i in range(self.tabWidget.count()):
         w = self.tabWidget.widget(i)
-        if w and w.objectName == tab_name:
+        if w and w.objectName() == tab_name:
             self.closeTab(i)
 
 #Function to update the tabBar toolTips
 def updateTabTooltips(self):
+    """
+    Gives every tab the tooltip built from its data (``buildTabTooltip``); a tab without data
+    gets an empty one.
+    """
     tabBar = self.tabWidget.tabBar()
     for tab_index in range(self.tabWidget.count()):
-        tab_name = self.tabWidget.widget(tab_index).objectName
+        tab_name = self.tabWidget.widget(tab_index).objectName()
         tab_data = self.tabInfo.get(tab_name)
         if not tab_data:
             tabBar.setTabToolTip(tab_index, '')
@@ -60,11 +91,16 @@ def updateTabTooltips(self):
 
 #Function to update the tabBar icons
 def updateTabIcons(self):
+    """
+    Updates the state of the close button of every tab: unsaved, active (the current tab) or
+    saved. A button is only repainted when its state changes. The window of the unlinked
+    results follows the tabs.
+    """
     tabBar = self.tabWidget.tabBar()
     currentIndex = self.tabWidget.currentIndex()
     #Going through each of the tabs
     for tab_index in range(self.tabWidget.count()):
-        tab_name = self.tabWidget.widget(tab_index).objectName
+        tab_name = self.tabWidget.widget(tab_index).objectName()
         tab_data = self.tabInfo.get(tab_name)
         #Early release condition
         if not tab_data:
@@ -90,8 +126,23 @@ def updateTabIcons(self):
         btn.style().unpolish(btn)
         btn.style().polish(btn)
 
+    #The tabs changed (current tab, new tab, name or state): the second window follows
+    if self.unlinkedWindow is not None:
+        self.syncUnlinkedWindow()
+
 #Function to build the toolTips
 def buildTabTooltip(self, tab_data: dict) -> str:
+    """
+    Builds the tooltip of a tab: the name, path and saved state of its file, when it has one,
+    and, for a result, whether it is partial (cut at the fetch limit) or full. The translated
+    text says it by itself, without a label.
+
+    Args:
+        tab_data (dict): The data of the tab in ``tabInfo``.
+
+    Returns:
+        str: The lines of the tooltip.
+    """
     #Pre-loading i18nNes
     _name       = self.i18nNes('tab-tooltips', 'name')
     _path       = self.i18nNes('tab-tooltips', 'path')
@@ -108,16 +159,19 @@ def buildTabTooltip(self, tab_data: dict) -> str:
         lines.append(f'{_name}: {name}')
         lines.append(f'{_path}: {origin}')
         lines.append(f"{_saved}: {tab_data['saved']}")
-    if tab_data['rType'] == 'results':
-        if tab_data['fetched']:
-            lines.append(f'Resultado: {_fetched}')
-        else:
-            lines.append(f'Resultado: {_no_fetched}')
+    #The type of a result is 'result': comparing with 'results' never showed the line,
+    ##and its label was Spanish text in the code
+    if tab_data['rType'] == 'result':
+        lines.append(_fetched if tab_data['fetched'] else _no_fetched)
     return '\n'.join(lines)
 
 
 #Function to establish language
 def applySelectedLanguage(self, *args):
+    """
+    Changes the language to the one of the menu action that sent the signal, saves it in the
+    session settings and restarts LUCK.
+    """
     self.lgg = self.sender().text()
     self.cfg_session.index['language'] = self.lgg
     #Saving the session
@@ -127,6 +181,10 @@ def applySelectedLanguage(self, *args):
 
 #Function that captures user topic selection
 def captureProfileFormat(self, *args):
+    """
+    Applies the style profile of the menu action that sent the signal and keeps it as the
+    profile of the session.
+    """
     sender = self.sender()
     #Verifying that the sender is not null and getting its text
     if not sender:
@@ -138,8 +196,126 @@ def captureProfileFormat(self, *args):
     self.cfg_session.save()
     self.applyProfileFormat(profileName)
 
+#Style profiles
+#-------------------------
+#Keys that the code reads from every style profile, and the editor colors
+##(other_colors) that the syntax highlighter and the editor read
+requiredProfileKeys = (
+    'editor-background-color', 'editor-color_num', 'editor-color_text', 'editor-line-highlight',
+    'editor-selection-bg-color', 'other_colors', 'result-alternate-background-color',
+    'result-background-color', 'result-color_bolean', 'result-color_cat', 'result-color_date',
+    'result-color_float', 'result-color_number', 'result-color_string', 'result-color_text',
+    'result-gridline-color', 'result-header-color', 'result-highlight', 'result-trafficlight')
+requiredOtherColors = (
+    'block_format', 'command_format', 'comment_format', 'numbers', 'operator_format',
+    'parameter_format', 'parenthesis', 'searching', 'semicolon', 'strings', 'error')
+#Keys that a style profile may have: without them, a default value is used
+optionalProfileKeys = (errorPointerKey,)
+#Profile used when the one of the session cannot be used
+defaultProfileName = 'Clasico'
+
+class NoValidProfileError(Exception):
+    """
+    Raised while the main window is built when no style profile can be used.
+
+    Attributes:
+        title (str): Title of the message for the user.
+        text (str): Text of the message for the user.
+    """
+    def __init__(self, title='', text=''):
+        """
+        Initializes the error with the message for the user.
+
+        Args:
+            title (str, optional): The title of the message; 'LUCK' when empty.
+            text (str, optional): The text of the message; a default text when empty.
+        """
+        self.title = title or 'LUCK'
+        self.text = text or 'LUCK cannot start: no style profile could be read. Please reinstall LUCK.'
+        super().__init__(self.text)
+
+def isValidProfile(profile) -> bool:
+    """
+    Tells whether a loaded style profile has everything the code reads from it.
+
+    Args:
+        profile: The content of the profile file (None for an empty file).
+
+    Returns:
+        bool: True when the profile can be used.
+    """
+    if not isinstance(profile, dict):
+        return False
+    if any(profile.get(key) is None for key in requiredProfileKeys):
+        return False
+    otherColors = profile['other_colors']
+    if not isinstance(otherColors, dict) or any(otherColors.get(key) is None for key in requiredOtherColors):
+        return False
+    trafficLight = profile['result-trafficlight']
+    return isinstance(trafficLight, list) and len(trafficLight) == 3
+
+def loadProfiles(profilesDir) -> dict:
+    """
+    Loads the style profiles of a folder, skipping the ones that cannot be used.
+
+    A file that cannot be read, is not valid YAML, is empty or lacks a key is skipped
+    with a warning in the debug log; a missing folder gives no profiles. Before, any of
+    them stopped the main window from being built.
+
+    Args:
+        profilesDir (str): Folder of the profiles (resources/styles/profiles).
+
+    Returns:
+        dict: The valid profiles, by name (the file name without extension).
+    """
+    profiles = {}
+    try:
+        fileNames = sorted(os.listdir(profilesDir))
+    except OSError as exc:
+        logging.warning(f'Unable to read the style profiles folder {profilesDir}: {exc}')
+        return profiles
+    for fileName in fileNames:
+        if not fileName.endswith('.yaml'):
+            continue
+        name = os.path.splitext(fileName)[0]
+        try:
+            profile = YamlHandler(os.path.join(profilesDir, fileName)).index
+        except (OSError, UnicodeError) as exc:
+            logging.warning(f"Style profile '{name}' skipped: {exc}")
+            continue
+        if isValidProfile(profile):
+            profiles[name] = profile
+        else:
+            logging.warning(f"Style profile '{name}' skipped: the file is empty, not valid or incomplete")
+    return profiles
+
+def chooseProfile(profiles: dict, sessionProfile):
+    """
+    Chooses the profile to use: the one of the session when it is valid, otherwise the
+    default profile, otherwise the first valid one by name.
+
+    Args:
+        profiles (dict): The valid profiles (loadProfiles).
+        sessionProfile (str): The profile saved in the session (internal_profile).
+
+    Returns:
+        str | None: The name of the profile, or None when there is no valid profile.
+    """
+    if isinstance(sessionProfile, str) and sessionProfile in profiles:
+        return sessionProfile
+    if defaultProfileName in profiles:
+        return defaultProfileName
+    return next(iter(sorted(profiles)), None)
+
 #Creating a function that is responsible for filling the styledSheets
 def styler(self, profileName, *args):
+    """
+    Fills the style sheets of the widgets (``dict_styledSheets``) with the colors of a
+    profile, which becomes the current profile.
+
+    Args:
+        profileName (str): The name of the profile.
+    """
     #Bringing all the information on the selected topic
     self.profile = self.dict_profiles[profileName]
     color1  = self.profile['editor-color_text']
@@ -177,6 +353,17 @@ def styler(self, profileName, *args):
                     
 #Function that applies profile as needed
 def applyProfileFormat(self, profileName, cls = 'all', *args):
+    """
+    Applies the colors of a profile.
+
+    With 'all', to the tabs, editors and their highlighters, parameter bars, result tables,
+    tooltips, database tree, message boxes and search widgets. With 'result', only to the
+    tabs, result tables, tooltips and database tree. Nothing is done without tabs.
+
+    Args:
+        profileName (str): The name of the profile.
+        cls (str, optional): 'all' or 'result'.
+    """
     #Terminating process if there is no active tab
     if not self.tabWidget:
         return None
@@ -202,7 +389,7 @@ def applyProfileFormat(self, profileName, cls = 'all', *args):
             manager.setStyleSheet( self.dict_styledSheets['MyParamsManager'] )
             
         #Applying change to each result widget
-        for result in self.centralWidget().findChildren(MyResultTable):
+        for result in self.resultTables():
             result.setStyleSheet( self.dict_styledSheets['MyResultTable'] )
             result.delegate.updatePaint(profileName)
         
@@ -225,7 +412,7 @@ def applyProfileFormat(self, profileName, cls = 'all', *args):
         #Applying format to the widget
         self.tabWidget.setStyleSheet( self.dict_styledSheets['QTabWidget'] )
         #Applying change to each result widget
-        for result in self.centralWidget().findChildren(MyResultTable):
+        for result in self.resultTables():
             result.setStyleSheet( self.dict_styledSheets['MyResultTable'] )
             result.delegate.updatePaint(profileName)
         
@@ -238,6 +425,15 @@ def applyProfileFormat(self, profileName, cls = 'all', *args):
 
 #Function to update the system icon V2
 def updateTrayIcon(self, status=None, *args):
+    """
+    Shows the state of the execution in the tray icon, the window icon and the working button,
+    with the traffic light colors of the profile. The executed state lasts until ``iconTimer``
+    ends.
+
+    Args:
+        status (str, optional): The translated state: executed, running or failed. Any other
+            value, or None, shows the normal icon.
+    """
     #Status
     _running = self.i18nNes('execution', 'status', 'running')
     _executed = self.i18nNes('execution', 'status', 'executed')
@@ -265,11 +461,19 @@ def updateTrayIcon(self, status=None, *args):
 
 #Function linked to QTimer iconTimer
 def stopIconTimer(self, *args):
+    """
+    Ends the executed state of the icons: stops ``iconTimer`` and shows the normal icon.
+    """
     self.iconTimer.stop()
     self.updateTrayIcon(None)
 
 #Preparing frameworks
 def prepareFramework(self, *args):
+    """
+    Sets the folder where LUCK saves its files (``dataPath`` of the application settings): the
+    user's Downloads folder, created when it does not exist. When it cannot be used, the
+    working folder is used and a warning is logged.
+    """
     #On most modern operating systems (Win, macOS, Linux),
     ##expanduser('~') is the safest and most standardized way to obtain the user profile.
     try:
@@ -291,12 +495,18 @@ def prepareFramework(self, *args):
     except Exception as e:
         #Universal fallback in case of permissions or route error
         download_folder = os.getcwd() 
+        logging.warning(f'Unable to use the Downloads folder ({type(e).__name__}: {e}); '
+                        f'using the working folder instead: {download_folder}')
 
     self.cfg_app.index['dataPath'] = download_folder
 
 
 #Function to initialize the window harmoniously with the monitor
 def initWindow(self, *args):
+    """
+    Sets the title and the first geometry of the window, as fractions of the screen saved in
+    the session settings (``prede_geo``).
+    """
     self.setWindowTitle('Luck')
     geometria = self.cfg_session.index.get('prede_geo')
     #Getting the geometry of the main monitor
@@ -316,6 +526,28 @@ def initWindow(self, *args):
 #Function linked to dragEvent of the QTabWidget
 #Determines if the dragged file is valid
 def dragEnterEvent(self, event: QDragEnterEvent, *args):
+    """
+    Accepts a drag that carries files or links.
+
+    Args:
+        event (QDragEnterEvent): The drag event.
+    """
+    if event.mimeData().hasUrls():
+        event.acceptProposedAction()
+    else:
+        event.ignore()
+
+#Function linked to dragMoveEvent of the editors
+def dragMoveEvent(self, event: QDragMoveEvent, *args):
+    """
+    Accepts a drag of files or links over an editor, as ``dragEnterEvent`` does, without
+    the handling of Qt. Qt drew a drop indicator (a caret that does not blink) and stopped
+    drawing the text cursor until its own drop handling removed it; the drop is handled by
+    LUCK, so the indicator stayed and the cursor was no longer drawn.
+
+    Args:
+        event (QDragMoveEvent): The drag event.
+    """
     if event.mimeData().hasUrls():
         event.acceptProposedAction()
     else:
@@ -323,6 +555,16 @@ def dragEnterEvent(self, event: QDragEnterEvent, *args):
 
 #Function linked to dropEvent of the QTabWidget
 def dropEvent(self, event:QDropEvent, *args):
+    """
+    Opens the SQL files dropped on the tabs.
+
+    One file opens in a new tab. With several, the user chooses to open them in a single
+    block (``openBlockFiles``) or each in its own tab. A file that cannot be opened shows an
+    error.
+
+    Args:
+        event (QDropEvent): The drop event.
+    """
     data = event.mimeData()
     final_list = self.prepareUrlsDrop(data, '.sql')
 
@@ -359,6 +601,16 @@ def dropEvent(self, event:QDropEvent, *args):
 
 #Function linked to dropEvent of the parameters
 def dropEventParam(self, event:QDropEvent, *args):
+    """
+    Loads the parameter files (.sqlp or .txt) dropped on the parameter bar.
+
+    One file is loaded into the current tab. Several are always combined into a single file
+    (``openBlockFilesP``), without asking: a tab has one parameter file. A file
+    that cannot be loaded shows an error.
+
+    Args:
+        event (QDropEvent): The drop event.
+    """
     data = event.mimeData()
     final_list = self.prepareUrlsDrop(data, ('.sqlp', '.txt'))
 
@@ -377,24 +629,26 @@ def dropEventParam(self, event:QDropEvent, *args):
             msg.exec()
         return None
     elif len(final_list)>1:
-        msg = QMessageBox(self)
-        msg.setWindowIcon(self.icon)
-        msg.setWindowTitle(self.i18nNes('open-file', 'openP1'))
-        msg.setText(self.i18nNes('open-file', 'openP2'))
-        msg.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
-        msg.setDefaultButton(QMessageBox.StandardButton.Yes)
-        answer = msg.exec()
-        #Dilemma according to answer from the previous message
-        if answer == QMessageBox.StandardButton.Yes:
-            self.openBlockFilesP(False, final_list)
-        else:
-            self.openFileP(False, final_list)
+        #A tab has one parameter file, so several are always combined into one. Asking
+        ##offered not combining them, which loaded the list as one file and failed
+        self.openBlockFilesP(False, final_list)
         event.acceptProposedAction()
     else:
         event.ignore()
 
 #Function to prepare the list of urls contributed in the drag and drop event
 def prepareUrlsDrop(self, data, types:str, *args):
+    """
+    Paths of the dropped files that end with the given extensions. The links of the file
+    explorer are used first; otherwise the text dropped, keeping only existing files.
+
+    Args:
+        data (QMimeData): The dropped data.
+        types (str or tuple): The extension, or extensions, accepted.
+
+    Returns:
+        list: The paths of the files.
+    """
     #Creating a valid list of URLS
     urls = data.urls()
     other_urls = data.text().split('file:///')
@@ -416,6 +670,14 @@ def prepareUrlsDrop(self, data, types:str, *args):
 
 #Functions to save the splitter sizes from ecosystem tab
 def saveEcoSplittersSizes(self, pos, index, *args):
+    """
+    Saves the sizes of the panels of the ecosystem tab in the session settings, as fractions
+    of their total.
+
+    Args:
+        pos (int): The new position of the handle.
+        index (int): The handle moved.
+    """
     sizes = self.splitter_eco.sizes()
     total = sum(sizes)
     if total == 0:
@@ -426,6 +688,14 @@ def saveEcoSplittersSizes(self, pos, index, *args):
 #Functions to apply the new sizes within the ETL editors tab
 ##Horizontal
 def syncSplitterH(self, pos, *args):      
+    """
+    Moves the horizontal split between code and results in every tab (``splitHChanged``) and
+    saves it in the session settings as a fraction of the width. A split below 0.2 (the results
+    almost full width) is not saved.
+
+    Args:
+        pos (int): The new position of the split.
+    """
     #Avoiding recursion
     if self.updating_splits:
         return
@@ -445,6 +715,13 @@ def syncSplitterH(self, pos, *args):
 #Functions to apply the new sizes within the ETL editors tab  
 ##Vertical
 def syncSplitterV(self, pos, *args):
+    """
+    Moves the vertical split in every tab (``splitVChanged``) and saves it in the session
+    settings as a fraction of the height.
+
+    Args:
+        pos (int): The new position of the split.
+    """
     if self.updating_splits:
         return
     #Raising flag to avoid recursion
@@ -460,6 +737,17 @@ def syncSplitterV(self, pos, *args):
 
 #Function to restore etl and result panels
 def panelizeFrame(self, event, *args):
+    """
+    Puts code and results side by side again, with the split saved in the session settings.
+    With the results unlinked, it links them again instead.
+
+    Args:
+        event: The click event (not used).
+    """
+    #With the results unlinked, it links them again
+    if self.unlinkedWindow is not None:
+        self.relinkResults()
+        return
     self.fm_title.bt_panelize.hide()
     self.fm_title.bt_expand.show()
     #Returning to default values
@@ -470,34 +758,74 @@ def panelizeFrame(self, event, *args):
 
 #Function to expand results to 100% of the window
 def expandFrame(self, event, *args):
+    """
+    Expands the results to the whole width of the window. With the results unlinked, it links
+    them again instead.
+
+    Args:
+        event: The click event (not used).
+    """
+    #With the results unlinked, it links them again
+    if self.unlinkedWindow is not None:
+        self.relinkResults()
+        return
     self.fm_title.bt_panelize.show()
     self.fm_title.bt_expand.hide()
     self.syncSplitterH(0)
 
 #Function to restore user default profile
 def darkenFrame(self, event, *args):
+    """
+    Ends the light mode of the results: applies the profile of the session to them again.
+
+    Args:
+        event: The click event (not used).
+    """
     self.fm_title.bt_light.show()
     self.fm_title.bt_dark.hide()
     #Applying default profile
     profileName = self.cfg_session.index.get('internal_profile')
     self.applyProfileFormat(profileName, 'result')
     #Applying other changes to each result widget
-    for result in self.centralWidget().findChildren(MyResultTable):
+    for result in self.resultTables():
         result.delegate.rType = result.rType
     
+#Profile applied to the results while they are lit (bt_light)
+lightProfileName = 'Clasico'
+
 #Function to momentarily illuminate the frames
 def lightenFrame(self, event, *args):
+    """
+    Shows the results with the light profile, without the colors of the data types, until
+    ``darkenFrame``. When that profile is missing, the profile of the session is used.
+
+    Args:
+        event: The click event (not used).
+    """
     self.fm_title.bt_light.hide()
     self.fm_title.bt_dark.show()
-    #Applying classic profile
-    profileName = 'Clasico'
+    #Applying classic profile. Without it (renamed or deleted), the profile of the
+    ##session is used instead of failing with KeyError
+    profileName = lightProfileName
+    if profileName not in self.dict_profiles:
+        fallback = self.cfg_session.index.get('internal_profile')
+        logging.warning("Profile '%s' not found for lighting the results; using '%s'", profileName, fallback)
+        profileName = fallback
     self.applyProfileFormat(profileName, 'result')
     #Applying other changes to each result widget
-    for result in self.centralWidget().findChildren(MyResultTable):
+    for result in self.resultTables():
         result.delegate.rType = 'base'
 
 #Function to set the base setter
 def baseSetter(self, event, *args):
+    """
+    Switches the base colors of the results on or off: with them, the values are not colored by
+    data type. The choice is saved in the session settings, and the button changes its icon
+    and tooltip.
+
+    Args:
+        event: The click event (not used).
+    """
     if self.fm_title.bt_baseSetter.property('baseSetter') == False:
         #Changing the icon and name to set
         self.fm_title.bt_baseSetter.setIcon(self.baseUnSetterIcon)
@@ -528,16 +856,35 @@ def baseSetter(self, event, *args):
 
 #Function to open the downloads folder
 def openDownloadsFolder(self, *args):
-    path = self.cfg_app.index['dataPath']
-    if platform.system() == 'Windows':
-        os.startfile(path)
-    elif platform.system() == 'Darwin': #MacOS
-        subprocess.run(['open', path])
-    else:  #Linux and others
-        subprocess.run(['xdg-open', path])
+    """
+    Opens the folder where LUCK saves its files with the system file manager. When it cannot be
+    opened, a warning shows its path.
+    """
+    path = str(self.cfg_app.index['dataPath'])
+    #QDesktopServices uses the system opener (Explorer, Finder, xdg-open or the desktop
+    #portal) and returns False on failure instead of raising (e.g. without xdg-utils)
+    if os.path.isdir(path) and QDesktopServices.openUrl(QUrl.fromLocalFile(path)):
+        return
+    logging.warning(f'Unable to open the downloads folder: {path}')
+    msg = QMessageBox(self)
+    msg.setStyleSheet(self.dict_styledSheets['QMessageBox'])
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(QMessageBox.Icon.Warning)
+    msg.setWindowTitle(self.i18nNes('msgs', 'msg3'))
+    msg.setText(self.i18nNes('open-file', 'folder-error'))
+    msg.setInformativeText(path)
+    msg.exec()
 
 #Function to show menus
 def showMenu(self, cls, *args):
+    """
+    Shows a menu of the title bar below its button. The assistant and templates menus are shown
+    at the mouse position.
+
+    Args:
+        cls (str): The menu: 'file', 'edit', 'select', 'view', 'go', 'sql', 'help',
+            'assistant', 'tmplts' or 'ai'.
+    """
     if cls == 'file':
         self.menuFile.exec(self.fm_title.bt_file.mapToGlobal(self.fm_title.bt_file.rect().bottomLeft()))
     elif cls == 'edit':
@@ -561,32 +908,442 @@ def showMenu(self, cls, *args):
     elif cls == 'ai':
         self.menuAI.exec(self.fm_title.bt_ai.mapToGlobal(self.fm_title.bt_ai.rect().bottomLeft()))
 
+#Functions of the backup copy of the session, in a folder chosen by the user
+def saveAppSetting(self, key: str, value, *args) -> bool:
+    """
+    Saves one setting in ``config_app.yaml`` and in the settings in use. The file is read
+    again and only that key changes: the settings in use also hold values of the running
+    LUCK (such as ``dataPath``) that are not written to the file.
+
+    Args:
+        key (str): The setting.
+        value: Its value.
+
+    Returns:
+        bool: True when the file was written.
+    """
+    stored = YamlHandler(self.cfg_app.yaml_path)
+    if not isinstance(stored.index, dict):
+        stored.index = {}
+    stored.index[key] = value
+    if not stored.save():
+        return False
+    self.cfg_app.index[key] = value
+    return True
+
+def showSessionBackupMessage(self, key: str, details: str = '', icon=QMessageBox.Icon.Warning, *args):
+    """
+    Shows a message of the session backup, with the details selectable to copy them.
+
+    Args:
+        key (str): The text in the ``session-backup`` texts.
+        details (str): The details, such as the folder or the error.
+        icon (QMessageBox.Icon): The icon of the message.
+    """
+    msg = QMessageBox(self)
+    msg.setStyleSheet(self.dict_styledSheets['QMessageBox'])
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(icon)
+    msg.setWindowTitle(self.i18nNes('session-backup', 'title'))
+    msg.setText(self.i18nNes('session-backup', key))
+    if details:
+        msg.setInformativeText(details)
+    msg.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+    msg.exec()
+
+def backupCopyTime(modified: float, *args) -> str:
+    """
+    The time a backup copy of the session was written, in the format of the system.
+
+    Args:
+        modified (float): The time of the copy, in seconds since the epoch.
+
+    Returns:
+        str: The date and time.
+    """
+    return QDateTime.fromSecsSinceEpoch(int(modified)).toString(
+        QLocale().dateTimeFormat(QLocale.FormatType.ShortFormat))
+
+def askExistingBackup(self, path, *args) -> str | None:
+    """
+    Asks what to do with the backup copy already in a chosen folder: restore it, or replace
+    it with the current session. Nothing is decided by default.
+
+    Args:
+        path (str): The copy in the chosen folder.
+
+    Returns:
+        str | None: 'restore', 'replace', or None when the user cancels.
+    """
+    msg = QMessageBox(self)
+    msg.setStyleSheet(self.dict_styledSheets['QMessageBox'])
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(QMessageBox.Icon.Question)
+    msg.setWindowTitle(self.i18nNes('session-backup', 'title'))
+    msg.setText(self.i18nNes('session-backup', 'existing').format(backupCopyTime(os.path.getmtime(path))))
+    restoreButton = msg.addButton(self.i18nNes('session-backup', 'existing-restore'),
+                                  QMessageBox.ButtonRole.AcceptRole)
+    replaceButton = msg.addButton(self.i18nNes('session-backup', 'existing-replace'),
+                                  QMessageBox.ButtonRole.DestructiveRole)
+    cancelButton = msg.addButton(QMessageBox.StandardButton.Cancel)
+    msg.setDefaultButton(cancelButton)
+    msg.exec()
+    clicked = msg.clickedButton()
+    if clicked is restoreButton:
+        return 'restore'
+    if clicked is replaceButton:
+        return 'replace'
+    return None
+
+def chooseSessionBackupFolder(self, *args):
+    """
+    Lets the user choose the backup folder of the session. A folder where LUCK cannot write
+    is refused; a valid one is kept in ``config_app.yaml`` and the session is saved, so its
+    first copy is written at once. When the folder already has a copy (for example, to
+    recover it on another computer), the user chooses first whether to restore it or to
+    replace it, so it is never overwritten without asking.
+    """
+    current = self.actualSession.backupFolder() or os.path.expanduser('~')
+    folder = QFileDialog.getExistingDirectory(self, self.i18nNes('session-backup', 'choose-title'), current)
+    if not folder:
+        return None
+    reason = checkBackupFolder(folder)
+    if reason is not None:
+        logging.warning(f'Session backup folder refused: {reason}')
+        showSessionBackupMessage(self, 'invalid', reason)
+        return None
+    existing = os.path.join(folder, backupFileName)
+    action = askExistingBackup(self, existing) if os.path.isfile(existing) else 'replace'
+    if action is None:
+        return None
+    if not saveAppSetting(self, backupSetting, folder):
+        showSessionBackupMessage(self, 'not-saved', folder)
+        return None
+    logging.info(f'Session backup folder: {folder}')
+    self.sessionBackupWarned = False
+    if action == 'restore':
+        restartWithSessionBackup(self)
+        return folder
+    self.lbl_status.setText(self.i18nNes('status-bar', 'backup-started'))
+    self.actualSession.saveSession(self.tabInfo)
+    return folder
+
+def stopSessionBackup(self, *args):
+    """Stops the backup copies of the session. The last copy is kept in its folder."""
+    if not saveAppSetting(self, backupSetting, ''):
+        showSessionBackupMessage(self, 'not-saved')
+        return None
+    logging.info('Session backup stopped')
+    self.lbl_status.setText(self.i18nNes('status-bar', 'backup-stopped'))
+
+def restoreSessionBackup(self, *args):
+    """
+    Restores the session from its backup copy, with a restart: the copy is checked, the user
+    confirms it (with the time of the copy), and it waits to replace the session at the next
+    start, which keeps the current session as the previous one. A copy that cannot be
+    restored is refused with a message; nothing is restored if the close is refused.
+    """
+    try:
+        _, modified = self.actualSession.readBackup()
+    except ValueError as exc:
+        logging.warning(f'The session backup cannot be restored: {exc}')
+        showSessionBackupMessage(self, 'restore-invalid', str(exc))
+        return None
+    copyTime = backupCopyTime(modified)
+    msg = QMessageBox(self)
+    msg.setStyleSheet(self.dict_styledSheets['QMessageBox'])
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(QMessageBox.Icon.Question)
+    msg.setWindowTitle(self.i18nNes('session-backup', 'title'))
+    msg.setText(self.i18nNes('session-backup', 'restore-confirm').format(copyTime))
+    msg.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+    msg.setDefaultButton(QMessageBox.StandardButton.No)
+    if msg.exec() != QMessageBox.StandardButton.Yes:
+        return None
+    restartWithSessionBackup(self)
+
+def restartWithSessionBackup(self, *args):
+    """
+    Leaves the backup copy of the session waiting for the next start and restarts LUCK. A
+    copy that cannot be restored is refused with a message; nothing is restored if the close
+    is refused.
+    """
+    try:
+        self.actualSession.prepareRestore()
+    except (ValueError, OSError) as exc:
+        logging.warning(f'The session backup was not prepared for the restore: {exc}')
+        showSessionBackupMessage(self, 'restore-invalid', str(exc))
+        return None
+    logging.info('Restarting LUCK to restore the session from its backup copy')
+    self.restartApp()
+    #The window is still open: the close was refused and nothing is restored
+    if self.isVisible():
+        self.actualSession.cancelRestore()
+
+def updateSessionBackupActions(self, *args):
+    """
+    Enables the actions of the session backup when the File menu opens: stopping it needs a
+    backup folder, and restoring needs a copy in it.
+    """
+    path = self.actualSession.backupPath()
+    self.actionBackupStop.setEnabled(path is not None)
+    self.actionBackupRestore.setEnabled(path is not None and path.is_file())
+
+def reportSessionBackupFailure(self, message, *args):
+    """
+    Tells the user, once per session and without blocking, that a backup copy of the session
+    could not be written; the local session is saved anyway and the copy is tried again at
+    the next save. The error is already in the debug log.
+
+    Args:
+        message (str): The folder and the error.
+    """
+    if self.sessionBackupWarned:
+        return
+    self.sessionBackupWarned = True
+    self.lbl_status.setText(self.i18nNes('status-bar', 'backup-failed'))
+    self.lbl_status.setToolTip(message)
+
+#Functions of the session autosave
+def startAutosave(self, *args):
+    """
+    Starts the session autosave, once the previous session is restored: the periodic save,
+    and a save when LUCK stops being the active application or when the system ends the
+    user's session or shuts down. The editors restart ``autosaveTimer`` as the text changes.
+    """
+    self.autosaveEnabled = True
+    self.autosavePeriodicTimer.start()
+    self.app.applicationStateChanged.connect(self.autosaveOnStateChange)
+    self.app.commitDataRequest.connect(self.autosaveSession)
+
+def stopAutosave(self, *args):
+    """Stops the session autosave, when the window closes after its last save."""
+    if not self.autosaveEnabled:
+        return
+    self.autosaveEnabled = False
+    self.autosaveTimer.stop()
+    self.autosavePeriodicTimer.stop()
+    self.app.applicationStateChanged.disconnect(self.autosaveOnStateChange)
+    self.app.commitDataRequest.disconnect(self.autosaveSession)
+
+def autosaveSession(self, *args):
+    """
+    Saves the session when the autosave is enabled. Cheap when nothing changed: the results
+    already saved keep their files, and a session equal to the last one is not written.
+    """
+    if not self.autosaveEnabled:
+        return
+    self.actualSession.saveSession(self.tabInfo)
+
+def autosaveOnStateChange(self, state, *args):
+    """
+    Saves the session when LUCK stops being the active application.
+
+    Args:
+        state (Qt.ApplicationState): The new state of the application.
+    """
+    if state != Qt.ApplicationState.ApplicationActive:
+        self.autosaveSession()
+
 #Defining what to do when closing the window
 def closeEvent(self, event, *args):
+    """
+    Closes LUCK.
+
+    With a query running, the user chooses to keep LUCK open, cancel the query or close without
+    waiting. The unlinked results go back to their tabs and the copies of results
+    close. The settings, the session and the recorded log are saved; then the threads are
+    stopped with a time limit, the connections closed, and the process ends without waiting for
+    a query that did not stop or for the abandoned queries.
+
+    Args:
+        event (QCloseEvent): The close event.
+    """
+    #A query is running: the user chooses what to do
+    closeMode = 'cancel'
+    if self.asyncExecute.isRunning():
+        closeMode = self.askCloseWithRunningQuery()
+        if closeMode == 'keep':
+            event.ignore()
+            return
+
+    #The unlinked results go back to their tabs before the second window closes
+    self.relinkResults()
+    #The copies of results are independent windows: they close with LUCK
+    for copyWindow in list(self.resultCopyWindows):
+        copyWindow.close()
+
     #Saving settings when closing the window
     self.cfg_session.save()
     #Saving session
     self.actualSession.saveSession(self.tabInfo)
+    #The last save is done: no autosave after it
+    self.stopAutosave()
+    #The last backup copy of the session, with a time limit: a slow folder does not hold
+    ##the close, and the local session is already saved
+    if not self.actualSession.waitForBackup():
+        logging.warning('The backup copy of the session was still being written when LUCK closed')
     #Saving log
     if self.recordingLog:
         self.recLog()
     #Closing
-    print(f"Luck ended well {datetime.now().strftime('[%Y-%m-%d %H:%M:%S]')}")
-    
-    #Closing second thread
-    #---------------------
+    logging.info(f"Luck ended well")
+
+    #Closing without waiting for the running query: everything is saved, so
+    ##the process ends when the event loop ends, before Python would destroy the
+    ##QThread that is still running (Qt aborts in that case)
+    if closeMode == 'exit':
+        logging.info("LUCK was closed without waiting for the running query")
+        self.trayIcon.hide()
+        QApplication.instance().aboutToQuit.connect(exitWithoutWaiting)
+        event.accept()
+        return
+
+    #Closing second threads
+    #---------------------------------
+    #quit() does not stop the QThreads that override run(): a running query is
+    ##cancelled and every thread is waited for, with a time limit. The cancel request
+    ##is sent from a helper thread, because some drivers block it until the query
+    ##ends (Impala), which would freeze the interface beyond the time limit
+    executeStopped = True
+    if self.asyncExecute.isRunning():
+        logging.info("Cancelling the running query to close LUCK")
+        cancelStart = time.monotonic()
+        threading.Thread(target=cancelRunningQuery, args=(self.asyncExecute,), daemon=True).start()
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            executeStopped = waitForThread(self.asyncExecute, 'query execution')
+        finally:
+            QApplication.restoreOverrideCursor()
+        if executeStopped:
+            logging.info(f"The running query stopped {time.monotonic() - cancelStart:.1f} s after the cancel request")
+    connManStopped = waitForThread(self.asyncConnMan, 'connection')
+    waitForThread(self.asynTree, 'tree')
     self.editorThread.quit()
-    self.editorThread.deleteLater
-    self.asyncExecute.quit()
-    self.asyncExecute.deleteLater
-    self.asyncConnMan.quit()
-    self.asyncConnMan.deleteLater()
+    editorStopped = waitForThread(self.editorThread, 'editor')
+    for thread, stopped in ((self.asyncExecute, executeStopped), (self.asyncConnMan, connManStopped)
+                            , (self.editorThread, editorStopped)):
+        if stopped:
+            thread.deleteLater()
+    #Shared connection: closed once no query can be using it. The query
+    ##thread has stopped, but endAsyncExecute is not run anymore while closing
+    if executeStopped:
+        self.cursorIsWorking = False
+        self.retireConnection(self.conn)
+        self.conn = None
+        self.closeRetiredConnections()
+    #Metadata worker: its connection is closed in its own thread before stopping it
+    if self.metadataThread.isRunning():
+        QMetaObject.invokeMethod(self.asyncMetadata, 'closeConnection'
+            , Qt.ConnectionType.BlockingQueuedConnection)
+        self.metadataThread.quit()
+        self.metadataThread.wait(3000)
+
+    #Abandoned queries: the connections of the ended ones are closed; the
+    ##ones still running are not waited for
+    self.endAbandonedQueries()
+    abandonedRunning = bool(self.abandonedExecutions)
+    if abandonedRunning:
+        logging.info("LUCK ends without waiting for the abandoned queries still running")
+
+    #The engine did not stop the query within the time limit: everything is saved, so
+    ##the process ends as with "close without waiting" instead of letting Qt abort
+    ##while destroying the running QThread
+    if not executeStopped or abandonedRunning:
+        if not executeStopped:
+            logging.info("LUCK ends without waiting for the query that did not stop")
+        self.trayIcon.hide()
+        QApplication.instance().aboutToQuit.connect(exitWithoutWaiting)
 
     #Closing
     event.accept()
 
+#Function to ask what to do when LUCK is closed while a query is running
+def askCloseWithRunningQuery(self, *args) -> str:
+    """
+    Asks the user what to do with the running query when LUCK is closed. The query
+    runs on the server: depending on the database engine, it may keep running there.
+
+    Returns:
+        str: 'keep' (do not close, the default and the Escape key), 'cancel' (cancel
+        the query and close) or 'exit' (close without waiting for the query).
+    """
+    msg = QMessageBox(self)
+    msg.setStyleSheet(self.dict_styledSheets['QMessageBox'])
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(QMessageBox.Icon.Warning)
+    msg.setWindowTitle(self.i18nNes('close-app', 'title'))
+    msg.setText(self.i18nNes('close-app', 'running-query'))
+    keepButton = msg.addButton(self.i18nNes('close-app', 'keep'), QMessageBox.ButtonRole.RejectRole)
+    cancelButton = msg.addButton(self.i18nNes('close-app', 'cancel'), QMessageBox.ButtonRole.DestructiveRole)
+    exitButton = msg.addButton(self.i18nNes('close-app', 'exit'), QMessageBox.ButtonRole.DestructiveRole)
+    msg.setDefaultButton(keepButton)
+    msg.setEscapeButton(keepButton)
+    msg.exec()
+    clicked = msg.clickedButton()
+    if clicked is cancelButton:
+        return 'cancel'
+    if clicked is exitButton:
+        return 'exit'
+    return 'keep'
+
+#Function to cancel the running query from a helper thread when LUCK is closed
+def cancelRunningQuery(asyncExecute, *args):
+    """
+    Asks the database to cancel the running query. Run in a helper thread: some
+    drivers do not return until the query ends. A failure is only logged.
+
+    Args:
+        asyncExecute (AsyncExecute): The query execution thread.
+    """
+    try:
+        asyncExecute.killProcess()
+    except Exception as e:
+        logging.warning(f"Unable to cancel the running query while closing LUCK: {e}")
+
+#Function to end the process without waiting for the running query
+def exitWithoutWaiting(*args):
+    """
+    Ends the process at once, after flushing the debug log. Used when the user closes
+    LUCK without waiting for a running query: the settings, the session and the
+    recorded log were already saved, and the connections end with the process.
+    """
+    logging.shutdown()
+    os._exit(0)
+
+#Time limit to wait for each second thread when LUCK is closed
+threadStopTimeout = 10000
+
+#Function to wait for a second thread when LUCK is closed
+def waitForThread(thread, name: str, timeout: int | None = None) -> bool:
+    """
+    Waits until `thread` stops, at most `timeout` milliseconds.
+
+    Args:
+        thread (QThread): Thread to wait for.
+        name (str): Name of the thread for the log.
+        timeout (int | None): Time limit in milliseconds; None uses threadStopTimeout.
+
+    Returns:
+        bool: True if the thread is not running; False if it was still running after
+        the time limit (a warning is logged).
+    """
+    if timeout is None:
+        timeout = threadStopTimeout
+    if not thread.isRunning() or thread.wait(timeout):
+        return True
+    logging.warning(f"The {name} thread did not stop within {timeout} ms while closing LUCK")
+    return False
+
 #Function to open SQL files
 def openFile(self, dialog=True, fileNames=[], *args):
+    """
+    Opens SQL files, each in its own tab.
+
+    Args:
+        dialog (bool, optional): True to choose the files in a dialog.
+        fileNames (list, optional): The files, when there is no dialog.
+    """
     if dialog:
         fileNames, _ = QFileDialog.getOpenFileNames(
             self, self.i18nNes('open-file', 'open2')
@@ -597,6 +1354,13 @@ def openFile(self, dialog=True, fileNames=[], *args):
 
 #Function to open parameter files
 def openFileP(self, dialog=True, fileName='', *args):
+    """
+    Loads a parameter file into the current tab.
+
+    Args:
+        dialog (bool, optional): True to choose the file in a dialog.
+        fileName (str, optional): The file, when there is no dialog.
+    """
     if dialog:
         fileName, _ = QFileDialog.getOpenFileName(
             self, self.i18nNes('open-file', 'open2')
@@ -606,6 +1370,17 @@ def openFileP(self, dialog=True, fileName='', *args):
 
 #Function to open files in SQL blocks
 def openBlockFiles(self, dialog=True, fileNames=[], *args):
+    """
+    Opens several SQL files as a single script.
+
+    The files are joined in order, each after a heading with its number and name, in the
+    language of LUCK; the script is saved in the folder of LUCK's files with a name
+    that does not exist yet and opened in a new tab.
+
+    Args:
+        dialog (bool, optional): True to choose the files in a dialog.
+        fileNames (list, optional): The files, when there is no dialog.
+    """
     if dialog:
         fileNames, _ = QFileDialog.getOpenFileNames(
             self, self.i18nNes('open-file', 'open2')
@@ -614,6 +1389,9 @@ def openBlockFiles(self, dialog=True, fileNames=[], *args):
         #Changing mouse pointer to standby state
         self.app.setOverrideCursor(Qt.CursorShape.WaitCursor)
         combined_content = ''
+        #Heading of each file, in the language of LUCK; the '--#- ' prefix is
+        ##what "Previous block" and "Next block" look for, so it is not translated
+        heading = self.i18nNes('open-file', 'block-heading')
         #Opening files in order
         count = 0
         for fileName in fileNames:
@@ -622,7 +1400,7 @@ def openBlockFiles(self, dialog=True, fileNames=[], *args):
                 content = file.read()
                 combined_content += \
                     '--'+'#'*40 + '\n' \
-                    + '--#- Bloque {}: {}'.format(count, str(fileName).rsplit('/', 1)[-1]) \
+                    + '--#- ' + heading.format(count, str(fileName).rsplit('/', 1)[-1]) \
                     + '\n' + '--'+'#'*40 + '\n'*2 \
                     + content \
                     + '\n'*2
@@ -644,6 +1422,15 @@ def openBlockFiles(self, dialog=True, fileNames=[], *args):
 
 #Function to open bulk SQL parameter files
 def openBlockFilesP(self, dialog=True, fileNames=[], *args):
+    """
+    Combines several parameter files into one, saved in the folder of LUCK's files with a name
+    that does not exist yet, and loads it into the current tab. When a parameter is in several
+    files, the last one wins.
+
+    Args:
+        dialog (bool, optional): True to choose the files in a dialog.
+        fileNames (list, optional): The files, when there is no dialog.
+    """
     if dialog:
         fileNames, _ = QFileDialog.getOpenFileNames(
             self, self.i18nNes('open-file', 'open2')
@@ -678,12 +1465,16 @@ def openBlockFilesP(self, dialog=True, fileNames=[], *args):
 
 #Function to reload the ETL
 def reloadETL(self, *args):
+    """
+    Loads again the file of the current tab into its editor, replacing the text, and saves the
+    session. A tab without a file is left as it is.
+    """
     #Terminating process if there is no active tab
     if not self.tabWidget:
         return None
     
     #Getting the name of the tab
-    tab_name = self.tabWidget.currentWidget().objectName
+    tab_name = self.tabWidget.currentWidget().objectName()
     tab_data = self.tabInfo.get(tab_name)
     if tab_data['origin'] != '':
         #Loading the ETL again
@@ -695,34 +1486,259 @@ def reloadETL(self, *args):
         #Save session
         self.actualSession.saveSession(self.tabInfo)
 
+#Function to complete a file name chosen in a save dialog
+def ensureFileExtension(fileName: str, selectedFilter: str) -> str:
+    """Append the extension of the selected filter when the file name has none.
+
+    The native Windows dialog already appends it, but the Qt dialog used on Linux
+    does not. A name that already has an extension is returned unchanged.
+    """
+    if not fileName or os.path.splitext(fileName)[1]:
+        return fileName
+    #The filter looks like 'Label (*.ext)'
+    for token in (selectedFilter or '').replace('(', ' ').replace(')', ' ').split():
+        if token.startswith('*.') and len(token) > 2:
+            return fileName + token[1:]
+    return fileName
+
+#Function to confirm the replacement of an existing file
+def confirmFileReplace(self, fileName: str) -> bool:
+    """Ask whether an existing file may be replaced. The default answer is No."""
+    msg = QMessageBox(self)
+    msg.setStyleSheet(self.dict_styledSheets['QMessageBox'])
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(QMessageBox.Icon.Warning)
+    msg.setWindowTitle(self.i18nNes('save-files', 'save2'))
+    msg.setText(self.i18nNes('save-files', 'overwrite').format(os.path.basename(fileName)))
+    msg.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+    msg.setDefaultButton(QMessageBox.StandardButton.No)
+    return msg.exec() == QMessageBox.StandardButton.Yes
+
+#Function to ask for the name of a file to save
+def askSaveFileName(self, caption: str, directory: str, fileFilter: str) -> tuple[str, str]:
+    """Open the save dialog and return the chosen name and the selected filter.
+
+    The name is completed with the extension of the selected filter.
+    The dialog only asks before replacing the typed name, so when the completed
+    name already exists the replacement is confirmed here; declining reopens the
+    dialog with the completed name. A cancelled dialog returns ('', '').
+    """
+    selectedFilter = ''
+    while True:
+        fileName, selectedFilter = QFileDialog.getSaveFileName(
+            self, caption, directory, fileFilter, selectedFilter)
+        if not fileName:
+            return '', ''
+        completedName = ensureFileExtension(fileName, selectedFilter)
+        if (completedName == fileName or not os.path.exists(completedName)
+                or confirmFileReplace(self, completedName)):
+            return completedName, selectedFilter
+        directory = completedName
+
 #Function to save SQL files
 def saveFileAs(self, *args):
-    fileName, _ = QFileDialog.getSaveFileName(
+    """
+    Asks where to save a SQL file.
+
+    Returns:
+        str: The chosen path, or an empty text when cancelled.
+    """
+    fileName, _ = askSaveFileName(
         self, self.i18nNes('save-files', 'save2')
         , '', f"{self.i18nNes('save-files', 'toFile6')} (*.sql)")
-    if fileName:
-        return fileName
-    else: 
-        return ''
+    return fileName
 
 #Function to save parameter files
 def saveFilePAs(self, *args):
-    fileName, _ = QFileDialog.getSaveFileName(
+    """
+    Asks where to save a parameter file.
+
+    Returns:
+        str: The chosen path, or an empty text when cancelled.
+    """
+    fileName, _ = askSaveFileName(
         self, self.i18nNes('save-files', 'save2')
         , '', f"{self.i18nNes('save-files', 'toFile7')} (*.sqlp)")
-    if fileName:
-        return fileName
-    else: 
-        return ''
+    return fileName
 
 #About window
 def showAcercaDe(self, *args):
+    """
+    Shows the About window.
+    """
     self.aboutOfWindow = AboutWidget(self)
     self.aboutOfWindow.setStyleSheet( self.dict_themeSheets[self.globalTheme].rendered )
     self.aboutOfWindow.show()
 
+#Copying the results of the current tab to an independent window
+def copyResultsToWindow(self, *args):
+    """
+    Copies the results of the current tab, with their filters and order, to an independent
+    window. Without results (a status table or an empty tab), a message says so.
+
+    Returns:
+        ResultCopyWindow or None: The new window.
+    """
+    tabWidget = self.tabWidget.currentWidget()
+    tabData = self.tabInfo.get(tabWidget.objectName()) if tabWidget is not None else None
+    result = tabData.get('result') if tabData else None
+    #Only results are copied: not the status table of an execution nor an empty tab
+    if result is None or result.rType not in ('result', 'base') or result.model.ResultDF.width == 0:
+        msg = QMessageBox(self)
+        msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
+        msg.setWindowIcon(self.icon)
+        msg.setIcon(QMessageBox.Icon.Information)
+        msg.setWindowTitle(self.i18nNes('tab-result', 'copy-window', 'title'))
+        msg.setText(self.i18nNes('tab-result', 'copy-window', 'no-results'))
+        msg.exec()
+        return None
+
+    #The copy shows the results as they are shown in the tab (filters and order)
+    tabName = self.tabWidget.tabText(self.tabWidget.currentIndex()).strip()
+    copyWindow = ResultCopyWindow(self, result.model.ResultDF, result.rType, tabName)
+    copyWindow.setStyleSheet( self.dict_themeSheets[self.globalTheme].rendered )
+    #Kept until it is destroyed, and closed with LUCK
+    self.resultCopyWindows.append(copyWindow)
+    copyWindow.destroyed.connect(partial(forgetResultCopyWindow, self, copyWindow))
+    copyWindow.show()
+    #Smaller when the results need less space
+    copyWindow.fitToResults()
+    return copyWindow
+
+#Showing the results of the tabs in a second window, and only the code here
+def unlinkResults(self, *args):
+    """
+    Shows the results of the tabs in a second window, leaving only the code in the main window.
+    When the second window exists, it is brought to the front.
+
+    Returns:
+        UnlinkedResultsWindow: The window of the results.
+    """
+    if self.unlinkedWindow is not None:
+        self.unlinkedWindow.raise_()
+        self.unlinkedWindow.activateWindow()
+        return self.unlinkedWindow
+    self.unlinkedWindow = UnlinkedResultsWindow(self)
+    #New, closed and moved tabs are followed while the results are unlinked
+    self.tabWidget.tabCloseRequested.connect(self.syncUnlinkedWindow)
+    self.tabWidget.tabBar().tabMoved.connect(self.syncUnlinkedWindow)
+    self.syncUnlinkedWindow()
+    #The expand button of this window links the results again
+    self.fm_title.bt_unlink.hide()
+    self.fm_title.bt_panelize.hide()
+    self.fm_title.bt_expand.show()
+    self.unlinkedWindow.show()
+    #The pinned copies of results stay above the window of the results
+    followPinOwners(self)
+    return self.unlinkedWindow
+
+#Moving the results of new tabs to the second window, and back those of closed tabs
+def syncUnlinkedWindow(self, *args):
+    """
+    Keeps the second window in step with the tabs: the results of new tabs move to it, those of
+    closed tabs go back to their splitter, and its tabs follow the main window.
+    """
+    window = self.unlinkedWindow
+    if window is None:
+        return None
+    results = {key: tabData['result'] for key, tabData in self.tabInfo.items() if tabData.get('result') is not None}
+    #Results of closed tabs: back to their splitter, as they were before unlinking
+    for key in [key for key in self.unlinkedResults if results.get(key) is not self.unlinkedResults[key][0]]:
+        result, splitter = self.unlinkedResults.pop(key)
+        returnResultToSplitter(window, result, splitter)
+    #Results of the tabs: to the second window, keeping the splitter they leave
+    for key, result in results.items():
+        if key not in self.unlinkedResults:
+            self.unlinkedResults[key] = (result, result.parentWidget())
+            window.holdResult(result)
+    window.syncTabs()
+
+#Putting a result table back next to the code of its tab
+def returnResultToSplitter(window, result, splitter):
+    """
+    Puts a result table back next to the code of its tab, visible.
+
+    Args:
+        window (UnlinkedResultsWindow): The window that held the table.
+        result (MyResultTable): The table.
+        splitter (QSplitter): The splitter of its tab.
+    """
+    window.releaseResult(result)
+    splitter.addWidget(result)
+    #The stack of the second window hides the tables it does not show, and a hidden
+    ##widget takes no space in the splitter: the results stayed at width 0
+    result.show()
+
+#Showing the results of the tabs again next to their code
+def relinkResults(self, *args):
+    """
+    Shows the results next to their code again and closes the second window. The
+    pinned copies of results go back to the main window first.
+    """
+    window = self.unlinkedWindow
+    if window is None:
+        return None
+    self.unlinkedWindow = None
+    self.tabWidget.tabCloseRequested.disconnect(self.syncUnlinkedWindow)
+    self.tabWidget.tabBar().tabMoved.disconnect(self.syncUnlinkedWindow)
+    for result, splitter in self.unlinkedResults.values():
+        returnResultToSplitter(window, result, splitter)
+    self.unlinkedResults.clear()
+    #The pinned copies of results go back to the main window before the second window is
+    ##destroyed, which would destroy them with it
+    followPinOwners(self)
+    #The original presentation: code and results side by side
+    self.fm_title.bt_unlink.show()
+    self.panelizeFrame(None)
+    window.close()
+
+#Result tables that follow the changes of font, profile and light and dark: those of
+##the central widget (tabs, ecosystem and unlinked results) and those of the copies of
+##results, which are separate windows
+def resultTables(self) -> list:
+    """
+    Result tables that follow the changes of font, profile and light: those of the central
+    widget and those of the copies of results.
+
+    Returns:
+        list: The tables.
+    """
+    tables = self.centralWidget().findChildren(MyResultTable)
+    for copyWindow in self.resultCopyWindows:
+        if copyWindow.result not in tables:
+            tables.append(copyWindow.result)
+    return tables
+
+#Giving the pinned copies of results the owner they must have now
+def followPinOwners(self):
+    """
+    Gives every pinned copy of results the window it must stay above now.
+    """
+    for copyWindow in list(self.resultCopyWindows):
+        copyWindow.followPinOwner()
+
+#Forgetting a copy of results that was closed
+def forgetResultCopyWindow(self, copyWindow, *args):
+    """
+    Forgets a copy of results that was destroyed.
+
+    Args:
+        copyWindow (ResultCopyWindow): The copy.
+    """
+    if copyWindow in self.resultCopyWindows:
+        self.resultCopyWindows.remove(copyWindow)
+
 #Decompose version
 def decomposeVersion(version:str, *args):
+    """
+    Splits a version such as 'v1.2.3' into its numbers.
+
+    Args:
+        version (str): The version, with or without a leading 'v'.
+
+    Returns:
+        tuple or None: (major, minor, patch), or None for an empty version.
+    """
     #Closing early
     if not version:
         return
@@ -737,6 +1753,16 @@ def decomposeVersion(version:str, *args):
 #Function to compare versions
 #True if the current version is lower
 def compareVersion(WebVersion, currentVersion, *args):
+    """
+    Tells whether the published version is newer than the current one.
+
+    Args:
+        WebVersion (str): The published version.
+        currentVersion (str): The version of LUCK.
+
+    Returns:
+        bool: True when the published version is newer.
+    """
     majorW, minorW, pathW = decomposeVersion(WebVersion)
     majorC, minorC, pathC = decomposeVersion(currentVersion)
     versionW = majorW*10000 + minorW*100 + pathW
@@ -745,7 +1771,58 @@ def compareVersion(WebVersion, currentVersion, *args):
     return True if versionW > versionC else False
 
 #Software update
+def openReleasePage(self, url, *args):
+    """
+    Opens the page of a release in the browser. When no browser can be opened (for
+    example on Linux without xdg-open), Qt only writes to the console, so a warning
+    shows the address, selectable to copy it.
+
+    Args:
+        url (str): Address of the release page.
+    """
+    if QDesktopServices.openUrl(QUrl(url)):
+        return
+    logging.warning(f'Unable to open the release page: {url}')
+    msg = QMessageBox(self)
+    msg.setStyleSheet(self.dict_styledSheets['QMessageBox'])
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(QMessageBox.Icon.Warning)
+    msg.setWindowTitle(self.i18nNes('msgs', 'msg3'))
+    msg.setText(self.i18nNes('update-app', 'browser-error'))
+    msg.setInformativeText(url)
+    msg.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+    msg.exec()
+
+def reportRestoredSettings(self, restored, *args):
+    """
+    Tells the user which damaged settings files were restored at the start, and where
+    the copies of the damaged files are, selectable to copy them.
+
+    Args:
+        restored (list[tuple[str, Path]]): Name and copy of each restored file.
+    """
+    copies = '\n'.join(f'{name}: {damagedCopy}' for name, damagedCopy in restored)
+    msg = QMessageBox(self)
+    msg.setStyleSheet(self.dict_styledSheets['QMessageBox'])
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(QMessageBox.Icon.Warning)
+    msg.setWindowTitle(self.i18nNes('msgs', 'msg3'))
+    msg.setText(self.i18nNes('msgs', 'settings-restored'))
+    msg.setInformativeText(copies)
+    msg.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+    msg.exec()
+
 def startUpdate(self, silent=False, *args):
+    """
+    Checks for a newer version on request.
+
+    In the Microsoft Store version, a message offers the Store page. Otherwise the latest
+    published version is requested: a failure shows a connection error; a newer version offers
+    its release page; otherwise a message shows the current version, unless ``silent``.
+
+    Args:
+        silent (bool, optional): True to say nothing when LUCK is up to date.
+    """
     error = False
     #Microsoft Store update
     #----------------------
@@ -763,23 +1840,24 @@ def startUpdate(self, silent=False, *args):
         answer = msg.exec()
         if answer == QMessageBox.StandardButton.Ok:
             url = self.version.index.get('msix_url')
-            QDesktopServices.openUrl(QUrl(url))
+            openReleasePage(self, url)
         return
     
     #GitHub update
     #--------------
     #Instantiating updater
     updater = Updater(self)
-    updater.server_url = self.version.index.get('github_url')
     current_version = self.version.index.get('version')
     
     #Requesting official version in repo (web)
     try:
         web_version = updater.checkForUpdate()
-    except:
+    except Exception as e:
+        logging.warning(f'Unable to check for updates: {type(e).__name__}: {e}')
         error = True
     else:
-        if web_version.startswith('error'):
+        #None: the repository has no published release, so no version is newer
+        if web_version is not None and web_version.startswith('error'):
             error = True
     
     if error:
@@ -794,28 +1872,14 @@ def startUpdate(self, silent=False, *args):
         return
 
     #Comparing versions
-    outdated = compareVersion(web_version, current_version)
+    outdated = web_version is not None and compareVersion(web_version, current_version)
     #Ending early
     if silent and not outdated:
             return
 
     #Creating message according to the case
     if outdated:
-        msg = QMessageBox()
-        msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
-        msg.setWindowIcon(self.icon)
-        msg.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
-        msg.setIcon(QMessageBox.Icon.Information)
-        msg.setWindowTitle(self.i18nNes('update-app', 'title2'))
-        msg.setText(f'{web_version}')
-        msg.setText(f"{self.i18nNes('update-app', 'outdated')}: {web_version}")
-        answer = msg.exec()
-        #Downloading or discarding
-        if answer == QMessageBox.StandardButton.Yes:
-            #Downloading the update
-            web_version = updater.downloadUpdate()
-        elif answer == QMessageBox.StandardButton.No:
-            return
+        askOpenReleasePage(self, updater, web_version)
     else:
         msg = QMessageBox()
         msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
@@ -826,7 +1890,114 @@ def startUpdate(self, silent=False, *args):
         msg.setText(f"{self.i18nNes('update-app', 'update')}: {current_version}")
         msg.exec()
 
+#Function to offer the page of a newer version (shared with the automatic check)
+def askOpenReleasePage(self, updater, webVersion, *args):
+    """
+    Tells the user that a newer version exists and opens its release page if the user
+    accepts. The update is downloaded by the user from the browser: LUCK does not
+    download or extract files.
+
+    Args:
+        updater (Updater): The updater that found the version.
+        webVersion (str): The newer version.
+    """
+    msg = QMessageBox()
+    msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
+    msg.setWindowIcon(self.icon)
+    msg.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+    msg.setIcon(QMessageBox.Icon.Information)
+    msg.setWindowTitle(self.i18nNes('update-app', 'title2'))
+    msg.setText(f"{self.i18nNes('update-app', 'outdated')}: {webVersion}")
+    answer = msg.exec()
+    if answer == QMessageBox.StandardButton.Yes:
+        openReleasePage(self, updater.releasePageUrl())
+
+#==================================================================
+#Automatic update check at start
+#==================================================================
+#Setting of config_app.yaml: days between two checks; 0 or empty disables the check
+updateCheckSetting = 'update-check-days'
+updateCheckRange   = (0, 365)
+#Date of the last automatic check, in the session settings of the user
+lastUpdateCheckKey = 'last-update-check'
+
+def isUpdateCheckDue(lastCheck, days: int, today: date) -> bool:
+    """
+    Return True if an automatic check is due: it is enabled (days > 0) and `days` days
+    have passed since `lastCheck`. A missing or unreadable date, or a date in the future
+    (the clock was changed), means that the check is due.
+
+    Args:
+        lastCheck (str | None): Date of the last check, as YYYY-MM-DD.
+        days (int): Days between two checks.
+        today (date): The current date.
+    """
+    if days <= 0:
+        return False
+    try:
+        elapsed = (today - date.fromisoformat(str(lastCheck))).days
+    except ValueError:
+        return True
+    return elapsed >= days or elapsed < 0
+
+def startAutomaticUpdateCheck(self, policy: AdminPolicy | None = None, today: date | None = None, *args):
+    """
+    Checks for a newer version at start, at most once every `update-check-days` days.
+    Disabled by default; an administrator can set or lock the setting. Not
+    run in the Microsoft Store version, which the Store updates. The request runs in a
+    helper thread, so the interface is never blocked; a failure is only logged, and the
+    user is only told when a newer version exists.
+
+    Args:
+        policy (AdminPolicy | None): The administrator's policy; read from the system
+            when None.
+        today (date | None): The current date; today when None.
+    """
+    if "APPX_PACKAGE_FAMILY_NAME" in os.environ:
+        return
+    if policy is None:
+        policy = AdminPolicy()
+    days, source = policy.resolveInt(updateCheckSetting, self.cfg_app.index, 0, *updateCheckRange)
+    for problem in policy.warnings:
+        logging.warning(problem)
+    today = today or date.today()
+    if not isUpdateCheckDue(self.cfg_session.index.get(lastUpdateCheckKey), days, today):
+        return
+    #The date is kept before the request, so a failing check is not repeated at every start
+    self.cfg_session.index[lastUpdateCheckKey] = today.isoformat()
+    self.cfg_session.save()
+    logging.info(f"Automatic update check (every {days} days, {source})")
+    updater = Updater(self)
+    threading.Thread(target=runAutomaticUpdateCheck, args=(self, updater), daemon=True).start()
+
+def runAutomaticUpdateCheck(self, updater, *args):
+    """Run in a helper thread: request the latest version and send it to the window."""
+    #checkForUpdate does not raise: a failure is logged and returned as 'error: ...'
+    webVersion = updater.checkForUpdate()
+    try:
+        self.updateCheckFinished.emit(updater, webVersion)
+    except RuntimeError as e:
+        #LUCK was closed during the request
+        logging.debug(f"The automatic update check ended after the window was closed: {e}")
+
+def endAutomaticUpdateCheck(self, updater, webVersion, *args):
+    """
+    Tells the user when the automatic check found a newer version. Nothing is shown
+    when the version is the latest or the check failed (already logged).
+    """
+    if webVersion is None or str(webVersion).startswith('error'):
+        return
+    if not compareVersion(webVersion, self.version.index.get('version')):
+        logging.info(f"The automatic update check found no newer version (latest: {webVersion})")
+        return
+    logging.info(f"The automatic update check found a newer version: {webVersion}")
+    askOpenReleasePage(self, updater, webVersion)
+
 def disguiseFrame(self, *args):
+    """
+    Opens a hidden script in a new tab. It is written to a temporary folder that is removed
+    once the tab is loaded.
+    """
     info2    = 'KP5wSd9foRj+c9puxDUr8JKuH0l4hnDnRlMDceF7wybYLKOTsqHZBPcri94nHTup1Gns3mOx3jgHpiUXBdxtRqZOCpWFzFyTSUzrAJLkMvHE0eeA7c/MUCAoMtKTt/VP1qb3+zcidaYp4XsUkxwc1euqPPVavMpbfZX8HOgQSHislTG8dogfPnKnOLbeL6BzWqNypjo0KWywOYyCLgcbs8m6P6dWpPKoaewRfcDkmRPtE33XPnMjI5bXiG8hkiJTVXHStkesCcI2ftu8BmrQ54+JLlgtJ6QxA2en3r8OlgG13yHZIvOCKPCZkqVEbk+pA7weyiwP1UE3sY1zQumwvQOIyPvPYX4s4NLtyjOnJtTUs3Z7nhs5uisAB1PYAfEA/La8d6gUdZcGOYndpSaHARdkO9C8UkJ8sUoKJzZ2CII9SOYg7uwPegOT4w/KKNLwM4iPkDBKLLEpC+soXsPT+u2Td43fA/H3uvnofult/IaXgV6KCFa9lP3tuZ1mocCp9qAlAJEOeyES9vcwCANo1Z+fhFCcAowrL4/iDqprXfgBdqk58IdfLJstkzNJ/hQCkvy9DUbOhddTHNIYBhHGxugob08lyNH8CpMUWYDQ+QApK5oEwEWJ/vujY5GwAppJ//Ntqi3z+TLt943LyC0E762U877IVkRSx2FE3bZExhjfDEsFiTn5jO4X0Z4RPogFtFe7kPb0y66gbRK/0TPDUCYSV7wfcgUM8VQNkKyvcpCpJIGDoaLVQZsp03TF8PHaVVgurKbJJonyqraw2enzIozfB6kpdGlgfBGAnoBfHwQ='
     msg_comp = base64.b64decode(info2)
     iv       = msg_comp[:16]
@@ -834,17 +2005,29 @@ def disguiseFrame(self, *args):
     cipher   = AES.new(b'wa8P4bbhboiKKCRe', AES.MODE_CBC, iv=iv)
     msg_org  = unpad(cipher.decrypt(msg_cif), AES.block_size).decode()
     rnn      = ''.join(random.choice( string.ascii_lowercase ) for _ in range(3))
-    path     = os.path.join(tempfile.gettempdir(), 'Luck', f'{rnn}.sql')
-    arcv     = open( path, 'w' , encoding='utf-8')
-    arcv.write( msg_org )
-    arcv.close()
-    self.newScriptTab(path)
-    os.remove(path)
+    #A new temporary folder of its own: the old %TEMP%/Luck folder was never created, so
+    ##writing the file failed on a fresh system. The folder and the file are removed when
+    ##the tab is loaded, also if loading fails
+    with tempfile.TemporaryDirectory(prefix='Luck-') as tempDir:
+        path = os.path.join(tempDir, f'{rnn}.sql')
+        with open(path, 'w', encoding='utf-8') as arcv:
+            arcv.write(msg_org)
+        self.newScriptTab(path)
 
 def disguiseFrameOff(self, *args):
+    """
+    Resets the count of clicks on the title (``timerDsgs`` ends).
+    """
     self.clickLabelCount = 0
 
 def labelTitleClicked(self, event, *args):
+    """
+    Handles a click on the title. Three right clicks with Alt open the hidden script; any other
+    click acts on the window as a normal click.
+
+    Args:
+        event (QMouseEvent): The click.
+    """
     if event.button() == Qt.MouseButton.RightButton and event.modifiers() == Qt.KeyboardModifier.AltModifier:
         self.clickLabelCount += 1
         if self.clickLabelCount == 3:
@@ -857,137 +2040,37 @@ def labelTitleClicked(self, event, *args):
 #-------------------------------------------------
 # Functions focused on moving or rescaling window
 #-------------------------------------------------
-#Click position grabber
-def mousePressEvent(self, event, *args):
-    #Capturing the mouse position. Globally
-    self.clickPosition = event.globalPosition().toPoint()
-    #Identifying if there is a click
-    if event.button() == Qt.MouseButton.LeftButton:
-        #Wondering if we're on the edge
-        edge, _ = self.getResizingEdge(event.pos())
-        if edge:
-            #activating window resizing
-            self.onResizing = True
-            self.resizing_edge = edge
-        else:
-            self.draggable = True
-            self.dragPosition = event.globalPosition().toPoint() - self.pos()
-    super(self.__class__, self).mousePressEvent(event)
-
-#Resetting variables when the click is released when changing size
+#The edges and corners of the frameless windows are handled by WindowEdges
+#Saving the geometry when the click is released after moving the window
 def mouseReleaseEvent(self, event, *args):
-    self.draggable = False
-    self.onResizing = False
-    if not self.parentWindow.isMaximized():
-        #Getting current window position
-        x = self.geometry().x()/self.screen_width
-        y = self.geometry().y()/self.screen_height
-        #Getting current window size
-        width = self.geometry().width()/self.screen_width
-        height = self.geometry().height()/self.screen_height
-        #Saving the geometry in the session config
-        #It is important to respect the limits
-        self.cfg_session.index.get('prede_geo')[0] = min(abs(round(x, 4)), 0.3)
-        self.cfg_session.index.get('prede_geo')[1] = min(abs(round(y, 4)), 0.3)
-        self.cfg_session.index.get('prede_geo')[2] = min(abs(round(width, 4)), 0.7)
-        self.cfg_session.index.get('prede_geo')[3] = min(abs(round(height, 4)), 0.7)
+    """
+    Ends moving the window by its title bar and saves its position and size
+    (``rememberGeometry``).
+
+    Args:
+        event (QMouseEvent): The release.
+    """
+    self.rememberGeometry()
     super(self.__class__, self).mouseReleaseEvent(event)
 
-#Function to identify the edge of an object
-def getResizingEdge(self, pos, *args):
-    grip_size = 5
-    rect = self.rect()
-
-    left = pos.x() <= grip_size
-    right = pos.x() >= rect.width() - grip_size
-    top = pos.y() <= grip_size
-    bottom = pos.y() >= rect.height() - grip_size
-
-    if left and top:
-        #return Qt.TopLeftCorner, Qt.SizeFDiagCursor
-        return None, Qt.CursorShape.ArrowCursor
-    elif left and bottom:
-        #return Qt.BottomLeftCorner, Qt.SizeBDiagCursor
-        return None, Qt.CursorShape.ArrowCursor
-    elif right and top:
-        #return Qt.TopRightCorner, Qt.SizeBDiagCursor
-        return None, Qt.CursorShape.ArrowCursor
-    elif right and bottom:
-        return Qt.Corner.BottomRightCorner, Qt.CursorShape.SizeFDiagCursor
-    elif left:
-        return Qt.Edge.LeftEdge, Qt.CursorShape.SizeHorCursor
-    elif right:
-        return Qt.Edge.RightEdge, Qt.CursorShape.SizeHorCursor
-    elif top:
-        return Qt.Edge.TopEdge, Qt.CursorShape.SizeVerCursor
-    elif bottom:
-        return Qt.Edge.BottomEdge, Qt.CursorShape.SizeVerCursor
-    else:
-        return None, Qt.CursorShape.ArrowCursor
-
-def disguisiFrame(self, *args):
-    #PENDING
-    None
-
-#Function to change the size of the main window
-def changeSizeWindow(self, global_pos, *args):
-    rect = self.geometry()
-    #Simple movements: left, right, up, down
-    if self.resizing_edge == Qt.Edge.LeftEdge:
-        rect.setLeft(global_pos.x())
-    elif self.resizing_edge == Qt.Edge.RightEdge:
-        rect.setRight(global_pos.x())
-    elif self.resizing_edge == Qt.Edge.TopEdge:
-        rect.setTop(global_pos.y())
-    elif self.resizing_edge == Qt.Edge.BottomEdge:
-        rect.setBottom(global_pos.y())
-    
-    #Combined movements
-    elif self.resizing_edge == Qt.Corner.TopLeftCorner:
-        rect.setTopLeft(global_pos)
-    elif self.resizing_edge == Qt.Corner.TopRightCorner:
-        rect.setTopRight(global_pos)
-    elif self.resizing_edge == Qt.Corner.BottomLeftCorner:
-        rect.setBottomLeft(global_pos)
-    elif self.resizing_edge == Qt.Corner.BottomRightCorner:
-        rect.setBottomRight(global_pos)
-    self.setGeometry(rect)
-
-#Overriding system stop event
-def focusOutEvent(self, event, *args):
-    self.setCursor(Qt.CursorShape.ArrowCursor)
-    super(self.__class__, self).focusOutEvent(event)
-
-#Overriding system focus exit event
-def leaveEvent(self, event, *args):
-    self.setCursor(Qt.CursorShape.ArrowCursor)
-    super(self.__class__, self).leaveEvent(event)
-
-#Function to move or stop when the window is moved (fmBar)
-def mouseMoveEvent_fmBarra(self, event, *args):
-    if event.buttons() == Qt.MouseButton.NoButton:
-        #Wondering if we're on the edge
-        window_pos = self.mapFromGlobal( event.globalPosition().toPoint() )
-        edge, cursor_shape = self.getResizingEdge(window_pos)
-        self.setCursor(cursor_shape)
-    #We only activate the move when the left click is pressed
-    elif event.buttons() & Qt.MouseButton.LeftButton:
-        #Resizing window in case of edge event
-        if self.onResizing:
-            self.changeSizeWindow(event.globalPosition().toPoint())
-            return
-
-#Function to move or stop when the window is moved (fmBar)
-def mouseMoveEvent_fmPrincipal(self, event, *args):
-    if event.buttons() == Qt.MouseButton.NoButton:
-        #Wondering if we're on the edge
-        window_pos = self.mapFromGlobal(event.globalPosition().toPoint())
-        edge, cursor_shape = self.getResizingEdge(window_pos)
-        self.setCursor(cursor_shape)
-    #We only activate the move when the left click is pressed
-    elif event.buttons() & Qt.MouseButton.LeftButton:
-        #Resizing window in case of edge event
-        if self.onResizing:
-            self.changeSizeWindow(event.globalPosition().toPoint())
-            return
+def rememberGeometry(self, *args):
+    """
+    When the window is not maximized, keeps its position and size in the session settings
+    as fractions of the screen (at most 0.3 for the position and 0.7 for the size). Called
+    after the window is moved or resized.
+    """
+    if self.parentWindow.isMaximized():
+        return
+    #Getting current window position
+    x = self.geometry().x()/self.screen_width
+    y = self.geometry().y()/self.screen_height
+    #Getting current window size
+    width = self.geometry().width()/self.screen_width
+    height = self.geometry().height()/self.screen_height
+    #Saving the geometry in the session config
+    #It is important to respect the limits
+    self.cfg_session.index.get('prede_geo')[0] = min(abs(round(x, 4)), 0.3)
+    self.cfg_session.index.get('prede_geo')[1] = min(abs(round(y, 4)), 0.3)
+    self.cfg_session.index.get('prede_geo')[2] = min(abs(round(width, 4)), 0.7)
+    self.cfg_session.index.get('prede_geo')[3] = min(abs(round(height, 4)), 0.7)
 

@@ -1,4 +1,10 @@
-import re
+"""
+Parenthesis matching of the editor, outside the interface thread.
+
+``AsyncEditor`` finds the pairs of parentheses of the text and keeps them in each block
+of the document as ``ParenthesisBlockData``, which the editor uses to color them.
+"""
+import re, logging
 from itertools import accumulate
 from dataclasses import dataclass
 
@@ -10,6 +16,10 @@ from PyQt6.QtGui import QTextBlockUserData
 #==============================================================================
 @dataclass
 class ParenthesisInfo:
+    """
+    A parenthesis of a line: its character, its column, whether it has no pair, and its color
+    (0 paired, 1 unbalanced).
+    """
     char:            str            #'(' or ')'
     col:             int            #Column on the line
     unmatched_open:  bool = False
@@ -17,7 +27,15 @@ class ParenthesisInfo:
     color:           int = 0        #0: paired, 1: unbalanced
 
 class ParenthesisBlockData(QTextBlockUserData):
+    """
+    Data that ``AsyncEditor`` keeps in a block of the document: the parentheses of the line,
+    read when the block is colored.
+    """
     def __init__(self, parens=None):
+        """
+        Args:
+            parens (list[ParenthesisInfo] | None): The parentheses of the block; none by default.
+        """
         super().__init__()
         self.parens = parens if parens is not None else []
 
@@ -25,11 +43,15 @@ class AsyncEditor(QObject):
     """
     Asynchronous editor processor for parenthesis highlighting in a QTextDocument.
 
+    It runs in a second thread and only computes plain Python results; the document
+    belongs to the interface thread, where the results are applied.
+
     Inherits from:
         QObject
 
     Signals:
-        finished (object): Emitted when processing is finished, passing the text editor.
+        finished (object, object): Emitted when processing is finished, passing the
+            text editor and the results ({line number: [ParenthesisInfo, ...]}).
 
     Attributes:
         working (bool): Indicates if the processor is currently working.
@@ -39,9 +61,10 @@ class AsyncEditor(QObject):
     Methods:
         __init__(self, parent): Initializes the AsyncEditor.
         processTextEditor(self, textEditor, text: str, *args): Processes the text for parenthesis matching.
+        findParentheses(self, text: str, *args) -> dict: Matches the parentheses of a text.
     """
 
-    finished = pyqtSignal(object)
+    finished = pyqtSignal(object, object)
 
     def __init__(self, parent):
         """
@@ -58,7 +81,10 @@ class AsyncEditor(QObject):
     #Function that processes the entire text
     def processTextEditor(self, textEditor, text: str, *args):
         """
-        Processes the entire text for parenthesis matching and updates the QTextDocument.
+        Processes the entire text for parenthesis matching.
+
+        The text editor and its document are not used here: they belong to the
+        interface thread. The editor is only sent back with the results.
 
         Args:
             textEditor: The text editor widget containing the document.
@@ -66,10 +92,32 @@ class AsyncEditor(QObject):
             *args: Additional arguments (unused).
 
         Emits:
-            finished (object): When processing is complete.
+            finished (object, object): The text editor and the results when processing is complete.
+                The results are None if they could not be computed: finished is always
+                emitted, because the interface waits for it to send the next text.
         """
         self.working = True
-        
+        try:
+            results = self.findParentheses(text)
+        except Exception as exc:
+            logging.error(f'The parentheses could not be computed: {exc}', exc_info=True)
+            results = None
+        #The results are applied to the document on the interface thread (paintParentheses)
+        self.working = False
+        self.finished.emit(textEditor, results)
+
+    #Function that matches the parentheses of a text
+    def findParentheses(self, text: str, *args) -> dict:
+        """
+        Matches the parentheses of a text.
+
+        Args:
+            text (str): The text to process.
+            *args: Additional arguments (unused).
+
+        Returns:
+            dict: {line number: [ParenthesisInfo, ...]} for the lines with parentheses.
+        """
         lines = text.splitlines(keepends=True)
         line_offsets = [0] + list(accumulate(len(l) for l in lines[:-1]))
         results = {}
@@ -108,18 +156,5 @@ class AsyncEditor(QObject):
         #Open parenthesis without closing
         for open_line, open_col, depth in stack:
             results.setdefault(open_line, []).append(
-                ParenthesisInfo(char='(', col=open_col, unmatched_open=True, color=999))  
-        
-        #Apply parentheses results to the document
-        doc = textEditor.document()
-        for line_index, parens in results.items():
-            block = doc.findBlockByNumber(line_index)
-            if block.isValid():
-                userData = block.userData()
-                if userData is None:
-                    userData = ParenthesisBlockData()
-                    block.setUserData(userData)
-                userData.parens = parens
-
-        self.working = False
-        self.finished.emit(textEditor)
+                ParenthesisInfo(char='(', col=open_col, unmatched_open=True, color=999))
+        return results

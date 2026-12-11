@@ -3,7 +3,7 @@
 'Luck' was the name of my beloved pet, a Siberian wolf-dog who is no longer with me.  
 This application is a heartfelt tribute to him, reflecting the joy, loyalty, and energy he brought into my life.
 
-<img src="src/Guis/Resources/start.png" alt="LUCK Logo" width="200">
+<img src="src/resources/images/start.png" alt="LUCK Logo" width="200">
 
 ---
 
@@ -11,6 +11,28 @@ This application is a heartfelt tribute to him, reflecting the joy, loyalty, and
 
 LUCK is an open-source application built with PyQt6 and released under the GNU General Public License v3.  
 The project is free to use, modify, and distribute, as long as it complies with the GPLv3 terms.
+
+---
+
+## Requirements
+
+LUCK connects to databases through ODBC data sources (DSNs) that already exist on the computer.  
+It needs an ODBC driver (the Cloudera ODBC Driver for Impala 2.6 or later is recommended) and a DSN configured with it; on Linux it also needs unixODBC.  
+See [ODBC requirements](docs/ODBC_REQUIREMENTS.md) for the installation and configuration steps on Windows and Linux.
+
+---
+
+## Documentation
+
+The [wiki](https://github.com/jlondohi/Luck/wiki) has the guides for users and for developers, in English and Spanish.
+
+---
+
+## Development
+
+The public history has one commit for each version, with its original date. The names of tables and databases of the first versions were replaced by generic ones.
+
+To set up a development environment on Windows or Linux, run LUCK from the source code, run the tests, and build the documentation and the packages, see the [development guide](docs/DEVELOPMENT.md).
 
 ---
 
@@ -69,7 +91,7 @@ The interface icons are made from these free sets, with changes in their size, c
 - [Font Awesome Free](https://fontawesome.com) by Fonticons, Inc., under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - [Bootstrap Icons](https://icons.getbootstrap.com) by The Bootstrap Authors, under the MIT License
 
-Their licenses are in `src/Guis/Resources/`.
+Their licenses, and the notices of every third-party resource, are in `src/resources/licenses/`.
 
 ---
 

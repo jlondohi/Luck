@@ -1,11 +1,38 @@
+"""
+The title bar of the frameless windows of LUCK: menu buttons, window buttons, and moving
+the window, done by the system on Wayland. The edges resize the window (``WindowEdges``).
+"""
 import ctypes
 from functools import partial
 from pathlib import Path
 from PyQt6.QtWidgets import (QFrame, QHBoxLayout
     , QPushButton, QSpacerItem, QSizePolicy, QLabel)
-from PyQt6.QtCore import Qt, QSize, QEvent
+from PyQt6.QtCore import Qt, QSize
 from PyQt6.QtGui import (QGuiApplication, QIcon
     , QPixmap)
+
+#==================================================================
+### Moving frameless windows through the system
+#==================================================================
+#On Wayland an application cannot place its windows: move() is ignored and setGeometry()
+##can only change the size. The compositor moves the window when it is asked to. On
+##Windows and X11 the windows keep being moved by LUCK itself.
+def usesSystemWindowMoves() -> bool:
+    """Return True when the windows must be moved by the system (Wayland)."""
+    return QGuiApplication.platformName().startswith('wayland')
+
+def startSystemMove(widget) -> bool:
+    """
+    Ask the system to move the window of `widget` with the mouse.
+
+    Args:
+        widget (QWidget): Any widget of the window to move.
+
+    Returns:
+        bool: True if the system moves the window; False if LUCK must move it.
+    """
+    handle = widget.window().windowHandle()
+    return usesSystemWindowMoves() and handle is not None and handle.startSystemMove()
 
 #==================================================================
 ### Creating a custom QFrame class to serve as a title bar
@@ -89,7 +116,7 @@ class Bar(QLabel):
         super().__init__(parent)
         self.setMaximumSize(20, 30)
         self.setScaledContents(True)
-        self.setPixmap(QPixmap(str(parent.parent.guisPath / 'Resources' / 'divider.png')))
+        self.setPixmap(QPixmap(str(parent.parent.paths.iconsDir / 'divider.png')))
 
 #Directed class to create the title bar
 class MyTitleBar(QFrame):
@@ -104,7 +131,7 @@ class MyTitleBar(QFrame):
         dragPosition (QPoint or None): Position for window dragging.
         gui (QGuiApplication): Reference to the application instance.
         layout (QHBoxLayout): Layout for the title bar.
-        lbl_title (QLabel): Icon label in the title bar.
+        lbl_title (QLabel): LUCK icon, at the center of the title bar (not in the layout).
         bt_file, bt_edit, bt_select, bt_view, bt_go, bt_sql, bt_ai, bt_help (TitleMenuButton): Menu buttons.
         bt_downloads, bt_baseSetter, bt_light, bt_dark, bt_panelize, bt_expand, bt_minimize, bt_normalize, bt_maximize, bt_close (TitleWindowButton): Window control buttons.
 
@@ -118,17 +145,18 @@ class MyTitleBar(QFrame):
         minimizeWindow(self, *args): Minimizes the window.
         restoreWindow(self, *args): Restores the window from maximized state.
         maximizeWindow(self, *args): Maximizes the window.
-        event(self, event, *args): Handles native gesture and mouse events for native bar behavior.
-        nativeEvent(self, eventType, message, *args): Handles native Windows events for the title bar.
         creatingBottons(self, menus, *args): Creates and arranges the title bar buttons and menus.
     """
-    def __init__(self, parent=None, menus=True):
+    def __init__(self, parent=None, menus=True, buttons=None):
         """
         Initializes the custom title bar, sets up buttons, menus, and window flags.
 
         Args:
             parent (QWidget, optional): Parent widget. Defaults to None.
             menus (bool, optional): Whether to include menu buttons. Defaults to True.
+            buttons (bool, optional): Whether to include the buttons of the main window (downloads,
+                base setter, light and dark, export, collapse and expand, unlink). Defaults to
+                `menus`; the window of the unlinked results has them without the menus.
         """
         super().__init__(parent)
         self.parent = parent
@@ -138,7 +166,7 @@ class MyTitleBar(QFrame):
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint)
         self.setMouseTracking(True)
         self.setFixedHeight(30)
-        self.creatingBottons(menus)
+        self.creatingBottons(menus, menus if buttons is None else buttons)
         self.dragPosition = None
         self.gui = QGuiApplication.instance()
         #Restoring windows (default)
@@ -207,8 +235,39 @@ class MyTitleBar(QFrame):
                 return
 
             if self.dragPosition:
-                self.parent.move(event.globalPosition().toPoint() - self.dragPosition)
+                #On Wayland the system moves the window until the button is released
+                if startSystemMove(self):
+                    self.dragPosition = None
+                else:
+                    self.parent.move(event.globalPosition().toPoint() - self.dragPosition)
                 event.accept()
+
+    #Size of the LUCK icon of the title bar
+    titleIconSize = 30
+
+    def centerTitleIcon(self, *args):
+        """
+        Places the LUCK icon at the center of the title bar, that is, of the window.
+
+        In the layout, between two equal spacers, the icon was centered between the last
+        menu and the first button, which have different widths on each side. The center
+        depends only on the width of the bar, so it is placed again when the bar is
+        resized. The icon is hidden while it would cover a button of the bar (a very
+        narrow window).
+        """
+        size = min(self.titleIconSize, self.height())
+        self.lbl_title.setFixedSize(size, size)
+        self.lbl_title.move((self.width() - size) // 2, (self.height() - size) // 2)
+        iconArea = self.lbl_title.geometry()
+        covers = any(child.isVisible() and child.geometry().intersects(iconArea)
+                     for child in self.findChildren(QPushButton, options=Qt.FindChildOption.FindDirectChildrenOnly))
+        self.lbl_title.setHidden(covers)
+        self.lbl_title.raise_()
+
+    def resizeEvent(self, event):
+        """Keeps the LUCK icon at the center when the title bar changes its size."""
+        super().resizeEvent(event)
+        self.centerTitleIcon()
 
     #Function to handle the bar buttons
     def updateMaximizeRestoreButtons(self, *args):
@@ -257,64 +316,19 @@ class MyTitleBar(QFrame):
         self.parentWindow.showMaximized()
         self.updateMaximizeRestoreButtons()
     
-    #PENDING - It is sought that the bar behaves like the native
-    def event(self, event, *args):
-        """
-        Handles native gesture and mouse events for native bar behavior.
-
-        Args:
-            event (QEvent): The event to handle.
-            *args: Additional arguments (unused).
-
-        Returns:
-            bool: True if handled, otherwise calls the superclass event.
-        """
-        # Esto permite que Windows reconozca la barra como la barra de título
-        if event.type() == QEvent.Type.NativeGesture:
-            return super().event(event)
-        if event.type() == QEvent.Type.MouseButtonDblClick:
-            return super().event(event)
-        if event.type() == QEvent.Type.MouseButtonPress:
-            return super().event(event)
-        if event.type() == QEvent.Type.MouseMove:
-            return super().event(event)
-        if event.type() == QEvent.Type.HoverMove:
-            return super().event(event)
-        return super().event(event)
-
-    #PENDING - It is sought that the bar behaves like the native
-    def nativeEvent(self, eventType, message, *args):
-        """
-        Handles native Windows events for the title bar.
-
-        Args:
-            eventType (str): The type of the native event.
-            message: The native message object.
-            *args: Additional arguments (unused).
-
-        Returns:
-            tuple: (bool, int) indicating if the event was handled and the result code.
-        """
-        # Solo funciona en Windows
-        if eventType == 'windows_generic_MSG':
-            from ctypes import windll, byref, c_long
-            msg = message.__int__()
-            # 0x84 = WM_NCHITTEST
-            if msg.message == 0x84:
-                # 0x2 = HTCAPTION
-                return True, 0x2
-        return False, 0    
-    
     #Function to create taskbar menus and buttons
-    def creatingBottons(self, menus, *args):
+    def creatingBottons(self, menus, buttons=None, *args):
         """
         Creates and arranges the title bar buttons and menus.
 
         Args:
             menus (bool): Whether to include menu buttons.
+            buttons (bool, optional): Whether to include the buttons of the main window. Defaults to `menus`.
             *args: Additional arguments (unused).
         """
-        _ResourcesPath = self.parent.guisPath / 'Resources'
+        _ResourcesPath = self.parent.paths.iconsDir
+        if buttons is None:
+            buttons = menus
         
         #Creating the layout
         self.layout = QHBoxLayout(self)
@@ -326,10 +340,12 @@ class MyTitleBar(QFrame):
         spacer2 = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         
         #Labels
-        self.lbl_title = QLabel()
-        self.lbl_title.setMaximumSize(30, 30)
+        #The icon is not in the layout: it is placed at the center of the title bar, which is
+        ##the center of the window, by centerTitleIcon
+        self.lbl_title = QLabel(self)
+        self.lbl_title.setFixedSize(self.titleIconSize, self.titleIconSize)
         self.lbl_title.setScaledContents(True)
-        self.lbl_title.setPixmap(QPixmap(str(_ResourcesPath / 'icon.png')))
+        self.lbl_title.setPixmap(QPixmap(str(self.parent.paths.appIconsDir / 'icon.png')))
         self.lbl_title.setToolTip(self.i18nNes('tooltips', 'tb10'))
 
         #Creating bottons
@@ -351,14 +367,15 @@ class MyTitleBar(QFrame):
             self.bt_ai = TitleMenuButton(self.i18nNes('header', 'ai'))
             self.bt_ai.setEnabled(False) #At some point, It'll be true.
             self.layout.addWidget(self.bt_ai)
+            #Hidden until the AI features exist; the AI menu is kept
+            self.bt_ai.hide()
             self.bt_help = TitleMenuButton(self.i18nNes('header', 'help'))
             self.layout.addWidget(self.bt_help)
         
         self.layout.addSpacerItem(spacer1)
-        self.layout.addWidget(self.lbl_title)
         self.layout.addSpacerItem(spacer2)
   
-        if menus:
+        if buttons:
             #Button
             self.layout.addWidget(Bar(self))
             self.bt_downloads = TitleWindowButton('', str(_ResourcesPath / 'folder.png'))
@@ -410,6 +427,18 @@ class MyTitleBar(QFrame):
             
             #Button
             self.layout.addWidget(Bar(self))
+            self.bt_export = TitleWindowButton('', str(_ResourcesPath / 'export.png'))
+            self.bt_export.setObjectName('bt_export')
+            self.layout.addWidget(self.bt_export)
+            #Copies the results of the current tab to an independent window
+            self.bt_export.clicked.connect(self.parent.copyResultsToWindow)
+            #Tooltip
+            tootip = self.i18nNes('tooltips', 'tb11')
+            sc = self.shc('buttons', 'export')
+            tootip = tootip if not sc else tootip + f' ({sc})'
+            self.bt_export.setToolTip(tootip)
+            
+            #Button
             self.bt_panelize = TitleWindowButton('', str(_ResourcesPath / 'panelize.png'))
             self.bt_panelize.setObjectName('bt_panelize')
             self.bt_panelize.clicked.connect(self.parent.panelizeFrame)
@@ -430,6 +459,18 @@ class MyTitleBar(QFrame):
             sc = self.shc('buttons', 'expand')
             tootip = tootip if not sc else tootip + f' ({sc})'
             self.bt_expand.setToolTip(tootip)
+
+            #Button
+            self.bt_unlink = TitleWindowButton('', str(_ResourcesPath / 'unlink.png'))
+            self.bt_unlink.setObjectName('bt_unlink')
+            self.layout.addWidget(self.bt_unlink)
+            #Shows the results of the tabs in a second window
+            self.bt_unlink.clicked.connect(self.parent.unlinkResults)
+            #Tooltip
+            tootip = self.i18nNes('tooltips', 'tb12')
+            sc = self.shc('buttons', 'unlink')
+            tootip = tootip if not sc else tootip + f' ({sc})'
+            self.bt_unlink.setToolTip(tootip)
         
         self.layout.addWidget(Bar(self))
         self.bt_minimize = TitleWindowButton('', str(_ResourcesPath / 'minimize.png'))

@@ -1,3 +1,8 @@
+"""
+The Ecosystem tab and its tree: reading the databases and tables with ``AsynTree`` and
+opening the tab. Its functions are bound to ``MainWindow`` as methods, so they take the
+window as ``self``.
+"""
 #Importing native packages
 from datetime import datetime, timedelta
 
@@ -14,6 +19,17 @@ from MyPackages import (MyResultTable, MyTreeView)
 #==================================================================
 #Function to download the tree
 def downloadTree(self, force = False, *args):
+    """
+    Reads the databases and tables of the data source for the tree, with ``AsynTree``.
+
+    It runs when the saved tree is older than ``tree-update-in`` days, or when `force` is
+    True; not without a connection, nor while the tree is being read. Without `force`, it is
+    the automatic check of the first connection, so it disconnects itself from
+    ``firstConexionSignal``.
+
+    Args:
+        force (bool): Read the tree whatever its age.
+    """
     #Do not execute if the AsyncTree is working
     if self.asynTree.isRunning():
         return
@@ -43,6 +59,13 @@ def downloadTree(self, force = False, *args):
 
 #Function to update the tree
 def endAsynTree(self, localTree:dict, *args):
+    """
+    Slot of ``AsynTree``: saves the tree read and shows it, or shows an error in the status bar
+    when nothing was read.
+
+    Args:
+        localTree (dict): The databases and tables read; empty when the reading failed.
+    """
     if not localTree:
         self.lbl_status.setText(self.i18nNes('status-bar', 'update-error'))
         return
@@ -56,11 +79,17 @@ def endAsynTree(self, localTree:dict, *args):
 
 #Function that creates a new tab in the window
 def ecosystemTab(self, *args):
+    """
+    Opens the Ecosystem tab: the database tree with its search bar, the structure of the table
+    chosen in the tree, and the query history.
+    """
     #Changing mouse pointer to standby state
     self.app.setOverrideCursor(Qt.CursorShape.WaitCursor)
 
     self.num_Stab += 1
     tab_new = QWidget()
+    #Explicit name, distinct from the script tabs; it has no entry in tabInfo
+    tab_new.setObjectName('ecosystemTab')
     layoutTab = QVBoxLayout()
     layoutTab.setContentsMargins(0, 0, 0, 0)
     tab_new.setLayout(layoutTab)
@@ -128,7 +157,9 @@ def ecosystemTab(self, *args):
     groupBoxHistory.setLayout(historyLayout)
     #Loading previous results
     if self.actualSession.sessionHistoryExists:
-        self.hitoricResult.loadData(self.actualSession.history, 'base')
+        #Saved histories may use the names of another language
+        self.actualSession.history = self.normalizeHistory(self.actualSession.history)
+        self.hitoricResult.loadData(self.historyForDisplay(self.actualSession.history), 'base')
 
         sizes = self.cfg_session.getNested('eco', 'history-frame')
         #Taking the size only of the active columns

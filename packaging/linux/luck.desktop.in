@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Luck - SQL Studio
+GenericName=SQL client
+Comment=Run SQL queries through ODBC and export the results
+Exec="@APPDIR@/Luck"
+Icon=@APPDIR@/luck.png
+Terminal=false
+Categories=Development;Database;
+Keywords=SQL;ODBC;database;query;
+StartupWMClass=Luck

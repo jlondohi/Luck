@@ -1,3 +1,4 @@
+"""The About window of LUCK, with the version and the information of the application."""
 from PyQt6 import uic
 from PyQt6.QtWidgets import QMainWindow, QFrame
 from PyQt6.QtCore import Qt
@@ -35,7 +36,7 @@ class AboutWidget(QMainWindow):
             parent (QWidget, optional): The parent widget. Should provide `i18nNes`, `cfg_shortcut`, and `version` attributes.
 
         Side Effects:
-            - Loads the UI from 'Guis/About.ui'.
+            - Loads the UI from 'resources/ui/About.ui'.
             - Loads HTML content into the QTextBrowser.
             - Replaces the default title bar with a custom one.
             - Sets the window to be frameless and always on top.
@@ -47,14 +48,14 @@ class AboutWidget(QMainWindow):
         super().__init__()
         self.parent = parent
         self.i18nNes = self.parent.i18nNes
-        self.guisPath = self.parent.guisPath
+        self.paths = self.parent.paths
         self.cfg_shortcut = self.parent.cfg_shortcut
         version = parent.version
         
         self.parentWindow = self.window()
         #Loading GUI
-        uic.loadUi(str(self.parent.guisPath / 'About.ui'), self)
-        with open(str(self.parent.guisPath / 'About.html'), 'r', encoding='utf-8') as f:
+        uic.loadUi(str(self.paths.uiDir / 'About.ui'), self)
+        with open(str(self.paths.uiDir / 'About.html'), 'r', encoding='utf-8') as f:
             self.qtb_description.setHtml(f.read())
         self.qtb_description.setOpenExternalLinks(True)
 

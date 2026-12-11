@@ -1,0 +1,4 @@
+Luck
+====
+
+.. automodule:: Luck

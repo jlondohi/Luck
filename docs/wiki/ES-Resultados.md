@@ -1,0 +1,61 @@
+# Resultados
+
+[English](EN-Results)
+
+Las filas de una consulta aparecen en la tabla de resultados de su pestaña, debajo del editor.
+
+## Cuántas filas se muestran
+
+Para que LUCK sea rápido, la tabla de resultados muestra como máximo 10.000 filas. El tooltip de la pestaña dice si la tabla tiene un **Resul. parcial** o el **Resul. completo**. Cambia el límite en **Vista** > **Definir limitador de resultados**; se aplica desde la siguiente consulta. Para obtener todas las filas, guarda el resultado en un archivo (ver [Guardar resultados](#guardar-resultados)).
+
+## Copiar
+
+Selecciona celdas y pulsa `Ctrl+C` para copiarlas como texto separado por tabulaciones, listo para pegar en una hoja de cálculo. Cuando hay filas o columnas completas seleccionadas, también se copian los nombres de las columnas.
+
+Haz clic derecho en una celda:
+
+| Opción | Qué copia |
+|---|---|
+| **Copiar valor** | Las celdas seleccionadas |
+| **Copiar valor con encabezado** | Las celdas seleccionadas y los nombres de sus columnas |
+| **Copiar como filtro** | Una condición SQL para los valores seleccionados, como `region = 'North'` o `year IN (2025, 2026)`, lista para un `WHERE` |
+| **Copiar tabla completa** | Todas las filas, con los nombres de las columnas |
+
+Haz clic derecho en un número de fila para **Copiar fila** y **Copiar fila con encabezado**.
+
+## Ordenar y filtrar
+
+Haz clic derecho en el nombre de una columna:
+
+| Opción | Qué hace |
+|---|---|
+| **Copiar columna** | Copia el nombre de la columna y sus valores |
+| **Ordenar ascendentemente** / **Ordenar descendentemente** | Ordena las filas por la columna |
+| **Filtros de número** | Conserva las filas cuyo número es igual o distinto a un valor, mayor o menor que él, está entre dos valores, entre los diez mayores, o por encima o por debajo del promedio |
+| **Filtros de texto** | Conserva las filas cuyo texto es igual o distinto a un valor, empieza o termina con él, o lo contiene o no |
+| **Restaurar tabla original** | Quita el orden y los filtros |
+
+Ordenar y filtrar solo cambian lo que ves: la consulta no se vuelve a ejecutar. La tabla de estatus de una [ejecución en bloque](ES-Ejecucion-en-bloque) no se puede ordenar ni filtrar.
+
+## Guardar resultados
+
+| Menú | Atajo | Qué hace |
+|---|---|---|
+| **SQL** > **Consultar y guardar** | `F5` | Ejecuta la consulta del cursor, guarda todas sus filas como archivo CSV en tu carpeta de Descargas y lo abre |
+| **SQL** > **Consultar y guardar como** | `Shift+F5` | Ejecuta la consulta del cursor y pregunta dónde guardar todas sus filas: CSV separado por comas, por punto y coma o por pipes, o Excel |
+
+Estos comandos siempre guardan todas las filas, sin importar el límite de la tabla de resultados. El CSV de **Consultar y guardar** se separa con `;` donde el separador decimal del sistema es la coma, y con `,` en otro caso. Excel admite cerca de un millón de filas: un resultado mayor se guarda como CSV, junto al nombre que elegiste. Si cancelas el diálogo, el archivo se guarda en tu carpeta de Descargas.
+
+El botón **Abrir carpeta de descargas** de la barra de título abre esa carpeta.
+
+## Botones de la barra de título
+
+![Una copia de los resultados en su propia ventana, con su nota](images/es/results-copy.png)
+
+| Botón | Qué hace |
+|---|---|
+| **Copiar los resultados a una ventana aparte** | Abre una copia de los resultados actuales en su propia ventana, con una nota para recordar qué son. **Mantener esta ventana encima de LUCK** la fija sobre la ventana principal. La copia se conserva mientras ejecutas otras consultas. |
+| **Mostrar los resultados en una ventana aparte** | Lleva los resultados de todas las pestañas a una segunda ventana, por ejemplo en otra pantalla. Siempre muestra los resultados de la pestaña actual. **Contraer** o **Expandir** los devuelve. |
+| **Expandir** / **Contraer** (`F12`) | Da toda la ventana a los resultados, o devuelve el editor |
+| **Iluminar** / **Normalizar** (`F11`) | Muestra los resultados con colores claros por un momento, o vuelve a tu perfil de estilo |
+| **Modo básico** / **Modo estilizado** | Muestra las celdas sin formato o con los colores de su tipo |

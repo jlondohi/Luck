@@ -1,26 +1,22 @@
 #Ignoring specific folders
-src_compiled/
 eggs/
 Include/
 dist/
 dist-msix/
-msix/
 build/
-build_ptgd/
-release/
 share/
 .venv/
 .vscode/
 .pytest_cache
+.coverage
+.coverage.*
+htmlcov/
 *__pycache__
 
 #Ignoring specific files
-*NS-*
 *.pem
 *.pyc
-*.spec
 *Luck-Debug.log
-pyarmor.error.log
 Parallel
 
 #Do not ignore these files

@@ -1,3 +1,8 @@
+"""
+The keyboard shortcuts of the main window (``setShortcuts``), read from the shortcut
+settings of the user. Its functions are bound to ``MainWindow`` as methods, so they take
+the window as ``self``.
+"""
 #Importing PyQt6 packages
 from PyQt6.QtGui import (QKeySequence, QShortcut, QCursor)
 
@@ -5,6 +10,12 @@ from PyQt6.QtGui import (QKeySequence, QShortcut, QCursor)
 #Setting all Shortcuts
 #===========================================================
 def setShortcuts(self, *args):
+    """
+    Gives the actions of the menus and the buttons of the title bar their keyboard shortcuts,
+    read from the shortcut settings of the user (``shc``), and adds the actions to the central
+    widget so the shortcuts work everywhere in the window. It also creates the shortcuts that
+    open the profile, font and data source menus at the pointer.
+    """
     #-------------------------------------
     #1. Creating their respective shortCut
     #-------------------------------------
@@ -64,10 +75,12 @@ def setShortcuts(self, *args):
     self.actionConnectDSN.setShortcut(self.shc('sql', 'con-dsn'))
     self.actionStopRun.setShortcut(self.shc('sql', 'stop-run'))
     self.actionRun.setShortcut(self.shc('sql', 'run-query'))
+    self.actionRunSelected.setShortcut(self.shc('sql', 'run-selected'))
     self.actionRunAll.setShortcut(self.shc('sql', 'run-all'))
+    self.actionRunAbove.setShortcut(self.shc('sql', 'run-above'))
+    self.actionRunBelow.setShortcut(self.shc('sql', 'run-below'))
     self.actionSaveResult.setShortcut(self.shc('sql', 'save-result'))
     self.actionSaveResultAs.setShortcut(self.shc('sql', 'save-result-as'))
-    self.actionFile_to_lz.setShortcut(self.shc('sql', 'ufftlz'))
     self.actionShowTemplates.setShortcut(self.shc('sql', 'tmplts'))
     self.actionShowAssistant.setShortcut(self.shc('sql', 'assistant'))
     self.actionRecLog.setShortcut(self.shc('sql', 'start/end-log'))
@@ -82,8 +95,10 @@ def setShortcuts(self, *args):
     self.fm_title.bt_baseSetter.setShortcut(self.shc('buttons', 'styler'))
     self.fm_title.bt_light.setShortcut(self.shc('buttons', 'lighter'))
     self.fm_title.bt_dark.setShortcut(self.shc('buttons', 'darker'))
+    self.fm_title.bt_export.setShortcut(self.shc('buttons', 'export'))
     self.fm_title.bt_panelize.setShortcut(self.shc('buttons', 'panelize'))
     self.fm_title.bt_expand.setShortcut(self.shc('buttons', 'expand'))
+    self.fm_title.bt_unlink.setShortcut(self.shc('buttons', 'unlink'))
 
     #--------------------------
     #2. Adding to centralwidget
@@ -134,7 +149,6 @@ def setShortcuts(self, *args):
     self.centralwidget.addAction(self.actionStopRun)
     self.centralwidget.addAction(self.actionRun)
     self.centralwidget.addAction(self.actionRunAll)
-    self.centralwidget.addAction(self.actionFile_to_lz)
     self.centralwidget.addAction(self.actionSaveResult)
     self.centralwidget.addAction(self.actionSaveResultAs)
     self.centralwidget.addAction(self.actionShowTemplates)

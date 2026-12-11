@@ -1,5 +1,11 @@
+"""
+Worker that reads the databases and tables of the data source for the tree of the
+Ecosystem tab, in its own thread.
+"""
 #Importing native packages
+import logging
 from datetime import datetime
+import pyodbc
 from PyQt6.QtCore import QThread, pyqtSignal
 
 #=============================================================
@@ -13,16 +19,26 @@ class AsynTree(QThread):
         QThread
 
     Signals:
-        asynTreeFinished (dict): Emitted when the tree retrieval is finished, passing the local tree dictionary.
+        asynTreeFinished (object): Emitted when the tree retrieval is finished, passing the
+            local tree dictionary, or None when the databases could not be listed.
 
     Attributes:
         parent (QObject): Parent object.
 
+    Connection:
+        The tree uses its own short-lived connection to the DSN of the session, opened
+        and closed in this thread. The shared parent.conn belongs to the query execution
+        (AsyncExecute) and to the interface thread, which take turns through
+        parent.cursorIsWorking; a pyodbc connection must not be used by two threads at
+        the same time.
+
     Methods:
         __init__(self, parent): Initializes the AsynTree worker.
-        run(self, *args): Executes the process to retrieve the tree structure and emits the result.
+        run(self, *args): Opens the connection, retrieves the tree structure and emits the result.
+        downloadTree(self, cursor): Retrieves the tree structure with the given cursor and emits it.
     """
-    asynTreeFinished = pyqtSignal(dict)
+    #object, not dict: None reports a failure
+    asynTreeFinished = pyqtSignal(object)
 
     def __init__(self, parent):
         """
@@ -42,19 +58,44 @@ class AsynTree(QThread):
             *args: Additional arguments (unused).
 
         Emits:
-            asynTreeFinished (dict): When the tree retrieval is complete.
+            asynTreeFinished (object): The local tree when the retrieval is complete, or
+                None when the connection failed or the databases could not be listed. This
+                thread never touches widgets: endAsynTree shows the status on the interface
+                thread.
         """
-        #Creating cursor for queries
-        cursor = self.parent.conn.cursor()
-
-        #Downloading the databases
+        dsn = self.parent.cfg_session.index.get('prede_dsn')
+        conn = None
         try:
-            cursor.execute('SHOW DATABASES;')
-            databases = [row[0] for row in cursor.fetchall()]
+            #Own connection of this thread, never the shared parent.conn
+            conn = pyodbc.connect(f'DSN={dsn}', autocommit=True)
+            self.downloadTree(conn.cursor())
         except Exception as e:
-            self.parent.lbl_status.setText(self.i18nNes('status-bar', 'unex-error'))
+            logging.warning(f'Unable to download the database tree: {type(e).__name__}: {e}')
             self.asynTreeFinished.emit(None)
-            return
+        finally:
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception as e:
+                    logging.warning(f'Unable to close the tree connection: {type(e).__name__}: {e}')
+
+    def downloadTree(self, cursor, *args):
+        """
+        Retrieves the databases, their tables and their statistics with `cursor`.
+
+        Args:
+            cursor: Cursor of the connection of this thread.
+            *args: Additional arguments (unused).
+
+        Raises:
+            Exception: When the databases cannot be listed (handled by run).
+
+        Emits:
+            asynTreeFinished (object): The local tree when the retrieval is complete.
+        """
+        #Downloading the databases
+        cursor.execute('SHOW DATABASES;')
+        databases = [row[0] for row in cursor.fetchall()]
 
         #Creating objects to save locally
         tree = {}
@@ -66,6 +107,8 @@ class AsynTree(QThread):
                 cursor.execute(f'SHOW TABLES IN {database};')
                 tables = [row[0] for row in cursor.fetchall()]
             except Exception as e:
+                #The database is left out of the tree; the reason is logged
+                logging.warning(f'Unable to list the tables of the database {database}: {type(e).__name__}: {e}')
                 tables = []
             else:
                 tree[database] = tables

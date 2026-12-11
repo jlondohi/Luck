@@ -1,3 +1,4 @@
+"""The find and replace window of the editor."""
 from PyQt6 import uic
 from PyQt6.QtWidgets import QMainWindow
 from PyQt6.QtCore import Qt, pyqtSignal
@@ -53,7 +54,7 @@ class MySearchWidget(QMainWindow):
         super().__init__()
         self.parent = parent
         self.textWidget = textEditor
-        uic.loadUi(str(self.parent.guisPath / 'Search.ui'), self)
+        uic.loadUi(str(self.parent.paths.uiDir / 'Search.ui'), self)
         self.setWindowFlags(Qt.WindowType.Tool)
         self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
         self.setWindowOpacity(0.7)
