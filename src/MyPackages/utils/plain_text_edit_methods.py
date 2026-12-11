@@ -802,11 +802,8 @@ def searchText(self, *args):
     """
     Opens the search window of the editor of the current tab, or focuses it if it is already
     open, with the selected text as the text to find. Several cursors are stopped first. Each
-    editor has its own search window in ``dict_MySearchWidget``.
-
-    Note: a selection of several lines is meant to be left out, but the check looks for
-    ``\\n`` and Qt separates the lines of a selection with U+2029, so it is used too
-    (LUCK-136).
+    editor has its own search window in ``dict_MySearchWidget``. A selection of several
+    lines is left out (Qt separates its lines with U+2029).
     """
     #Terminating process if there is no active tab
     if not self.tabWidget:
@@ -820,7 +817,8 @@ def searchText(self, *args):
     #Creating cursor to determine selection
     cursor = textEditor.textCursor()
     selectedText = cursor.selectedText()
-    selectedText = '' if '\n' in selectedText else selectedText
+    #Qt separates the lines of a selection with U+2029 (paragraph separator)
+    selectedText = '' if '\u2029' in selectedText or '\n' in selectedText else selectedText
     #Checking if self.MySearchWidget already exists
     if not self.dict_MySearchWidget.get(textEditor.objectName(), None):
         #Instantiating Search
@@ -868,9 +866,6 @@ def closeMySearchWidget(self, textEditor, *args):
 def replaceText(self, *args):
     """
     Opens the search window of the current editor with its replacement field.
-
-    Note: the field is shown in the search window created last, not always in the one of the
-    current editor (LUCK-136).
     """
     #Terminating process if there is no active tab
     if not self.tabWidget:
@@ -879,10 +874,10 @@ def replaceText(self, *args):
     self.searchText()
     searchWidget = self.dict_MySearchWidget.get(textEditor.objectName(), None)
     
-    self.MySearchWidget.fm_replace.show()
-    self.MySearchWidget.bt_showReplace.setEnabled(False)
-    self.MySearchWidget.setGeometry(self.MySearchWidget.geometry().x()
-                    , self.MySearchWidget.geometry().y()
+    searchWidget.fm_replace.show()
+    searchWidget.bt_showReplace.setEnabled(False)
+    searchWidget.setGeometry(searchWidget.geometry().x()
+                    , searchWidget.geometry().y()
                     , 400, 80)
     #Modifying the visual style of replace
     searchWidget.fm_search.setProperty('search', False)

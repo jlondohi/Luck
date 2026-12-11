@@ -4161,3 +4161,13 @@
 - **Tests:** `tests/unit/test_docstrings.py` (172) and `tests/unit/test_sphinxDocs.py` (build with `-W`). Full suite: Windows 1432 passed, 5 skipped; Linux (WSL) 1435 passed, 2 skipped. The two probes of LUCK-136 were temporary scripts, removed afterwards.
 - **Files modified:** `src/MyPackages/utils/plain_text_edit_methods.py` (docstrings only); `tests/unit/test_docstrings.py`; the roadmap and this log.
 - **Final status:** LUCK-134 PENDING (172 left); LUCK-136 and LUCK-137 registered, PENDING. No commit: single task.
+
+## 2026-12-11 — LUCK-136 — The search window belongs to the current tab
+
+- **Task:** LUCK-136 (branch `fix/LUCK-136-search-window`), single task; authorized by the developer ("Sí, implementa LUCK-136").
+- **Problem:** Replace showed its field in the search window created last, not in the one of the current tab; a selection of several lines became the text to find, because the code looked for `\n` and Qt separates the lines of a selection with U+2029.
+- **Change (`src/MyPackages/utils/plain_text_edit_methods.py`):** `replaceText` works on the search window of the current editor, from `dict_MySearchWidget`; `searchText` leaves the field empty for a selection with U+2029 or `\n`. The two docstrings describe the new behavior.
+- **Tests:** new `tests/gui/test_searchWindow.py`, 3 tests with the real window; the two about the defect fail without the change (checked by running them against the old code). A first version of the Replace test used the Ecosystem tab, which has no editor: it was a mistake of the test, not a defect (`bindCurrentTab` keeps the last editor there, as documented), and the tests now use script tabs only. Full suite: Windows 1435 passed, 5 skipped; Linux (WSL) 1438 passed, 2 skipped.
+- **Files modified:** `src/MyPackages/utils/plain_text_edit_methods.py`; `tests/gui/test_searchWindow.py` (new); the roadmap and this log.
+- **Manual check (2026-12-11):** done by the developer on Windows and on Linux (WSL, xcb): Replace opens its field in the search window of the current tab, a selection of two lines leaves the field empty and a selection of one line fills it.
+- **Final status:** LUCK-136 VERIFIED. No commit: single task.

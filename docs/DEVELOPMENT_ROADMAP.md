@@ -198,7 +198,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-133 | The Sphinx reference is only built by hand: nobody can read it without building it | Documentation | Decision | 🔵 P3 | LUCK-131 | 🟨 IMPLEMENTED |
 | LUCK-134 | About 260 classes and functions have no docstring | Documentation | Improvement | 🔵 P3 | LUCK-132 | ⬜ PENDING |
 | LUCK-135 | `Updater.checkForUpdate_render` and `server_url` are never used | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-136 | The search window: Replace opens in another editor's window, and a selection of several lines becomes the text to find | Interface | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-136 | The search window: Replace opens in another editor's window, and a selection of several lines becomes the text to find | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-137 | `specialFind` keeps an unused search of any character, which does not wrap backwards | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 
 **Totals**
@@ -208,8 +208,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 2 | 0 | 30 | 0 | 30/32 |
-| 🔵 P3 | 3 | 4 | 63 | 4 | 63/70 |
-| **Total** | **7** | **4** | **123** | **4** | **123/134** |
+| 🔵 P3 | 2 | 4 | 64 | 4 | 64/70 |
+| **Total** | **6** | **4** | **124** | **4** | **124/134** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2464,7 +2464,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria status:** decision recorded ✅; full suite and the update check tests ✅ (2026-12-10: `test_Updater.py` 19 passed, `test_automaticUpdateCheck.py` passed; full suite Windows 1432 passed, 5 skipped; Linux 1435 passed, 2 skipped). Manual check ✅ (2026-12-10: the developer ran Help > Update in LUCK started from the branch on Windows, "Todo funcionó en Windows", and confirmed the verification).
 
 #### LUCK-136 — The search window: Replace opens in another editor's window, and a selection of several lines becomes the text to find
-- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED
 - **Registered (2026-12-11):** found during the second round of LUCK-134.
 - **Problem:**
   - Each editor has its own search window (`dict_MySearchWidget`), but `replaceText` shows the replacement field, disables its button and resizes the window through `self.MySearchWidget`, the search window created last. With search windows open in two tabs, Edit > Replace in the first tab opens the replacement field in the window of the second tab; only the style of the right window is changed.
@@ -2473,6 +2473,13 @@ Discarded tasks are not counted in "Verified / total".
 - **Recommended solution:** `replaceText` uses the search window of the current editor (`dict_MySearchWidget[textEditor.objectName()]`) for every change; `searchText` checks for `\u2029` (and `\n`). Tests with the real window for both.
 - **Dependencies:** none.
 - **Completion criteria:** tests that fail before the change; manual check of Find and Replace in two tabs on Windows and Linux.
+- **Implementation (2026-12-11, branch `fix/LUCK-136-search-window`):** authorized by the developer ("Sí, implementa LUCK-136").
+  - `replaceText` shows the replacement field, disables its button and resizes the search window of the current editor (`dict_MySearchWidget[textEditor.objectName()]`), which it already used for the style. `self.MySearchWidget` is still set by `searchText` and nothing else changes.
+  - `searchText` leaves the field empty when the selection has U+2029 or `\n`.
+  - The notes of the two docstrings that pointed to this task are replaced by the behavior.
+  - New `tests/gui/test_searchWindow.py` (3 tests, real window): Replace in the first of two script tabs with a search window shows the field only in its own window; a selection of two lines leaves the field empty; a selection of one line is the text to find. The first two fail without the change (checked). The tests use script tabs only: the Ecosystem tab has no editor, and `current_etlEditor` keeps the last one there (documented in `bindCurrentTab`).
+  - Full suite: Windows 1435 passed, 5 skipped; Linux 1438 passed, 2 skipped.
+  - **Verified (2026-12-11):** the developer checked Find and Replace in two tabs, and the selections of several lines and of one line, on Windows and on Linux (WSL, xcb): everything worked.
 
 #### LUCK-137 — `specialFind` keeps an unused search of any character, which does not wrap backwards
 - **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
