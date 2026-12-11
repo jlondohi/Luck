@@ -4103,3 +4103,13 @@
 - **Change:** new `.github/workflows/ci.yml` (jobs `tests` and `packages`, read-only permissions, no secret, actions pinned to commits); the Linux package build runs the start check with the default DSN mapped to an empty SQLite database; `docs/DEVELOPMENT.md`: CI section.
 - **Tests:** new `tests/unit/test_ciWorkflow.py`, 10 tests. Full suite: Windows 1051 passed, 5 skipped; Linux (WSL) 1054 passed, 2 skipped. The start check with an empty SQLite DSN passed in WSL. The workflow has not run on GitHub yet.
 - **Final status:** LUCK-104 IMPLEMENTED (a workflow run on GitHub pending).
+
+## 2026-12-10 — LUCK-011 — Discarded: Ctrl+PgUp already goes to the previous tab
+
+- **Task:** LUCK-011, batch LUCK-011, LUCK-019, LUCK-103 and LUCK-104 (branch `feat/batch-LUCK-011-019-103-104`), during its integration with `dev_1.2.0`.
+- **Finding:** the task assumed that Ctrl+PgUp went to the next tab, from the keys of `config_shortcut.yaml` (`go.pt`, text "Next tab", = Ctrl+PgUp). The shortcut of `pt` is given to `actionNextTab`, whose text is "Previous tab" and which calls `goPreviousTab`, and the other way round, so the two crossings cancel out. Checked with the real window (offscreen): with the distributed values, Ctrl+PgUp shows "Previous tab" and goes to the left, Ctrl+PgDown shows "Next tab" and goes to the right. The change of the branch would have reversed them and applied the reversed values to the users who update.
+- **Decision of the developer:** "Descartar el cambio": the commit of LUCK-011 (`a0b5184` before the rebase: new values in `config_shortcut.yaml`, `changedDefaults`, `versionTuple` and `applyChangedDefaults` in `Luck.py`, and `tests/unit/test_tabShortcuts.py`) was dropped from the rebase, with its log entry; LUCK-011 is DISCARDED.
+- **Change:** new `tests/gui/test_tabShortcuts.py`, 3 tests with the real window, which fail with the values of the dropped commit.
+- **Roadmap totals:** while integrating the branch, the totals were recounted from the task table. The P3 "Verified / total" said 69, but discarded tasks are not counted and P3 had 68 tasks that are not discarded; the error was older than this batch. The totals are now counted from the table.
+- **Files modified:** `tests/gui/test_tabShortcuts.py` (new); the roadmap and this log.
+- **Final status:** LUCK-011 DISCARDED.

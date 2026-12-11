@@ -73,7 +73,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-008 | Sphinx configuration probably broken | Quality | To verify | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-009 | Language keys used in code that do not exist | Quality | Confirmed (code reading + script) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-010 | Hard-coded `'Clasico'` profile in `lightenFrame` | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-011 | Ctrl+PgUp shortcut = next tab (reversed convention) | Quality | Decision | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-011 | Ctrl+PgUp shortcut = next tab (reversed convention) | Quality | Decision | 🔵 P3 | — | ⬛ DISCARDED |
 | LUCK-012 | `AsyncEditor` modifies the `QTextDocument` from another thread | PyQt6 | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-013 | `AsynTree` error path broken | PyQt6 | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-014 | Incorrect thread shutdown in `closeEvent` | PyQt6 | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
@@ -205,8 +205,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 2 | 0 | 30 | 0 | 30/32 |
-| 🔵 P3 | 2 | 6 | 60 | 3 | 60/68 |
-| **Total** | **6** | **6** | **120** | **3** | **120/132** |
+| 🔵 P3 | 1 | 6 | 60 | 4 | 60/67 |
+| **Total** | **5** | **6** | **120** | **4** | **120/131** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -487,12 +487,15 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** with the profile missing, `lightenFrame` does not raise an exception (test recorded); with the profile present, the behavior does not change. ✅ automated (2026-12-07: new `tests/unit/test_lightenFrame.py`, 3 tests: the profile is distributed in `src/Styles/profiles`, it is applied when present, and without it the session profile is applied with a warning; without the change, the last one fails because `'Clasico'` is passed on, which `styler` turns into the `KeyError`. Full suite: Windows and Linux 548 passed, 2 skipped). Manual check of the light and dark buttons ✅ (2026-12-07, Windows: they work as before; confirmed by the developer in the batch review). The other damaged or missing profiles are tracked in LUCK-093.
 
 #### LUCK-011 — Ctrl+PgUp shortcut = next tab (reversed convention)
-- **Type:** Decision (not a bug) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Decision (not a bug) · **Priority:** 🔵 P3 · **Status:** ⬛ DISCARDED (2026-12-10: the shortcuts already follow the convention)
 - **Problem:** A1 flagged it as a possible inversion; A2 corrected it: the configuration is consistent (`pt` = "Next tab" → Ctrl+PgUp; `nt` = "Previous tab" → Ctrl+PgDown). It is only contrary to the browser and VS Code convention.
 - **Evidence:** `src/Settings/config_shortcut.yaml` (`go.pt`, `go.nt`); `src/MyPackages/utils/set_shortcuts.py`; `src/i18n/en-US.yaml`. Source: A1 §6 point 20 and correction in A2 §3.
 - **Recommended solution:** the developer decides whether to keep the current convention or reverse it (changing only `config_shortcut.yaml`).
 - **Dependencies:** related to LUCK-037 (a change in the default Settings would affect existing users).
 - **Completion criteria:** decision recorded in the log; if changed, manual test of both shortcuts.
+- **Decision of the developer (2026-12-10):** reverse it, as in browsers and editors: next tab with Ctrl+PgDown, previous tab with Ctrl+PgUp. Implemented on branch `feat/batch-LUCK-011-019-103-104` by swapping `go.pt` and `go.nt` in `config_shortcut.yaml` and by applying the new values to the users who update.
+- **Correction (2026-12-10, found while integrating the branch with `dev_1.2.0`):** the premise was wrong. A2 read the keys only: `pt` has the text "Next tab" and the value Ctrl+PgUp. But `set_shortcuts.py` gives the shortcut of `pt` to `actionNextTab`, whose text is the one of `nt` ("Previous tab") and which calls `goPreviousTab`; `actionPreviousTab` takes the shortcut of `nt`, the text of `pt` and calls `goNextTab` (`create_menus.py`). The two crossings cancel out. Checked with the real window (offscreen, three tabs, the middle one current): with the values of `dev_1.2.0`, Ctrl+PgUp shows "Previous tab" and goes to the tab on the left, Ctrl+PgDown shows "Next tab" and goes to the right, as in browsers; with the values of the branch, the opposite. The wiki already described the right behavior.
+- **Discarded (2026-12-10, explicit authorization of the developer: "Descartar el cambio"):** the behavior the developer asked for already exists. The commit of the branch was dropped in the rebase, so the shortcuts of the users do not change (no `applyChangedDefaults`). New `tests/gui/test_tabShortcuts.py`, 3 tests with the real window: Ctrl+PgUp goes to the previous tab and Ctrl+PgDown to the next one, and their menu texts say so; the three fail with the values of the dropped commit. The double crossing of the names is left as it is: untangling it changes no behavior, and was not asked for.
 
 #### LUCK-056 — Malformed debug log call in `CssHandler`
 - **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-07, batch review by the developer)
