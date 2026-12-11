@@ -4149,3 +4149,15 @@
 - **Task:** LUCK-135 (branch `fix/LUCK-135-unused-update-check`), single task.
 - **Check:** manual check by the developer on Windows (LUCK started from the task branch, Help > Update): "Todo funcionó en Windows". The developer confirmed the verification ("márcala como verificada"). Automated: full suite on Windows 1432 passed, 5 skipped; Linux (WSL) 1435 passed, 2 skipped.
 - **Final status:** LUCK-135 VERIFIED. No commit: single task.
+
+## 2026-12-11 — LUCK-134 — Round 2: docstrings of plain_text_edit_methods
+
+- **Task:** LUCK-134 (branch `feat/LUCK-134-docstrings-round-2`), single task, second round; authorized by the developer ("Sí, implementa la segunda ronda de LUCK-134").
+- **Change:** 31 docstrings in `src/MyPackages/utils/plain_text_edit_methods.py` (every function, and the nested `adjust_width`), written from the code; no code changed. The limit of `tests/unit/test_docstrings.py` lowered from 203 to 172.
+- **Found and registered:**
+  - LUCK-136: Replace opens the replacement field in the search window created last, not in the one of the current editor (reproduced with the real window, offscreen); and a selection of several lines becomes the text to find, because Qt separates its lines with U+2029 and the code looks for `\n` (checked with Qt).
+  - LUCK-137: the search of characters other than `;` of `specialFind` is never used, and its backward search would not wrap.
+  - The docstrings of `searchText`, `replaceText` and `specialFind` describe the behavior as it is and point to these tasks.
+- **Tests:** `tests/unit/test_docstrings.py` (172) and `tests/unit/test_sphinxDocs.py` (build with `-W`). Full suite: Windows 1432 passed, 5 skipped; Linux (WSL) 1435 passed, 2 skipped. The two probes of LUCK-136 were temporary scripts, removed afterwards.
+- **Files modified:** `src/MyPackages/utils/plain_text_edit_methods.py` (docstrings only); `tests/unit/test_docstrings.py`; the roadmap and this log.
+- **Final status:** LUCK-134 PENDING (172 left); LUCK-136 and LUCK-137 registered, PENDING. No commit: single task.

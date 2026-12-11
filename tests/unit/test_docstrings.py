@@ -12,8 +12,8 @@ import pytest
 
 srcDir = Path(__file__).resolve().parents[2] / 'src'
 #Classes and functions of src without a docstring (2026-12-10: 260 of 576; 244 since
-##LUCK-019 removed UploadDBWidget; 203 after the first round of LUCK-134)
-undocumentedLimit = 203
+##LUCK-019 removed UploadDBWidget; 203 after the first round of LUCK-134, 172 after the second)
+undocumentedLimit = 172
 
 
 def sourceFiles():

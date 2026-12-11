@@ -198,6 +198,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-133 | The Sphinx reference is only built by hand: nobody can read it without building it | Documentation | Decision | 🔵 P3 | LUCK-131 | 🟨 IMPLEMENTED |
 | LUCK-134 | About 260 classes and functions have no docstring | Documentation | Improvement | 🔵 P3 | LUCK-132 | ⬜ PENDING |
 | LUCK-135 | `Updater.checkForUpdate_render` and `server_url` are never used | Quality | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
+| LUCK-136 | The search window: Replace opens in another editor's window, and a selection of several lines becomes the text to find | Interface | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-137 | `specialFind` keeps an unused search of any character, which does not wrap backwards | Quality | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 
 **Totals**
 
@@ -206,8 +208,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 2 | 0 | 30 | 0 | 30/32 |
-| 🔵 P3 | 1 | 4 | 63 | 4 | 63/68 |
-| **Total** | **5** | **4** | **123** | **4** | **123/132** |
+| 🔵 P3 | 3 | 4 | 63 | 4 | 63/70 |
+| **Total** | **7** | **4** | **123** | **4** | **123/134** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2443,6 +2445,8 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** every public class and function with a docstring; the limit of the test at zero.
 - **Round 1 (2026-12-10, branch `feat/LUCK-134-docstrings-round-1`):** authorized by the developer ("Sí, implementa la primera ronda de LUCK-134"). The 12 modules with few missing docstrings are complete: `UnlinkedResultsWindow` (8), `Updater` (7), `utils/tabs_methods` (7), `MainWindow` (5), `AsyncEditor` (3), `utils/results_table_methods` (3), `utils/ecosystem_methods` (3), and `Luck`, `SessionHandler`, `CssHandler`, `utils/create_menus` and `utils/set_shortcuts` (1 each): 41 docstrings, written from the code, in the Google style of the project. Only docstrings were added. The limit of `tests/unit/test_docstrings.py` went from 244 to 203. Found while writing them: `Updater.checkForUpdate_render` is never called (LUCK-135). Full suite: Windows 1431 passed, 5 skipped; Linux 1434 passed, 2 skipped (the Sphinx build with `-W` included).
 - **Remaining (203):** `utils/window_methods.py` (59), `MyResultTable.py` (43), `utils/execute_methods.py` (36), `MyPlainTextEdit.py` (34), `utils/plain_text_edit_methods.py` (31). One module per round.
+- **Round 2 (2026-12-11, branch `feat/LUCK-134-docstrings-round-2`):** authorized by the developer ("Sí, implementa la segunda ronda de LUCK-134"). `utils/plain_text_edit_methods.py` is complete: 31 docstrings (30 functions and the nested `adjust_width`), written from the code; only docstrings were added. The limit of `tests/unit/test_docstrings.py` went from 203 to 172. Found while writing them, and checked: the two defects of the search window (LUCK-136, reproduced with the real window and with Qt) and the unused branch of `specialFind` (LUCK-137); the docstrings of `searchText`, `replaceText` and `specialFind` say so. Full suite: Windows 1432 passed, 5 skipped; Linux 1435 passed, 2 skipped (the Sphinx build with `-W` included).
+- **Remaining (172):** `utils/window_methods.py` (59), `MyResultTable.py` (43), `utils/execute_methods.py` (36), `MyPlainTextEdit.py` (34).
 
 #### LUCK-135 — `Updater.checkForUpdate_render` and `server_url` are never used
 - **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10, Windows)
@@ -2458,6 +2462,26 @@ Discarded tasks are not counted in "Verified / total".
   - `src/MyPackages/utils/window_methods.py`: the two assignments `updater.server_url = ...` removed (manual check and automatic check).
   - `tests/unit/test_Updater.py`: new `testTheOnlyUpdateCheckIsTheOneOfGitHub` (no `checkForUpdate_render`, no `server_url` attribute nor any mention of it in `src`); it fails without the change.
 - **Completion criteria status:** decision recorded ✅; full suite and the update check tests ✅ (2026-12-10: `test_Updater.py` 19 passed, `test_automaticUpdateCheck.py` passed; full suite Windows 1432 passed, 5 skipped; Linux 1435 passed, 2 skipped). Manual check ✅ (2026-12-10: the developer ran Help > Update in LUCK started from the branch on Windows, "Todo funcionó en Windows", and confirmed the verification).
+
+#### LUCK-136 — The search window: Replace opens in another editor's window, and a selection of several lines becomes the text to find
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-11):** found during the second round of LUCK-134.
+- **Problem:**
+  - Each editor has its own search window (`dict_MySearchWidget`), but `replaceText` shows the replacement field, disables its button and resizes the window through `self.MySearchWidget`, the search window created last. With search windows open in two tabs, Edit > Replace in the first tab opens the replacement field in the window of the second tab; only the style of the right window is changed.
+  - `searchText` means to leave out a selection of several lines (`'' if '\n' in selectedText`), but `QTextCursor.selectedText` separates lines with U+2029, never `\n`: the whole selection, with that character, becomes the text to find.
+- **Evidence:** `src/MyPackages/utils/plain_text_edit_methods.py` → `replaceText`, `searchText`. Reproduced on 2026-12-11 with the real window (offscreen, three tabs: search in tabs 1 and 2, back to tab 1, Replace: the replacement field of tab 1 stays hidden and the one of tab 2 is shown) and with Qt (`selectedText` of two lines is `'select 1;\u2029select 2;'`).
+- **Recommended solution:** `replaceText` uses the search window of the current editor (`dict_MySearchWidget[textEditor.objectName()]`) for every change; `searchText` checks for `\u2029` (and `\n`). Tests with the real window for both.
+- **Dependencies:** none.
+- **Completion criteria:** tests that fail before the change; manual check of Find and Replace in two tabs on Windows and Linux.
+
+#### LUCK-137 — `specialFind` keeps an unused search of any character, which does not wrap backwards
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-11):** found during the second round of LUCK-134.
+- **Problem:** `specialFind(character, forward)` is only called with `';'` (Go > Previous query, Next query), which goes to `findQuerySeparator`. Its search of any other character is never used, and its backward search would not wrap: when nothing is found before the cursor, it moves to the start of the document and searches backwards again, which finds nothing.
+- **Evidence:** `src/MyPackages/utils/plain_text_edit_methods.py` → `specialFind`; its only callers are `create_menus.py` (`partial(self.specialFind, ';', False/True)`) and `selectUpToPreviousQuery` / `selectUpToNextQuery`, all with `';'` (2026-12-11).
+- **Recommended solution:** developer decision: remove the search of other characters, so `specialFind` only moves between query separators; or keep it and make the backward search start again from the end.
+- **Dependencies:** none. Related to LUCK-058.
+- **Completion criteria:** decision recorded; the query navigation tests still pass; if kept, a test of the backward wrap.
 
 ## 4. Recorded observations (no associated task)
 
