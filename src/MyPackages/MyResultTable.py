@@ -242,7 +242,7 @@ class CustomDelegate(QStyledItemDelegate):
     Custom delegate for painting table cells in the results table, supporting color profiles and data types.
 
     Attributes:
-        rType (str): Type of result ('base', 'status', 'results').
+        rType (str): Type of result ('base', 'status', 'result').
         tl_1, tl_2, tl_3 (str): Traffic light colors.
         backgroundColor (str): Background color for even rows.
         alterBackgroundColor (str): Background color for odd rows.
@@ -264,7 +264,7 @@ class CustomDelegate(QStyledItemDelegate):
     #Defining Slots
     #--------------
     #Boolean for status or other results
-    rType   = 'base' #('base', 'status', 'results')
+    rType   = 'base' #('base', 'status', 'result')
     #Trafficlight
     tl_1    = 'white'
     tl_2    = 'white'

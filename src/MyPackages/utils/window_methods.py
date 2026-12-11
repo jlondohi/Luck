@@ -133,8 +133,8 @@ def updateTabIcons(self):
 def buildTabTooltip(self, tab_data: dict) -> str:
     """
     Builds the tooltip of a tab: the name, path and saved state of its file, when it has one,
-    and whether all the rows of its result were fetched. That last line is never shown: it
-    looks for the type 'results', but the type of a result is 'result' (LUCK-144).
+    and, for a result, whether it is partial (cut at the fetch limit) or full. The translated
+    text says it by itself, without a label (LUCK-144).
 
     Args:
         tab_data (dict): The data of the tab in ``tabInfo``.
@@ -158,11 +158,10 @@ def buildTabTooltip(self, tab_data: dict) -> str:
         lines.append(f'{_name}: {name}')
         lines.append(f'{_path}: {origin}')
         lines.append(f"{_saved}: {tab_data['saved']}")
-    if tab_data['rType'] == 'results':
-        if tab_data['fetched']:
-            lines.append(f'Resultado: {_fetched}')
-        else:
-            lines.append(f'Resultado: {_no_fetched}')
+    #The type of a result is 'result': comparing with 'results' never showed the line,
+    ##and its label was Spanish text in the code (LUCK-144)
+    if tab_data['rType'] == 'result':
+        lines.append(_fetched if tab_data['fetched'] else _no_fetched)
     return '\n'.join(lines)
 
 

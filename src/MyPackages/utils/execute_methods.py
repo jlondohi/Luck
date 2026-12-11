@@ -1531,8 +1531,9 @@ def reportLog(self, data, *args):
 #Function to report progress
 def reportData(self, data, tab_name, rType, *args):
     """
-    Keeps the result of the execution in its tab and shows it in the results table of that tab.
-    The results of an abandoned query change nothing.
+    Keeps the result of the execution in its tab, shows it in the results table of that tab
+    and updates the tooltips of the tabs, which say whether a result is partial or full
+    (LUCK-144). The results of an abandoned query change nothing.
 
     Args:
         data (pl.DataFrame): The result.
@@ -1551,6 +1552,8 @@ def reportData(self, data, tab_name, rType, *args):
         tab_data['rType'] = rType
         result = tab_data['result']
         result.loadData(data, rType)
+        #The tooltip of the tab says whether its result is partial or full (LUCK-144)
+        self.updateTabTooltips()
 
 #Function to save the file (csv or xlsx)
 def toFile(self, data:pl.DataFrame, saveAs=False, *args):

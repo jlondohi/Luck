@@ -206,7 +206,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-141 | Tab does not complete the word chosen in the autocompletion list: it inserts the spaces of a tab | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-142 | The session is only saved on a few events: text typed since the last query is lost if LUCK is closed by force | Files and paths | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-143 | The text cursor of the editor stops being drawn after intensive use, while the editor keeps working | Interface | To verify | 🟡 P2 | — | ⬜ PENDING |
-| LUCK-144 | The tooltip of a tab never says whether its result is partial or full | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-144 | The tooltip of a tab never says whether its result is partial or full | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-145 | Dropping several parameter files and not combining them fails | Interface | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 
 **Totals**
@@ -216,8 +216,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 23 | 0 | 23/25 |
 | 🟡 P2 | 3 | 0 | 31 | 0 | 31/34 |
-| 🔵 P3 | 2 | 4 | 69 | 4 | 69/75 |
-| **Total** | **7** | **4** | **131** | **4** | **131/142** |
+| 🔵 P3 | 1 | 4 | 70 | 4 | 70/75 |
+| **Total** | **6** | **4** | **132** | **4** | **132/142** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2617,7 +2617,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** reproduction steps recorded; a test that fails before the change; manual check on Windows and Linux with the steps found. If it cannot be reproduced after the information is collected, a decision with the developer.
 
 #### LUCK-144 — The tooltip of a tab never says whether its result is partial or full
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED
 - **Registered (2026-12-11):** found during the last rounds of LUCK-134.
 - **Problem:**
   - `buildTabTooltip` adds the line of the result ("Partial result" or "Full result") only when the type of the tab's result is `'results'`, but the type stored in `tabInfo` is `'base'`, `'status'` or `'result'` (`AsyncExecute` emits `'result'`, and `reportData` stores it): the line is never shown.
@@ -2627,6 +2627,15 @@ Discarded tasks are not counted in "Verified / total".
 - **Recommended solution:** compare with `'result'`; take the label from the translations (`tab-tooltips`, a new key in `en-US` and `es-CO`), or show only the translated "Partial result" / "Full result" texts, which already say what they are; correct the comments. A test that builds the tooltip of a tab with a partial and with a full result.
 - **Dependencies:** none.
 - **Completion criteria:** a test that fails before the change; manual check of the tooltip of a tab after a query cut at the fetch limit and after a full one, on Windows and Linux.
+- **Implementation (2026-12-11, branch `fix/LUCK-144-tab-tooltip-result`):** authorized by the developer ("Sí, implementa LUCK-144").
+  - `buildTabTooltip` compares the type with `'result'` and adds the translated text alone ("Partial result" / "Full result", "Resul. parcial" / "Resul. completo"), which says what it is: the Spanish label `Resultado:` is removed and no translation key is added. Its docstring describes the behavior.
+  - The comments of `MainWindow.py` (tab data) and `MyResultTable.py` (the delegate's `rType` and its docstring) list `'result'`.
+  - New `tests/unit/test_tabTooltip.py` (5 tests, fake window): partial and full result lines, no untranslated label, no result line for a status table or an empty tab, and a tab without a file. Three fail without the change (checked).
+  - Full suite: Windows 1479 passed, 5 skipped; Linux 1482 passed, 2 skipped.
+  - **Manual check on Windows (2026-12-11), first attempt:** the developer saw no tooltip after running queries. Cause, found by reading the callers: the tooltips were only rebuilt when the session is restored, a tab is created, a file is saved and the text becomes unsaved, never when a result arrives; a new tab without a file kept an empty tooltip, which Qt does not show.
+  - **Correction (authorized: "Sí, aplica la corrección"):** `execute_methods.reportData` calls `updateTabTooltips` after loading the result in its tab (not for an abandoned query). The fake windows of `tests/gui/test_abandonQuery.py` and `tests/gui/test_statusTableMenu.py` get a stub `updateTabTooltips`. One more test in `tests/unit/test_tabTooltip.py` (6 in all) checks that `reportData` updates the tooltips; it fails without the correction (checked). Full suite: Windows 1480 passed, 5 skipped; Linux 1483 passed, 2 skipped.
+  - **Verified (2026-12-11):** the developer checked the tooltips on Windows and on Linux (WSL, xcb): a query cut at the fetch limit shows the partial result line, a small one the full result line, a tab with a file shows its name, path and saved state before it, a status table has no result line, and no untranslated label appears.
+  - Not part of this task: the `Saved:` line shows Python's `True` or `False`, not a translated text (noticed while preparing the proposal; not registered: offered to the developer as a separate task).
 
 #### LUCK-145 — Dropping several parameter files and not combining them fails
 - **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING

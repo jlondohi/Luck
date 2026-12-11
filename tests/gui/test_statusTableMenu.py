@@ -80,6 +80,7 @@ class FakeWindow(QObject):
             self.tabInfo[name] = {'text_editor': QPlainTextEdit(), 'result': FakeResultTable(),
                                   'fetched': False, 'rType': 'base', 'result_data': {}}
         self.selectTab('Script 1')
+        self.updateTabTooltips = MagicMock(name='updateTabTooltips')
         self.actualSession = MagicMock()
         self.cursorIsWorking = False
         self.stoppingQuery = False

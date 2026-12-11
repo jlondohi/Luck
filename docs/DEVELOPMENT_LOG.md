@@ -4290,3 +4290,16 @@
 - **Tests:** `tests/unit/test_docstrings.py` (0 left) and `tests/unit/test_sphinxDocs.py` (build with `-W`): 59 passed. Full suite: Windows 1474 passed, 5 skipped; Linux (WSL) 1477 passed, 2 skipped.
 - **Files modified:** `src/MyPackages/utils/execute_methods.py`, `src/MyPackages/MyResultTable.py`, `src/MyPackages/utils/window_methods.py` (docstrings only); `tests/unit/test_docstrings.py`; the roadmap and this log.
 - **Final status:** LUCK-134 VERIFIED (its completion criteria are the tests, run on Windows and Linux); LUCK-144 and LUCK-145 registered, PENDING. No commit: single task.
+
+
+## 2026-12-11 — LUCK-144 — The tooltip of a tab says whether its result is partial or full
+
+- **Task:** LUCK-144 (branch `fix/LUCK-144-tab-tooltip-result`), single task; authorized by the developer ("Sí, implementa LUCK-144").
+- **Problem:** `buildTabTooltip` showed the partial or full result line only for the type `'results'`, which is never set (the type of a result is `'result'`), and its label `Resultado:` was Spanish text in the code.
+- **Change (`src/MyPackages/utils/window_methods.py`, `buildTabTooltip`):** compares with `'result'` and adds the translated text alone, without a label; no translation key added. Comments listing `'results'` corrected in `src/MyPackages/MainWindow.py` and `src/MyPackages/MyResultTable.py`.
+- **Tests:** new `tests/unit/test_tabTooltip.py`, 5 tests; three fail without the change (checked). Full suite: Windows 1479 passed, 5 skipped; Linux (WSL) 1482 passed, 2 skipped.
+- **Manual check on Windows, first attempt:** no tooltip appeared after running queries. The tooltips were never rebuilt when a result arrived (only on session restore, new tab, save and the first edit), so a new tab without a file kept an empty one.
+- **Correction (authorized by the developer):** `execute_methods.reportData` calls `updateTabTooltips` after loading the result in its tab. Stub `updateTabTooltips` in the fake windows of `tests/gui/test_abandonQuery.py` and `tests/gui/test_statusTableMenu.py`; a sixth test checks the call and fails without the correction (checked). Full suite: Windows 1480 passed, 5 skipped; Linux (WSL) 1483 passed, 2 skipped.
+- **Files modified:** `src/MyPackages/utils/window_methods.py`, `src/MyPackages/utils/execute_methods.py`, `src/MyPackages/MainWindow.py`, `src/MyPackages/MyResultTable.py` (comments only); `tests/unit/test_tabTooltip.py` (new), `tests/gui/test_abandonQuery.py`, `tests/gui/test_statusTableMenu.py`; the roadmap and this log.
+- **Manual check (2026-12-11):** done by the developer on Windows and on Linux (WSL, xcb) after the correction: partial and full result lines after the queries, name, path and saved state first in a tab with a file, no result line for a status table, no untranslated label.
+- **Final status:** LUCK-144 VERIFIED. No commit: single task.

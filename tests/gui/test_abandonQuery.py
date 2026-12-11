@@ -70,6 +70,7 @@ class FakeWindow(QObject):
         self.current_tabName = tabName
         self.result = MagicMock()
         self.tabInfo = {tabName: {'result': self.result, 'fetched': False}}
+        self.updateTabTooltips = MagicMock(name='updateTabTooltips')
         self.actualSession = MagicMock()
         self.cursorIsWorking = False
         self.stoppingQuery = False

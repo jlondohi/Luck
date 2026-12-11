@@ -182,7 +182,7 @@ class MainWindow(QMainWindow):
         , 'origin'         : ''
         , 'origin_param'   : ''
         , 'result_data'    : {}
-        , 'rType'          : 'base' #('base', 'status', 'results')
+        , 'rType'          : 'base' #('base', 'status', 'result')
         , 'fetched'        : False
     }
     #Each tab gets a deep copy of the template (newTabInfo), so the dictionaries of the
