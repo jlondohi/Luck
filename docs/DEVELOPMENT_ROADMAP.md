@@ -210,6 +210,10 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-145 | Dropping several parameter files and not combining them fails | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-146 | The test of debug `print` calls does not check the entry point `src/Luck.py` | Quality | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-147 | Unused Sphinx make files in `docs` build without treating warnings as errors | Documentation | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
+| LUCK-148 | The `^` that points to the position of an SQL error is not highlighted in the cell window | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-149 | No backup copy of the editor session in a folder chosen by the user | Files and paths | Improvement | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-150 | No menu to convert permanently the keywords the editor shows in uppercase | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-151 | The resize cursors of the window edges stay on after the pointer leaves the edge | Interface | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
 
 **Totals**
 
@@ -217,9 +221,9 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 23 | 0 | 23/25 |
-| 🟡 P2 | 2 | 0 | 32 | 0 | 32/34 |
-| 🔵 P3 | 1 | 4 | 72 | 4 | 72/77 |
-| **Total** | **5** | **4** | **135** | **4** | **135/144** |
+| 🟡 P2 | 4 | 0 | 32 | 0 | 32/36 |
+| 🔵 P3 | 3 | 4 | 72 | 4 | 72/79 |
+| **Total** | **9** | **4** | **135** | **4** | **135/148** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1201,6 +1205,48 @@ Discarded tasks are not counted in "Verified / total".
 - **Implementation (2026-12-10, branch `feat/LUCK-128-column-label`):** only the texts changed, the keys and the code did not: `go.goto`, `tooltips.sb7`, `status-bar.line-block` (`[Ln, Col]` / `[Lín, Col]`), `status-bar.goto-msg` and `status-bar.goto-invalid` in `en-US.yaml` and `es-CO.yaml`; in Spanish, the menu text now starts with a capital letter and `goto-msg` writes "línea" with its accent. `EN-/ES-Editor-and-queries` of the wiki follow the new texts; the six captures that show the status bar were generated again with `tests/manual/wikiScreenshots.py` (WSL, `LUCK_TEST`, fictitious data) and reviewed. New `tests/unit/test_columnLabels.py` (12 tests): none of the five texts says block or bloque in either language and each one names the column; `line-block` keeps two labels, as the code unpacks them. Without the change, all of them fail.
 - **Completion criteria status:** texts in both languages and the user guide ✅ (2026-12-10). Full suite: ✅ (2026-12-10: Windows 1351 passed, 1 skipped; Linux 1350 passed, 2 skipped). Manual check on Windows (status bar, menu, tooltip and the dialog of `Ctrl+G` in English and Spanish): ✅ (2026-12-10, by the developer, LUCK started from the task branch: "Todo funcionó en Windows"). Manual check on Linux: not done, by decision of the developer ("los cambios no son estructurales": only texts changed); the Linux suite passed.
 
+#### LUCK-148 — The `^` that points to the position of an SQL error is not highlighted in the cell window
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-11):** requested by the developer; the default colors were chosen by the developer among the proposed options.
+- **Problem:** the error message of a failed query often has a line made of spaces and a `^` under the position of the error. The window that shows the content of a cell (`MyTooltip`) writes it in the same color as the rest of the text, so the pointer is hard to find.
+- **Evidence:** `src/MyPackages/MyTooltip.py` → `setText` already builds HTML (the text is escaped and shown in a monospaced family so that the `^` keeps its column). The background of that text is `result-background-color` of the style profile (`styles/widgets/MyTooltip.css`): white in `Clasico`, `#464646` in the other four profiles.
+- **Recommended solution:**
+  - In `setText`, paint in bold, with a color of the profile, the `^` of the pointer lines only: lines made only of spaces, tabs and `^`. A `^` inside a value or a query text (for example the XOR operator) is not changed. The copied text (`toClipBoard`) stays as it is.
+  - New optional key of the style profiles, for example `result-error-pointer`. It must not be added to `requiredProfileKeys`: a profile without it would be skipped as invalid. Without the key, a default color is used.
+  - Colors chosen by the developer: pastel red `#FF8A80` in the profiles with a dark result background (`Clasico duende verde`, `Gris duende verde`, `Gris oscuro`, `Monokai`) and a stronger red `#D32F2F` in `Clasico`, whose white background makes a pastel red hard to read.
+  - The user changes the color by editing the key in the profile file (`resources/styles/profiles`). Decision of the developer: a user who edits it is assumed to have the permissions to do it, or meets the restrictions of the operating system (the installation folder is read-only in some packaged builds); LUCK adds no handling of its own for it.
+- **Dependencies:** none (related to LUCK-093, the validation of the profiles).
+- **Completion criteria:** tests: the `^` of a pointer line is painted with the color of the profile, a `^` in other text is not, a profile without the key uses the default color and is still valid, and the copied text has no HTML. Manual check on Windows and Linux with a failed query in a light and a dark profile.
+
+#### LUCK-150 — No menu to convert permanently the keywords the editor shows in uppercase
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-11):** requested by the developer; the scope (selection or whole editor) was chosen by the developer among the proposed options.
+- **Problem:** the editor shows the keywords of some groups of the syntax list in uppercase (the third value, `true`, of `command_format` and `operator_format` in `other_colors` of the profile), but only as a display format: the text keeps the case typed by the user, so a saved or copied script does not have the uppercase keywords shown.
+- **Evidence:** `src/MyPackages/MySyntaxHighlighter.py` → `myFormat` (`QFont.Capitalization.AllUppercase`) and `updateSettings` (the rules: strings, parameters and comments are applied after the keywords, so their words are not shown in uppercase).
+- **Recommended solution:**
+  - A new action in the Edit menu, for example "Convert keywords to uppercase". With a selection it converts only the selection; without one, the whole editor. All in one undo step (Ctrl+Z restores the previous text), keeping the cursor and the selection.
+  - What is converted is exactly what the editor shows in uppercase: the ranges of each block with the uppercase format applied by the highlighter (`QTextBlock.layout().formats()`), so strings, comments and parameters are never changed and the result follows the profile in use. With a profile without uppercase keywords, nothing changes.
+  - Texts of the action in `en-US` and `es-CO`; the wiki pages (English and Spanish) that list the Edit menu updated (checked by `test_wiki.py`). A shortcut only if the developer asks for one.
+- **Dependencies:** none.
+- **Completion criteria:** tests with the real editor: keywords converted in the whole text and only in a selection; strings, comments and parameters unchanged; one undo step restores the text. Manual check on Windows and Linux.
+
+#### LUCK-151 — The resize cursors of the window edges stay on after the pointer leaves the edge
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Registered (2026-12-11):** reported by the developer, who asked for a thorough review and authorized a full refactor of the window edge handling if needed.
+- **Problem (reported):** when the pointer gets near an edge of the window, the resize arrows appear, but they stay on after the pointer leaves the edge.
+- **Cause (code reading):**
+  - The cursor is set on the whole window (`self.setCursor`) by `window_methods.mouseMoveEvent_fmBarra` and `mouseMoveEvent_fmPrincipal`, which only receive the mouse moves made over the frames `fm_bar` and `fm_principal` themselves. When the pointer goes from the 5-pixel edge zone into a child widget (a button, a tab bar, a splitter, the status bar), the frame receives no more moves, so the cursor is never set back; every child without a cursor of its own shows the resize arrows. It is only reset when the pointer leaves the window (`leaveEvent`) or the window loses the focus (`focusOutEvent`).
+  - The cursor is not reset either when a resize ends (`mouseReleaseEvent`).
+  - The same functions are bound to the copies of results (`ResultCopyWindow`) and the window of the unlinked results (`UnlinkedResultsWindow`), which have the same problem.
+  - Other weaknesses of the same code: only the bottom right corner resizes (the other three return no edge); `changeSizeWindow` moves edges without a minimum size; the system resize (`startSystemResize`) is only used on Wayland.
+- **Recommended solution (refactor):**
+  - One component for the edges of the frameless windows (for example a class in its own module), used by the main window and the two secondary windows, instead of the functions bound to each frame: an event filter that sees the mouse moves of every widget of the window, computes the edge or corner from the global position, sets the resize cursor on the window only while the pointer is in the edge zone and removes it (`unsetCursor`) as soon as it leaves it, when the pointer leaves the window, when the window is deactivated or maximized, and after a resize.
+  - A press in the edge zone asks the system to resize (`QWindow.startSystemResize`, available on Windows, X11 and Wayland), with the current manual resize as the fallback when the system refuses; the four corners enabled; a minimum size respected.
+  - Remove the functions that the component replaces (`mouseMoveEvent_fmBarra`, `mouseMoveEvent_fmPrincipal`, `getResizingEdge`, `changeSizeWindow` and the cursor parts of `leaveEvent`, `focusOutEvent` and `mousePressEvent`), keeping the window move by dragging and the save of the geometry (`mouseReleaseEvent`).
+  - This changes how the windows are built (a component instead of bound functions): the design is presented to the developer before it is implemented.
+- **Dependencies:** none (related to LUCK-045, the system moves and resizes on Wayland, and LUCK-111 and LUCK-112, the secondary windows).
+- **Completion criteria:** tests with the real windows: the cursor shows the right arrows on each edge and corner and goes back to normal when the pointer moves from the edge to a child widget, leaves the window or a resize ends; a press on each edge starts a resize. Manual check on Windows and Linux (X11 and Wayland when available) on the main window and the two secondary windows.
+
 ### 3.5 Databases and SQL execution
 
 #### LUCK-028 — `cleanQ` and `split(';')` alter SQL
@@ -1806,6 +1852,20 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:**
   - Tests of `loadSessionTree` with each shape above and with a missing or invalid `date`: the tree is treated as missing and the error is logged; a valid tree loads as before; LUCK starts with each of those files (repeat of the starts above); the suite passes on Windows and Linux. ✅ (2026-12-07: `tests/unit/test_SessionHandler.py`, 13 new tests: 11 files of another shape (`[]`, `null`, a text, `{}`, no `date`, a numeric date, `not-a-date`, `06/12/2026`, no `tree`, a `tree` list, a database with a list of tables) are logged and treated as missing, and 2 valid trees (empty, and with databases with and without tables) load as before. New `tests/gui/test_sessionTreeShape.py`, 6 tests: the real `MainWindow` starts with an empty tree for 5 of those files, and shows a valid tree. Against the previous `SessionHandler`, the 11 unit tests fail and the GUI test fails with the `AttributeError` of the evidence. Full suite: Windows 656 passed, 3 skipped; Linux 657 passed, 2 skipped. The 15 starts of the real LUCK with a damaged session file, repeated: all of them opened the main window, the 4 that did not start included.)
   - Manual check on Windows and Linux, including the download of the tree after a file with an invalid date. ✅ (2026-12-07, LUCK started from the branch with a temporary user folder and the test DSN `dsn_impala`; confirmed by the developer. Windows, `{"date": "not-a-date", "tree": {}}`: the load error was logged, LUCK started with an empty tree, and on the connection it downloaded the tree again (database `default` with `luck_dogs`, `luck_owners`, `luck_visits`) and rewrote the file with a valid shape and date. Linux (WSL2, X11), `[]`: the error `the tree is list` was logged and the result was the same. Both runs ended with exit code 0 and without uncaught exceptions. This also confirms the likely failure of the evidence: with the previous code an invalid date would reach `downloadTree`.)
+
+#### LUCK-149 — No backup copy of the editor session in a folder chosen by the user
+- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Registered (2026-12-11):** requested by the developer; how the folder works (a backup copy) and what is copied (only the text of the tabs) were chosen by the developer among the proposed options.
+- **Problem:** the session (text of the tabs, results, query history and database tree) is only saved in the user data folder (`Sessions`, under `LOCALAPPDATA` on Windows or the data folder of the user on Linux). A user who wants to keep the text of the editor in a backed up folder, for example a cloud folder, to lose as little as possible cannot do it.
+- **Evidence:** `src/MyPackages/SessionHandler.py` (`self.path = UserDataDir / 'Sessions'`, `saveSession` and its atomic writes); the autosave of LUCK-142.
+- **Recommended solution:**
+  - A backup copy, not a move: LUCK keeps working with its local session, and every save also writes a copy of `session.json` (text of the tabs, their files and parameters) to the folder chosen by the user. The results, the query history and the database tree stay in the local folder only: they may hold company data and must not leave it.
+  - File menu actions: choose the backup folder, stop the backup, and restore the session from the backup (with a confirmation, and the current session saved before).
+  - The chosen folder is kept in `config_app.yaml` (a new key, for example `session-backup-folder`; empty means no backup). No administrator policy (decision of the developer: the user may not have such permissions).
+  - When the folder is chosen, LUCK checks that it can write there (it exists, is a folder, and a test file can be written and removed) and refuses it with a message otherwise. Keeping the chosen folder safe is the user's responsibility.
+  - Failures, since the folder is close to the user and may disappear (cloud drive disconnected, removable drive, renamed or deleted folder, permissions, files locked by the sync client): the local save never depends on the copy; a failed copy is logged, the user is told once per session without blocking, and it is tried again at the next save; the copy is written atomically; a copy that cannot be read or is not valid is not restored; results referred by a restored copy that do not exist locally are left out. Writing to a slow network or cloud folder must not freeze the interface.
+- **Dependencies:** none (related to LUCK-035 and LUCK-095, the atomic writes and the damaged session files, and LUCK-142, the autosave).
+- **Completion criteria:** tests: a folder where LUCK cannot write is refused when it is chosen; the copy is written at each save with only the text of the session; a missing, read-only or locked folder does not stop the local save and is reported once; a restore from a valid copy and the refusal of a damaged one; the choice kept in `config_app.yaml`. Manual check on Windows and Linux with a local folder and a folder that is removed while LUCK runs.
 
 ### 3.8 Windows compatibility
 
