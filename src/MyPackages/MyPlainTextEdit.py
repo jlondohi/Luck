@@ -17,6 +17,11 @@ from MyPackages import MyLineNumberArea
 #Importing SyntaxHighlighter as Class
 from MyPackages.MySyntaxHighlighter import MySyntaxHighlighter
 
+#Keys that the completer handles while its list is open (LUCK-141): Tab and Enter insert the
+##selected word, Escape and Shift+Tab close the list
+completerKeys = (Qt.Key.Key_Tab, Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Escape,
+                 Qt.Key.Key_Backtab)
+
 #==================================================
 ### Creating a custom QPlainTextEdit class
 #==================================================
@@ -522,13 +527,12 @@ class MyPlainTextEdit(QPlainTextEdit):
         """
         Shows the autocompletion list for the word before the cursor when it has three or more
         letters, and hides it when there is none. It is called after the key is applied
-        (``keyPressEvent``), so the word includes the key just pressed. Tab does not complete
-        the word chosen in the list: it indents, and the list stays open (LUCK-141).
+        (``keyPressEvent``), so the word includes the key just pressed. The keys of the open
+        list (Tab, Enter, Escape) are left to the completer by ``keyPressEvent``.
 
         Args:
             event (QKeyEvent): The key pressed.
         """
-        key  = event.key()
         completionPrefix = self.textUnderCursor()
         if len(completionPrefix) < 1:
             self.completer.popup().hide()
@@ -539,27 +543,6 @@ class MyPlainTextEdit(QPlainTextEdit):
             cr = self.cursorRect()
             cr.setWidth(self.completer.popup().sizeHintForColumn(0) + self.completer.popup().verticalScrollBar().sizeHint().width())
             self.completer.complete(cr)
-        
-        #PENDING -- It doesn work
-        # #If the autocomplete popup is visible, modify the action of the following keys
-        # if self.completer.popup().isVisible():
-        #     index = self.completer.popup().currentIndex()
-        #     if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
-        #         # nunca autocompletar con enter, siempre salto de línea
-        #         self.completer.popup().hide()
-        #         event.accept()
-        #         return
-        #     elif key == Qt.Key.Key_Tab:
-        #         if index.isValid():
-        #             text = self.completer.completionModel().data(index)
-        #             self.insertPlainText(text[len(self.completer.completionPrefix()):])
-        #         self.completer.popup().hide()
-        #         event.accept()
-        #         return
-        #     elif key in (Qt.Key.Key_Escape, Qt.Key.Key_Backtab):
-        #         self.completer.popup().hide()
-        #         event.accept()
-        #         return
     
     #Defining event for when special keys are pressed
     def keyPressEvent(self, event, *args):
@@ -568,9 +551,17 @@ class MyPlainTextEdit(QPlainTextEdit):
         text as it is after the key (LUCK-140). A key the editor leaves to the window (an
         ignored shortcut) does not update it.
 
+        With the autocompletion list open, Tab and Enter insert the selected word and Escape
+        closes the list (LUCK-141): the editor ignores those keys, and the completer, which
+        gives every key to the editor first, then handles them (its ``activated`` signal
+        calls ``insertCompletion``).
+
         Args:
             event (QKeyEvent): The key pressed.
         """
+        if self.completer.popup().isVisible() and event.key() in completerKeys:
+            event.ignore()
+            return
         self.handleKeyPress(event)
         if event.isAccepted():
             self.manageAutocomplete(event)

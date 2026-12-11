@@ -4257,3 +4257,13 @@
 - **Recommendation registered:** with the list visible, Tab and Enter insert the selected item and hide the list, and Escape hides it; with the list hidden, Tab and Enter keep their behavior. Enter always making a new line stays as an alternative for the developer to choose when the task is implemented.
 - **Files modified:** the roadmap and this log. No code changed.
 - **Final status:** LUCK-141 PENDING.
+
+## 2026-12-11 — LUCK-141 — Tab and Enter complete the word of the autocompletion list
+
+- **Task:** LUCK-141 (branch `fix/LUCK-141-autocomplete-keys`), single task; authorized by the developer, who chose that Tab and Enter both complete.
+- **Cause:** the completer handles Tab, Enter and Escape only when the editor does not accept them, and the editor always accepted Tab and Enter.
+- **Change (`src/MyPackages/MyPlainTextEdit.py`):** with the list open, `keyPressEvent` ignores Tab, Return, Enter, Escape and Shift+Tab (`completerKeys`), so the completer inserts the selected word (Tab, Enter) or closes the list (Escape, Shift+Tab). The commented block of `manageAutocomplete` that tried the same was removed. Docstrings updated.
+- **Tests:** 6 new in `tests/gui/test_autocomplete.py` (real window, keys sent to the list); the three of Tab and Enter fail without the change (checked). Full suite: Windows 1466 passed, 5 skipped; Linux (WSL) 1469 passed, 2 skipped.
+- **Files modified:** `src/MyPackages/MyPlainTextEdit.py`; `tests/gui/test_autocomplete.py`; the roadmap and this log.
+- **Manual check (2026-12-11):** done by the developer on Windows and on Linux (WSL, xcb): Tab and Enter complete the selected word (also after moving the selection), Escape closes the list, Tab and Enter work as before with the list closed, and several cursors work as before.
+- **Final status:** LUCK-141 VERIFIED. No commit: single task.

@@ -68,3 +68,45 @@ def testAShortcutLeftToTheWindowDoesNotUpdateTheList(editor, monkeypatch):
     #QTest also presses the modifier keys themselves: only the keys of the test are checked
     assert Qt.Key.Key_F not in calls
     assert Qt.Key.Key_E in calls
+
+
+#The keys of the open list (LUCK-141): while the list is open the keys reach it first, and
+##the completer gives them to the editor; Tab and Enter insert the selected word
+def openList(editor):
+    QTest.keyClicks(editor, 'sele')
+    popup = editor.completer.popup()
+    assert popup.isVisible()
+    selected = editor.completer.completionModel().data(popup.currentIndex())
+    assert selected and selected.lower().startswith('sele')
+    return popup, selected
+
+
+@pytest.mark.parametrize('key', [Qt.Key.Key_Tab, Qt.Key.Key_Return, Qt.Key.Key_Enter],
+                         ids=['tab', 'return', 'enter'])
+def testTabAndEnterInsertTheSelectedWord(editor, key):
+    popup, selected = openList(editor)
+
+    QTest.keyClick(popup, key)
+
+    assert editor.toPlainText() == 'sele' + selected[len('sele'):]
+    assert not popup.isVisible()
+
+
+def testEscapeClosesTheListWithoutInsertingAnything(editor):
+    popup, selected = openList(editor)
+
+    QTest.keyClick(popup, Qt.Key.Key_Escape)
+
+    assert editor.toPlainText() == 'sele'
+    assert not popup.isVisible()
+
+
+@pytest.mark.parametrize('key, text', [(Qt.Key.Key_Tab, 'se    '), (Qt.Key.Key_Return, 'se\n')],
+                         ids=['tab', 'return'])
+def testWithoutTheListTabIndentsAndEnterMakesANewLine(editor, key, text):
+    QTest.keyClicks(editor, 'se')
+    assert not editor.completer.popup().isVisible()
+
+    QTest.keyClick(editor, key)
+
+    assert editor.toPlainText() == text

@@ -203,7 +203,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-138 | Ctrl+V in the editor with no text in the clipboard raises an error | Interface | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-139 | Shift+Tab on selected lines removes one space more than a tab | Interface | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-140 | The autocompletion list is one key behind: it appears at the fourth letter, filtered by the first three | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-141 | Tab does not complete the word chosen in the autocompletion list: it inserts the spaces of a tab | Interface | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-141 | Tab does not complete the word chosen in the autocompletion list: it inserts the spaces of a tab | Interface | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-142 | The session is only saved on a few events: text typed since the last query is lost if LUCK is closed by force | Files and paths | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-143 | The text cursor of the editor stops being drawn after intensive use, while the editor keeps working | Interface | To verify | 🟡 P2 | — | ⬜ PENDING |
 
@@ -214,8 +214,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 23 | 0 | 23/25 |
 | 🟡 P2 | 3 | 0 | 31 | 0 | 31/34 |
-| 🔵 P3 | 3 | 4 | 66 | 4 | 66/73 |
-| **Total** | **8** | **4** | **128** | **4** | **128/140** |
+| 🔵 P3 | 2 | 4 | 67 | 4 | 67/73 |
+| **Total** | **7** | **4** | **129** | **4** | **129/140** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2544,7 +2544,7 @@ Discarded tasks are not counted in "Verified / total".
   - **Verified (2026-12-11):** the developer checked on Windows and on Linux (WSL, xcb): the list appears at the third letter and filters with each letter, a click inserts the item, a space hides the list, and deleting letters down to one or two behaves well. Everything worked. During the check on Windows the developer also confirmed that Tab and Enter do not complete (LUCK-141, recorded there).
 
 #### LUCK-141 — Tab does not complete the word chosen in the autocompletion list: it inserts the spaces of a tab
-- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED
 - **Registered (2026-12-11):** reported by the developer during the third round of LUCK-134 ("Con tab debería completar, pero no lo hace") and confirmed.
 - **Problem:** with the autocompletion list open, Tab should insert the word chosen in it. Instead, the key reaches the Tab handling of `MyPlainTextEdit.keyPressEvent`, which inserts the spaces of a tab, and the list stays open. The handling of Tab (and of Enter and Escape) in the list was written in `manageAutocomplete` but is commented out with the note "PENDING -- It doesn work".
 - **Evidence:** `src/MyPackages/MyPlainTextEdit.py` → `manageAutocomplete` (commented block), `keyPressEvent` (Tab). Reproduced on 2026-12-11 with the real editor (offscreen): typing `sele` opens the list with `SELECT count(*) FROM` as the current item; Tab → the text is `'sele    '` and the list is still visible. The keyboard navigation inside the list could not be checked offscreen (the popup does not take the keys there): to be checked by hand.
@@ -2557,6 +2557,13 @@ Discarded tasks are not counted in "Verified / total".
   - Remove the commented block of `manageAutocomplete` once replaced. Check the keys with several cursors.
 - **Dependencies:** none. Related to LUCK-140 (same code, separate task).
 - **Completion criteria:** a test that fails before the change (Tab with the list open inserts the item); Tab without the list still indents; manual check on Windows and Linux, also with several cursors.
+- **Implementation (2026-12-11, branch `fix/LUCK-141-autocomplete-keys`):** authorized by the developer, who chose that both Tab and Enter complete ("Implementa LUCK-141 complementando con tab y enter").
+  - **Cause:** `QCompleter` gives every key of the open list to the editor first, and only handles Tab, Enter and Escape itself when the editor does not accept them. The editor always accepted Tab (indentation) and Enter (new line), so the completer never completed.
+  - **Change (`MyPlainTextEdit.py`):** at the start of `keyPressEvent`, with the list open, Tab, Return, Enter, Escape and Shift+Tab (module constant `completerKeys`) are ignored by the editor, so the completer handles them: Tab and Enter insert the selected item through its `activated` signal (already connected to `insertCompletion`) and close the list; Escape and Shift+Tab close it. With the list closed nothing changes. This is the approach of the Qt example of a custom completer. The commented block of `manageAutocomplete` ("PENDING -- It doesn work") and its unused `key` variable were removed; docstrings updated.
+  - With several cursors the editor has no single cursor (`startMultiCursor` sets a null one), so the list does not open while typing with them.
+  - Tests in `tests/gui/test_autocomplete.py` (6 new, real window; the keys are sent to the list, where they arrive in the application): Tab, Return and Enter insert the selected word and close the list; Escape closes it without inserting; without the list, Tab indents and Enter makes a new line. The three of Tab and Enter fail without the change (checked); the others pass before and after.
+  - Full suite: Windows 1466 passed, 5 skipped; Linux 1469 passed, 2 skipped.
+  - **Verified (2026-12-11):** the developer checked on Windows and on Linux (WSL, xcb): with the list open, Tab and Enter insert the selected word (also after moving the selection with Down) and Escape closes the list without inserting; with the list closed, Tab indents and Enter makes a new line; several cursors work as before. Everything worked.
 
 #### LUCK-142 — The session is only saved on a few events: text typed since the last query is lost if LUCK is closed by force
 - **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** 🟩 VERIFIED
