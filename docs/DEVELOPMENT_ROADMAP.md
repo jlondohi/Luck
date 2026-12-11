@@ -190,7 +190,7 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-125 | No guide for other developers beyond the setup guide | Documentation | Improvement | 🔵 P3 | LUCK-123 | 🟩 VERIFIED |
 | LUCK-126 | The user guide has no screenshots | Documentation | Improvement | 🔵 P3 | LUCK-124 | 🟩 VERIFIED |
 | LUCK-127 | "Open in block" writes the heading of each file in Spanish | Interface | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-128 | "Go to line, block" calls the column a block | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-128 | "Go to line, block" calls the column a block | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 
 **Totals**
 
@@ -199,8 +199,8 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 22 | 0 | 22/24 |
 | 🟡 P2 | 2 | 0 | 30 | 0 | 30/32 |
-| 🔵 P3 | 5 | 2 | 55 | 3 | 55/63 |
-| **Total** | **9** | **2** | **115** | **3** | **115/127** |
+| 🔵 P3 | 4 | 2 | 56 | 3 | 56/63 |
+| **Total** | **8** | **2** | **116** | **3** | **116/127** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1147,13 +1147,17 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria status:** test of the language and of the prefix ✅ (2026-12-10). Full suite: ✅ (2026-12-10: Windows 1339 passed, 1 skipped; Linux 1338 passed, 2 skipped). Manual check ("Open in block" in English and Spanish, and the block navigation): ✅ (2026-12-10, by the developer: Windows, LUCK started from the task branch, "Todo funcionó en Windows"; Linux (WSL), the changes applied to the WSL clone and LUCK started there, "Todo funcionó en Linux").
 
 #### LUCK-128 — "Go to line, block" calls the column a block
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-10, manual check by the developer on Windows; Linux suite only, by decision of the developer)
 - **Registered (2026-12-10):** found while writing the user guide (LUCK-124).
 - **Problem:** the dialog "Go to line, block" (`Ctrl+G`) takes `line` or `line,block`, and its status bar label is "[Line, Block]", but the second number is the column (the character of the line), not a block. "Block" also names the parts of a script marked with `--#-` ("Previous block", "Next block") and the execution of several queries, so the label misleads.
 - **Evidence:** `goToLineBlock` in `src/MyPackages/utils/plain_text_edit_methods.py` uses the second number as the column of the line; the texts `go.goto`, `status-bar.line-block`, `goto-msg` and `goto-invalid` of the language files.
 - **Recommended solution:** to be decided with the developer: call it column in both languages.
 - **Dependencies:** none.
 - **Completion criteria:** the texts changed in both languages; the user guide (LUCK-124) follows them.
+- **Evidence (2026-12-10):** the status bar label also shows the column under that name: `MainWindow` and `MyPlainTextEdit` write `textCursor().columnNumber()+1` after the second label of `status-bar.line-block`.
+- **Developer decisions (2026-12-10):** the full word in the menu and the dialog ("Go to line, column" / "Ir a línea, columna") and the short form in the status bar ("Ln: 2, Col: 1" / "Lín: 2, Col: 1"); the screenshots of the wiki generated again in this task.
+- **Implementation (2026-12-10, branch `feat/LUCK-128-column-label`):** only the texts changed, the keys and the code did not: `go.goto`, `tooltips.sb7`, `status-bar.line-block` (`[Ln, Col]` / `[Lín, Col]`), `status-bar.goto-msg` and `status-bar.goto-invalid` in `en-US.yaml` and `es-CO.yaml`; in Spanish, the menu text now starts with a capital letter and `goto-msg` writes "línea" with its accent. `EN-/ES-Editor-and-queries` of the wiki follow the new texts; the six captures that show the status bar were generated again with `tests/manual/wikiScreenshots.py` (WSL, `LUCK_TEST`, fictitious data) and reviewed. New `tests/unit/test_columnLabels.py` (12 tests): none of the five texts says block or bloque in either language and each one names the column; `line-block` keeps two labels, as the code unpacks them. Without the change, all of them fail.
+- **Completion criteria status:** texts in both languages and the user guide ✅ (2026-12-10). Full suite: ✅ (2026-12-10: Windows 1351 passed, 1 skipped; Linux 1350 passed, 2 skipped). Manual check on Windows (status bar, menu, tooltip and the dialog of `Ctrl+G` in English and Spanish): ✅ (2026-12-10, by the developer, LUCK started from the task branch: "Todo funcionó en Windows"). Manual check on Linux: not done, by decision of the developer ("los cambios no son estructurales": only texts changed); the Linux suite passed.
 
 ### 3.5 Databases and SQL execution
 

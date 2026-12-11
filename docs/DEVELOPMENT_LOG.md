@@ -3990,3 +3990,23 @@
 - **Task:** LUCK-127 (branch `feat/LUCK-127-block-heading`), single task.
 - **Check:** manual check by the developer on Windows (LUCK started from the task branch): "Todo funcionó en Windows"; and on Linux (WSL, the changes applied to the WSL clone and LUCK started there): "Todo funcionó en Linux". Automated: full suite on Windows 1339 passed, 1 skipped; Linux 1338 passed, 2 skipped.
 - **Final status:** LUCK-127 VERIFIED. No commit: single task.
+
+## 2026-12-10 — LUCK-128 — "Go to line, column" and the cursor position name the column
+
+- **Task:** LUCK-128 (branch `feat/LUCK-128-column-label`), single task.
+- **Decisions of the developer:** full word in the menu and the dialog, short form in the status bar ("Ln: 2, Col: 1" / "Lín: 2, Col: 1"); the screenshots of the wiki generated again in this task.
+- **Change:** five texts in `en-US.yaml` and `es-CO.yaml` (`go.goto`, `tooltips.sb7`, `status-bar.line-block`, `goto-msg`, `goto-invalid`); `EN-/ES-Editor-and-queries` of the wiki; six captures of `docs/wiki/images` generated again.
+- **Tests:** new `tests/unit/test_columnLabels.py`, 12 tests (all fail without the change). Full suite: Windows 1351 passed, 1 skipped; Linux (WSL) 1350 passed, 2 skipped.
+- **Final status:** LUCK-128 IMPLEMENTED (confirmation of the developer pending). No commit: single task.
+
+## 2026-12-10 — LUCK-128 — Manual check on Windows
+
+- **Task:** LUCK-128 (branch `feat/LUCK-128-column-label`), single task.
+- **Check:** manual check by the developer on Windows (LUCK started from the task branch): "Todo funcionó en Windows". No manual check on Linux, by decision of the developer: only texts changed ("los cambios no son estructurales"); the full suite passed on Linux (1350 passed, 2 skipped).
+- **Final status:** LUCK-128 IMPLEMENTED. No commit: single task.
+
+## 2026-12-10 — LUCK-128 — Verified: the column is named as such
+
+- **Task:** LUCK-128 (branch `feat/LUCK-128-column-label`), single task.
+- **Check:** manual check by the developer on Windows ("Todo funcionó en Windows"); on Linux, the full suite only (1350 passed, 2 skipped), by decision of the developer, as only texts changed. The developer confirmed the verification ("Márcala como verificada").
+- **Final status:** LUCK-128 VERIFIED. No commit: single task.

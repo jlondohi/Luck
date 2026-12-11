@@ -49,7 +49,7 @@ view:
 go:
   go-ini: Ir al inicio
   go-end: Ir al final
-  goto: ir a línea, bloque
+  goto: Ir a línea, columna
   prev-q: Consulta anterior
   next-q: Consulta siguiente
   prev-block: Bloque anterior
@@ -151,7 +151,7 @@ tooltips:
   sb4: Detener grabación del log
   sb5: Estatus actual
   sb6: Número total de líneas del editor
-  sb7: Ir a línea, bloque
+  sb7: Ir a línea, columna
   sb8: Definir espacios por tab
   sb9: Tamaño de la tabla de resultados
   sb10: Definir el limitador de resultados en pantalla
@@ -185,12 +185,12 @@ status-bar:
   cursors: Nro. cursores
   selected-lines: Nro. líneas
   selections: Nro. selecciones
-  line-block: [Línea, Bloque]
+  line-block: [Lín, Col]
   lines: Líneas
   lines-msg: Ingrese el número de espacios por tab
   goto-title: Ir a
-  goto-msg: Ir a linea [, bloque]
-  goto-invalid: 'Escribe un número de línea, opcionalmente seguido de una coma y un bloque (por ejemplo 12 o 12,4).'
+  goto-msg: Ir a línea [, columna]
+  goto-invalid: 'Escribe un número de línea, opcionalmente seguido de una coma y una columna (por ejemplo 12 o 12,4).'
   invalid-integer: 'El valor debe ser un número entero (por ejemplo 25).'
   fetch-title: Limitador de resultados
   fetch-msg: "Número máx. de filas a mostrar (fetch).\nValores altos pueden afectar el rendimiento.\nSe aplicará en la próxima ejecución."

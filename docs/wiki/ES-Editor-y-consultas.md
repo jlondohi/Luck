@@ -63,7 +63,7 @@ Con varios cursores, lo que escribes se escribe en cada cursor. Las teclas habit
 
 | Menú | Atajo | Lleva a |
 |---|---|---|
-| **Ir** > **ir a línea, bloque** | `Ctrl+G` | Una línea, como `12`, o un carácter de una línea, como `12,4` para el cuarto carácter de la línea 12 |
+| **Ir** > **Ir a línea, columna** | `Ctrl+G` | Una línea, como `12`, o una línea y una columna, como `12,4` para el cuarto carácter de la línea 12 |
 | **Ir** > **Consulta anterior** | `Ctrl+Up` | El `;` anterior |
 | **Ir** > **Consulta siguiente** | `Ctrl+Down` | El `;` siguiente |
 | **Ir** > **Bloque anterior** | `Ctrl+Q` | El título de bloque anterior |

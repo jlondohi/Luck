@@ -49,7 +49,7 @@ view:
 go:
   go-ini: Go to start
   go-end: Go to end
-  goto: Go to line, block
+  goto: Go to line, column
   prev-q: Previous query
   next-q: Next query
   prev-block: Previous block
@@ -151,7 +151,7 @@ tooltips:
   sb4: Stop log recording
   sb5: Current status
   sb6: Total number of editor lines
-  sb7: Go to line, block
+  sb7: Go to line, column
   sb8: Set spaces per tab
   sb9: Result table size
   sb10: Set results fetch limit on screen
@@ -185,12 +185,12 @@ status-bar:
   cursors: Num. cursors
   selected-lines: Num. lines
   selections: Num. selections
-  line-block: [Line, Block]
+  line-block: [Ln, Col]
   lines: Lines
   lines-msg: Enter number of spaces per tab
   goto-title: Go to
-  goto-msg: Go to line [, block]
-  goto-invalid: 'Write a line number, optionally followed by a comma and a block (for example 12 or 12,4).'
+  goto-msg: Go to line [, column]
+  goto-invalid: 'Write a line number, optionally followed by a comma and a column (for example 12 or 12,4).'
   invalid-integer: 'The value must be a whole number (for example 25).'
   fetch-title: Results fetch limit
   fetch-msg: "Max number of rows to display (fetch).\nHigh values may affect performance.\nWill apply on next execution."

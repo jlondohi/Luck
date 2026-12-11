@@ -63,7 +63,7 @@ With several cursors, what you type is written at every cursor. The usual editin
 
 | Menu | Shortcut | Moves to |
 |---|---|---|
-| **Go** > **Go to line, block** | `Ctrl+G` | A line, such as `12`, or a character of a line, such as `12,4` for the fourth character of line 12 |
+| **Go** > **Go to line, column** | `Ctrl+G` | A line, such as `12`, or a line and a column, such as `12,4` for the fourth character of line 12 |
 | **Go** > **Previous query** | `Ctrl+Up` | The previous `;` |
 | **Go** > **Next query** | `Ctrl+Down` | The next `;` |
 | **Go** > **Previous block** | `Ctrl+Q` | The previous block heading |
