@@ -1,7 +1,7 @@
 """Continuous integration of LUCK.
 
 ``.github/workflows/ci.yml`` runs on GitHub, so these tests read it and check what
-can be checked here: when it runs, on which systems, with which Python, that the
+can be checked here: when it runs (only for main), on which systems, with which Python, that the
 packages are only built for version tags or by hand, that only a version tag drafts a
 release, that it uses no secret, and that the files and options it names exist.
 """
@@ -34,11 +34,15 @@ def stepsRun(job):
     return '\n'.join(step.get('run', '') for step in job['steps'])
 
 
-def testTheSuiteRunsForEveryPushAndPullRequest(workflow):
+def testTheSuiteRunsOnlyForMainOrByHand(workflow):
+    #A pull request into main and the commit merged into it; pushes to the release and
+    ##hotfix branches do not run it, and a manual run can choose any branch
     triggers = triggersOf(workflow)
 
-    assert triggers['push']['branches'] == ['**']
-    assert 'pull_request' in triggers
+    assert triggers['push']['branches'] == ['main']
+    assert triggers['pull_request']['branches'] == ['main']
+    assert 'workflow_dispatch' in triggers
+    assert set(triggers) == {'push', 'pull_request', 'workflow_dispatch'}
     assert workflow['jobs']['tests'].get('if') is None
 
 

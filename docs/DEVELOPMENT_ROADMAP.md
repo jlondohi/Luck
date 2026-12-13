@@ -287,6 +287,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-202 | The administrator policy only accepts whole numbers | AI | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-203 | Optional AI assistance: explain a query and diagnose an error | AI | Feature | 🔵 P3 | LUCK-202 | ⬜ PENDING |
 | LUCK-204 | AI assistance with the schema as context | AI | Feature | 🔵 P3 | LUCK-164, LUCK-203 | ⬜ PENDING |
+| LUCK-205 | The CI workflow runs for every push to any branch, and twice while a pull request is open | Distribution | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
 
 **Totals**
 
@@ -295,8 +296,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 4 | 0 | 23 | 0 | 23/27 |
 | 🟡 P2 | 22 | 0 | 34 | 0 | 34/56 |
-| 🔵 P3 | 30 | 2 | 78 | 4 | 78/110 |
-| **Total** | **56** | **2** | **143** | **4** | **143/201** |
+| 🔵 P3 | 30 | 3 | 78 | 4 | 78/111 |
+| **Total** | **56** | **3** | **143** | **4** | **143/202** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2786,6 +2787,25 @@ Discarded tasks are not counted in "Verified / total".
 - **Recommended solution:** to verify first: export with `write_excel` (formats, dates, large numbers, the row limit), then test on Windows whether the crash of LUCK-067 can still happen, and measure the start time (`python -X importtime`) and the package size. Only if everything holds: remove the early imports and, if nothing else uses them, the dependencies (with the developer's authorization, CLAUDE.md section 3).
 - **Dependencies:** related to LUCK-067 and LUCK-160.
 - **Completion criteria:** the export tests (read back with openpyxl) pass with `write_excel`; manual check on the Windows package that saving to Excel does not close LUCK (recorded); measurements recorded.
+
+#### LUCK-205 — The CI workflow runs for every push to any branch, and twice while a pull request is open
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-13; verified with the first pull request into `main`)
+- **Registered (2026-12-13):** at the developer's request ("Quisiera que estos se activaran en github solo cuando hay afectacion en el main").
+- **Problem:** the test suite of `.github/workflows/ci.yml` runs for every push to any branch (`branches: ['**']`) and for every pull request. Task branches are local, so in practice it runs for each push to the release and hotfix branches, and twice for the same commit while their pull request into `main` is open (once for the push, once for the pull request). The other workflows (`docs.yml`, `wiki.yml`) already run only for `main`.
+- **Evidence:** `.github/workflows/ci.yml` (`on:`); `tests/unit/test_ciWorkflow.py` (`branches == ['**']`); `docs/DEVELOPMENT.md` (continuous integration, "for every push and pull request").
+- **Recommended solution (approved by the developer, "si"):**
+  - The suite runs for a pull request into `main` (the check before merging) and for a push to `main` (the commit merged), and by hand from the Actions tab on any branch. Pushes to the release and hotfix branches do not run it. Not only on the push to `main`: with squash merges, the tests would run after the change is merged.
+  - Unchanged: the packages and the draft release for version tags `v*` (tags are on `main`) or by hand; `docs.yml` and `wiki.yml`.
+  - Before the pull request, a branch can be checked with a manual run, or with a pull request opened as a draft.
+- **Dependencies:** none. Related to LUCK-104 and LUCK-152.
+- **Completion criteria:**
+  - `tests/unit/test_ciWorkflow.py` checks the triggers and passes on Windows and Linux; the full suite passes. ✅ (2026-12-13, see below)
+  - On GitHub: a push to `release/1.3.0` starts no CI run; the pull request into `main` starts one run per push; the merge into `main` starts one run (runs recorded).
+- **Implementation (2026-12-13, branch `chore/LUCK-205-ci-main-only`):**
+  - `.github/workflows/ci.yml`: `push: branches: [main]` (tags `v*` unchanged), `pull_request: branches: [main]`, `workflow_dispatch` unchanged; the header describes it.
+  - `tests/unit/test_ciWorkflow.py`: `testTheSuiteRunsOnlyForMainOrByHand` replaces `testTheSuiteRunsForEveryPushAndPullRequest`: push and pull request only for `main`, a manual run allowed, no other trigger.
+  - `docs/DEVELOPMENT.md`: continuous integration (when the suite runs, how to check a branch before its pull request) and section 9 (check the CI on the pull request before merging it).
+  - Tests (2026-12-13): `tests/unit/test_ciWorkflow.py` 13 passed; full suite: Windows 1615 passed, 5 skipped; Linux (WSL) 1618 passed, 2 skipped. The runs on GitHub are pending.
 
 ---
 

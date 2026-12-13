@@ -1,6 +1,8 @@
 #Continuous integration of LUCK.
 #
-#- Every push and pull request: the test suite on Windows and Linux.
+#- A pull request into main, a push to main (the commit merged), or a manual run
+#  on any branch: the test suite on Windows and Linux. Pushes to the release and
+#  hotfix branches do not run it: their pull request into main does.
 #- A version tag (v*), or a manual run: also the packages, built with
 #  packaging/build.py and kept as artifacts of the run. They are not signed yet.
 #- A version tag only: then a draft release with the packages and the notes of
@@ -12,9 +14,10 @@ name: CI
 
 on:
   push:
-    branches: ['**']
+    branches: [main]
     tags: ['v*']
   pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:

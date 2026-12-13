@@ -296,8 +296,12 @@ a disposable copy of Windows that is erased when it is closed:
 ### Continuous integration (GitHub Actions)
 
 `.github/workflows/ci.yml` runs the test suite on Windows and Linux
-for every push and pull request. For a version tag (`v*`), or when the workflow is
-started by hand from the Actions tab (only for workflows of the default branch),
+for a pull request into `main` and for each push to `main` (the commit merged).
+Pushes to the release and hotfix branches do not run it: their pull request into
+`main` does, once for each push while it is open. To check a branch before its
+pull request, start the workflow by hand from the Actions tab ("Run workflow") and
+choose the branch; a pull request opened as a draft is another way.
+For a version tag (`v*`), or when the workflow is started by hand,
 it also builds the packages and keeps them as artifacts of the run:
 `Luck-windows-x64-unsigned` (the `dist/Luck` folder) and `Luck-linux-x86_64`
 (the `.tar.gz`). They are not signed. The
@@ -326,8 +330,8 @@ token of the run.
 ## 9. Before committing
 
 - Run the tests on Windows and Linux (section 6) and, when the change affects
-  them, the documentation (section 7) and a build (section 8). After a push,
-  check that the CI workflow passed.
+  them, the documentation (section 7) and a build (section 8). The CI workflow
+  runs on the pull request into `main`: check that it passed before merging it.
 - Follow `CLAUDE.md`: English for files, code and commit messages, the project's
   camelCase names, Conventional Commits, and the task's entry in
   `docs/DEVELOPMENT_ROADMAP.md`.
