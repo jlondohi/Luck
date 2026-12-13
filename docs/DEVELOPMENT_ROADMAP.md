@@ -5,13 +5,14 @@
 > The detailed history of completed work is kept in the internal development log, which is not published in `main`.
 
 - **Created:** 2026-12-02
-- **Basis:** technical audit of 2026-12-02 on branch `dev_1.2.0` (commit `cde5219`).
+- **Basis:** technical audit of 2026-12-02 on branch `dev_1.2.0` (commit `cde5219`), extended by the audit of 2026-12-13 on branch `release/1.3.0` (commit `8e7f036`).
 - **Branch names:** the development branch of version 1.2.0, `dev_1.2.0`, was renamed `release/1.2.0` on 2026-12-11; the entries written before keep the old name, and the commits they cite are in that branch.
 - **Original reports:**
   - [audits/2026-12-02_audit_part1_architecture.md](audits/2026-12-02_audit_part1_architecture.md) (hereafter **A1**)
   - [audits/2026-12-02_audit_part2_pending_modules.md](audits/2026-12-02_audit_part2_pending_modules.md) (hereafter **A2**)
+  - [audits/2026-12-13_audit_part3_evolution.md](audits/2026-12-13_audit_part3_evolution.md) (hereafter **A3**): technical state and product evolution, on branch `release/1.3.0` (commit `8e7f036`); its tasks are LUCK-153 to LUCK-204.
 - **Paths:** all paths in this document are relative to the repository root.
-- **Line numbers:** they refer to commit `cde5219` and may shift. Always confirm the symbol (class, method) before modifying.
+- **Line numbers:** in the tasks up to LUCK-152 they refer to commit `cde5219`, and in the tasks of A3 (LUCK-153 to LUCK-204) to commit `8e7f036`; they may shift. Always confirm the symbol (class, method) before modifying.
 
 ---
 
@@ -26,6 +27,8 @@
 | 🟡 **P2** | Medium. Limited incorrect behavior, debt that makes verification or maintenance harder, partial compatibility. |
 | 🔵 **P3** | Low. Latent bugs, minor inconsistencies, cleanup or optional improvements. |
 
+For tasks of type **Feature** (section 1.2), the priority expresses product value, following the evolution strategy ([AI/LUCK_EVOLUTION_STRATEGY.md](AI/LUCK_EVOLUTION_STRATEGY.md)): 🟠 **P1** a foundation or a high-value refinement of an existing feature, 🟡 **P2** a strategic data-engineering capability, 🔵 **P3** a long-term capability (advanced integrations, automation, AI, editor integration).
+
 ### 1.2 Finding type
 
 So that hypotheses are not presented as confirmed bugs, each task states its type:
@@ -38,6 +41,7 @@ So that hypotheses are not presented as confirmed bugs, each task states its typ
 | **Improvement** | Improvement opportunity or technical debt; the current behavior is not necessarily incorrect. |
 | **Incomplete feature** | Code marked as pending or connected to a placeholder. |
 | **Decision** | Requires a decision from the developer; may not require a code change. |
+| **Feature** | New capability proposed by an audit or by the developer; it does not correct a defect. |
 
 ### 1.3 Statuses
 
@@ -56,6 +60,21 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 
 - **Depends on:** the task must not be started until those tasks are VERIFIED (or IMPLEMENTED, if stated).
 - **Related to:** affects the same code or topic; worth keeping in mind, but not blocking.
+
+### 1.5 Phases
+
+From the audit A3 on, related tasks are grouped in phases, marked with a letter in the line "Registered" of each task and in section 5. A phase is an order of work, not a dependency: a task can start when its own dependencies are resolved.
+
+| Phase | Content |
+|---|---|
+| **A** | Correctness: defects that can give wrong results, lose data or block the application. |
+| **B** | Tests as an enabler: measurement, real databases and missing tests that later tasks need. |
+| **C** | Responsiveness and robustness of the interface. |
+| **D** | Foundations: code that can run and be tested without Qt, documented limits. |
+| **E** | Data-engineering capabilities. |
+| **F** | Automation and integration with other tools (command line, editors). |
+| **G** | AI assistance. |
+| **Language** | English source code and consistent names (CLAUDE.md, section 1). |
 
 ---
 
@@ -216,16 +235,68 @@ A task only becomes **VERIFIED** if the tests were actually run. It is never mar
 | LUCK-150 | No menu to convert permanently the keywords the editor shows in uppercase | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-151 | The resize cursors of the window edges stay on after the pointer leaves the edge | Interface | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-152 | The GitHub release of a version is made by hand from the artifacts of its workflow run | Distribution | Improvement | 🔵 P3 | LUCK-104 | 🟨 IMPLEMENTED |
+| LUCK-153 | Changing the DSN while a connection is being opened can leave the queries on the previous database | SQL | Confirmed (code reading) | 🟠 P1 | — | ⬜ PENDING |
+| LUCK-154 | The query thread may never report its end, and it writes the tab data of the interface | PyQt6 | Confirmed (code reading) | 🟠 P1 | — | ⬜ PENDING |
+| LUCK-155 | A tab whose title starts with "Log" cannot be closed and is not saved in the session | Interface | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-156 | Optimizer hints written as comments are removed before the query runs | SQL | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-157 | Saving a script writes over the file directly | Files and paths | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-158 | Closed tabs are never freed | Performance | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-159 | The silent mode runs statements with parameters that have no value | SQL | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-160 | CSV and Excel exports are written on the interface thread | Performance | Confirmed (code reading) | 🟡 P2 | LUCK-171 | ⬜ PENDING |
+| LUCK-161 | The update check can pick the wrong release and fails on pre-release tags | Security | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-162 | A session file with a malformed version stops LUCK at start | Files and paths | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-163 | A full garbage collection runs before every query of a block | Performance | Confirmed (code reading) | 🔵 P3 | LUCK-171 | ⬜ PENDING |
+| LUCK-164 | The schema tree only works with Impala and Hive | Data engineering | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-165 | The assistants, templates and default DSN belong to one organization: an optional profile | Data engineering | Improvement | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-166 | The limits of the SQL splitter and of the parameter substitution are not documented | Documentation | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-167 | The silent mode and the SQL helpers depend on the Qt widget stack | Architecture | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-168 | The test runs measure no coverage and have no protection against hangs | Quality | Improvement | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-169 | No test runs against a real ODBC database | Quality | Improvement | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-170 | Missing direct tests: parameters, versions and dialect cases of the splitter | Quality | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-171 | No performance baseline before optimizing | Quality | Improvement | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-172 | A metadata test may be flaky on slow machines | Quality | To verify | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-173 | Painting the results table does work for roles and rows that do not need it | Performance | Confirmed (code reading) | 🟡 P2 | LUCK-171 | ⬜ PENDING |
+| LUCK-174 | The editor processes the whole document on almost every pause while typing | Performance | Confirmed (code reading) | 🟡 P2 | LUCK-171 | ⬜ PENDING |
+| LUCK-175 | The tree search filters on every keystroke | Performance | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-176 | The conversion of the rows to a DataFrame is done in Python and guesses the column types | Performance | To verify | 🟡 P2 | LUCK-171 | ⬜ PENDING |
+| LUCK-177 | The syntax highlighter runs more regular expressions than needed per line | Performance | Confirmed (code reading) | 🔵 P3 | LUCK-171 | ⬜ PENDING |
+| LUCK-178 | Excel exports go through pandas, which also makes pandas and pyarrow load at start | Dependencies | To verify | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-179 | The window and the silent mode run the statements with two different loops | Architecture | Improvement | 🔵 P3 | LUCK-167 | ⬜ PENDING |
+| LUCK-180 | Widgets can only be built with a full `MainWindow` | Architecture | Improvement | 🔵 P3 | LUCK-179 | ⬜ PENDING |
+| LUCK-181 | Five comments in Spanish in the source code | Quality | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-182 | Internal identifiers with typos: `manuTemplates`, `actionAnalize`, `actionFluffAnalize` | Quality | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-183 | Identifiers in Spanish or with typos used outside their module, renamed with compatibility aliases | Quality | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-184 | The style profile names are shown in Spanish in every language | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-185 | Autocompletion with the names of the tables and columns | Data engineering | Feature | 🟡 P2 | LUCK-164 | ⬜ PENDING |
+| LUCK-186 | A richer, searchable query history | Data engineering | Feature | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-187 | Profile a result: nulls, distinct values, ranges and the most frequent values | Data engineering | Feature | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-188 | Export results to Parquet and NDJSON | Data engineering | Feature | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-189 | Data-quality assertions in a block of queries | Data engineering | Feature | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-190 | Optional typed parameters with default values | Data engineering | Feature | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-191 | Compare two results | Data engineering | Feature | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-192 | View the execution plan of a query | Data engineering | Feature | 🔵 P3 | LUCK-164 | ⬜ PENDING |
+| LUCK-193 | SQL over the results and local files | Data engineering | Feature | 🔵 P3 | LUCK-179 | ⬜ PENDING |
+| LUCK-194 | One data source per tab | Data engineering | Feature | 🔵 P3 | LUCK-153, LUCK-179 | ⬜ PENDING |
+| LUCK-195 | Copy data from one database to another | Data engineering | Feature | 🔵 P3 | LUCK-179, LUCK-194 | ⬜ PENDING |
+| LUCK-196 | The silent mode has no machine-readable output, ignores the parameter files and cannot list data sources | Integration | Feature | 🔵 P3 | LUCK-159 | ⬜ PENDING |
+| LUCK-197 | The Windows build has no console, so the command line writes nothing | Integration | Feature | 🔵 P3 | LUCK-196 | ⬜ PENDING |
+| LUCK-198 | A Visual Studio Code extension that runs SQL files through LUCK | Integration | Feature | 🔵 P3 | LUCK-196, LUCK-197 | ⬜ PENDING |
+| LUCK-199 | Open a file in the running LUCK | Integration | Feature | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-200 | A local service for editors (deferred) | Integration | Decision | 🔵 P3 | LUCK-179, LUCK-196 | ⬜ PENDING |
+| LUCK-201 | Review a query with deterministic rules before it runs | AI | Feature | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-202 | The administrator policy only accepts whole numbers | AI | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-203 | Optional AI assistance: explain a query and diagnose an error | AI | Feature | 🔵 P3 | LUCK-202 | ⬜ PENDING |
+| LUCK-204 | AI assistance with the schema as context | AI | Feature | 🔵 P3 | LUCK-164, LUCK-203 | ⬜ PENDING |
 
 **Totals**
 
 | Priority | ⬜ Pending | 🟨 Implemented | 🟩 Verified | ⬛ Discarded | Verified / total |
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
-| 🟠 P1 | 2 | 0 | 23 | 0 | 23/25 |
-| 🟡 P2 | 2 | 0 | 34 | 0 | 34/36 |
-| 🔵 P3 | 0 | 2 | 78 | 4 | 78/80 |
-| **Total** | **4** | **2** | **143** | **4** | **143/149** |
+| 🟠 P1 | 4 | 0 | 23 | 0 | 23/27 |
+| 🟡 P2 | 22 | 0 | 34 | 0 | 34/56 |
+| 🔵 P3 | 30 | 2 | 78 | 4 | 78/110 |
+| **Total** | **56** | **2** | **143** | **4** | **143/201** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -370,6 +441,42 @@ Discarded tasks are not counted in "Verified / total".
   - Real start on Windows and on Linux (WSL), with an empty user folder and with an existing one; the icons, the About window and the styles show as before. ✅ (2026-12-07, manual review by the developer: case 1, Windows with an empty user folder, including a restart; case 2, Windows with the user folder of case 1, which holds no install paths, so it stands for a user of the previous version; case 3, Linux (WSL2, X11) with an empty user folder. The developer confirmed the splash screen, the icons, the search widget, the cell tooltip, the About window and the theme change; the debug logs had no errors or warnings.)
   - Full suite on Windows and Linux; Sphinx build with no new warnings. ✅ (2026-12-07: Windows 681 passed, 3 skipped; Linux 682 passed, 2 skipped; Sphinx on Windows with no warnings)
   - Packaged build checked when one is available (as in LUCK-067). Pending: no packaged build is available, and its build configuration is not in the repository; it must copy `src/resources` as `resources`.
+
+#### LUCK-167 — The silent mode and the SQL helpers depend on the Qt widget stack
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §3 C10 and §4 H1; phase D, and stage 0 of the integration with other tools (A3 §9).
+- **Problem:** the silent mode says that it uses no Qt objects, but it imports `splitSqlStatements`, `cleanQ` and `defaultCsvSeparator` from `execute_methods`, which imports `QtWidgets`, `MyPlainTextEdit` and `window_methods` (and through it `Crypto`, `Updater` and `AboutWidget`). `MyPackages/__init__.py` also imports every widget. Every run of `--silent` therefore loads the whole widget stack, and the pure SQL functions cannot be used or tested without it. On a minimal Linux server without the Qt system libraries (libGL, xkb), the silent mode may fail at import (to verify).
+- **Evidence:** `src/MyPackages/SilentRun.py:27-28`; `src/MyPackages/utils/execute_methods.py:27-33` (imports), `:50-165` (pure helpers); `src/MyPackages/AsyncExecute.py:16-53` (`applyParams`, `rowsToFrame`, `formatLogEntry`); `src/MyPackages/__init__.py`.
+- **Recommended solution:**
+  - Move the pure SQL helpers (`iterSqlSegments`, `findQuotedEnd`, `splitSqlStatements`, `cleanQ`'s logic, `defaultCsvSeparator`, `applyParams`, `rowsToFrame`, `formatLogEntry`) to a module without Qt imports (for example `MyPackages/core/sqlText.py`), and import them again in their current modules so that the names, the methods injected in `MainWindow` and the tests keep working.
+  - Make the imports of `MyPackages/__init__.py` lazy, or let the silent mode import the core without the package's eager imports. Check the imports of the tests and of the Sphinx reference.
+  - A test that imports `SilentRun` and checks that `PyQt6.QtWidgets` is not in `sys.modules`.
+- **Dependencies:** none. Enables LUCK-179, LUCK-196 and LUCK-197.
+- **Completion criteria:**
+  - Importing `SilentRun` does not load `PyQt6.QtWidgets` (automated test).
+  - The full suite passes on Windows and Linux; the Sphinx build passes.
+  - The silent mode runs on Linux without a display and without the Qt widget libraries (H1 verified, manual check recorded).
+
+#### LUCK-179 — The window and the silent mode run the statements with two different loops
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §5, step 3 of the core without Qt; phase D.
+- **Problem:** `AsyncExecute.run` (window) and `SilentRun.runStatements` (silent mode) each have their own loop: connect, execute, fetch, convert, log, stop at the first error. They share some helpers, but the order of the steps, the error handling and the conversion of the rows are written twice and can drift apart (for example, the "file" mode uses `pl.read_database` and the silent mode `fetchall` + `rowsToFrame`, A3 §4 H3).
+- **Evidence:** `src/MyPackages/AsyncExecute.py` (`run`, `downloadFetchedResult`, `downloadResult`); `src/MyPackages/SilentRun.py` (`runStatements`).
+- **Recommended solution:** a query runner without Qt (for example `MyPackages/core/queryRunner.py`) that takes the connection (or a connect function, as `runSilent(connect=)` does), runs one statement and returns a result object (status, frame, error, time, truncated). `AsyncExecute` calls it from its thread and emits the signals; `SilentRun` calls it in its loop. No public name changes; the existing sql tests cover the execution path.
+- **Dependencies:** depends on LUCK-167. Related to LUCK-154 and LUCK-176. Enables LUCK-180, LUCK-193 and LUCK-194.
+- **Completion criteria:**
+  - Both paths use the same runner (code review).
+  - Unit tests of the runner with a fake connection, without Qt.
+  - The full suite passes on Windows and Linux; a manual run of a block in the window and of the same file in silent mode gives the same statuses (recorded).
+
+#### LUCK-180 — Widgets can only be built with a full `MainWindow`
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §1 and §5; phase D, long term.
+- **Problem:** 20 classes store `self.parent = parent` (which hides `QObject.parent()`), and widgets read 159 attributes of `MainWindow` in 17 files: `MyResultTable` (25), `MyTreeView` (21), `MyTitleBar` (18), `MyParamsManager` (17), `UnlinkedResultsWindow` (16). Some call `MainWindow` methods directly (`MyTreeView.py:346,355`; `MyParamsManager.py:204-231`). No widget can be built or tested without a full window or a fake of it, and every new feature adds to the coupling. The method injection itself is the established architecture (section 4, observation 1) and is not changed by this task.
+- **Evidence:** the files above; `src/Luck.py:563` (`findMainWindow` by duck typing).
+- **Recommended solution:** a small application context (settings, i18n, paths, style sheets) passed to widgets instead of the window, introduced one widget at a time, starting with the ones that only read settings and texts. Calls to window methods become signals. No rewrite; each widget is a separate change with its tests.
+- **Dependencies:** depends on LUCK-179. Each step needs the developer's authorization (architectural change).
+- **Completion criteria:** defined per widget when the first step is authorized; at least, the widget can be built in a test with the context and without `MainWindow`, and the full suite passes on Windows and Linux.
 
 ### 3.2 Code quality and maintainability
 
@@ -571,6 +678,86 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** a test that fails when a `print` call is added to `src/Luck.py` (checked by hand, then removed) and passes on the current code; full unit suite on Windows and Linux. ✅ (2026-12-11)
 - **Implementation (2026-12-11, branch `test/LUCK-146-print-entry-point`):** started at the developer's request ("iniciemos con LUCK-146"). `printCalls` of `tests/unit/test_noDebugPrints.py` reads every `.py` file of `src/` (`Luck.py`, `__init__.py` and `MyPackages`), with `SilentRun.say` still the only allowed call; new test `testTheEntryPointIsChecked`, and `testThePackageHasNoPrintCalls` renamed `testTheApplicationHasNoPrintCalls` (it also checks that `Luck.py` exists). No change to the application code. Check by hand: a `print` appended to `src/Luck.py` made the test fail (`Luck.py:681`), and the file was restored from Git. Full suite: Windows 1612 passed, 5 skipped; Linux (WSL) 1615 passed, 2 skipped.
 
+#### LUCK-168 — The test runs measure no coverage and have no protection against hangs
+- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §5; phase B.
+- **Problem:** `coverage` is in `requirements-dev.txt`, but the CI runs `python -m pytest -q` without it, there is no threshold, and the code run inside a started `QThread` is not measured (`tests/README.md`). Nobody can see which modules or branches the 872 test functions leave out. In addition, a test that waits for a stuck thread runs until the 30-minute timeout of the CI job.
+- **Evidence:** `.github/workflows/ci.yml:59`; `requirements-dev.txt`; `pytest.ini` (no `faulthandler_timeout`).
+- **Recommended solution:** run the suite under `coverage run` in CI with `concurrency = thread` (a `.coveragerc` or the `[coverage]` section of an existing file), publish the report as an artifact of the run, and record the starting value in the log (no threshold until it is known). Add `faulthandler_timeout` to `pytest.ini` (built into pytest, no new dependency) so that a hung test prints the stacks and fails.
+- **Dependencies:** none. Related to LUCK-170 and LUCK-171.
+- **Completion criteria:**
+  - The CI run on Windows and Linux publishes the coverage report (run recorded).
+  - A deliberately hung test (local check, not committed) fails after the timeout with the stacks printed.
+  - The full suite passes on Windows and Linux.
+
+#### LUCK-169 — No test runs against a real ODBC database
+- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §5; phase B.
+- **Problem:** every SQL test uses a mocked pyodbc; the autouse fixture blocks `pyodbc.connect`. SQLite ODBC is only used by the smoke test of the Linux package, on tags and manual runs. The behavior of a real driver (column types, `fetchmany`, `cancel`, closing, errors with SQLSTATE) is never checked automatically.
+- **Evidence:** `tests/conftest.py:68-89`; `.github/workflows/ci.yml:63,91-95`.
+- **Recommended solution:** an opt-in marker (for example `realdb`) and a CI job on `ubuntu-24.04` with `libsqliteodbc` and a DSN created in the job, covering connect, execute, fetch with `fetch+1`, the types of `rowsToFrame`, cancel, close, a statement error, and a silent mode run. Skipped when the DSN does not exist, so local runs are unchanged.
+- **Dependencies:** none. Related to LUCK-153, LUCK-154, LUCK-164 and LUCK-176.
+- **Completion criteria:** the job runs and passes on GitHub (run recorded); the tests are skipped without the DSN; the full suite passes on Windows and Linux.
+
+#### LUCK-170 — Missing direct tests: parameters, versions and dialect cases of the splitter
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §3 C11, §5; phase B.
+- **Problem:** `AsyncExecute.applyParams`, `decomposeVersion` and `compareVersion` have no direct test. The splitter has no test for the cases it does not handle (backslash in standard strings, `$$` bodies, nested comments, `GO`), so a change of behavior would not be noticed. The parameter pattern `r'\{([^\n{}]*)\}'` is copied in five test files instead of being taken from `MainWindow.re_parameters`, so the copies can drift from the real pattern.
+- **Evidence:** `tests/unit/test_executeMethods.py:17`, `tests/gui/test_abandonQuery.py:23`, `tests/gui/test_paramsManagerTabs.py:18`, `tests/gui/test_statusTableMenu.py:22`, `tests/gui/test_stopExecution.py:21`; `src/MyPackages/MainWindow.py:209`.
+- **Recommended solution:** unit tests of `applyParams` (values with `;`, `--`, quotes, braces, a single pass), of the version functions (including pre-release tags, as they behave today), and of the splitter's documented limits (LUCK-166); the five tests import the pattern from one place.
+- **Dependencies:** none. Related to LUCK-161 and LUCK-166.
+- **Completion criteria:** the new tests pass on Windows and Linux; no copy of the pattern is left in the tests.
+
+#### LUCK-171 — No performance baseline before optimizing
+- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §5 and §6; phase B.
+- **Problem:** the optimizations proposed by the audit (LUCK-160, LUCK-163, LUCK-173 to LUCK-177) are based on reading the code; nothing has been measured. Without a baseline, their gain cannot be shown and a regression would not be noticed.
+- **Evidence:** no timing test in `tests/` (only `tests/unit/test_logRecording.py` uses `perf_counter`).
+- **Recommended solution:** a script outside the suite (for example in `tests/manual/`) that measures, with `time.perf_counter` and `tracemalloc` and no new dependency: `rowsToFrame` with 10k, 100k and 1M rows × 20 mixed columns; `PolarsModel.data()` per role; a repaint and `resizeColumnsToContents` of 10k × 200; `rehighlight()` of a 20k-line file; CSV and Excel exports of 1M × 20. The results of Windows and Linux are recorded in the log as the baseline. Automated regression tests only for the clearest cases, with generous limits.
+- **Dependencies:** none. The tasks LUCK-160, LUCK-163 and LUCK-173 to LUCK-177 use it.
+- **Completion criteria:** the script runs on Windows and Linux and its results are recorded.
+
+#### LUCK-172 — A metadata test may be flaky on slow machines
+- **Type:** To verify · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §4 H4; phase B.
+- **Problem:** the test waits 200 ms against an idle timeout of 0.4 s; on a slow CI runner the timer may fire too late or too early.
+- **Evidence:** `tests/gui/test_asyncMetadata.py:155-158`.
+- **Recommended solution:** run the test repeatedly under load; if it fails, wait for the condition with `qtbot.waitUntil` instead of a fixed time.
+- **Dependencies:** none.
+- **Completion criteria:** 200 repetitions under load without a failure (recorded), or the test changed and passing.
+
+#### LUCK-181 — Five comments in Spanish in the source code
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §7; language.
+- **Problem:** the source code must be documented in English (CLAUDE.md, section 1), and five comments are still in Spanish.
+- **Evidence:** `src/Luck.py:41` ("Importación de paquetes propios"); `src/MyPackages/AsyncEditor.py:132` ("avanzar hasta línea correcta"); `src/MyPackages/MyResultTable.py:1623` ("Desconectar acciones previas para evitar múltiples conexiones") and `:1632` ("Conectar acciones con el logical_index actual"); `src/MyPackages/MyTitleBar.py:187` ("Mostrar el menú del sistema de Windows"); `src/MyPackages/MyParamsManager.py:161` ("context menú").
+- **Recommended solution:** translate them ("Own packages", "move to the right line", "Disconnecting the previous actions to avoid multiple connections", "Connecting the actions with the current logical_index", "Showing the Windows system menu", "context menu").
+- **Dependencies:** none.
+- **Completion criteria:** no Spanish comment left in `src` (search recorded); the full suite passes.
+
+#### LUCK-182 — Internal identifiers with typos: `manuTemplates`, `actionAnalize`, `actionFluffAnalize`
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §7; language.
+- **Problem:** three internal names have typos ("manu" for "menu", "Analize" for "Analyze").
+- **Evidence:** `manuTemplates` (5 uses: `create_menus.py`, `window_methods.py:907`); `actionAnalize` and `actionFluffAnalize` (`create_menus.py:116-117,234-235`).
+- **Decision of the developer (2026-12-13):** rename the low risk identifiers.
+- **Recommended solution:** rename them to `menuTemplates`, `actionAnalyze` and `actionLintAnalyze` (or the name the AI menu needs in LUCK-203), after searching the repository (code, tests, wiki, Sphinx) as `.claude/rules/public-api-compatibility.md` requires. They are internal: no alias.
+- **Dependencies:** none. Related to LUCK-203 (the AI menu).
+- **Completion criteria:** no use of the old names left (search recorded); the full suite and `tests/unit/test_wiki.py` pass on Windows and Linux.
+
+#### LUCK-183 — Identifiers in Spanish or with typos used outside their module, renamed with compatibility aliases
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §7; language.
+- **Problem:** some names used by several modules, tests, documentation or users' files are in Spanish or have typos: the injected method `showAcercaDe`, the signal `firstConexionSignal`, the module and class `AsynTree`, and the i18n keys `execution.status.wating`, `ai.analize-query1` and `ai.analize-query2`.
+- **Evidence:** `MainWindow.py:836` and `create_menus.py:434` (`showAcercaDe`); `firstConexionSignal` (8 uses; `tests/gui/test_asyncMetadata.py:382`, `tests/sql/test_connectionLifecycle.py:41`); `AsynTree` (12 uses; `tests/sql/test_AsynTree.py`, `docs/source/reference/MyPackages.AsynTree.rst`, `docs/wiki/EN-Architecture.md`, `ES-Arquitectura.md`); `wating` (`AsyncExecute.py:151`, `tests/gui/test_statusTableMenu.py:25`, `tests/sql/test_statusRerun.py:17`); both language files.
+- **Decision of the developer (2026-12-13):** rename the medium risk identifiers too, with compatibility aliases.
+- **Recommended solution:**
+  - `showAbout`, `firstConnectionSignal`, `AsyncTree`: the new names in the code, tests, Sphinx and wiki; the old ones kept as aliases (a method alias, a signal alias attribute, and an `AsynTree.py` module that re-exports `AsyncTree`) marked as deprecated in their docstrings, to be removed in a later version recorded in the roadmap.
+  - i18n keys `waiting`, `analyze-query1`, `analyze-query2`: renamed in both language files; `i18nNes` falls back to the old key when a language file (for example a custom one, see the wiki page on adding a language) only has the old key. The `test_i18nKeys` checks adapted.
+  - Search the repository first (`getattr`, signal connections, serialization, documentation), as the rule on public identifiers requires.
+- **Dependencies:** none. Related to LUCK-182.
+- **Completion criteria:** the new names used everywhere, the aliases tested (old name still works, deprecated); a language file with the old keys still shows its texts (test); the full suite, the Sphinx build and `test_wiki.py` pass on Windows and Linux.
+
 ### 3.3 Python and PyQt6
 
 #### LUCK-012 — `AsyncEditor` modifies the `QTextDocument` from another thread
@@ -728,6 +915,18 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:**
   - Test that an exception raised in a slot is written to the debug log and does not end the application. ✅ (2026-12-06, `tests/gui/test_uncaughtExceptions.py`, Windows and Linux; includes a real application run in a child process, with a control run that shows PyQt6 ending it without the handler)
   - Manual check. ✅ (2026-12-06, Windows: LUCK was run unchanged from a launcher outside the repository that raised a test error in a slot 20 seconds after start; the developer saw the message in Spanish and LUCK kept responding normally; `Luck-Debug.log` recorded the error with its traceback and, at the end, "Luck ended well"). Not run on Linux, by the developer's decision: the change does not touch code that behaves differently on Linux, and the automated tests there include a real application run.
+
+#### LUCK-154 — The query thread may never report its end, and it writes the tab data of the interface
+- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §3 C2; phase A.
+- **Problem:** `AsyncExecute.run` only reaches `executionFinished` if nothing fails outside its inner `try` blocks. `self.conn.cursor()` is called outside any `try`: with a closed or broken connection it raises, the signal is not emitted, `cursorIsWorking` stays True and LUCK stays "working" until the user chooses Abandon. The worker also writes `self.parent.tabInfo[self.tab_name]['fetched']` from its thread; `closeTab` lets the user close the tab while its query runs, and then that line raises `KeyError` with the same effect. LUCK-086 fixed one path of this kind, not the general one.
+- **Evidence:** `src/MyPackages/AsyncExecute.py:193-195` (`cursor()`), `:205` and `:446-450` (`tabInfo` written from the thread); `src/MyPackages/utils/tabs_methods.py` (`closeTab` does not check `cursorIsWorking`); `src/MyPackages/utils/execute_methods.py:1075` (`endAsyncExecute` only connected to `executionFinished`).
+- **Recommended solution:** wrap the body of `run` in `try`/`finally` so that it always marks the pending tasks as failed when needed and emits `executionFinished`; send the `fetched` flag in the result signal and let the interface thread write it, skipping a tab that no longer exists.
+- **Dependencies:** none. Related to LUCK-086 and LUCK-179.
+- **Completion criteria:**
+  - Tests: `cursor()` raising and a tab closed during a truncated query both end with `executionFinished` and `cursorIsWorking` False; no write to `tabInfo` from the worker.
+  - The full suite passes on Windows and Linux.
+  - Manual check with `dsn_impala`: close a tab while its query runs, then run another query (recorded).
 
 ### 3.4 Graphical interface and user experience
 
@@ -1271,6 +1470,24 @@ Discarded tasks are not counted in "Verified / total".
 - **Dependencies:** none (related to LUCK-045, the system moves and resizes on Wayland, and LUCK-111 and LUCK-112, the secondary windows).
 - **Completion criteria:** tests with the real windows: the cursor shows the right arrows on each edge and corner and goes back to normal when the pointer moves from the edge to a child widget, leaves the window or a resize ends; a press on each edge starts a resize. Manual check on Windows and Linux (X11 and Wayland when available) on the main window and the two secondary windows.
 
+#### LUCK-155 — A tab whose title starts with "Log" cannot be closed and is not saved in the session
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §3 C3; phase A.
+- **Problem:** the close action and the session save skip any tab whose visible text starts with `'Log'`, a rule left from a Log tab that no longer exists. A script opened from a file such as `Logistics.sql`, or a tab renamed that way, cannot be closed with its button and is left out of `session.json`, so it is lost at the next start.
+- **Evidence:** `src/MyPackages/utils/tabs_methods.py:26-29`; `src/MyPackages/SessionHandler.py:467-470`; tabs are only created by `plain_text_edit_methods.py:125` and `ecosystem_methods.py:193`.
+- **Recommended solution:** identify the special tab by its object (the Ecosystem tab's widget or `objectName`, or its absence from `tabInfo`), not by its text; remove the `'Log'` rule.
+- **Dependencies:** none.
+- **Completion criteria:** tests: a tab titled `Logistics.sql` closes and is saved and restored; the Ecosystem tab still cannot be closed and is not saved. The full suite passes on Windows and Linux.
+
+#### LUCK-184 — The style profile names are shown in Spanish in every language
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §7; language.
+- **Problem:** the profiles `Clasico`, `Clasico duende verde`, `Gris duende verde` and `Gris oscuro` are shown by their file names, so a user of the English interface sees Spanish names. The names are also file names and the value saved in `internal_profile`, so renaming the files would break the users' settings.
+- **Evidence:** `src/resources/styles/profiles/*.yaml`; `src/resources/settings/config_session.yaml:3`; `docs/wiki/EN-Settings.md:13`.
+- **Recommended solution:** keep the files and the saved values; show a translated name through `i18nNes` (keys in both language files, for example "Classic", "Classic green goblin", "Gray green goblin", "Dark gray"), with the file name as the fallback for profiles without a key (custom ones). Update the wiki pages in both languages.
+- **Dependencies:** none.
+- **Completion criteria:** the menu shows the translated names in each language and still applies and saves the same profile (tests); `test_i18nKeys` and `test_wiki.py` pass on Windows and Linux.
+
 ### 3.5 Databases and SQL execution
 
 #### LUCK-028 — `cleanQ` and `split(';')` alter SQL
@@ -1450,6 +1667,37 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:**
   - Test that each filter writes the separator named in its label. ✅ (2026-12-05, `tests/export/test_exportFiles.py`: one test per filter, the default filter order, and the en-US/es-CO label texts)
   - Manual check on Windows and Linux. ✅ (2026-12-05, Windows: the developer saved with the comma, semicolon and pipe filters and each file used its separator; Linux covered by the automated tests)
+
+#### LUCK-153 — Changing the DSN while a connection is being opened can leave the queries on the previous database
+- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §3 C1; phase A. Not reproduced.
+- **Problem:** `applySelectedDSN` saves the new DSN B in `prede_dsn` and calls `asyncConnMan.start()`. While a connection attempt to A is still running, `QThread.start()` does nothing, and `run` read the DSN A once at its start. When it ends, `connectedDSN` reads `prede_dsn` again: the status bar says "connected to B" and the metadata connection is opened on B, but `self.conn` is the connection to A. The user's SQL, destructive statements included, runs on a database other than the one shown. The window is wide, because `pyodbc.connect` has no login timeout and some sources (Impala) connect slowly.
+- **Evidence:** `src/MyPackages/utils/execute_methods.py:182-189` (`applySelectedDSN`), `:221-237` (`connectedDSN`); `src/MyPackages/AsyncConnectionManager.py:66` (DSN read once), `:76` (`pyodbc.connect` without timeout).
+- **Recommended solution:** the connection thread emits the DSN with the connection (`conManFinished(object, str)`); `connectedDSN` closes and discards a connection whose DSN is not the current one, and starts the connection again when the thread was busy (or queues the restart when `isRunning()` is true). Optionally, a login timeout.
+- **Dependencies:** none. Related to LUCK-030 and LUCK-194.
+- **Completion criteria:**
+  - Test with a fake slow connection: choosing B during the connection to A ends connected to B, with the connection to A closed, and the status bar, `self.conn` and the metadata connection on B.
+  - The full suite passes on Windows and Linux.
+  - Manual check on Windows and Linux with two DSNs (recorded).
+
+#### LUCK-156 — Optimizer hints written as comments are removed before the query runs
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §3 C4; phase A.
+- **Problem:** `cleanQ` removes every line and block comment before execution. Impala, Hive and Spark read optimizer hints from comments (`/* +SHUFFLE */`, `/*+ BROADCAST(t) */`, `-- +NOSHUFFLE`), so the query runs with another plan, without any warning.
+- **Evidence:** `src/MyPackages/utils/execute_methods.py:620-643` (`cleanQ`); `iterSqlSegments`. Neither a test nor a roadmap task mentions hints.
+- **Recommended solution:** keep the comments whose text starts with `+` (`/*+`, `/* +`, `--+`, `-- +`) as they are; keep removing the others. The splitter is not changed. Document it in the wiki page on the editor and queries (both languages).
+- **Dependencies:** none. Related to LUCK-028 and LUCK-166.
+- **Completion criteria:** tests of `cleanQ` with each form of hint and with ordinary comments; the full suite passes on Windows and Linux; manual check on `dsn_impala` that a query with a hint runs (recorded).
+
+#### LUCK-159 — The silent mode runs statements with parameters that have no value
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §3 C8; phase A.
+- **Problem:** in the window, a query with a `{name}` parameter without a value does not run (`verifyFilterParams`). The silent mode only logs a warning and runs the statement with `{name}` left in the text, so the same script gives an error or a different result depending on how it is run.
+- **Evidence:** `src/MyPackages/SilentRun.py:92` (`missingParams`), `:164-168`; `docs/wiki/EN-Silent-mode.md`, `ES-Modo-silencioso.md` (documented behavior).
+- **Decision of the developer (2026-12-13):** the silent mode must refuse to run, following the rules of the window.
+- **Recommended solution:** when parameters are missing, the silent mode runs nothing, prints and logs the missing names, and ends with `exitInvalid` (2). Update the wiki pages (both languages) and the tests of the silent mode.
+- **Dependencies:** none. LUCK-196 depends on it.
+- **Completion criteria:** tests: missing parameters end with code 2 and no statement is run; the full suite and `test_wiki.py` pass on Windows and Linux.
 
 ### 3.6 Security and privacy
 
@@ -1733,6 +1981,15 @@ Discarded tasks are not counted in "Verified / total".
   - New `tests/unit/test_privacyPolicy.py` (3 tests): the DSN access is described for Windows and Linux; the credentials are not tied to Windows settings only; the policy does not claim that LUCK downloads updates. They fail with the previous text.
 - **Completion criteria:** wording approved by the developer and the policy updated. ✅ (2026-12-09: wording approved; policy updated. Tests: `test_privacyPolicy.py` 3 passed (3 failed with the previous policy); full suite Windows 771 passed, 1 skipped; Linux 770 passed, 2 skipped)
 
+#### LUCK-161 — The update check can pick the wrong release and fails on pre-release tags
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §3 C11; phase C.
+- **Problem:** `getLatestRelease` reads `/releases` and the check takes `releases[0]`. That list includes pre-releases and is ordered by date, not by version, so a hotfix of an older version published after a newer one hides it, and a pre-release would be announced. `decomposeVersion` raises `ValueError` on a tag such as `v1.3.0-rc1`, and in the manual check `compareVersion` runs outside the `try`.
+- **Evidence:** `src/MyPackages/Updater.py:84-91`, `:133`; `src/MyPackages/utils/window_methods.py:1750` (`decomposeVersion`), `:1875`.
+- **Recommended solution:** skip `prerelease` (and `draft`) entries and choose the highest version, or use `/releases/latest`; parse versions defensively (a tag that cannot be parsed is ignored with a warning in the log).
+- **Dependencies:** none. Related to LUCK-073, LUCK-108, LUCK-152 and LUCK-170.
+- **Completion criteria:** tests with lists of releases (pre-release, hotfix after a newer version, unparsable tag); the full suite passes on Windows and Linux.
+
 ### 3.7 File and path management
 
 #### LUCK-036 — `SessionHandler` depends on `LOCALAPPDATA`
@@ -1896,6 +2153,24 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check (2026-12-11): done by the developer on Windows and on Linux (WSL, xcb), all passed: choosing a local folder (copy written at once and at each save), a folder that disappears while LUCK runs (local session saved, one notice, folder not created again), the restore with its confirmation and restart (`session_previous.json` kept), a folder that already has a copy (restore, replace or cancel), stopping the backup, and refusing a folder without write permission.
 - **Dependencies:** none (related to LUCK-035 and LUCK-095, the atomic writes and the damaged session files, and LUCK-142, the autosave).
 - **Completion criteria:** tests: a folder where LUCK cannot write is refused when it is chosen; the copy is written at each save with only the text of the session; a missing, read-only or locked folder does not stop the local save and is reported once; a restore from a valid copy and the refusal of a damaged one; the choice kept in `config_app.yaml`. Manual check on Windows and Linux with a local folder and a folder that is removed while LUCK runs.
+
+#### LUCK-157 — Saving a script writes over the file directly
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §3 C5; phase A.
+- **Problem:** "Save" and the save before closing open the user's `.sql` with `'w'` and write it in place. If the write fails partway (full disk, network share, removed drive), the original script is lost. The settings and session files are already written atomically.
+- **Evidence:** `src/MyPackages/utils/tabs_methods.py:170`, `:196` (`savingChanges`); `src/MyPackages/utils/file_methods.py` (`writeAtomically`).
+- **Recommended solution:** save the scripts (and the `.sqlp` parameter files, if they are written the same way) with `writeAtomically`, which keeps the file's permissions; the messages for permission errors stay as they are.
+- **Dependencies:** none. Related to LUCK-095.
+- **Completion criteria:** tests: a failed write leaves the original file intact; save and save-as still work. The full suite passes on Windows and Linux.
+
+#### LUCK-162 — A session file with a malformed version stops LUCK at start
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §3 C12; phase C.
+- **Problem:** `checkVersion` splits the version of the session into three numbers and is called outside the `try` of `loadSession`. A session file whose version was edited by hand or damaged raises an error at start, instead of being treated as an incompatible session.
+- **Evidence:** `src/MyPackages/SessionHandler.py:363`, `:742-743`.
+- **Recommended solution:** call `checkVersion` inside the `try`, or treat a version that cannot be parsed as incompatible, with a warning in the log, as the other damaged session files are handled.
+- **Dependencies:** none. Related to LUCK-097.
+- **Completion criteria:** test: a session with the version `abc` or `1.2` opens LUCK with an empty session and a warning; the full suite passes on Windows and Linux.
 
 ### 3.8 Windows compatibility
 
@@ -2168,6 +2443,84 @@ Discarded tasks are not counted in "Verified / total".
   - Diagnostic script after the change: 50 failed queries, at most 2 live windows and about 0.1 MB per cycle; 50 abandons, 1 live window and about 0.15 MB per cycle. ✅ (2026-12-10, Windows)
   - Manual check: the error window of a failed query, the double click on a cell and the pinned window work as before, on Windows and Linux. ✅ (2026-12-10, case 2 (Linux) and case 4 (Windows) of the batch: repeated errors show one window, a pinned window stays when another opens and closes with its second click, and the window of a double-clicked cell opens and closes with Esc; confirmed by the developer)
 
+#### LUCK-158 — Closed tabs are never freed
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §3 C7; phase A.
+- **Problem:** `closeTab` removes the tab with `removeTab` and its entry of `tabInfo`, but never deletes the page. Qt documents that `removeTab` does not delete the page, which keeps the internal `QStackedWidget` as its parent. The editor, its highlighter, the results table with its `PolarsModel` (`ResultDF` and `df_bkp`) and the parameters manager stay in memory until LUCK exits, so memory grows over a long session. `sendPendingParenthesisText` already checks `sip.isdeleted`, as if the editors were deleted.
+- **Evidence:** `src/MyPackages/utils/tabs_methods.py:41,53,60`; `src/MyPackages/utils/plain_text_edit_methods.py:452`.
+- **Recommended solution:** call `deleteLater()` on the page after `removeTab`, after checking every place that may still reference it: unlinked results (`UnlinkedResultsWindow.syncUnlinkedWindow`, `returnResultToSplitter`), copy windows, `pendingParentheses`, the tab name in `asyncExecute`, the search widgets (`dict_MySearchWidget`).
+- **Dependencies:** none. Related to LUCK-110 and LUCK-154.
+- **Completion criteria:**
+  - Test: after opening five tabs with results and closing them, `findChildren(MyResultTable)` no longer finds them (the test fails before the change).
+  - Tests: closing a tab whose results are unlinked or copied, or whose parentheses are being computed, raises no error.
+  - The full suite passes on Windows and Linux; memory after closing tabs measured with the script of LUCK-171 (recorded).
+
+#### LUCK-160 — CSV and Excel exports are written on the interface thread
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §3 C6 and §5 (step 4 of the core without Qt); phase C.
+- **Problem:** the query thread emits `toFile`, and the slot `execute_methods.toFile` writes the file on the interface thread: `write_csv`, or for Excel `to_pandas()` plus `to_excel` (a second full copy of the data, up to about 1M rows). The window freezes for the whole write. On Linux, the default save then waits for `xdg-open`.
+- **Evidence:** `src/MyPackages/utils/execute_methods.py:1559-1690` (`toFile`, `toFile_save`, `toFile_defaultSave`), `:1630`, `:1673-1674`.
+- **Recommended solution:** a writer without Qt that returns the path or the error (instead of showing `QMessageBox`), run in a worker; the interface shows the message when the worker ends and keeps the wait cursor, overwrite and permission paths as they are today. Measure before and after with LUCK-171.
+- **Dependencies:** LUCK-171 for the measurement. Related to LUCK-067, LUCK-178 and LUCK-179.
+- **Completion criteria:** tests: the export runs outside the interface thread and the existing export tests pass; the interface keeps responding while 1M × 20 rows are exported (measured, recorded); manual check on Windows and Linux (recorded).
+
+#### LUCK-163 — A full garbage collection runs before every query of a block
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §3 C14; phase C.
+- **Problem:** in the loop of `AsyncExecute.run`, `if 'data' in locals(): del data; gc.collect()` is always true, because `data = None` is set before the loop. A full collection runs before every query; it runs in the worker but holds the GIL, so the interface also pauses.
+- **Evidence:** `src/MyPackages/AsyncExecute.py:209`, `:266-268`.
+- **Recommended solution:** release the previous frame (`data = None`) and run `gc.collect()` only when the previous result was large, or not at all; measure with LUCK-171 (a block of 200 small queries).
+- **Dependencies:** LUCK-171 for the measurement.
+- **Completion criteria:** measurement before and after recorded; the full suite passes on Windows and Linux.
+
+#### LUCK-173 — Painting the results table does work for roles and rows that do not need it
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §6; phase C. Not measured.
+- **Problem:**
+  - `PolarsModel.data()` runs `str(self.ResultDF[row, col])` before it checks the role, and Qt asks for about 8 roles per painted cell; only the display and tooltip roles use the value.
+  - `CustomDelegate.paint` reads `baseSetter` from the settings and creates `QColor`, `QBrush` and `QPen` objects for every cell.
+  - `resizeColumnsToContents()` runs on every load and measures up to 1000 rows per column, even when the following code replaces the widths with header-based ones (10 columns or more).
+- **Evidence:** `src/MyPackages/MyResultTable.py:531`; `:369-438`; `:1069`, `:1079-1083`.
+- **Recommended solution:** return `None` before the lookup for the roles that are not used; read the settings and build the colors once per load; limit the measurement (`setResizeContentsPrecision`) or skip it in the wide branch. Measure before and after with LUCK-171.
+- **Dependencies:** LUCK-171 for the measurement.
+- **Completion criteria:** measurement before and after recorded; the results table tests (filters, selection, copy, tooltips, truncation) pass on Windows and Linux; manual check of colors and widths (recorded).
+
+#### LUCK-174 — The editor processes the whole document on almost every pause while typing
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §6; phase C. The cost on large files is not measured.
+- **Problem:** the typing timer waits only the time `toPlainText()` took plus 10 ms. After each pause, the interface thread searches the parameters with a regular expression over the whole text, reads the whole text again in `paintParentheses`, and `applyParentheses` walks every block of the document in Python. Scrolling also highlights the visible blocks again.
+- **Evidence:** `src/MyPackages/MyPlainTextEdit.py:206-225`, `:255-268`; `src/MyPackages/utils/plain_text_edit_methods.py:475`, `:501-515`, `:572`.
+- **Recommended solution:** a minimum delay (about 150–300 ms, a setting if needed); in `applyParentheses`, only the blocks with results and the ones that had data before. Measure with LUCK-171 (typing in a 20k-line file).
+- **Dependencies:** LUCK-171. Related to LUCK-069, LUCK-070 and LUCK-143.
+- **Completion criteria:** measurement before and after recorded; the editor tests (parentheses, autocompletion, parameters) pass on Windows and Linux.
+
+#### LUCK-175 — The tree search filters on every keystroke
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §6; phase C.
+- **Problem:** each change of the search text saves the state of the tree, filters the proxy recursively and expands the matches, with no delay; with many tables, typing a word repeats the work for every letter.
+- **Evidence:** `src/MyPackages/MyTreeView.py:164-180`.
+- **Recommended solution:** filter after a short pause (about 200 ms, a single-shot `QTimer`).
+- **Dependencies:** none.
+- **Completion criteria:** test: several quick changes filter once; the tree tests pass on Windows and Linux.
+
+#### LUCK-176 — The conversion of the rows to a DataFrame is done in Python and guesses the column types
+- **Type:** To verify · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §4 H2 and H3, §6; phase C.
+- **Problem:** `rowsToFrame` builds the columns with `dict(zip(names, zip(*rows)))` in pure Python and lets polars guess each type from the Python objects; the types reported by `cursor.description` are not used. To verify: the time and peak memory for 100k–1M rows; whether an all-NULL column becomes `pl.Null`, whether Decimal values with different scales or an int column with a float fail or change; and whether the "file" mode (`pl.read_database`) gives other types than the console mode for the same query.
+- **Evidence:** `src/MyPackages/AsyncExecute.py:28-35`, `:473`; `src/MyPackages/SilentRun.py` (same helper).
+- **Recommended solution:** first the tests of the listed cases and the measurement (LUCK-171); then, if they show a problem, `pl.DataFrame(rows, schema=names, orient='row', infer_schema_length=None)` with a schema built from `description`, the same in both paths.
+- **Dependencies:** LUCK-171. Related to LUCK-169 and LUCK-179.
+- **Completion criteria:** tests of the type cases; measurement recorded; if the conversion changes, the exports and the session files keep the same types (tests), and the full suite passes on Windows and Linux.
+
+#### LUCK-177 — The syntax highlighter runs more regular expressions than needed per line
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §6; phase C. Not measured.
+- **Problem:** each block runs 20 or more regular expressions, 11 of them for the `Bloque_i` rules of block headings, even on lines without `--#`, and each pass builds a `special_format` that is not used.
+- **Evidence:** `src/MyPackages/MySyntaxHighlighter.py:277-296`.
+- **Recommended solution:** one expression with a capture group for the block headings, skipped when the line has no `--#`; remove the unused format. Measure `rehighlight()` of a 20k-line file with LUCK-171.
+- **Dependencies:** LUCK-171.
+- **Completion criteria:** measurement recorded; `tests/gui/test_syntaxHighlighter.py` and the full suite pass on Windows and Linux; colors unchanged (manual check recorded).
+
 ### 3.11 Dependencies and distribution
 
 #### LUCK-051 — `requirements.txt` mixes runtime, build and documentation
@@ -2424,6 +2777,15 @@ Discarded tasks are not counted in "Verified / total".
   - Documentation: `docs/DEVELOPMENT.md` (continuous integration section), `CLAUDE.md` (integration flow: notes before the Pull Request, the draft after the tag; `docs/releases/` in the list of documentation; the update check compares with the latest published release, not with the tags), and the installation pages of the wiki (EN and ES: the zip creates a `Luck` folder).
   - Checked in WSL with simulated artifacts (no release created): with the tag `v1.2.0`, the step wrote the zip (with `Luck/Luck.exe` and `Luck/_internal`), the Linux package and `SHA256SUMS.txt`; with `v1.3.0` it stopped with the error that the tag is not the version of `version.yaml`. `zip` is not installed in WSL, so a stand-in was used there; the runner image of GitHub includes it. The job itself has not run on GitHub: it needs the next version tag.
   - Full suite: Windows 1615 passed, 5 skipped; Linux (WSL) 1618 passed, 2 skipped.
+
+#### LUCK-178 — Excel exports go through pandas, which also makes pandas and pyarrow load at start
+- **Type:** To verify · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §4 H5; phase C.
+- **Problem:** the Excel export converts the frame with `to_pandas()` before `to_excel(engine='xlsxwriter')`, a second full copy of the data. To avoid the native crash of LUCK-067, `Luck.py` imports `pyarrow` and `pandas` before the window, which adds to the start time and to the package size. Polars can write Excel itself with xlsxwriter (`write_excel`), without pandas.
+- **Evidence:** `src/MyPackages/utils/execute_methods.py:1673-1674`; `src/Luck.py:34-38`; `requirements.txt` (pandas, pyarrow, numpy).
+- **Recommended solution:** to verify first: export with `write_excel` (formats, dates, large numbers, the row limit), then test on Windows whether the crash of LUCK-067 can still happen, and measure the start time (`python -X importtime`) and the package size. Only if everything holds: remove the early imports and, if nothing else uses them, the dependencies (with the developer's authorization, CLAUDE.md section 3).
+- **Dependencies:** related to LUCK-067 and LUCK-160.
+- **Completion criteria:** the export tests (read back with openpyxl) pass with `write_excel`; manual check on the Windows package that saving to Excel does not close LUCK (recorded); measurements recorded.
 
 ---
 
@@ -2803,6 +3165,222 @@ Discarded tasks are not counted in "Verified / total".
 - **Implementation (2026-12-11, branch `chore/LUCK-147-remove-sphinx-make-files`):** `docs/Makefile` and `docs/make.bat` removed; nothing else changed.
 - **Verified (2026-12-11):** no reference to the files is left; `tests/unit/test_sphinxDocs.py` passed (16), and the full suite: Windows 1487 passed, 5 skipped; Linux 1490 passed, 2 skipped. No manual check is needed: LUCK itself does not use them.
 
+#### LUCK-166 — The limits of the SQL splitter and of the parameter substitution are not documented
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §3 (design limitations); phase D.
+- **Problem:** the splitter was designed for Impala, Hive and MySQL (LUCK-028), and some of its rules are wrong for other databases: inside quotes a backslash is always an escape, so in SQL Server, Oracle or PostgreSQL a string such as `'C:\'` never closes and the rest of the text becomes one statement; `$$` bodies, nested comments, `#` comments and `GO` batches are not handled. Parameters are replaced as plain text, with no quoting: a value with `;`, `--` or `'` reaches the driver as it is. A user cannot know any of this.
+- **Evidence:** `src/MyPackages/utils/execute_methods.py:66-69` (`findQuotedEnd`); `src/MyPackages/AsyncExecute.py:16-26` (`applyParams`).
+- **Recommended solution:** describe the limits in the wiki pages on the editor and queries and on parameters (both languages), with the advice of checking parameter values that come from files or the clipboard; optionally, a warning when a value contains `;` or `--`. A dialect option would be part of LUCK-165.
+- **Dependencies:** none. Related to LUCK-028, LUCK-165 and LUCK-170.
+- **Completion criteria:** the wiki pages updated in both languages; `test_wiki.py` passes.
+
+---
+
+### 3.13 Data-engineering capabilities
+
+Capabilities proposed by the audit A3 (§8) for data engineers. The type **Feature** and its priorities are described in section 1.
+
+#### LUCK-164 — The schema tree only works with Impala and Hive
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §3 C9 and §8 F1; phase E.
+- **Problem:** the tree lists databases and tables with `SHOW DATABASES` and `SHOW TABLES IN`, which only Impala, Hive and a few others understand; with SQL Server, PostgreSQL, Oracle or SQLite it stays empty (the wiki says so). The portable ODBC catalog functions of pyodbc (`cursor.tables()`, `cursor.columns()`, `getinfo(SQL_DBMS_NAME)`) are never used.
+- **Evidence:** `src/MyPackages/AsynTree.py:97`, `:107`; `src/MyPackages/AsyncMetadata.py`; `src/MyPackages/MyTreeView.py`.
+- **Recommended solution:** a metadata provider chosen by the DBMS name: the current Impala SQL for Impala and Hive (unchanged behavior), the ODBC catalog functions otherwise. Lazy loading (one database or schema at a time) and the existing cache (`session_tree.json`), in the existing threads.
+- **Dependencies:** none. LUCK-185, LUCK-192 and LUCK-204 depend on it.
+- **Completion criteria:** tests with a fake catalog; the tree fills from a SQLite DSN on Linux (LUCK-169) and from SQL Server or PostgreSQL on Windows (manual check recorded); Impala behaves as before (manual check with `dsn_impala` recorded); the full suite passes on Windows and Linux.
+
+#### LUCK-165 — The assistants, templates and default DSN belong to one organization: an optional profile
+- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §3 C13 and §8 F7; phase E.
+- **Problem:** the defaults shipped with LUCK follow one organization's Impala conventions: the default DSN `dsn_impala`; the assistants "Count by f_analisis", "Count by ingestion", "Show zones LZ"; templates on the schema `proceso`, the zones `{STARTING_ZONE}`/`{END_ZONE}` and the columns `ingestion_*`, including `DROP TABLE … PURGE`; the query of `ingestionCountQuery`. Other users and other databases get assistants that do not apply to them.
+- **Evidence:** `src/resources/settings/config_session.yaml:4`; `src/resources/settings/config_assistant.yaml`; `src/resources/settings/config_templates.yaml`; `src/MyPackages/MyTreeView.py:21-33`.
+- **Decision of the developer (2026-12-13):** they become an optional profile.
+- **Recommended solution:** generic defaults (no default DSN, assistants and templates valid for standard SQL); the current ones moved to an optional profile (for example "Impala — ingestion zones") that the user can choose, with the dialect as part of the profile. Users who already have the current settings keep them (the merge of LUCK-037 does not overwrite their files). Update the wiki pages in both languages.
+- **Dependencies:** none. Related to LUCK-164 and LUCK-192.
+- **Completion criteria:** a new installation shows the generic assistants; choosing the optional profile gives the current ones; existing user settings are not changed (tests); the full suite and `test_wiki.py` pass on Windows and Linux.
+
+#### LUCK-185 — Autocompletion with the names of the tables and columns
+- **Type:** Feature · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §8 F1b; phase E.
+- **Problem:** autocompletion only offers a static word list; it knows no table or column of the connected source.
+- **Evidence:** `src/MyPackages/MainWindow.py:381`; `src/resources/settings/config_autocomplete_list.yaml`; `MyPlainTextEdit.completerModel`.
+- **Recommended solution:** add the names of the metadata provider (LUCK-164) to the completion model: databases and tables from the tree, and the columns of the tables described or used in the current query, loaded in the metadata thread.
+- **Dependencies:** depends on LUCK-164.
+- **Completion criteria:** tests with a fake catalog; the list never blocks the editor (measured on a large catalog); the autocompletion tests pass on Windows and Linux.
+
+#### LUCK-186 — A richer, searchable query history
+- **Type:** Feature · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §8 F2; phase E.
+- **Problem:** the history keeps 100 rows with the type, time, query and parameters; it has no DSN, duration, status or row count, and it cannot be searched.
+- **Evidence:** `src/MyPackages/utils/execute_methods.py:1363`, `:1449` (`processHistory`); `SessionHandler.normalizeHistory`.
+- **Recommended solution:** add the DSN, duration, status and rows; a migration in `normalizeHistory` for older sessions; a filter box on the history table; the row limit as a setting.
+- **Dependencies:** none.
+- **Completion criteria:** tests: an older session file loads with the new columns empty; the filter; the full suite and `test_wiki.py` pass on Windows and Linux.
+
+#### LUCK-187 — Profile a result: nulls, distinct values, ranges and the most frequent values
+- **Type:** Feature · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §8 F3; phase E.
+- **Problem:** to understand a result, the user has to write the aggregate queries by hand.
+- **Recommended solution:** a "Profile" action on the results that computes with Polars, per column, the null %, distinct count, min, max, top values and a histogram, shown in a window like the copy window; when the result is partial, the window says so (the partial/full flag). Optional later: a template that profiles the whole table in the database.
+- **Dependencies:** none. LUCK-189 and LUCK-204 may use it.
+- **Completion criteria:** tests of the computation (types, nulls, empty result, partial result); the full suite and `test_wiki.py` pass on Windows and Linux.
+
+#### LUCK-188 — Export results to Parquet and NDJSON
+- **Type:** Feature · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §8 F4; phase E.
+- **Problem:** results can only be saved as CSV or Excel; data pipelines usually exchange Parquet or JSON lines.
+- **Recommended solution:** Parquet and NDJSON filters in the save dialog (`toFile_save`), written with Polars (`write_parquet`, `write_ndjson`); the same formats in the silent mode through LUCK-196.
+- **Dependencies:** none. Related to LUCK-160 and LUCK-196.
+- **Completion criteria:** export tests read the files back with the same types; the full suite and `test_wiki.py` pass on Windows and Linux.
+
+#### LUCK-189 — Data-quality assertions in a block of queries
+- **Type:** Feature · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §8 F5; phase E.
+- **Problem:** checking data (no duplicates, no rows out of range, a non-empty load) needs the user to read each result.
+- **Recommended solution:** an assertion written in the heading of a query (for example `--#assert empty`, `--#assert rows >= 1`), checked after the query runs; the result shown in the status table, and in the silent mode a new exit code (for example 4) when an assertion fails. The syntax must not change the block navigation of `--#` headings.
+- **Dependencies:** none. Related to LUCK-187 and LUCK-196.
+- **Completion criteria:** tests of the syntax and of the checks in the window and in silent mode; the full suite and `test_wiki.py` pass on Windows and Linux.
+
+#### LUCK-190 — Optional typed parameters with default values
+- **Type:** Feature · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §8 F6; phase E.
+- **Problem:** parameters are untyped text: the user writes the quotes of strings, joins lists by hand and has no dates relative to today.
+- **Recommended solution:** an opt-in syntax such as `{region:str}` (adds and escapes the quotes), `{ids:list}`, `{d:date=today-1}`, implemented once in `applyParams` so that the window and the silent mode stay the same. The current pattern already accepts `:`, so existing scripts that use a colon inside braces must keep working (search the cases first).
+- **Dependencies:** none. Related to LUCK-166 and LUCK-170.
+- **Completion criteria:** tests of each type, of escaping and of existing parameters with `:`; the full suite and `test_wiki.py` pass on Windows and Linux.
+
+#### LUCK-191 — Compare two results
+- **Type:** Feature · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §8 F8; phase E.
+- **Problem:** comparing two results (before and after a change, two environments) needs manual work outside LUCK.
+- **Recommended solution:** compare the result of a tab with another tab or a copy window on key columns chosen by the user (Polars joins): added, removed and changed rows, with a summary. Limited to the fetched rows, stated in the window.
+- **Dependencies:** none.
+- **Completion criteria:** tests of the comparison; the full suite and `test_wiki.py` pass on Windows and Linux.
+
+#### LUCK-192 — View the execution plan of a query
+- **Type:** Feature · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §8 F9; phase E.
+- **Problem:** "Explain" is an assistant that runs `explain` + the query and shows the plan as plain rows; it only fits Impala.
+- **Evidence:** `src/MyPackages/utils/execute_methods.py:1260`.
+- **Recommended solution:** the EXPLAIN chosen by the dialect (from LUCK-164), the plan in a monospace window; for Impala, warnings on scans without partition filter, exchanges and missing statistics.
+- **Dependencies:** depends on LUCK-164. Related to LUCK-165.
+- **Completion criteria:** tests of the parsing of sample plans; manual check on `dsn_impala` (recorded); the full suite passes on Windows and Linux.
+
+#### LUCK-193 — SQL over the results and local files
+- **Type:** Feature · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §8 F10; phase E.
+- **Problem:** to join or filter results already fetched, or a CSV or Parquet file, the user must load them into a database.
+- **Recommended solution:** a "Local" pseudo-connection that registers the results of the tabs (and later files) in `pl.SQLContext`; clearly labeled, because its SQL dialect is not the database's. DuckDB would be a later option (larger package; evaluation needed).
+- **Dependencies:** depends on LUCK-179.
+- **Completion criteria:** tests of queries over registered results; the full suite and `test_wiki.py` pass on Windows and Linux.
+
+#### LUCK-194 — One data source per tab
+- **Type:** Feature · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §8 F11; phase E.
+- **Problem:** the DSN menu is an exclusive group: every tab uses the same connection, so working with two sources means changing the DSN back and forth.
+- **Evidence:** `src/MyPackages/utils/create_menus.py:251`.
+- **Recommended solution:** a registry of connections by DSN, the DSN saved per tab in the session, and the status bar, the metadata and the history following the active tab. Architectural change: plan to be approved before starting.
+- **Dependencies:** depends on LUCK-153 and LUCK-179.
+- **Completion criteria:** defined in the approved plan.
+
+#### LUCK-195 — Copy data from one database to another
+- **Type:** Feature · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §8 F12; phase E, deferred.
+- **Problem:** moving a result to another source needs an external tool. The previous upload feature (`UploadDBWidget`) was disabled (LUCK-019).
+- **Recommended solution:** deferred: it writes data, so it needs explicit confirmation flows (CLAUDE.md section 10), a design of types and batches per dialect, and the developer's approval before any work.
+- **Dependencies:** depends on LUCK-179 and LUCK-194.
+- **Completion criteria:** defined when the design is approved.
+
+### 3.14 Automation and integration with other tools
+
+Stages of the integration with the command line and with editors such as Visual Studio Code (audit A3 §9). LUCK stays independent of them: the contract is the command line, the `.sql`/`.sqlp` files and a versioned JSON summary.
+
+#### LUCK-196 — The silent mode has no machine-readable output, ignores the parameter files and cannot list data sources
+- **Type:** Feature · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §9, stage 1; phase F.
+- **Problem:** another tool can only read the exit code and the CSV files of a silent run: there is no summary per statement, the companion `.sqlp` file is ignored, the output is CSV only, and the DSNs cannot be listed or tested from the command line.
+- **Evidence:** `src/Luck.py:187-262` (options); `src/MyPackages/SilentRun.py`.
+- **Recommended solution:** new options, without changing the current ones: `--params-file` (a `.sqlp`), `--format csv|parquet|ndjson`, `--summary FILE.json` (status, rows, seconds, error and line of each statement, with a schema version), `--list-dsn`, `--check-dsn`. Documented in the wiki pages of the silent mode (both languages).
+- **Dependencies:** depends on LUCK-159. Related to LUCK-167, LUCK-188 and LUCK-189.
+- **Completion criteria:** tests of each option and of the summary schema; the full suite and `test_wiki.py` pass on Windows and Linux.
+
+#### LUCK-197 — The Windows build has no console, so the command line writes nothing
+- **Type:** Feature · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §3 C10 and §9, stage 2; phase F.
+- **Problem:** the Windows executable is built with `console=False` and `Luck.py` sends the output to `devnull`, so on the main distribution channel the silent mode only gives its exit code and files.
+- **Evidence:** `packaging/pyinstaller/luck.spec:69`; `src/Luck.py:623-625`.
+- **Recommended solution:** a second, console executable (for example `luck-cli.exe`) in the same PyInstaller bundle, sharing its files; the windowed executable unchanged.
+- **Dependencies:** depends on LUCK-196. Related to LUCK-100 and LUCK-105 (the new executable must be signed too).
+- **Completion criteria:** the package test checks both executables; the console one prints the progress and the summary (manual check on Windows recorded); the CI build passes.
+
+#### LUCK-198 — A Visual Studio Code extension that runs SQL files through LUCK
+- **Type:** Feature · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §9, stage 3; phase F.
+- **Problem:** users who edit SQL in VS Code have to switch to LUCK to run it.
+- **Recommended solution:** a thin extension, in its own folder or repository (decision of the developer), that runs the active file with the command line of LUCK-196 and LUCK-197, shows the summary, opens the outputs and links the errors to their lines. No dependency on LUCK's internals.
+- **Dependencies:** depends on LUCK-196 and LUCK-197.
+- **Completion criteria:** defined when the location and the publishing of the extension are decided.
+
+#### LUCK-199 — Open a file in the running LUCK
+- **Type:** Feature · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §9, stage 4; phase F.
+- **Problem:** LUCK accepts no file to open on its command line, and starting it again opens a second window.
+- **Recommended solution:** a positional file argument; a single instance with `QLocalServer`/`QLocalSocket` (Windows and Linux), so that a second start sends the file to the running LUCK and ends. The local socket only accepts the current user.
+- **Dependencies:** none. Related to LUCK-080.
+- **Completion criteria:** tests of the argument and of the handoff; manual check on Windows and Linux (recorded).
+
+#### LUCK-200 — A local service for editors (deferred)
+- **Type:** Decision · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §9, stage 5; phase F, deferred.
+- **Problem:** a richer integration (run a selection, get the metadata, show results in the editor) would need a local service (JSON-RPC or similar to a language server).
+- **Recommended solution:** do not start it before the core without Qt exists (LUCK-179): today it would wrap `MainWindow`. It opens a local socket, so it needs a security review (authentication, current user only, no remote access) and the developer's decision.
+- **Dependencies:** depends on LUCK-179 and LUCK-196.
+- **Completion criteria:** a decision of the developer recorded.
+
+### 3.15 AI assistance
+
+Optional assistance proposed by the audit A3 (§10). Any feature that sends data out of the computer changes the privacy policy and needs the developer's explicit authorization (CLAUDE.md section 11).
+
+#### LUCK-201 — Review a query with deterministic rules before it runs
+- **Type:** Feature · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §10; phase G.
+- **Problem:** common mistakes (`SELECT *` on large tables, no partition filter, a JOIN without a condition, `UPDATE` or `DELETE` without `WHERE`) are only noticed after the query runs.
+- **Recommended solution:** a review with rules, without AI and without sending anything, shown as warnings for the current query; the rules configurable; the risky ones (DML without `WHERE`) may ask for confirmation.
+- **Dependencies:** none. Related to LUCK-203.
+- **Completion criteria:** tests of each rule; the full suite and `test_wiki.py` pass on Windows and Linux.
+
+#### LUCK-202 — The administrator policy only accepts whole numbers
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §10; phase G.
+- **Problem:** `AdminPolicy` only resolves integers (`resolveInt`), so an administrator cannot lock a feature on or off, choose among values or give a list (for example, allowed AI endpoints).
+- **Evidence:** `src/MyPackages/AdminPolicy.py`.
+- **Recommended solution:** `resolveBool`, `resolveChoice` and `resolveList` with the same order of sources and the same handling of invalid values; documented in `docs/DEVELOPMENT.md`.
+- **Dependencies:** none. LUCK-203 depends on it. Related to LUCK-088.
+- **Completion criteria:** tests like the existing ones of `test_adminPolicy.py`; the full suite passes on Windows and Linux.
+
+#### LUCK-203 — Optional AI assistance: explain a query and diagnose an error
+- **Type:** Feature · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §10; phase G.
+- **Problem:** the AI menu exists but is disabled and hidden, with two actions connected to nothing.
+- **Evidence:** `src/MyPackages/MyTitleBar.py:367-371`; `src/MyPackages/utils/create_menus.py:116-117,233-235`; `src/MyPackages/utils/ai_methods.py` (no function).
+- **Recommended solution:**
+  - A provider interface run in a thread; the first implementation for OpenAI-compatible HTTP endpoints (Ollama, llama.cpp, LM Studio, corporate gateways), with the existing `requests` and `truststore`; no vendor SDK.
+  - Off by default; administrator keys `ai-enabled`, `ai-local-only`, `ai-allowed-endpoints`, `ai-max-context-level` (LUCK-202).
+  - Context level 1 only: the query and the driver error. Never DSN names, host names, paths or parameter values. A preview of the exact payload and the endpoint before sending.
+  - API keys only from an environment variable or the system keychain (a new dependency such as `keyring` needs evaluation and authorization); never in settings, sessions, backups or logs; prompts not logged.
+  - The answer is never run: it is shown or inserted as a suggestion, with DDL and DML flagged.
+  - The privacy policy and the privacy pages of the wiki updated.
+- **Dependencies:** depends on LUCK-202. Related to LUCK-182 and LUCK-201. Needs the developer's authorization of the privacy change before it starts.
+- **Completion criteria:** tests: no request is sent while the feature is off or locked by the policy; the preview equals the bytes sent; nothing of the exchange reaches the logs; manual check with a local endpoint on Windows and Linux (recorded).
+
+#### LUCK-204 — AI assistance with the schema as context
+- **Type:** Feature · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** audit A3 §10; phase G.
+- **Problem:** writing SQL from a question, documenting tables or suggesting quality rules needs the names and types of the tables, which LUCK-203 does not send.
+- **Recommended solution:** context level 2 (names and types of the tables and columns referenced, from LUCK-164) and, on request, level 3 (statistics from LUCK-187); data from the database (column comments, values) treated as untrusted and placed in delimited blocks; no tool calling that runs queries.
+- **Dependencies:** depends on LUCK-164 and LUCK-203. Related to LUCK-187 and LUCK-189.
+- **Completion criteria:** defined when LUCK-203 is verified.
+
 ## 4. Recorded observations (no associated task)
 
 Relevant facts from the audit that require no action for now. They are kept so no information is lost; any of them can become a task with authorization.
@@ -2823,18 +3401,22 @@ Relevant facts from the audit that require no action for now. They are kept so n
    - Polars as the internal format, with `fetch+1` to detect truncation.
    - Consistent docstrings and camelCase.
 7. **Block execution without visible results, not reproduced (2026-12-06, Linux WSL2):** during the manual check of LUCK-049, the developer reported that "run this and the following queries" asked for confirmation but showed no status table or results. Nothing was written to the debug log or the console. In the next session, started with a diagnostic launcher that traced the execution, the same action worked twice (26 queries sent, status table updated, results shown). Cause unknown; if it happens again, it should be traced with the same kind of launcher before opening a task.
+8. **Names that are not renamed (A3 §7, decision of the developer, 2026-12-13):** the setting keys `prede_dsn`, `prede_font`, `prede_geo` and `worldWrap`, the file names of the style profiles, the keys of the session files, the columns of the status tables, the command-line options and exit codes, and the `.sqlp` format are saved in the users' files or documented: they keep their names (only their display may change, LUCK-184). The setting keys mix `kebab-case`, `snake_case` and `camelCase`, and many i18n keys are numbered (`msg0`…`msg15`, `sb1`…`sb11`, `tb1`…`tb12`); they are kept as they are.
+9. **Strengths confirmed by the audit A3** (§2): secondary threads with their own connections; one SQL splitter shared by the window and the silent mode; atomic settings and JSON plus Arrow sessions; Polars clones that share memory; the silent mode's exit codes and replaceable connect function; tests that guard the project conventions.
 
 ---
 
 ## 5. Recommended order
 
-Tasks with no pending dependencies, by priority:
+Tasks with no pending dependencies, by priority (state on 2026-12-13):
 
-1. 🔴 **P0:** none pending; all 7 P0 tasks are VERIFIED (LUCK-028, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059).
-2. 🟠 **P1:** LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064, LUCK-065, LUCK-066, LUCK-067. Then LUCK-031 (after LUCK-029) and LUCK-068 (after LUCK-065). LUCK-012, LUCK-013, LUCK-020, LUCK-029, LUCK-030, LUCK-031, LUCK-032, LUCK-034, LUCK-037, LUCK-049, LUCK-062, LUCK-064, LUCK-065, LUCK-066, LUCK-068 and LUCK-077 are VERIFIED.
-3. **Recommended enabler:** LUCK-007 (tests), even though it is P2, because it makes it possible to verify many of the above. The general test infrastructure is already available through LUCK-000 (see `tests/README.md`); tasks with an `xfail` test (LUCK-021, LUCK-055, LUCK-056) already have an automated check.
+1. 🔴 **P0:** none pending; all 8 P0 tasks are VERIFIED (LUCK-028, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059, LUCK-092).
+2. 🟠 **P1:** LUCK-153 and LUCK-154 (audit A3, phase A), with no dependencies. LUCK-105 is on hold until a code-signing certificate is available, and LUCK-106 depends on it. Every other P1 task is VERIFIED.
+3. 🟡 **P2:** the tasks of the audit A3, in the order of its phases (below). LUCK-101 is pending and related to the signing of LUCK-105; the verification of LUCK-041 comes after LUCK-101.
+4. 🔵 **P3:** the tasks of the audit A3, in the order of its phases. Implemented and waiting for their verification: LUCK-088 (check of the MSIX package, on hold with LUCK-105) and LUCK-152 (the tag of the next version).
+5. **Recommended enabler:** LUCK-171 (performance baseline), even though it is P2, because the optimizations of phase C are measured with it. The earlier enablers are done: the test infrastructure (LUCK-000) and the isolated tests (LUCK-007) are VERIFIED, and no `xfail` test is pending.
 
-Main dependency chains:
+Main dependency chains of the tasks up to LUCK-152 (all resolved except LUCK-101, LUCK-105, LUCK-106 and the verification of LUCK-041):
 
 ```
 LUCK-036 ─┐
@@ -2854,4 +3436,30 @@ LUCK-100 ─┬─► LUCK-105 ─► LUCK-106
           ├─► LUCK-103
           ├─► LUCK-104
           └─► verification of LUCK-067, LUCK-080 (PyInstaller build)
+```
+
+### Audit A3 (2026-12-13)
+
+Tasks LUCK-153 to LUCK-204, by phase (section 1.5). Nothing is started without the developer's authorization; within a phase, the order below is the recommended one.
+
+1. **Phase A — Correctness:** LUCK-153 and LUCK-154 (P1), then LUCK-155, LUCK-157, LUCK-156, LUCK-158 and LUCK-159.
+2. **Phase B — Tests:** LUCK-171 (needed by the measurements of phase C), LUCK-168, LUCK-169, LUCK-170, LUCK-172.
+3. **Phase C — Responsiveness:** LUCK-173, LUCK-160, LUCK-174, LUCK-163, LUCK-176, LUCK-175, LUCK-177, LUCK-161, LUCK-162, LUCK-178.
+4. **Phase D — Foundations:** LUCK-167, LUCK-166, LUCK-179, LUCK-180.
+5. **Phase E — Data engineering:** LUCK-164, LUCK-165, LUCK-185, LUCK-186, LUCK-187, LUCK-188, LUCK-189, LUCK-190, then LUCK-191 to LUCK-195.
+6. **Phase F — Automation and integration:** LUCK-196, LUCK-197, LUCK-198, LUCK-199, LUCK-200.
+7. **Phase G — AI:** LUCK-201, LUCK-202, LUCK-203, LUCK-204.
+8. **Language:** LUCK-181, LUCK-182, LUCK-183, LUCK-184, whenever convenient (independent).
+
+```
+LUCK-171 ─► LUCK-160, LUCK-163, LUCK-173, LUCK-174, LUCK-176, LUCK-177 (measurements)
+LUCK-167 ─► LUCK-179 ─┬─► LUCK-180
+                      ├─► LUCK-193
+                      ├─► LUCK-194 ─► LUCK-195   (LUCK-194 also after LUCK-153)
+                      └─► LUCK-200
+LUCK-164 ─┬─► LUCK-185
+          ├─► LUCK-192
+          └─► LUCK-204
+LUCK-159 ─► LUCK-196 ─► LUCK-197 ─► LUCK-198
+LUCK-202 ─► LUCK-203 ─► LUCK-204
 ```
