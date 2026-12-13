@@ -290,6 +290,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-203 | Optional AI assistance: explain a query and diagnose an error | AI | Feature | 🔵 P3 | LUCK-202 | ⬜ PENDING |
 | LUCK-204 | AI assistance with the schema as context | AI | Feature | 🔵 P3 | LUCK-164, LUCK-203 | ⬜ PENDING |
 | LUCK-205 | The CI workflow runs for every push to any branch, and twice while a pull request is open | Distribution | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
+| LUCK-206 | Opening a connection has no time limit, and an administrator cannot set one | SQL | Improvement | 🔵 P3 | — | ⬜ PENDING |
 
 **Totals**
 
@@ -298,8 +299,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 3 | 0 | 24 | 0 | 24/27 |
 | 🟡 P2 | 22 | 0 | 34 | 0 | 34/56 |
-| 🔵 P3 | 30 | 3 | 78 | 4 | 78/111 |
-| **Total** | **55** | **3** | **144** | **4** | **144/202** |
+| 🔵 P3 | 31 | 3 | 78 | 4 | 78/112 |
+| **Total** | **56** | **3** | **144** | **4** | **144/203** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1712,6 +1713,23 @@ Discarded tasks are not counted in "Verified / total".
 - **Recommended solution:** when parameters are missing, the silent mode runs nothing, prints and logs the missing names, and ends with `exitInvalid` (2). Update the wiki pages (both languages) and the tests of the silent mode.
 - **Dependencies:** none. LUCK-196 depends on it.
 - **Completion criteria:** tests: missing parameters end with code 2 and no statement is run; the full suite and `test_wiki.py` pass on Windows and Linux.
+
+#### LUCK-206 — Opening a connection has no time limit, and an administrator cannot set one
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-13):** at the developer's request, while LUCK-153 was being planned ("apruebo agregar un tiempo límite de login, que sea parte de la politica del administrador. Por defecto ilimitado como esta ahora"); phase A.
+- **Problem:** every connection is opened with `pyodbc.connect` and no login timeout, so an unreachable source keeps the attempt waiting as long as the driver decides. Nobody can set a limit, neither the user nor an administrator for a team.
+- **Observed (2026-12-13, manual checks of LUCK-153, Impala VM off):** an attempt that never answers waited about 21 s on Windows and 67 s on Linux before failing; a DSN chosen meanwhile waits for it, and closing LUCK during it waits 10 s for the connection thread.
+- **Evidence:** `src/MyPackages/AsyncConnectionManager.py` (`run`), `src/MyPackages/AsyncMetadata.py:119`, `src/MyPackages/AsynTree.py:70`, `src/MyPackages/SilentRun.py` (`runSilent`, `connect`).
+- **Recommended solution (decided by the developer):**
+  - A setting of `config_app.yaml`, for example `login-timeout`: seconds, `0` = no limit (the default, as today), a whole number from 0 to 3600. Resolved with `AdminPolicy.resolveInt` like `log-max-mb`, so that an administrator can lock it or set its default in `policy.yaml`.
+  - Applied to the four places that open a connection, through `pyodbc.connect(..., timeout=seconds)` only when it is not 0 (pyodbc sets the login timeout of the driver). A timeout is a connection failure, shown and logged as today.
+  - The value in effect and its source logged once at start, as the limits of the debug log.
+  - Documented in `docs/DEVELOPMENT.md` (settings and administrator policy).
+- **Dependencies:** none. Related to LUCK-088 (administrator policy) and LUCK-153.
+- **Completion criteria:**
+  - Tests: the default (no `timeout` argument), a user value, an administrator value locked and as default, invalid values; the four places pass the value.
+  - The full suite passes on Windows and Linux (tiers of `CLAUDE.md`, section 12).
+  - Manual check: with a policy that sets a short limit and an unreachable source, the attempt ends after about that time (Windows and Linux, recorded).
 
 ### 3.6 Security and privacy
 
@@ -3475,7 +3493,7 @@ LUCK-100 ─┬─► LUCK-105 ─► LUCK-106
 
 Tasks LUCK-153 to LUCK-204, by phase (section 1.5). Nothing is started without the developer's authorization; within a phase, the order below is the recommended one.
 
-1. **Phase A — Correctness:** LUCK-153 and LUCK-154 (P1), then LUCK-155, LUCK-157, LUCK-156, LUCK-158 and LUCK-159.
+1. **Phase A — Correctness:** LUCK-153 and LUCK-154 (P1), then LUCK-155, LUCK-157, LUCK-156, LUCK-158, LUCK-159 and LUCK-206 (login timeout, requested by the developer).
 2. **Phase B — Tests:** LUCK-171 (needed by the measurements of phase C), LUCK-168, LUCK-169, LUCK-170, LUCK-172.
 3. **Phase C — Responsiveness:** LUCK-173, LUCK-160, LUCK-174, LUCK-163, LUCK-176, LUCK-175, LUCK-177, LUCK-161, LUCK-162, LUCK-178.
 4. **Phase D — Foundations:** LUCK-167, LUCK-166, LUCK-179, LUCK-180.
