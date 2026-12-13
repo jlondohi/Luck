@@ -329,9 +329,13 @@ token of the run.
 
 ## 9. Before committing
 
-- Run the tests on Windows and Linux (section 6) and, when the change affects
-  them, the documentation (section 7) and a build (section 8). The CI workflow
-  runs on the pull request into `main`: check that it passed before merging it.
+- Run the tests in tiers (section 6; `CLAUDE.md`, section 12): the tests of the
+  change; the full suite on Windows when the change touches `src/`, `tests/`, the
+  dependencies or the test configuration; and on Linux too when it depends on the
+  operating system (paths, ODBC, windows and display, fonts, packaging). When the
+  change affects them, also the documentation (section 7) and a build (section 8).
+  The CI workflow runs the full suite on both systems for the pull request into
+  `main`: check that it passed before merging it.
 - Follow `CLAUDE.md`: English for files, code and commit messages, the project's
   camelCase names, Conventional Commits, and the task's entry in
   `docs/DEVELOPMENT_ROADMAP.md`.

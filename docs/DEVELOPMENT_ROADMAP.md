@@ -56,6 +56,8 @@ So that hypotheses are not presented as confirmed bugs, each task states its typ
 
 A task only becomes **VERIFIED** if the tests were actually run. It is never marked as verified by deduction.
 
+Since 2026-12-13, "the full suite passes on Windows and Linux" in the completion criteria is met with the tiered test runs of `CLAUDE.md` (section 12): the tests of the change; the full suite on Windows when the code, the tests or the dependencies change; the full suite on Linux too when the change depends on the operating system. The CI workflow runs the full suite on both systems for every pull request into `main` (LUCK-205), before each version is integrated.
+
 ### 1.4 Dependencies
 
 - **Depends on:** the task must not be started until those tasks are VERIFIED (or IMPLEMENTED, if stated).

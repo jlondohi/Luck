@@ -198,7 +198,12 @@ After receiving authorization:
 1. Implement the smallest appropriate changes.
 2. Follow the existing architectural and naming conventions.
 3. Check for regressions.
-4. Run relevant tests when available.
+4. Run the tests in tiers, so that their cost matches the change:
+   - Always the tests relevant to the change. When the change touches `src/`, `tests/`, the dependencies or the test configuration, also the full suite on Windows.
+   - The full suite on Linux (WSL) too when the change depends on the operating system: paths and files, ODBC and drivers, windows and display, fonts, packaging, or platform-specific code.
+   - The CI workflow runs the full suite on Windows and Linux for every pull request into `main`: it is the final check before a version is integrated.
+
+   In the completion criteria of the roadmap, "the full suite passes on Windows and Linux" is met with these tiers.
 5. Review the complete change set before finishing: the full `git diff` and `git status`, looking for unintended modifications, accidentally deleted or newly generated files, and files unrelated to the request. Confirm that the documentation describes the resulting implementation, and run the task identifier search of section 17.
 6. Explain what changed and why.
 

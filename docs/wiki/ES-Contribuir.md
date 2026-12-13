@@ -28,7 +28,7 @@ Para trabajar en una tarea:
 
 1. Lee su entrada en el roadmap y comprueba que sus dependencias estén resueltas.
 2. Implementa solo esa tarea. Un problema nuevo que encuentres en el camino se vuelve una tarea nueva en el roadmap.
-3. Ejecuta sus pruebas en Windows y en Linux.
+3. Ejecuta sus pruebas: siempre las pruebas del cambio; la suite completa en Windows cuando cambian el código o las pruebas; y también en Linux cuando el cambio depende del sistema operativo (rutas, ODBC, ventanas y pantalla, fuentes, empaquetado). El pull request hacia `main` ejecuta la suite completa en ambos sistemas.
 4. Actualiza su estado en el roadmap; el mantenedor agrega su entrada al log de desarrollo. Una tarea es VERIFIED solo cuando sus criterios de completitud se ejecutaron de verdad; hasta entonces es como máximo IMPLEMENTED.
 
 ## Ramas y commits

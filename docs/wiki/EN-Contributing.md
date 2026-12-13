@@ -28,7 +28,7 @@ To work on a task:
 
 1. Read its entry in the roadmap and check that its dependencies are resolved.
 2. Implement only that task. A new problem found on the way becomes a new task in the roadmap.
-3. Run its tests on Windows and on Linux.
+3. Run its tests: always the tests of the change; the full suite on Windows when the code or the tests change; and on Linux too when the change depends on the operating system (paths, ODBC, windows and display, fonts, packaging). The pull request into `main` runs the full suite on both systems.
 4. Update its status in the roadmap; the maintainer adds its entry to the development log. A task is VERIFIED only when its completion criteria were actually run; until then it is IMPLEMENTED at most.
 
 ## Branches and commits
