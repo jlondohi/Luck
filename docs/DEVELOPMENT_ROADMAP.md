@@ -237,7 +237,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-150 | No menu to convert permanently the keywords the editor shows in uppercase | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-151 | The resize cursors of the window edges stay on after the pointer leaves the edge | Interface | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-152 | The GitHub release of a version is made by hand from the artifacts of its workflow run | Distribution | Improvement | 🔵 P3 | LUCK-104 | 🟨 IMPLEMENTED |
-| LUCK-153 | Changing the DSN while a connection is being opened can leave the queries on the previous database | SQL | Confirmed (code reading) | 🟠 P1 | — | ⬜ PENDING |
+| LUCK-153 | Changing the DSN while a connection is being opened can leave the queries on the previous database | SQL | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-154 | The query thread may never report its end, and it writes the tab data of the interface | PyQt6 | Confirmed (code reading) | 🟠 P1 | — | ⬜ PENDING |
 | LUCK-155 | A tab whose title starts with "Log" cannot be closed and is not saved in the session | Interface | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-156 | Optimizer hints written as comments are removed before the query runs | SQL | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
@@ -296,10 +296,10 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | Priority | ⬜ Pending | 🟨 Implemented | 🟩 Verified | ⬛ Discarded | Verified / total |
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
-| 🟠 P1 | 4 | 0 | 23 | 0 | 23/27 |
+| 🟠 P1 | 3 | 0 | 24 | 0 | 24/27 |
 | 🟡 P2 | 22 | 0 | 34 | 0 | 34/56 |
 | 🔵 P3 | 30 | 3 | 78 | 4 | 78/111 |
-| **Total** | **56** | **3** | **143** | **4** | **143/202** |
+| **Total** | **55** | **3** | **144** | **4** | **144/202** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1672,16 +1672,27 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check on Windows and Linux. ✅ (2026-12-05, Windows: the developer saved with the comma, semicolon and pipe filters and each file used its separator; Linux covered by the automated tests)
 
 #### LUCK-153 — Changing the DSN while a connection is being opened can leave the queries on the previous database
-- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🟠 P1 · **Status:** 🟩 VERIFIED (2026-12-13)
 - **Registered (2026-12-13):** audit A3 §3 C1; phase A. Not reproduced.
 - **Problem:** `applySelectedDSN` saves the new DSN B in `prede_dsn` and calls `asyncConnMan.start()`. While a connection attempt to A is still running, `QThread.start()` does nothing, and `run` read the DSN A once at its start. When it ends, `connectedDSN` reads `prede_dsn` again: the status bar says "connected to B" and the metadata connection is opened on B, but `self.conn` is the connection to A. The user's SQL, destructive statements included, runs on a database other than the one shown. The window is wide, because `pyodbc.connect` has no login timeout and some sources (Impala) connect slowly.
 - **Evidence:** `src/MyPackages/utils/execute_methods.py:182-189` (`applySelectedDSN`), `:221-237` (`connectedDSN`); `src/MyPackages/AsyncConnectionManager.py:66` (DSN read once), `:76` (`pyodbc.connect` without timeout).
 - **Recommended solution:** the connection thread emits the DSN with the connection (`conManFinished(object, str)`); `connectedDSN` closes and discards a connection whose DSN is not the current one, and starts the connection again when the thread was busy (or queues the restart when `isRunning()` is true). Optionally, a login timeout.
 - **Dependencies:** none. Related to LUCK-030 and LUCK-194.
 - **Completion criteria:**
-  - Test with a fake slow connection: choosing B during the connection to A ends connected to B, with the connection to A closed, and the status bar, `self.conn` and the metadata connection on B.
-  - The full suite passes on Windows and Linux.
-  - Manual check on Windows and Linux with two DSNs (recorded).
+  - Test with a fake slow connection: choosing B during the connection to A ends connected to B, with the connection to A closed, and the status bar, `self.conn` and the metadata connection on B. ✅ (2026-12-13)
+  - The full suite passes on Windows and Linux. ✅ (2026-12-13)
+  - Manual check on Windows and Linux with two DSNs (recorded). ✅ (2026-12-13, LUCK run from the task branch, accepted by the developer: "las pruebas pasaron satisfactoriamente, marca como verificado").
+    - Windows: three runs with `dsn_impala_1`, `dsn_impala_2` and `dsn_impala`, the last one with the Impala VM off (the attempt failed after about 21 s). The developer reported the results as satisfactory. The debug log shows no discarded result in these runs: the DSN was chosen when no attempt was in progress, so the race itself was not reproduced by hand on Windows; it is covered there by the automated test with the real thread.
+    - Linux (WSL, X11): with the Impala VM off, `LUCK_TEST` chosen while connecting to `dsn_impala`; the attempt failed after about 67 s and the debug log recorded "The DSN changed while connecting: the connection to the previous DSN is discarded". LUCK was closed meanwhile: the pending connection did not start during the close, and LUCK ended in about 2.5 s.
+- **Confirmed by test (2026-12-13):** `testDsnChosenDuringASlowConnectionWithTheRealThread` runs the real connection thread with a slow connection to DSN_A and chooses DSN_B meanwhile: before the change, LUCK ended with the queries on DSN_A while the metadata connection and the status bar were on DSN_B.
+- **Implementation (2026-12-13, branch `fix/LUCK-153-dsn-change-race`):** the recommended solution, authorized by the developer ("Autorizo implementar Luck-153"). The login timeout is a separate task (LUCK-206), at the developer's request.
+  - `src/MyPackages/AsyncConnectionManager.py`: `conManFinished(object, object)` carries the DSN tried with the connection (or None).
+  - `src/MyPackages/utils/execute_methods.py`: `applySelectedDSN` leaves the connection pending (`pendingDsnConnection`) and shows the DSN chosen when the thread is busy; new `startPendingConnection`, the slot of `asyncConnMan.finished`, starts it; `connectedDSN(conn, dsn=None)` closes and discards the result of a DSN that is no longer the chosen one, without changing the status bar, the shared connection or the metadata connection (without a DSN it behaves as before).
+  - `src/MyPackages/MainWindow.py`: `pendingDsnConnection`, the `finished` connection and the injected `startPendingConnection`. `src/MyPackages/utils/window_methods.py`: closing LUCK clears the pending connection before waiting for the thread, so that none starts during the close.
+  - Tests: `tests/sql/test_connectionLifecycle.py`, 5 new tests (DSN chosen while connecting, failed attempt to the previous DSN, end of the thread without a pending DSN, result without DSN, real thread with a slow connection); 4 of them fail before the change. The fakes of the existing tests now say whether the thread is running; `tests/sql/test_AsyncConnectionManager.py` receives the DSN with the result.
+  - Results: connection tests 59 passed; full suite: Windows 1619 passed, 5 skipped, with one failure of `test_sphinxDocs.py` (two wrapped docstring lines of `AsyncConnectionManager`), fixed and passing (66 passed with the docstring and connection tests); Linux (WSL) 1623 passed, 2 skipped, after the fix.
+  - Manual checks on Windows and Linux: see the completion criteria.
+- **Verified (2026-12-13):** automated tests on Windows and Linux, and the manual checks accepted by the developer. Observation: when the DSN is changed during an attempt that never answers, the new DSN waits until the driver gives up (about 20 s on Windows and 67 s on Linux with the Impala VM off), and closing LUCK meanwhile waits up to 10 s for the connection thread; the login timeout of LUCK-206 shortens both.
 
 #### LUCK-156 — Optimizer hints written as comments are removed before the query runs
 - **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
@@ -3433,7 +3444,7 @@ Relevant facts from the audit that require no action for now. They are kept so n
 Tasks with no pending dependencies, by priority (state on 2026-12-13):
 
 1. 🔴 **P0:** none pending; all 8 P0 tasks are VERIFIED (LUCK-028, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059, LUCK-092).
-2. 🟠 **P1:** LUCK-153 and LUCK-154 (audit A3, phase A), with no dependencies. LUCK-105 is on hold until a code-signing certificate is available, and LUCK-106 depends on it. Every other P1 task is VERIFIED.
+2. 🟠 **P1:** LUCK-154 (audit A3, phase A), with no dependencies; LUCK-153 is VERIFIED. LUCK-105 is on hold until a code-signing certificate is available, and LUCK-106 depends on it. Every other P1 task is VERIFIED.
 3. 🟡 **P2:** the tasks of the audit A3, in the order of its phases (below). LUCK-101 is pending and related to the signing of LUCK-105; the verification of LUCK-041 comes after LUCK-101.
 4. 🔵 **P3:** the tasks of the audit A3, in the order of its phases. Implemented and waiting for their verification: LUCK-088 (check of the MSIX package, on hold with LUCK-105) and LUCK-152 (the tag of the next version).
 5. **Recommended enabler:** LUCK-171 (performance baseline), even though it is P2, because the optimizations of phase C are measured with it. The earlier enablers are done: the test infrastructure (LUCK-000) and the isolated tests (LUCK-007) are VERIFIED, and no `xfail` test is pending.

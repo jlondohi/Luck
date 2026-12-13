@@ -574,6 +574,8 @@ class MainWindow(QMainWindow):
         self.conn = None
         #Shared connections replaced during a query, closed when it ends
         self.retiredConnections = []
+        #A DSN chosen while the connection thread was busy: connected when it ends
+        self.pendingDsnConnection = False
         #Abandoned queries still running, with the connections to close when they end
         self.abandonedExecutions = []
         #Places of the queries of the status tables in their editors
@@ -588,6 +590,7 @@ class MainWindow(QMainWindow):
         self.asyncConnMan.conManWorking.connect(self.connectingDSN)
         self.asyncConnMan.conManFinished.connect(self.connectedDSN)
         self.asyncConnMan.conManError.connect(self.reportLog)
+        self.asyncConnMan.finished.connect(self.startPendingConnection)
         self.firstConexionSignal.connect(self.downloadTree)
         
         #Connecting with tree updater
@@ -913,6 +916,7 @@ MainWindow.getFullUsername = execute_methods.getFullUsername
 MainWindow.applySelectedDSN = execute_methods.applySelectedDSN
 MainWindow.connectingDSN = execute_methods.connectingDSN
 MainWindow.connectedDSN = execute_methods.connectedDSN
+MainWindow.startPendingConnection = execute_methods.startPendingConnection
 MainWindow.reconnectDsn = execute_methods.reconnectDsn
 MainWindow.retireConnection = execute_methods.retireConnection
 MainWindow.closeRetiredConnections = execute_methods.closeRetiredConnections

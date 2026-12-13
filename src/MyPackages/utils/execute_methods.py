@@ -177,7 +177,10 @@ def applySelectedDSN(self, *args):
     """
     Connects to the DSN chosen in the DSN menu (the text of the action that sent the signal):
     it becomes the default DSN of the session settings, the current connection is retired and
-    the connection thread starts again.
+    the connection thread starts again. When the thread is still trying another connection,
+    ``start`` would do nothing: the connection to the new DSN is left pending and starts when
+    the thread ends (``startPendingConnection``); the result of the attempt in progress is
+    discarded by ``connectedDSN``.
     """
     self.dsn = self.sender().text()
     self.cfg_session.index['prede_dsn'] = self.dsn
@@ -186,7 +189,22 @@ def applySelectedDSN(self, *args):
     #Requesting new connection; the previous one is closed
     self.retireConnection(self.conn)
     self.conn = None
-    self.asyncConnMan.start()
+    if self.asyncConnMan.isRunning():
+        self.pendingDsnConnection = True
+        #The status bar shows the DSN chosen, not the one of the attempt in progress
+        self.connectingDSN()
+    else:
+        self.asyncConnMan.start()
+
+#Function to start the connection left pending by a DSN change
+def startPendingConnection(self, *args):
+    """
+    Slot of ``asyncConnMan.finished``: starts the connection to the DSN chosen while the
+    thread was trying another one (``applySelectedDSN``).
+    """
+    if self.pendingDsnConnection:
+        self.pendingDsnConnection = False
+        self.asyncConnMan.start()
 
 #Function to indicate 'in process of connection with DSN'
 def connectingDSN(self, *args):
@@ -203,7 +221,7 @@ def connectingDSN(self, *args):
     self.bt_connect.style().polish(self.bt_connect)
 
 #DSN function connected
-def connectedDSN(self, conn, *args):
+def connectedDSN(self, conn, dsn=None, *args):
     """
     Receives the result of the connection thread.
 
@@ -212,13 +230,26 @@ def connectedDSN(self, conn, *args):
     opened when the DSN changed (not on the periodic reconnection) and the DSN is written to the
     log when it is being recorded. Without one, the status bar shows that there is no connection.
 
+    A result for a DSN other than the default one is discarded: the DSN was changed while
+    the attempt was running, and its connection is closed without being used. The
+    connection to the new DSN follows (``startPendingConnection``).
+
     Args:
         conn: The new connection, or None when it failed.
+        dsn (str | None): The DSN tried; None skips the check.
     """
     _c_db = self.i18nNes('status-bar', 'c-db')
     _nc_db = self.i18nNes('status-bar', 'nc-db')
     _dsnC = self.i18nNes('log-messages', 'dsn-changed')
     self.dsn = self.cfg_session.index.get('prede_dsn')
+
+    #Result of an attempt for a DSN that is no longer the chosen one: its connection is never
+    ##shared, so it is closed now; the status bar keeps showing the connection in progress
+    if dsn is not None and dsn != self.dsn:
+        logging.info("The DSN changed while connecting: the connection to the previous DSN is discarded")
+        if conn:
+            closeConnection(conn)
+        return None
 
     if conn:
         #The replaced connection is closed instead of being left open

@@ -24,7 +24,7 @@ def runManager(qtbot):
         parent = makeFakeMain(cfg_session=FakeConfig({'prede_dsn': testDsn}), log_file=logFile)
         manager = AsyncConnectionManager(parent)
         results = []
-        manager.conManFinished.connect(results.append)
+        manager.conManFinished.connect(lambda conn, dsn: results.append((conn, dsn)))
         manager.run()
         return results
     return runner
@@ -34,7 +34,7 @@ def testUnknownDsnEmitsNoneWithoutConnecting(monkeypatch, runManager):
     monkeypatch.setattr(pyodbc, 'dataSources', lambda: {'OTHER_DSN': 'Driver'})
     # connect stays blocked by conftest: calling it would fail the test.
 
-    assert runManager() == [None]
+    assert runManager() == [(None, testDsn)]
 
 
 def testSuccessfulConnectionIsEmitted(monkeypatch, runManager):
@@ -43,7 +43,7 @@ def testSuccessfulConnectionIsEmitted(monkeypatch, runManager):
     monkeypatch.setattr(pyodbc, 'dataSources', lambda: {testDsn: 'Driver'})
     monkeypatch.setattr(pyodbc, 'connect', lambda *args, **kwargs: calls.append((args, kwargs)) or connection)
 
-    assert runManager() == [connection]
+    assert runManager() == [(connection, testDsn)]
     assert calls == [((f'DSN={testDsn}',), {'autocommit': True})]
 
 
@@ -59,7 +59,7 @@ def testConnectionFailureEmitsTheLogEntryBeforeNone(monkeypatch, qtbot):
     manager = AsyncConnectionManager(parent)
     emitted = []
     manager.conManError.connect(lambda entry: emitted.append(('error', entry)))
-    manager.conManFinished.connect(lambda conn: emitted.append(('finished', conn)))
+    manager.conManFinished.connect(lambda conn, dsn: emitted.append(('finished', conn, dsn)))
 
     manager.run()
 
@@ -68,7 +68,7 @@ def testConnectionFailureEmitsTheLogEntryBeforeNone(monkeypatch, qtbot):
     #Same shape as the other log entries: a leading line break and no trailing one
     assert entry.startswith('\n[DSN]: Error in connection: ') and not entry.endswith('\n')
     assert 'Unable to connect' in entry
-    assert finished == ('finished', None)
+    assert finished == ('finished', None, testDsn)
     #The thread never writes the log file itself
     assert logFile.getvalue() == ''
 
@@ -105,7 +105,7 @@ def testFailedConnectionReachesTheRecordedLogOnTheInterfaceThread(monkeypatch, q
     #Connected from the interface thread, as in MainWindow: the slots run there
     manager.conManError.connect(reportLog)
     finished = []
-    manager.conManFinished.connect(finished.append)
+    manager.conManFinished.connect(lambda conn, dsn: finished.append(conn))
     manager.start()
     qtbot.waitUntil(lambda: bool(finished) and manager.isFinished(), timeout=5000)
 

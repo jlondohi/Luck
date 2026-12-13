@@ -18,7 +18,7 @@ class AsyncConnectionManager(QThread):
         QThread
 
     Signals:
-        conManFinished (object): Emitted when the connection attempt finishes. Emits the connection object or None on failure.
+        conManFinished (object, object): Emitted when the connection attempt finishes, with the connection object (None on failure) and the DSN that was tried.
         conManWorking (): Emitted when the connection attempt starts.
         conManError (str): Emitted before conManFinished when the connection fails, with the entry for the recorded log. The interface thread writes it.
 
@@ -37,7 +37,7 @@ class AsyncConnectionManager(QThread):
             Checks if the given DSN exists in the system.
     """
 
-    conManFinished = pyqtSignal(object)
+    conManFinished = pyqtSignal(object, object)
     conManWorking = pyqtSignal()
     conManError = pyqtSignal(str)
 
@@ -58,7 +58,7 @@ class AsyncConnectionManager(QThread):
         Emits:
             conManWorking: When the connection attempt starts.
             conManError: With the log entry, when the connection fails.
-            conManFinished: With the connection object on success, or None on failure.
+            conManFinished: With the connection object on success, or None on failure, and the DSN tried (it may have been changed while the attempt was running).
 
         Args:
             *args: Additional arguments (unused).
@@ -68,7 +68,7 @@ class AsyncConnectionManager(QThread):
 
         #Early Exit if the DSN does not exist
         if not self.dsn_exists(dsn):
-            self.conManFinished.emit(None)
+            self.conManFinished.emit(None, dsn)
             return
 
         #Try to open connection directly in this thread
@@ -85,10 +85,10 @@ class AsyncConnectionManager(QThread):
             ##and writing it here would race with the interface thread.
             ##Same shape as the other entries: a leading line break and no trailing one
             self.conManError.emit(f'\n[DSN]: Error in connection: {e}')
-            self.conManFinished.emit(None)
+            self.conManFinished.emit(None, dsn)
         else:
             #Success: return connection
-            self.conManFinished.emit(conn)
+            self.conManFinished.emit(conn, dsn)
 
     def dsn_exists(self, dsn: str) -> bool:
         """

@@ -1217,6 +1217,8 @@ def closeEvent(self, event, *args):
             QApplication.restoreOverrideCursor()
         if executeStopped:
             logging.info(f"The running query stopped {time.monotonic() - cancelStart:.1f} s after the cancel request")
+    #A connection left pending by a DSN change is not started while LUCK closes
+    self.pendingDsnConnection = False
     connManStopped = waitForThread(self.asyncConnMan, 'connection')
     waitForThread(self.asynTree, 'tree')
     self.editorThread.quit()
