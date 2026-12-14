@@ -254,7 +254,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-167 | The silent mode and the SQL helpers depend on the Qt widget stack | Architecture | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-168 | The test runs measure no coverage and have no protection against hangs | Quality | Improvement | 🟡 P2 | — | 🟨 IMPLEMENTED |
 | LUCK-169 | No test runs against a real ODBC database | Quality | Improvement | 🟡 P2 | — | 🟨 IMPLEMENTED |
-| LUCK-170 | Missing direct tests: parameters, versions and dialect cases of the splitter | Quality | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-170 | Missing direct tests: parameters, versions and dialect cases of the splitter | Quality | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-171 | No performance baseline before optimizing | Quality | Improvement | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-172 | A metadata test may be flaky on slow machines | Quality | To verify | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-173 | Painting the results table does work for roles and rows that do not need it | Performance | Confirmed (code reading) | 🟡 P2 | LUCK-171 | ⬜ PENDING |
@@ -300,8 +300,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
 | 🟡 P2 | 14 | 2 | 41 | 0 | 41/57 |
-| 🔵 P3 | 30 | 4 | 78 | 4 | 78/112 |
-| **Total** | **46** | **6** | **152** | **4** | **152/204** |
+| 🔵 P3 | 29 | 4 | 79 | 4 | 79/112 |
+| **Total** | **45** | **6** | **153** | **4** | **153/204** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -717,13 +717,14 @@ Discarded tasks are not counted in "Verified / total".
   - Pending: the first run of the job on GitHub (needs a push of the release branch).
 
 #### LUCK-170 — Missing direct tests: parameters, versions and dialect cases of the splitter
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ✅ VERIFIED
 - **Registered (2026-12-13):** audit A3 §3 C11, §5; phase B.
 - **Problem:** `AsyncExecute.applyParams`, `decomposeVersion` and `compareVersion` have no direct test. The splitter has no test for the cases it does not handle (backslash in standard strings, `$$` bodies, nested comments, `GO`), so a change of behavior would not be noticed. The parameter pattern `r'\{([^\n{}]*)\}'` is copied in five test files instead of being taken from `MainWindow.re_parameters`, so the copies can drift from the real pattern.
 - **Evidence:** `tests/unit/test_executeMethods.py:17`, `tests/gui/test_abandonQuery.py:23`, `tests/gui/test_paramsManagerTabs.py:18`, `tests/gui/test_statusTableMenu.py:22`, `tests/gui/test_stopExecution.py:21`; `src/MyPackages/MainWindow.py:209`.
 - **Recommended solution:** unit tests of `applyParams` (values with `;`, `--`, quotes, braces, a single pass), of the version functions (including pre-release tags, as they behave today), and of the splitter's documented limits (LUCK-166); the five tests import the pattern from one place.
 - **Dependencies:** none. Related to LUCK-161 and LUCK-166.
 - **Completion criteria:** the new tests pass on Windows and Linux; no copy of the pattern is left in the tests.
+- **Result (2026-12-14, branch `test/LUCK-170-direct-tests`):** `tests/unit/test_applyParams.py` (every occurrence replaced; parameters without a value kept; values with `;`, `--`, quotes, braces and backslashes inserted as plain text; a single pass; a longer parameter that contains a shorter one; non-text values); `tests/unit/test_versionCompare.py` (with and without `v`; empty version; pre-release tags and other forms raise `ValueError`, as today; newer, equal and older versions, including `1.10.0` against `1.9.0`); `tests/unit/test_executeMethods.py` pins the splitter's limits (backslash before a quote, `$$` bodies, nested comments, `#`, `GO`, and separators inside the three kinds of quotes). The five tests that copied the parameter pattern now read `MainWindow.re_parameters`. Full suite: Windows 1729 passed, 12 skipped; Linux (WSL) 1732 passed, 9 skipped.
 
 #### LUCK-171 — No performance baseline before optimizing
 - **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** ✅ VERIFIED
