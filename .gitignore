@@ -20,6 +20,8 @@ htmlcov/
 Parallel
 #Internal development log: kept locally, not published
 docs/DEVELOPMENT_LOG.md
+#Report of a development phase: kept locally, not published
+docs/LUCK_1.3.0_DEVELOPMENT_REPORT.md
 
 #Do not ignore these files
 #!install_env.bat
