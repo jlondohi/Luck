@@ -21,6 +21,7 @@ from helpers.fakes import FakeConfig, makeFakeMain
 justifiedSilentBlocks = {
     ('AdminPolicy.py', 'load', 'FileNotFoundError'): 'no administrator policy is the normal case',
     ('Luck.py', 'readUserAppSettings', 'FileNotFoundError'): 'first start: the built-in log limits are used',
+    ('SilentRun.py', 'readAppSettings', 'FileNotFoundError'): 'no settings yet: the built-in login timeout is used',
     ('AsynTree.py', 'downloadTree', 'Exception'):
         'the statistics query is no longer run, so nothing can fail there',
     ('MyParamsManager.py', 'actionPaste', 'json.JSONDecodeError'): 'the clipboard holds no JSON',

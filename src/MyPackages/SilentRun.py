@@ -27,6 +27,7 @@ import pyodbc
 from MyPackages.AsyncExecute import applyParams, formatLogEntry, rowsToFrame
 from MyPackages.utils.execute_methods import cleanQ, defaultCsvSeparator, splitSqlStatements
 from MyPackages.utils.file_methods import readScript
+from MyPackages.ConnectionOptions import describeLoginTimeout, openConnection, resolveLoginTimeout
 
 #Exit codes of the silent mode
 exitOk          = 0  #Every statement ran
@@ -125,6 +126,22 @@ def readLabels(settingsDir: Path | None, i18nDir: Path | None) -> dict:
     return labels
 
 
+def readAppSettings(settingsDir: Path | None) -> dict | None:
+    """Return the user's ``config_app.yaml``, or None when it is missing or cannot be read."""
+    if settingsDir is None:
+        return None
+    import yaml
+    try:
+        with open(settingsDir / 'config_app.yaml', encoding='utf-8') as file:
+            data = yaml.safe_load(file)
+    except FileNotFoundError:
+        return None
+    except (OSError, UnicodeError, yaml.YAMLError) as exc:
+        logging.warning(f'Silent mode: the settings of the application cannot be read: {type(exc).__name__}: {exc}')
+        return None
+    return data if isinstance(data, dict) else None
+
+
 def say(text: str, error: bool = False) -> None:
     """Write a line to the console when there is one (the Windows build has none)."""
     stream = sys.stderr if error else sys.stdout
@@ -140,7 +157,8 @@ def driverError(exc: Exception) -> str:
 
 
 def runSilent(sqlPath, dsn: str, paramsText: str | None = None, outputDir=None, logPath=None,
-              settingsDir: Path | None = None, i18nDir: Path | None = None, connect=None) -> int:
+              settingsDir: Path | None = None, i18nDir: Path | None = None, connect=None,
+              policy=None) -> int:
     """
     Run the statements of the .sql file ``sqlPath`` on the DSN ``dsn``.
 
@@ -154,6 +172,8 @@ def runSilent(sqlPath, dsn: str, paramsText: str | None = None, outputDir=None, 
         settingsDir, i18nDir: Folders of the user's settings and of the language files,
             for the labels of the query log.
         connect: Function that opens the connection (``pyodbc.connect``; replaced in tests).
+        policy (AdminPolicy): The administrator's policy, for the login timeout; read from the
+            system when None.
 
     Returns:
         int: The exit code (exitOk, exitSqlError, exitInvalid, exitNoConnection or exitInterrupted).
@@ -188,9 +208,14 @@ def runSilent(sqlPath, dsn: str, paramsText: str | None = None, outputDir=None, 
         return exitInvalid
 
     labels = readLabels(settingsDir, i18nDir)
+    #Login timeout: the user's setting or the administrator's policy, as in the window
+    loginTimeout, source, problems = resolveLoginTimeout(readAppSettings(settingsDir), policy)
+    for problem in problems:
+        logging.warning(f'Silent mode: {problem}')
+    logging.info(f'Silent mode: {describeLoginTimeout(loginTimeout, source)}')
     try:
         try:
-            conn = connect(f'DSN={dsn}', autocommit=True)
+            conn = openConnection(f'DSN={dsn}', loginTimeout, connect)
         except Exception as exc:
             logging.error(f'Silent mode: the DSN {dsn} could not be connected: {driverError(exc)}')
             say(f'Error: the DSN {dsn} could not be connected: {driverError(exc)}', error=True)

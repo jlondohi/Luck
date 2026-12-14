@@ -89,13 +89,15 @@ The tasks that run outside the interface thread and report back with signals.
 Settings, styles and sessions
 -----------------------------
 
-The settings and policy files, the style sheets and the saved sessions.
+The settings and policy files, the options of the connections, the style sheets and the saved
+sessions.
 
 .. toctree::
    :maxdepth: 1
 
    MyPackages.YamlHandler
    MyPackages.AdminPolicy
+   MyPackages.ConnectionOptions
    MyPackages.CssHandler
    MyPackages.SessionHandler
 

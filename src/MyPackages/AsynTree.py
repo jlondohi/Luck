@@ -7,6 +7,7 @@ import logging
 from datetime import datetime
 import pyodbc
 from PyQt6.QtCore import QThread, pyqtSignal
+from MyPackages.ConnectionOptions import openConnection
 
 #=============================================================
 ### Creating an update for Ecosystem Tree Tree
@@ -67,7 +68,7 @@ class AsynTree(QThread):
         conn = None
         try:
             #Own connection of this thread, never the shared parent.conn
-            conn = pyodbc.connect(f'DSN={dsn}', autocommit=True)
+            conn = openConnection(f'DSN={dsn}', getattr(self.parent, 'loginTimeout', 0))
             self.downloadTree(conn.cursor())
         except Exception as e:
             logging.warning(f'Unable to download the database tree: {type(e).__name__}: {e}')

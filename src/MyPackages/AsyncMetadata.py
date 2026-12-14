@@ -7,6 +7,7 @@ import logging
 import pyodbc
 import polars as pl
 from PyQt6.QtCore import QObject, QTimer, pyqtSignal, pyqtSlot
+from MyPackages.ConnectionOptions import openConnection
 
 #=============================================================
 ### Metadata queries in a second thread
@@ -51,6 +52,8 @@ class AsyncMetadata(QObject):
         self.conn = None
         self.dsn = None
         self.idleTimer = None
+        #Login timeout in seconds (0 = no limit), set by the window
+        self.loginTimeout = 0
 
     #Function to open the connection (or keep the open one)
     @pyqtSlot(str)
@@ -116,7 +119,7 @@ class AsyncMetadata(QObject):
         if self.conn is not None and self.dsn != dsn:
             self.closeConnection()
         if self.conn is None:
-            self.conn = pyodbc.connect(f'DSN={dsn}', autocommit=True)
+            self.conn = openConnection(f'DSN={dsn}', self.loginTimeout)
             self.dsn = dsn
         self.restartIdleTimer()
         return self.conn

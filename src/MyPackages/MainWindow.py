@@ -25,6 +25,7 @@ from MyPackages.AppPaths import AppPaths
 from MyPackages.ResultCopyWindow import ResultCopyWindow
 from MyPackages.UnlinkedResultsWindow import UnlinkedResultsWindow
 from MyPackages.WindowEdges import WindowEdges
+from MyPackages.ConnectionOptions import resolveLoginTimeout, describeLoginTimeout
 from MyPackages import (YamlHandler, SessionHandler, AsyncExecute
     , AsyncConnectionManager, MyTitleBar, CssHandler
     , AsynTree, AsyncEditor, AsyncMetadata)
@@ -379,6 +380,11 @@ class MainWindow(QMainWindow):
         self.version          = YamlHandler(str(self.UserDataDir / 'Settings' / 'version.yaml'))
         self.cfg_app          = YamlHandler(str(self.UserDataDir / 'Settings' / 'config_app.yaml'))
         self.cfg_session      = YamlHandler(str(self.UserDataDir / 'Settings' / 'config_session.yaml'))
+        #Login timeout of every connection: the user's setting or the administrator's policy
+        self.loginTimeout, source, problems = resolveLoginTimeout(self.cfg_app.index)
+        for problem in problems:
+            logging.warning(problem)
+        logging.info(describeLoginTimeout(self.loginTimeout, source))
         self.cfg_shortcut     = YamlHandler(str(self.UserDataDir / 'Settings' / 'config_shortcut.yaml'))
         self.syntaxList       = YamlHandler(str(self.UserDataDir / 'Settings' / 'config_syntax_list.yaml'))
         self.list_assist      = YamlHandler(str(self.UserDataDir / 'Settings' / 'config_assistant.yaml'))
@@ -625,6 +631,7 @@ class MainWindow(QMainWindow):
         #DESCRIBE and SHOW TABLES of the interface, with their own connection
         self.metadataThread = QThread()
         self.asyncMetadata = AsyncMetadata()
+        self.asyncMetadata.loginTimeout = self.loginTimeout
         self.asyncMetadata.moveToThread(self.metadataThread)
         self.metadataRequestId = 0
         self.metadataCallbacks = {}

@@ -5,6 +5,7 @@ not wait for the database.
 import pyodbc
 import logging
 from PyQt6.QtCore import QThread, pyqtSignal
+from MyPackages.ConnectionOptions import openConnection
 
 #=============================================================
 ### Creating a connection manager (Execution in second thread)
@@ -73,10 +74,7 @@ class AsyncConnectionManager(QThread):
 
         #Try to open connection directly in this thread
         try:
-            conn = pyodbc.connect(
-                f'DSN={dsn}',
-                autocommit=True
-            )
+            conn = openConnection(f'DSN={dsn}', getattr(self.parent, 'loginTimeout', 0))
         except Exception as e:
             #Failure when connecting
             logging.error(f'Error in connection: {e}')
