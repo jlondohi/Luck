@@ -15,6 +15,8 @@ from MyPackages.utils import polars_methods as pm
 #==============================================================================
 from MyPackages.core.sqlText import applyParams, formatLogEntry  # noqa: F401,E402
 from MyPackages.core.queryRows import uniqueColumnNames, rowsToFrame  # noqa: F401,E402
+from MyPackages.core.queryRunner import (StatementResult, driverError, executeStatement,  # noqa: E402
+    fetchResult, runStatement)
 
 #==============================================================================
 ### Creating AsyncExecute (Execution in second thread)
@@ -60,6 +62,7 @@ class AsyncExecute(QThread):
         requeueTasks(self, rows, tasks=None, *args): Runs again rows of the status table, in place.
         executionConsole(self, query, *args): Executes a query in console mode.
         downloadFetchedResult(self, *args): Downloads the result of a query after execution.
+        statusOf(self, result): The translated status of a statement.
         downloadResult(self, query, *args): Downloads the result of a file-type query.
         killProcess(self, *args): Terminates the execution process.
         closeCursor(self, *args): Closes the database cursor after finishing.
@@ -340,9 +343,7 @@ class AsyncExecute(QThread):
     @staticmethod
     def errorText(exc: Exception) -> str:
         """Return the text of an error as the status table shows it: the message of a pyodbc error."""
-        if isinstance(exc, pyodbc.Error):
-            return str(exc.args[1]) if len(exc.args) > 1 else str(exc)
-        return str(exc)
+        return driverError(exc)
 
     #Function to prepare the entrance tasks and update the necessary slots for 
     # the proper functioning of the AsyncExecute
@@ -401,6 +402,12 @@ class AsyncExecute(QThread):
             self.total_task = self.tasks.height
         return queued
     
+    #The three steps of a query, through the runner shared with the silent mode
+    ##(MyPackages.core.queryRunner)
+    def statusOf(self, result: StatementResult) -> str:
+        """Return the translated status of a statement: executed or failed."""
+        return self._executed if result.ok else self._failed
+
     #Running under the typology console without waiting for the result to download
     def executionConsole(self, query, *args):
         """
@@ -413,28 +420,14 @@ class AsyncExecute(QThread):
         Returns:
             tuple: (_state (bool), _status (str), _error (str))
         """
-        try:
-            self.cursor.execute(query)
-        except Exception as exc:
-            #Handling the error
-            if isinstance(exc, pyodbc.Error):
-                error = exc.args[1] if len(exc.args) > 1 else str(exc)
-            else:
-                error = exc
-            
-            _state  = False
-            _status = self._failed
-            _error  = str(error)
-        else:
-            _state  = True
-            _status = self._executed
-            _error  = ''
-        return _state, _status, _error
-            
+        result = executeStatement(self.cursor, query)
+        return result.ok, self.statusOf(result), result.error
+
     #Running under the typology console waiting for the result to download
     def downloadFetchedResult(self, *args):
         """
-        Downloads the result of a query after execution in console mode.
+        Downloads the result of a query after execution in console mode: at most ``fetch``
+        rows; when there are more, the tab is marked as partial (``fetchedState``).
 
         Args:
             *args: Additional arguments (unused).
@@ -442,49 +435,16 @@ class AsyncExecute(QThread):
         Returns:
             tuple: (_state (bool), _status (str), _error (str), _data (pl.DataFrame or None))
         """
-        _data = None
-        columns = None
-        columnNames = []
-        try:
-            description = self.cursor.description
-            if not description:
-                _state = True
-                _status = self._executed
-                _error = ''
-                _data = None
-                return _state, _status, _error, _data
-            #Fetching data
-            rows = self.cursor.fetchmany(int(self.fetch)+1)
-        except Exception as exc:
-            #Handling the error
-            if isinstance(exc, pyodbc.Error):
-                _error = exc.args[1] if len(exc.args) > 1 else str(exc)
-            else:
-                _error = exc
-            
-            _state = False
-            _status = self._failed
-            _data = None
-        else:
-            #Creating database. IMPORTANT, respecting original data type
-            _len = len(rows)
-            #Marking as fetched if applied
-            if _len > self.fetch:
-                rows = rows[:self.fetch]
-                if not self.abandoned:
-                    self.fetchedState.emit(self.tab_name, True)
-            #Creating DataFrame, respecting the types of each column
-            _data = rowsToFrame(description, rows)
-            #Handling the NO error
-            _state = True
-            _status = self._executed
-            _error  = ''
-        return _state, _status, _error, _data
-            
-    #Running under the typology file waiting for the result to download    
+        result = fetchResult(self.cursor, int(self.fetch))
+        if result.truncated and not self.abandoned:
+            self.fetchedState.emit(self.tab_name, True)
+        return result.ok, self.statusOf(result), result.error, result.frame
+
+    #Running under the typology file waiting for the result to download
     def downloadResult(self, query, *args):
         """
-        Downloads the result of a file-type query.
+        Downloads the result of a file-type query: every row, on the cursor of the execution,
+        so the query can be stopped (``killProcess``).
 
         Args:
             query (str): The SQL query to execute.
@@ -493,33 +453,9 @@ class AsyncExecute(QThread):
         Returns:
             tuple: (_state (bool), _status (str), _error (str), _data (pl.DataFrame or None))
         """
-        _data = None
-        try:
-            #The cursor of the execution, as in the console mode: the same conversion of the
-            ##rows (rowsToFrame), and the query can be stopped (killProcess)
-            self.cursor.execute(query)
-            description = self.cursor.description
-            rows = self.cursor.fetchall() if description else []
-            if description:
-                _data = rowsToFrame(description, rows)
-            del rows
-        except Exception as exc:
-            #Handling the error
-            if isinstance(exc, pyodbc.Error):
-                _error = exc.args[1] if len(exc.args) > 1 else str(exc)
-            else:
-                _error = exc
-            
-            _state = False
-            _status = self._failed
-            _data = None
-        else:
-            #Handling the error
-            _state = True
-            _status = self._executed
-            _error  = ''
-        return _state, _status, _error, _data
-   
+        result = runStatement(self.cursor, query, fetch=True)
+        return result.ok, self.statusOf(result), result.error, result.frame
+
     #Function to terminate the process, whether in block or not.    
     def killProcess(self, *args):
         """

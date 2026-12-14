@@ -4,8 +4,8 @@ splitting of the SQL, block execution and its status table, cancelling a query, 
 assistants and templates, the query history, the exports and the query log.
 
 Its functions are bound to ``MainWindow`` as methods, so they take the window as
-``self``. Silent mode also uses ``cleanQ``, ``splitSqlStatements`` and
-``defaultCsvSeparator``.
+``self``. The preparation of the SQL text is in ``MyPackages.core.sqlText``, without Qt,
+shared with the silent mode; its functions are imported here again.
 """
 #Importing native packages
 import re, os, sys, yaml, platform \

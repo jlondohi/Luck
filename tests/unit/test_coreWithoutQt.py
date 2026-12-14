@@ -20,7 +20,8 @@ def runPython(code, srcPath, *args):
 
 def testTheSilentModeAndTheCoreLoadNoQtModule(srcPath):
     code = ("import sys; sys.path.insert(0, '.'); "
-            "import MyPackages.SilentRun, MyPackages.core.sqlText, MyPackages.core.queryRows; "
+            "import MyPackages.SilentRun, MyPackages.core.sqlText, MyPackages.core.queryRows, "
+            "MyPackages.core.queryRunner; "
             "print(sorted(name for name in sys.modules if name.startswith('PyQt6')))")
     result = runPython(code, srcPath)
 

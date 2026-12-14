@@ -25,7 +25,7 @@ from pathlib import Path
 import pyodbc
 
 from MyPackages.core.sqlText import applyParams, cleanSql, defaultCsvSeparator, formatLogEntry, splitSqlStatements
-from MyPackages.core.queryRows import rowsToFrame
+from MyPackages.core.queryRunner import driverError, runStatement
 from MyPackages.utils.file_methods import readScript
 from MyPackages.ConnectionOptions import describeLoginTimeout, openConnection, resolveLoginTimeout
 
@@ -149,13 +149,6 @@ def say(text: str, error: bool = False) -> None:
         print(text, file=stream, flush=True)
 
 
-def driverError(exc: Exception) -> str:
-    """The message of a database error, without the SQLSTATE prefix of pyodbc."""
-    if isinstance(exc, pyodbc.Error) and len(exc.args) > 1:
-        return str(exc.args[1])
-    return str(exc)
-
-
 def runSilent(sqlPath, dsn: str, paramsText: str | None = None, outputDir=None, logPath=None,
               settingsDir: Path | None = None, i18nDir: Path | None = None, connect=None,
               policy=None) -> int:
@@ -240,16 +233,16 @@ def runStatements(conn, statements, params, sqlPath, outputDir, logFile, labels)
         for number, statement in enumerate(statements, start=1):
             timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
             start = time.perf_counter()
-            error = ''
             saved = None
             #The query that runs, with its parameters, as the log of the window records it
             query = applyParams(statement, params)
             try:
-                cursor.execute(query)
-                if cursor.description and outputDir is not None:
-                    frame = rowsToFrame(cursor.description, cursor.fetchall())
+                #The runner of the window: the rows are fetched only to be saved
+                result = runStatement(cursor, query, fetch=outputDir is not None)
+                error = result.error
+                if result.frame is not None:
                     saved = Path(outputDir) / f'{sqlPath.stem}-{number:02d}.csv'
-                    frame.write_csv(file=saved, separator=defaultCsvSeparator(), include_header=True)
+                    result.frame.write_csv(file=saved, separator=defaultCsvSeparator(), include_header=True)
             except KeyboardInterrupt:
                 try:
                     cursor.cancel()

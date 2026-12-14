@@ -116,3 +116,4 @@ that the silent mode shares with the window, without Qt.
    MyPackages.core
    MyPackages.core.sqlText
    MyPackages.core.queryRows
+   MyPackages.core.queryRunner
