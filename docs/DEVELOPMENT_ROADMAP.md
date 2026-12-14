@@ -280,7 +280,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-193 | SQL over the results and local files | Data engineering | Feature | 🔵 P3 | LUCK-179 | ⬜ PENDING |
 | LUCK-194 | One data source per tab | Data engineering | Feature | 🔵 P3 | LUCK-153, LUCK-179 | ⬜ PENDING |
 | LUCK-195 | Copy data from one database to another | Data engineering | Feature | 🔵 P3 | LUCK-179, LUCK-194 | ⬜ PENDING |
-| LUCK-196 | The silent mode has no machine-readable output, ignores the parameter files and cannot list data sources | Integration | Feature | 🔵 P3 | LUCK-159 | ⬜ PENDING |
+| LUCK-196 | The silent mode has no machine-readable output, ignores the parameter files and cannot list data sources | Integration | Feature | 🔵 P3 | LUCK-159 | 🟩 VERIFIED |
 | LUCK-197 | The Windows build has no console, so the command line writes nothing | Integration | Feature | 🔵 P3 | LUCK-196 | ⬜ PENDING |
 | LUCK-198 | A Visual Studio Code extension that runs SQL files through LUCK | Integration | Feature | 🔵 P3 | LUCK-196, LUCK-197 | ⬜ PENDING |
 | LUCK-199 | Open a file in the running LUCK | Integration | Feature | 🔵 P3 | — | ⬜ PENDING |
@@ -305,8 +305,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
 | 🟡 P2 | 3 | 3 | 51 | 0 | 51/57 |
-| 🔵 P3 | 18 | 5 | 94 | 4 | 94/117 |
-| **Total** | **23** | **8** | **178** | **4** | **178/209** |
+| 🔵 P3 | 17 | 5 | 95 | 4 | 95/117 |
+| **Total** | **22** | **8** | **179** | **4** | **179/209** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -3534,13 +3534,14 @@ Capabilities proposed by the audit A3 (§8) for data engineers. The type **Featu
 Stages of the integration with the command line and with editors such as Visual Studio Code (audit A3 §9). LUCK stays independent of them: the contract is the command line, the `.sql`/`.sqlp` files and a versioned JSON summary.
 
 #### LUCK-196 — The silent mode has no machine-readable output, ignores the parameter files and cannot list data sources
-- **Type:** Feature · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Feature · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-14: tests of each option and of the summary, real runs on dsn_impala and SQLite, full suite on Windows and Linux)
 - **Registered (2026-12-13):** audit A3 §9, stage 1; phase F.
 - **Problem:** another tool can only read the exit code and the CSV files of a silent run: there is no summary per statement, the companion `.sqlp` file is ignored, the output is CSV only, and the DSNs cannot be listed or tested from the command line.
 - **Evidence:** `src/Luck.py:187-262` (options); `src/MyPackages/SilentRun.py`.
 - **Recommended solution:** new options, without changing the current ones: `--params-file` (a `.sqlp`), `--format csv|parquet|ndjson`, `--summary FILE.json` (status, rows, seconds, error and line of each statement, with a schema version), `--list-dsn`, `--check-dsn`. Documented in the wiki pages of the silent mode (both languages).
 - **Dependencies:** depends on LUCK-159. Related to LUCK-167, LUCK-188 and LUCK-189.
 - **Completion criteria:** tests of each option and of the summary schema; the full suite and `test_wiki.py` pass on Windows and Linux.
+- **Result (2026-12-14, branch `feat/LUCK-196-silent-mode-options`):** new options, the current ones unchanged. `--params-file` reads a `.sqlp` (YAML mapping, keys with or without braces; `SilentRun.readParamsFile`), and `--params` replaces its values. `--format csv|parquet|ndjson` (needs `--output`) saves through `ResultExport.writeResult`. `--summary FILE.json` (`writeSummary`, `summarySchemaVersion = 1`): file, DSN, start and end times, exit code, and per statement its number, line in the file (`readScriptDetails` with `statementStarts`), status (`executed`, `failed`, `assertion-failed`, `stopped`, `not-run`), seconds, rows (saved or counted by an assertion; null when not read), error and output file; written also when the run fails or is invalid; a summary that cannot be written is told without changing the exit code. `--list-dsn` (`listDataSources`) and `--check-dsn DSN` (`checkDsn`: 0 connected, 3 not) run without the window, alone (`Luck.runDsnCommand`). `checkRows` now also returns the rows. Tests: `tests/unit/test_silentRun.py` (+22 cases: parameter file, formats, summary of a run, a failure, an assertion and an invalid run, unwritable summary, data sources, command line), `tests/realdb/test_realOdbc.py` (+2: Parquet and summary on SQLite, check and list of the DSN; 14 passed in WSL). Real runs: Windows `src/Luck.py` against `dsn_impala` (read-only): `--list-dsn` listed 7 sources, `--check-dsn` connected, and a script with `--params-file`, `--params`, `--format ndjson` and `--summary` saved both results and the right lines and rows; Linux: `--list-dsn`, `--check-dsn LUCK_TEST` (0) and an unknown DSN (3). Full suite: Windows 2111 passed, 19 skipped; Linux (WSL) 2114 passed, 16 skipped; `test_wiki.py` passes. Wiki Silent mode EN/ES and `docs/DEVELOPMENT.md` updated.
 
 #### LUCK-197 — The Windows build has no console, so the command line writes nothing
 - **Type:** Feature · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
