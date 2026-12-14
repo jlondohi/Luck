@@ -255,7 +255,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-168 | The test runs measure no coverage and have no protection against hangs | Quality | Improvement | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-169 | No test runs against a real ODBC database | Quality | Improvement | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-170 | Missing direct tests: parameters, versions and dialect cases of the splitter | Quality | Improvement | 🔵 P3 | — | ⬜ PENDING |
-| LUCK-171 | No performance baseline before optimizing | Quality | Improvement | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-171 | No performance baseline before optimizing | Quality | Improvement | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-172 | A metadata test may be flaky on slow machines | Quality | To verify | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-173 | Painting the results table does work for roles and rows that do not need it | Performance | Confirmed (code reading) | 🟡 P2 | LUCK-171 | ⬜ PENDING |
 | LUCK-174 | The editor processes the whole document on almost every pause while typing | Performance | Confirmed (code reading) | 🟡 P2 | LUCK-171 | ⬜ PENDING |
@@ -299,9 +299,9 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
-| 🟡 P2 | 17 | 1 | 39 | 0 | 39/57 |
+| 🟡 P2 | 16 | 1 | 40 | 0 | 40/57 |
 | 🔵 P3 | 30 | 4 | 78 | 4 | 78/112 |
-| **Total** | **49** | **5** | **150** | **4** | **150/204** |
+| **Total** | **48** | **5** | **151** | **4** | **151/204** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -714,13 +714,14 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** the new tests pass on Windows and Linux; no copy of the pattern is left in the tests.
 
 #### LUCK-171 — No performance baseline before optimizing
-- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** ✅ VERIFIED
 - **Registered (2026-12-13):** audit A3 §5 and §6; phase B.
 - **Problem:** the optimizations proposed by the audit (LUCK-160, LUCK-163, LUCK-173 to LUCK-177) are based on reading the code; nothing has been measured. Without a baseline, their gain cannot be shown and a regression would not be noticed.
 - **Evidence:** no timing test in `tests/` (only `tests/unit/test_logRecording.py` uses `perf_counter`).
 - **Recommended solution:** a script outside the suite (for example in `tests/manual/`) that measures, with `time.perf_counter` and `tracemalloc` and no new dependency: `rowsToFrame` with 10k, 100k and 1M rows × 20 mixed columns; `PolarsModel.data()` per role; a repaint and `resizeColumnsToContents` of 10k × 200; `rehighlight()` of a 20k-line file; CSV and Excel exports of 1M × 20. The results of Windows and Linux are recorded in the log as the baseline. Automated regression tests only for the clearest cases, with generous limits.
 - **Dependencies:** none. The tasks LUCK-160, LUCK-163 and LUCK-173 to LUCK-177 use it.
 - **Completion criteria:** the script runs on Windows and Linux and its results are recorded.
+- **Result (2026-12-14, branch `test/LUCK-171-performance-baseline`):** `tests/manual/performanceBaseline.py` (described in `tests/README.md`) measures the paths above, plus a block of 200 small queries and the memory left after closing 20 tabs with results; `--quick`, `--only` and `--json` for later comparisons. Full runs on Windows 11 and Linux (WSL), both recorded in the log. Main figures (Windows / Linux): `rowsToFrame` 1M × 20 = 24.7 s / 21.5 s; `PolarsModel.data()` ≈ 2.5 / 1.9 µs per call, the same for every role; loading 10k × 200 = 7.9 / 6.1 s, of which `resizeColumnsToContents` is 7.9 / 6.0 s (one repaint: 0.02 s); `rehighlight()` of 20k lines = 2.3 / 1.8 s; a pause while typing (parameters and parentheses) ≤ 0.04 s; 200 small queries ≈ 31 / 29 ms each; CSV 1M × 20 = 0.13 / 0.20 s; Excel 1M × 20 = 261 / 179 s with ≈ 2.6 GB of extra memory; 20 tabs of 100k × 20 opened and closed leave 191 / 231 MB and 3 result tables alive. The first figures point at `resizeColumnsToContents` (LUCK-173) and the Excel export (LUCK-160, LUCK-178) as the largest costs; the retained memory points at the model of each results table, whose QObject parent is the main window (followed in LUCK-158).
 
 #### LUCK-172 — A metadata test may be flaky on slow machines
 - **Type:** To verify · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
