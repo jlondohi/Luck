@@ -257,7 +257,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-170 | Missing direct tests: parameters, versions and dialect cases of the splitter | Quality | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-171 | No performance baseline before optimizing | Quality | Improvement | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-172 | A metadata test may be flaky on slow machines | Quality | To verify | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-173 | Painting the results table does work for roles and rows that do not need it | Performance | Confirmed (code reading) | 🟡 P2 | LUCK-171 | ⬜ PENDING |
+| LUCK-173 | Painting the results table does work for roles and rows that do not need it | Performance | Confirmed (code reading) | 🟡 P2 | LUCK-171 | 🟩 VERIFIED |
 | LUCK-174 | The editor processes the whole document on almost every pause while typing | Performance | Confirmed (code reading) | 🟡 P2 | LUCK-171 | ⬜ PENDING |
 | LUCK-175 | The tree search filters on every keystroke | Performance | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-176 | The conversion of the rows to a DataFrame is done in Python and guesses the column types | Performance | To verify | 🟡 P2 | LUCK-171 | ⬜ PENDING |
@@ -299,9 +299,9 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
-| 🟡 P2 | 14 | 2 | 41 | 0 | 41/57 |
+| 🟡 P2 | 13 | 2 | 42 | 0 | 42/57 |
 | 🔵 P3 | 28 | 4 | 80 | 4 | 80/112 |
-| **Total** | **44** | **6** | **154** | **4** | **154/204** |
+| **Total** | **43** | **6** | **155** | **4** | **155/204** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2563,7 +2563,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** measurement before and after recorded; the full suite passes on Windows and Linux.
 
 #### LUCK-173 — Painting the results table does work for roles and rows that do not need it
-- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ✅ VERIFIED
 - **Registered (2026-12-13):** audit A3 §6; phase C. Not measured.
 - **Problem:**
   - `PolarsModel.data()` runs `str(self.ResultDF[row, col])` before it checks the role, and Qt asks for about 8 roles per painted cell; only the display and tooltip roles use the value.
@@ -2573,6 +2573,13 @@ Discarded tasks are not counted in "Verified / total".
 - **Recommended solution:** return `None` before the lookup for the roles that are not used; read the settings and build the colors once per load; limit the measurement (`setResizeContentsPrecision`) or skip it in the wide branch. Measure before and after with LUCK-171.
 - **Dependencies:** LUCK-171 for the measurement.
 - **Completion criteria:** measurement before and after recorded; the results table tests (filters, selection, copy, tooltips, truncation) pass on Windows and Linux; manual check of colors and widths (recorded).
+- **Implementation (2026-12-14, branch `perf/LUCK-173-results-painting`):** `src/MyPackages/MyResultTable.py`:
+  - `PolarsModel.data()` returns `None` before reading the cell for every role but display and tooltip. The two roles are module constants (`displayRole`, `toolTipRole`): looking them up on `Qt.ItemDataRole` in each call made the display role 60 % slower in a first try.
+  - `CustomDelegate.updatePaint` builds the `QColor`, `QBrush` and `QPen` objects of the profile once (`textQColor`, `rowBrushes`, `gridPen`, `statusBrushes`, `typeQColors`, and `typeColor(dataType)`); `paint` reuses them. `baseSetter` is still read in `paint`, so changing it applies at the next repaint as before.
+  - The table measures the visible rows plus 250 (`resizeContentsRows`, `setResizeContentsPrecision`; Qt's default is 1000) when it fits the columns. With the test data, 250, 500 and 1000 rows gave the same widths; 100 changed 50 of 200 columns.
+- **Measurement (script of LUCK-171, Windows / Linux):** `model.data()` for the roles without a value: 2.5 → 0.15 µs / 1.9 → 0.13 µs per call (display: unchanged, 2.45 / 1.83 µs); load of 10k × 200: 7.94 → 1.05 s / 6.11 → 0.85 s; load of 10k × 8: 0.31 → 0.05 s / 0.24 → 0.03 s; one repaint: 0.020 → 0.014 s / 0.017 s.
+- **Colors and widths (scripted check, Windows):** a script rendered the results table to images with the code before and after the change: a result with every data type and nulls, a wide result of 30 columns, and a base table, each with and without the session's base colors, plus a status table with the three states. The 7 images are identical pixel by pixel and every column width is the same (the check tells apart the two color modes).
+- **Tests:** `tests/gui/test_PolarsModel.py` (the roles without a value do not read the cell; 7 cases, fail before) and `tests/gui/test_resultTablePaint.py` (rows measured, a long value in the measured rows widens its column, the color of each data type and of the traffic light). Full suite: Windows 1748 passed, 12 skipped; Linux (WSL) 1751 passed, 9 skipped.
 
 #### LUCK-174 — The editor processes the whole document on almost every pause while typing
 - **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
