@@ -6,12 +6,24 @@ falling back to the data folder as LUCK always did, and returns what happened
 (``AsyncExport``) while the window stays responsive.
 """
 import logging
+import math
 from dataclasses import dataclass
 
 import polars as pl
+import xlsxwriter
 
 #Rows that an Excel sheet holds, less the header and a margin
 excelRowLimit = 999995
+
+#Options of the Excel workbook: rows go to disk as they are written (constant memory), and
+##a text is always written as a text, never turned into a formula, a link or a number
+excelOptions = {'constant_memory': True, 'strings_to_formulas': False, 'strings_to_urls': False,
+                'strings_to_numbers': False, 'nan_inf_to_errors': True, 'remove_timezone': True}
+#The header of the sheet, as pandas wrote it
+excelHeaderFormat = {'bold': True, 'border': 1, 'align': 'center', 'valign': 'top'}
+#Number formats of the columns of dates and times
+excelDateFormats = {pl.Date: 'yyyy-mm-dd', pl.Datetime: 'yyyy-mm-dd hh:mm:ss',
+                    pl.Time: 'hh:mm:ss', pl.Duration: '[h]:mm:ss'}
 
 
 @dataclass(frozen=True)
@@ -76,9 +88,64 @@ def writeResult(data: pl.DataFrame, path: str, fileType: str = 'csv', sep: str =
         sep (str): The separator of a CSV.
     """
     if fileType == 'excel':
-        data.to_pandas().to_excel(path, index=False, engine='xlsxwriter')
+        writeExcel(data, path)
     else:
         data.write_csv(file=path, separator=sep, include_header=True)
+
+
+def writeExcel(data: pl.DataFrame, path: str):
+    """
+    Write `data` to `path` as an Excel workbook with one sheet: a header and one row per
+    row of the result.
+
+    The rows are written one by one and go to disk as they are written, so the memory does
+    not grow with the size of the result. Each column is written by its type: numbers,
+    booleans, dates and times as such (with a date or time format), texts as texts (a text
+    that starts with ``=`` stays a text), and other types (binary, lists) as their text. A
+    null is an empty cell, like a NaN; an infinite number is the text ``inf`` or ``-inf``.
+
+    Args:
+        data (pl.DataFrame): The result.
+        path (str): The file.
+    """
+    data = data.with_columns(pl.col(pl.Float32, pl.Float64).fill_nan(None))
+    workbook = xlsxwriter.Workbook(path, excelOptions)
+    try:
+        sheet = workbook.add_worksheet()
+        sheet.write_row(0, 0, data.columns, workbook.add_format(excelHeaderFormat))
+        writers = [excelColumnWriter(sheet, workbook, dataType) for dataType in data.dtypes]
+        for rowIndex, row in enumerate(data.iter_rows(), start=1):
+            for columnIndex, value in enumerate(row):
+                if value is not None:
+                    writers[columnIndex](rowIndex, columnIndex, value)
+    finally:
+        workbook.close()
+
+
+def excelColumnWriter(sheet, workbook, dataType):
+    """
+    Return the function that writes a value of a column of type `dataType` to the sheet:
+    ``write(row, column, value)``.
+    """
+    if dataType.is_float():
+        def writeFloat(row, column, value):
+            """Write a float as a number, or an infinite one as its text."""
+            if math.isinf(value):
+                sheet.write_string(row, column, str(value))
+            else:
+                sheet.write_number(row, column, value)
+        return writeFloat
+    if dataType.is_numeric():
+        return sheet.write_number
+    if dataType == pl.Boolean:
+        return sheet.write_boolean
+    if dataType in (pl.String, pl.Categorical, pl.Enum):
+        return sheet.write_string
+    for temporalType, numberFormat in excelDateFormats.items():
+        if dataType == temporalType:
+            cellFormat = workbook.add_format({'num_format': numberFormat})
+            return lambda row, column, value: sheet.write_datetime(row, column, value, cellFormat)
+    return lambda row, column, value: sheet.write_string(row, column, str(value))
 
 
 def saveToDataFolder(data: pl.DataFrame, path: str, title: str) -> ExportOutcome:

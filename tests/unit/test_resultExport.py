@@ -1,4 +1,7 @@
 """Tests of MyPackages.ResultExport: writing a result to a file, without Qt."""
+import datetime as dt
+from decimal import Decimal
+
 import openpyxl
 import polars as pl
 import pytest
@@ -135,3 +138,88 @@ def testADefaultSaveThatCannotBeWrittenFails(data, tmp_path):
 
 def testTheExcelRowLimitLeavesRoomForTheHeader():
     assert ResultExport.excelRowLimit < 1_048_576
+
+
+#The Excel files, written with xlsxwriter (without pandas)
+#--------------------------------------------------------
+def readSheet(path):
+    sheet = openpyxl.load_workbook(path).active
+    return sheet, [[cell for cell in row] for row in sheet.iter_rows()]
+
+
+def testEachTypeIsWrittenAsItsExcelType(tmp_path):
+    data = pl.DataFrame({
+        'int': [7], 'big': pl.Series([2**70], dtype=pl.Int128), 'float': [2.5],
+        'decimal': pl.Series([Decimal('12.345')], dtype=pl.Decimal(10, 3)), 'flag': [True],
+        'day': [dt.date(2026, 12, 14)], 'stamp': [dt.datetime(2026, 12, 14, 13, 45, 30)],
+        'clock': [dt.time(8, 5, 3)], 'span': [dt.timedelta(hours=30, seconds=5)],
+        'text': ['Ñandú'], 'blob': [b'\x00\x01'], 'items': [[1, 2]],
+    })
+    path = str(tmp_path / 'types.xlsx')
+
+    ResultExport.writeResult(data, path, 'excel')
+
+    sheet, rows = readSheet(path)
+    assert [cell.value for cell in rows[0]] == data.columns
+    values = {name: cell for name, cell in zip(data.columns, rows[1])}
+    assert [values[name].value for name in ('int', 'float', 'decimal', 'flag', 'text')] == [7, 2.5, 12.345, True, 'Ñandú']
+    assert values['big'].value == pytest.approx(2.0**70)
+    assert (values['day'].value, values['day'].number_format) == (dt.datetime(2026, 12, 14), 'yyyy-mm-dd')
+    assert (values['stamp'].value, values['stamp'].number_format) == (dt.datetime(2026, 12, 14, 13, 45, 30), 'yyyy-mm-dd hh:mm:ss')
+    assert (values['clock'].value, values['clock'].number_format) == (dt.time(8, 5, 3), 'hh:mm:ss')
+    assert values['span'].number_format == '[h]:mm:ss'
+    assert (values['blob'].value, values['items'].value) == ("b'\\x00\\x01'", '[1, 2]')
+    assert rows[0][0].font.bold
+
+
+def testATextIsNeverTurnedIntoAFormulaALinkOrANumber(tmp_path):
+    texts = ['=1+1', '=HYPERLINK("http://example.com")', 'http://example.com', '+1', '0012']
+    path = str(tmp_path / 'texts.xlsx')
+
+    ResultExport.writeResult(pl.DataFrame({'text': texts}), path, 'excel')
+
+    sheet, rows = readSheet(path)
+    assert [(row[0].value, row[0].data_type) for row in rows[1:]] == [(text, 's') for text in texts]
+    assert sheet._hyperlinks == []
+
+
+def testNullsNaNAndInfinitiesOfAnExcel(tmp_path):
+    data = pl.DataFrame({'number': [None, float('nan'), float('inf'), float('-inf')], 'text': [None, 'a', None, 'b']})
+    path = str(tmp_path / 'missing.xlsx')
+
+    ResultExport.writeResult(data, path, 'excel')
+
+    _, rows = readSheet(path)
+    assert [[cell.value for cell in row] for row in rows[1:]] == [
+        [None, None], [None, 'a'], ['inf', None], ['-inf', 'b']]
+
+
+def testAnEmptyResultGivesAnExcelWithItsHeader(tmp_path):
+    path = str(tmp_path / 'empty.xlsx')
+
+    ResultExport.writeResult(pl.DataFrame({'a': [], 'b': []}, schema={'a': pl.Int64, 'b': pl.String}), path, 'excel')
+
+    _, rows = readSheet(path)
+    assert [[cell.value for cell in row] for row in rows] == [['a', 'b']]
+
+
+def testATimeZoneIsRemovedFromTheDatesOfAnExcel(tmp_path):
+    stamps = pl.Series('stamp', [dt.datetime(2026, 1, 1, 12)]).dt.replace_time_zone('UTC')
+    path = str(tmp_path / 'zone.xlsx')
+
+    ResultExport.writeResult(stamps.to_frame(), path, 'excel')
+
+    _, rows = readSheet(path)
+    assert rows[1][0].value == dt.datetime(2026, 1, 1, 12)
+
+
+def testTheExcelIsWrittenWithoutPandas(tmp_path, monkeypatch):
+    def noPandas(*args, **kwargs):
+        raise AssertionError('to_pandas was called')
+    monkeypatch.setattr(pl.DataFrame, 'to_pandas', noPandas)
+    path = str(tmp_path / 'plain.xlsx')
+
+    ResultExport.writeResult(pl.DataFrame({'a': [1]}), path, 'excel')
+
+    assert ResultExport.excelOptions['constant_memory'] is True
+    assert readSheet(path)[1][1][0].value == 1

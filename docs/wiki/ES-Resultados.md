@@ -44,7 +44,7 @@ Ordenar y filtrar solo cambian lo que ves: la consulta no se vuelve a ejecutar. 
 | **SQL** > **Consultar y guardar** | `F5` | Ejecuta la consulta del cursor, guarda todas sus filas como archivo CSV en tu carpeta de Descargas y lo abre |
 | **SQL** > **Consultar y guardar como** | `Shift+F5` | Ejecuta la consulta del cursor y pregunta dónde guardar todas sus filas: CSV separado por comas, por punto y coma o por pipes, o Excel |
 
-Estos comandos siempre guardan todas las filas, sin importar el límite de la tabla de resultados. El CSV de **Consultar y guardar** se separa con `;` donde el separador decimal del sistema es la coma, y con `,` en otro caso. Excel admite cerca de un millón de filas: un resultado mayor se guarda como CSV, junto al nombre que elegiste. Si cancelas el diálogo, el archivo se guarda en tu carpeta de Descargas.
+Estos comandos siempre guardan todas las filas, sin importar el límite de la tabla de resultados. El CSV de **Consultar y guardar** se separa con `;` donde el separador decimal del sistema es la coma, y con `,` en otro caso. En Excel, los números, las fechas y las horas conservan su tipo, y un texto sigue siendo texto aunque empiece por `=`. Excel admite cerca de un millón de filas: un resultado mayor se guarda como CSV, junto al nombre que elegiste. Si cancelas el diálogo, el archivo se guarda en tu carpeta de Descargas.
 
 El archivo se escribe en segundo plano: el puntero indica que LUCK está ocupado, pero puedes seguir trabajando, y un mensaje te avisa cuando el archivo está guardado (**Consultar y guardar** lo abre en su lugar). Si cierras LUCK antes, espera a que el archivo esté completo.
 

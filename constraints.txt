@@ -3,7 +3,7 @@
 #with -c, so every "pip install -r requirements*.txt" installs these versions when a
 #package needs them; a constraint never installs a package by itself.
 #Pinned to the versions of the development environment tested on Windows and Linux.
-#Some are only needed on Windows (colorama, pefile, pywin32-ctypes, tzdata).
+#Some are only needed on Windows (colorama, pefile, pywin32-ctypes).
 #After adding or changing a requirement, list its new indirect dependencies here with
 #the tested version, and run the tests and a build. Upgrade only with authorization.
 
@@ -27,11 +27,9 @@ pygments==2.20.0
 pyinstaller-hooks-contrib==2026.5
 pyqt6-qt6==6.7.3
 pyqt6-sip==13.11.1
-python-dateutil==2.9.0.post0
 pywin32-ctypes==0.2.3
 roman-numerals==4.1.0
 setuptools==82.0.1
-six==1.17.0
 snowballstemmer==3.1.0
 sphinxcontrib-applehelp==2.0.0
 sphinxcontrib-devhelp==2.0.0
@@ -41,5 +39,4 @@ sphinxcontrib-jsmath==1.0.1
 sphinxcontrib-qthelp==2.0.0
 sphinxcontrib-serializinghtml==2.0.0
 typing-extensions==4.15.0
-tzdata==2026.2
 urllib3==2.7.0

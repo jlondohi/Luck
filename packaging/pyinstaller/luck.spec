@@ -41,8 +41,8 @@ a = Analysis(
     binaries=[],
     #Every distributed file that is not code, in _internal/resources
     datas=[(str(luckBuild.resourcesDir), luckBuild.resourcesDir.name)],
-    #Every module of MyPackages, and xlsxwriter, which pandas imports only when it saves
-    ##an Excel file (execute_methods: to_excel(engine='xlsxwriter'))
+    #Every module of MyPackages, and xlsxwriter, which writes the Excel files
+    ##(ResultExport.writeExcel)
     hiddenimports=collect_submodules('MyPackages') + ['xlsxwriter'],
     hookspath=[],
     hooksconfig={},

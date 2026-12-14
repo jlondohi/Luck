@@ -335,11 +335,11 @@ def measureExports(scale: float):
         record('export', f'CSV {frame.height:,} x 20', seconds, sizeMb=(folder / 'out.csv').stat().st_size / 2**20)
 
         def excel():
-            data = frame.to_pandas()
-            data.to_excel(folder / 'out.xlsx', index=False, engine='xlsxwriter')
+            from MyPackages.ResultExport import writeResult
+            writeResult(frame, str(folder / 'out.xlsx'), 'excel')
             return processMemoryMb()
         seconds, after = timed(excel)
-        record('export', f'Excel (pandas) {frame.height:,} x 20', seconds,
+        record('export', f'Excel {frame.height:,} x 20', seconds,
                sizeMb=(folder / 'out.xlsx').stat().st_size / 2**20, memoryGrowthMb=after - before)
     finally:
         shutil.rmtree(folder, ignore_errors=True)

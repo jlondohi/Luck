@@ -28,11 +28,11 @@ toolPackages = {'pytest', 'pytest-qt', 'coverage', 'qt6-applications', 'sphinx',
 disabledFeatureModules = set()
 #Packages removed because nothing imports them
 unusedPackages = {'regex', 'datetime', 'tqdm', 'pyjwt', 'cryptography'}
-#Runtime dependencies that src does not import, with the reason they are needed
-indirectDependencies = {
-    'numpy': 'required by pandas',
-    'xlsxwriter': "Excel engine of pandas (engine='xlsxwriter')",
-}
+#Runtime dependencies that src does not import, with the reason they are needed.
+##None since the Excel files are written with xlsxwriter itself, without pandas
+indirectDependencies = {}
+#Packages that LUCK no longer needs: polars writes the results and xlsxwriter the Excel files
+removedPackages = {'pandas', 'pyarrow', 'numpy'}
 
 
 def normalize(name):
@@ -152,13 +152,15 @@ def testEveryRuntimeDependencyIsUsed(srcPath):
     assert unused == set()
 
 
-def testTheIndirectDependenciesAreStillNeeded(srcPath):
-    pandasRequirements = {normalize(re.match(r'[A-Za-z0-9_.-]+', line).group(0))
-                          for line in importlib.metadata.requires('pandas') or []}
-    srcText = ''.join(path.read_text(encoding='utf-8') for path in srcPath.rglob('*.py'))
+def testPandasAndPyarrowAreNeitherDeclaredNorImported(srcPath):
+    declared = set(readRequirements(runtimeFile)[1]) | set(readRequirements(constraintsFile)[1])
+    distributions = importlib.metadata.packages_distributions()
+    imported = {normalize(name) for module in thirdPartyImports(srcPath)
+                for name in distributions.get(module, [module])}
 
-    assert 'numpy' in pandasRequirements
-    assert "engine='xlsxwriter'" in srcText or 'engine="xlsxwriter"' in srcText
+    assert removedPackages & declared == set()
+    assert removedPackages & imported == set()
+    assert 'to_pandas' not in ''.join(path.read_text(encoding='utf-8') for path in srcPath.rglob('*.py'))
 
 
 def testEveryThirdPartyImportOfTheTestsIsADevelopmentDependency():

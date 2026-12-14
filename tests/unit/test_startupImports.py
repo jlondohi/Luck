@@ -1,9 +1,10 @@
 """Import order of the application entry point src/Luck.py.
 
-On Windows, pyarrow crashed with an access violation when it was first loaded
-inside the running application (saving results to Excel). Loading pyarrow and
-pandas before PyQt6 avoids it. Luck.py runs the application when executed, so
-it is read with ``ast`` instead of being imported.
+On Windows, pyarrow crashed with an access violation when it was first loaded inside the
+running application, when pandas wrote a result to Excel; Luck.py loaded pyarrow and
+pandas before PyQt6 to avoid it. The Excel files are now written with xlsxwriter itself,
+so neither is loaded, which also shortens the start. Luck.py runs the application when
+executed, so it is read with ``ast`` instead of being imported.
 """
 import ast
 
@@ -19,9 +20,9 @@ def topLevelImports(source: str) -> list[str]:
     return names
 
 
-def testPyarrowAndPandasLoadBeforePyQt6(srcPath):
+def testTheEntryPointLoadsNeitherPyarrowNorPandas(srcPath):
     imports = topLevelImports((srcPath / 'Luck.py').read_text(encoding='utf-8'))
-    firstQt = next(index for index, name in enumerate(imports) if name.startswith('PyQt6'))
 
-    assert 'pyarrow' in imports[:firstQt]
-    assert 'pandas' in imports[:firstQt]
+    assert any(name.startswith('PyQt6') for name in imports)
+    assert 'pyarrow' not in imports
+    assert 'pandas' not in imports

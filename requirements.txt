@@ -12,10 +12,7 @@
 PyQt6==6.7.1
 
 #Query results and exports
-numpy==2.4.6
-pandas==3.0.3
 polars==1.41.1
-pyarrow==24.0.0
 xlsxwriter==3.2.9
 
 #Database connections (an ODBC driver manager is needed too, see docs/ODBC_REQUIREMENTS.md)

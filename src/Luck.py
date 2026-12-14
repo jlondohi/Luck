@@ -31,11 +31,6 @@ from datetime import datetime
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 import yaml
-#pyarrow and pandas (used by polars' to_pandas when saving results to Excel) must load
-#their native libraries before PyQt6: on Windows, when they were first loaded inside the
-#running application, pyarrow crashed with an access violation
-import pyarrow  # noqa: F401
-import pandas  # noqa: F401
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
 # Importación de paquetes propios
