@@ -242,7 +242,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-155 | A tab whose title starts with "Log" cannot be closed and is not saved in the session | Interface | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-156 | Optimizer hints written as comments are removed before the query runs | SQL | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-157 | Saving a script writes over the file directly | Files and paths | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
-| LUCK-158 | Closed tabs are never freed | Performance | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-158 | Closed tabs are never freed | Performance | Confirmed (test) | 🟡 P2 | — | 🟨 IMPLEMENTED |
 | LUCK-159 | The silent mode runs statements with parameters that have no value | SQL | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-160 | CSV and Excel exports are written on the interface thread | Performance | Confirmed (code reading) | 🟡 P2 | LUCK-171 | ⬜ PENDING |
 | LUCK-161 | The update check can pick the wrong release and fails on pre-release tags | Security | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
@@ -298,9 +298,9 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
-| 🟡 P2 | 19 | 0 | 37 | 0 | 37/56 |
+| 🟡 P2 | 18 | 1 | 37 | 0 | 37/56 |
 | 🔵 P3 | 31 | 3 | 78 | 4 | 78/112 |
-| **Total** | **52** | **3** | **148** | **4** | **148/203** |
+| **Total** | **51** | **4** | **148** | **4** | **148/203** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2486,7 +2486,7 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check: the error window of a failed query, the double click on a cell and the pinned window work as before, on Windows and Linux. ✅ (2026-12-10, case 2 (Linux) and case 4 (Windows) of the batch: repeated errors show one window, a pinned window stays when another opens and closes with its second click, and the window of a double-clicked cell opens and closes with Esc; confirmed by the developer)
 
 #### LUCK-158 — Closed tabs are never freed
-- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-14: tests and full suite on Windows; the memory measurement waits for the script of LUCK-171)
 - **Registered (2026-12-13):** audit A3 §3 C7; phase A.
 - **Problem:** `closeTab` removes the tab with `removeTab` and its entry of `tabInfo`, but never deletes the page. Qt documents that `removeTab` does not delete the page, which keeps the internal `QStackedWidget` as its parent. The editor, its highlighter, the results table with its `PolarsModel` (`ResultDF` and `df_bkp`) and the parameters manager stay in memory until LUCK exits, so memory grows over a long session. `sendPendingParenthesisText` already checks `sip.isdeleted`, as if the editors were deleted.
 - **Evidence:** `src/MyPackages/utils/tabs_methods.py:41,53,60`; `src/MyPackages/utils/plain_text_edit_methods.py:452`.
@@ -2496,6 +2496,12 @@ Discarded tasks are not counted in "Verified / total".
   - Test: after opening five tabs with results and closing them, `findChildren(MyResultTable)` no longer finds them (the test fails before the change).
   - Tests: closing a tab whose results are unlinked or copied, or whose parentheses are being computed, raises no error.
   - The full suite passes on Windows and Linux; memory after closing tabs measured with the script of LUCK-171 (recorded).
+- **Implementation (2026-12-14, branch `fix/LUCK-158-free-closed-tabs`):**
+  - `src/MyPackages/utils/tabs_methods.py`: the three paths of `closeTab` that remove a tab call the new `removeScriptTab`, which removes the tab and its data and then frees the page with `deleteLater()`, after: disconnecting the window signals `splitHChanged` and `splitVChanged` from the slots that capture the splitters of the page (found by the tests: once the page was deleted, moving the splits raised `RuntimeError`); removing the editor from `pendingParentheses` and from the search windows (`closeMySearchWidget`); with the results unlinked, giving the table back to its page (`syncUnlinkedWindow`); and, when the closed tab was the one bound to the `current_*` attributes (it is closed while the Ecosystem tab is shown), binding another script tab, or opening a new empty one when none is left, as LUCK does when it starts without tabs. Before, the `current_*` attributes kept the editor and the results of the closed tab.
+  - `src/MyPackages/utils/plain_text_edit_methods.py`: `newScriptTab` keeps the two split slots on the page (`splitSlots`). `src/MyPackages/MainWindow.py`: `bindCurrentTab(tab_name=None)` can bind a given tab.
+  - Copies of results are separate windows with their own frame (they outlive their tab), and the query executor reaches a closed tab only by name (LUCK-154), so neither needed a change.
+  - Wiki: `EN-Tabs-sessions-and-history.md` and `ES-Pestanas-sesiones-e-historial.md` say that closing a tab frees its memory and that closing the last script tab opens a new empty one.
+  - Tests: `tests/gui/test_closeTab.py`, 8 new tests with the real window (five tabs with results freed; unlinked results; parentheses waiting; search window; a copy of the results outlives its tab; the splits no longer reach a closed tab; the bound tab closed from the Ecosystem tab; the last script tab closed); 5 of them fail before the change. Full suite on Windows: 1654 passed, 5 skipped.
 
 #### LUCK-160 — CSV and Excel exports are written on the interface thread
 - **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING

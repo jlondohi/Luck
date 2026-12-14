@@ -4,7 +4,7 @@
 
 ## Tabs
 
-Each script tab has its own editor, parameters and results. Open one with **File** > **New** (`Ctrl+N`) or **File** > **Open** (`Ctrl+O`), and move between tabs with `Ctrl+PgUp` and `Ctrl+PgDown`. The tooltip of a tab shows its name, the path of its file, whether it is saved, and whether its results are partial or full.
+Each script tab has its own editor, parameters and results. Open one with **File** > **New** (`Ctrl+N`) or **File** > **Open** (`Ctrl+O`), and move between tabs with `Ctrl+PgUp` and `Ctrl+PgDown`. The tooltip of a tab shows its name, the path of its file, whether it is saved, and whether its results are partial or full. Closing a tab frees the memory of its text and its results; when you close the last script tab, LUCK opens a new empty one.
 
 ## Sessions
 

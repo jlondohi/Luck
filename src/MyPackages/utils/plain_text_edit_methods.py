@@ -62,6 +62,9 @@ def newScriptTab(self, origin = '', *args):
     splitter_v = QSplitter(Qt.Orientation.Vertical)
     splitter_v.splitterMoved.connect(self.syncSplitterV)
     self.splitVChanged.connect(splitter_v_slot := lambda pos: splitter_v.setSizes([pos, splitter_v.height() - pos]))
+    #Kept with the page: the slots capture its splitters, so they are disconnected when the
+    ##tab is closed and its page deleted (removeScriptTab)
+    tab_new.splitSlots = ((self.splitHChanged, splitter_h_slot), (self.splitVChanged, splitter_v_slot))
 
     #Text Widget Editor
     textEditor = MyPlainTextEdit(self.syntaxList, self.autoCompleteList, self)

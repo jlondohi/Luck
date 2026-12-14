@@ -4,7 +4,7 @@
 
 ## Pestañas
 
-Cada pestaña de script tiene su propio editor, sus parámetros y sus resultados. Abre una con **Archivo** > **Nuevo** (`Ctrl+N`) o **Archivo** > **Abrir** (`Ctrl+O`), y muévete entre pestañas con `Ctrl+PgUp` y `Ctrl+PgDown`. El tooltip de una pestaña muestra su nombre, la ruta de su archivo, si está guardada y si sus resultados son parciales o completos.
+Cada pestaña de script tiene su propio editor, sus parámetros y sus resultados. Abre una con **Archivo** > **Nuevo** (`Ctrl+N`) o **Archivo** > **Abrir** (`Ctrl+O`), y muévete entre pestañas con `Ctrl+PgUp` y `Ctrl+PgDown`. El tooltip de una pestaña muestra su nombre, la ruta de su archivo, si está guardada y si sus resultados son parciales o completos. Cerrar una pestaña libera la memoria de su texto y de sus resultados; al cerrar la última pestaña de script, LUCK abre una nueva vacía.
 
 ## Sesiones
 

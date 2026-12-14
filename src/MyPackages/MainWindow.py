@@ -236,13 +236,18 @@ class MainWindow(QMainWindow):
         return copy.deepcopy(self.tabInfoTemplate)
 
     #Binding Current Tab
-    def bindCurrentTab(self):
+    def bindCurrentTab(self, tab_name=None):
         """
         Points the ``current_*`` attributes to the data of the current tab: its name, editor,
         parameter manager and values, results table, type of result and whether the results are
         partial. A tab without data in ``tabInfo`` (the Ecosystem tab) changes nothing.
+
+        Args:
+            tab_name (str): The script tab to bind instead of the current tab (used when the
+                bound tab is closed while another tab is shown).
         """
-        tab_name = self.tabWidget.currentWidget().objectName()
+        if tab_name is None:
+            tab_name = self.tabWidget.currentWidget().objectName()
         tab_data = self.tabInfo.get(tab_name)
         if not tab_data:
             return

@@ -38,8 +38,7 @@ def closeTab(self, tab_index, *args):
             #Saving changes and closing the tab
             save = self.savingChanges(tab_name)
             if save:
-                self.tabInfo.pop(tab_name, None)
-                self.tabWidget.removeTab(tab_index)
+                removeScriptTab(self, tab_name, tab_index)
                 #Saving session
                 self.actualSession.saveSession(self.tabInfo)
                 return None
@@ -50,18 +49,62 @@ def closeTab(self, tab_index, *args):
         #Answer 'Discard'
         elif answer == QMessageBox.StandardButton.Discard:
             #Discarding the changes and closing the tab
-            self.tabInfo.pop(tab_name, None)
-            self.tabWidget.removeTab(tab_index)
+            removeScriptTab(self, tab_name, tab_index)
             #Save session
             self.actualSession.saveSession(self.tabInfo)
             return None
     else:
         #Close the tab without asking
-        self.tabInfo.pop(tab_name, None)
-        self.tabWidget.removeTab(tab_index)
+        removeScriptTab(self, tab_name, tab_index)
         #Save session
         self.actualSession.saveSession(self.tabInfo)
         return None
+
+#Removing a script tab and freeing its widgets
+def removeScriptTab(self, tab_name, tab_index, *args):
+    """
+    Removes the script tab `tab_name` (at `tab_index`) and frees its page: the editor, the
+    highlighter, the results table with its data and the parameters manager. ``removeTab`` does
+    not delete the page, which stayed in memory until LUCK closed.
+
+    Before the page is deleted, nothing of the window may keep it: the slots that move its
+    splits are disconnected; its editor leaves the queue of parentheses and the search windows; with the results unlinked, its table goes back to
+    the page; and when it was the tab bound to the ``current_*`` attributes (closed while the
+    Ecosystem tab is shown), another script tab is bound, or a new empty one is opened when no
+    script tab is left, as LUCK does when it starts without tabs.
+
+    Args:
+        tab_name (str): Key of the tab in ``tabInfo``.
+        tab_index (int): Index of the tab in ``tabWidget``.
+    """
+    page = self.tabWidget.widget(tab_index)
+    tab_data = self.tabInfo.pop(tab_name, None)
+    self.tabWidget.removeTab(tab_index)
+    #The window signals that move the splits of every tab no longer reach this one
+    for signal, slot in getattr(page, 'splitSlots', ()):
+        try:
+            signal.disconnect(slot)
+        except TypeError:
+            logging.debug('A split slot of a closed tab was already disconnected')
+    if tab_data is not None:
+        editor = tab_data.get('text_editor')
+        if editor is not None:
+            self.pendingParentheses.pop(editor, None)
+            self.closeMySearchWidget(editor)
+    #With the results unlinked, the table of the tab goes back to its page first
+    if getattr(self, 'unlinkedWindow', None) is not None:
+        self.syncUnlinkedWindow()
+    #The current_* attributes must not keep the widgets of the closed tab
+    if self.current_tabName == tab_name:
+        remaining = [self.tabWidget.widget(index).objectName() for index in range(self.tabWidget.count())]
+        remaining = [name for name in remaining if name in self.tabInfo]
+        if remaining:
+            current = self.tabWidget.currentWidget().objectName()
+            self.bindCurrentTab(current if current in remaining else remaining[0])
+        else:
+            self.newScriptTab()
+    if page is not None:
+        page.deleteLater()
 
 #Function to determine unsaved changes        
 def unsavedChanges(self, tab_name, *args):
