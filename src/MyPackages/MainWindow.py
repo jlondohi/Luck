@@ -400,6 +400,11 @@ class MainWindow(QMainWindow):
         self.historyRows, problems = execute_methods.resolveHistoryRows(self.cfg_app.index)
         for problem in problems:
             logging.warning(problem)
+        #Review of the queries before they run: the user's settings or the administrator's policy
+        self.queryReviewRules, self.queryReviewConfirm, problems = \
+            execute_methods.resolveQueryReview(self.cfg_app.index)
+        for problem in problems:
+            logging.warning(problem)
         self.cfg_shortcut     = YamlHandler(str(self.UserDataDir / 'Settings' / 'config_shortcut.yaml'))
         self.syntaxList       = YamlHandler(str(self.UserDataDir / 'Settings' / 'config_syntax_list.yaml'))
         self.list_assist      = YamlHandler(str(self.UserDataDir / 'Settings' / 'config_assistant.yaml'))

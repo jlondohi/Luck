@@ -48,6 +48,19 @@ Mientras una consulta se ejecuta:
 
 Si cierras LUCK mientras una consulta se ejecuta, pregunta si quieres **Seguir trabajando**, **Cancelar la consulta y cerrar** o **Cerrar sin esperar**.
 
+## Revisión antes de ejecutar
+
+Antes de ejecutar una consulta, LUCK revisa su texto en busca de errores comunes. Cuando encuentra alguno, los lista y pregunta si ejecutar la consulta de todos modos; la respuesta por defecto es no. La revisión sigue reglas fijas, no usa IA y no envía nada:
+
+| Regla | Qué encuentra |
+|---|---|
+| `dml-without-where` | Un `UPDATE` o `DELETE` sin `WHERE`, que cambia todas las filas de la tabla |
+| `join-without-condition` | Un `JOIN` sin `ON` ni `USING`, que combina cada fila con todas las filas (`CROSS JOIN` y `NATURAL JOIN` no se reportan) |
+| `drop-or-truncate` | Un `DROP` o `TRUNCATE`, que elimina una tabla o todas sus filas |
+| `select-star` | Un `SELECT *`, que lee todas las columnas; desactivada salvo que la agregues |
+
+Las comillas y los comentarios no se leen, así que `'where'` dentro de un texto no cuenta como `WHERE`. Las reglas y la pregunta se eligen en la [configuración](ES-Configuracion#otras-opciones) (`query-review-rules` y `query-review-confirm`), y un administrador puede fijarlas para todos los usuarios. El [modo silencioso](ES-Modo-silencioso) no revisa su archivo.
+
 ## Edición
 
 | Menú | Atajo |

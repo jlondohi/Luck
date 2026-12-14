@@ -48,6 +48,19 @@ While a query runs:
 
 If you close LUCK while a query runs, it asks whether to **Keep working**, **Cancel the query and close** or **Close without waiting**.
 
+## Review before running
+
+Before a query runs, LUCK checks its text for common mistakes. When it finds one, it lists them and asks whether to run the query anyway; the default answer is no. The review follows fixed rules, uses no AI and sends nothing:
+
+| Rule | What it finds |
+|---|---|
+| `dml-without-where` | An `UPDATE` or `DELETE` without `WHERE`, which changes every row of the table |
+| `join-without-condition` | A `JOIN` without `ON` or `USING`, which combines every row with every row (`CROSS JOIN` and `NATURAL JOIN` are not reported) |
+| `drop-or-truncate` | A `DROP` or `TRUNCATE`, which removes a table or all its rows |
+| `select-star` | A `SELECT *`, which reads every column; off unless you add it |
+
+Quotes and comments are not read, so `'where'` in a text does not count as a `WHERE`. The rules and the question are chosen in the [settings](EN-Settings#other-settings) (`query-review-rules` and `query-review-confirm`), and an administrator can fix them for every user. [Silent mode](EN-Silent-mode) does not review its file.
+
 ## Editing
 
 | Menu | Shortcut |

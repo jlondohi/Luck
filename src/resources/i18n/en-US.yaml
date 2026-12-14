@@ -85,6 +85,15 @@ help:
   about: About
   update: Update
 execution:
+  review:
+    title: Review of the query
+    text: "The review found possible mistakes. Run anyway?"
+    finding: "Query {}: {}"
+    rules:
+      select-star: "SELECT * reads every column, also the ones not needed"
+      dml-without-where: "UPDATE or DELETE without WHERE changes every row of the table"
+      join-without-condition: "JOIN without ON or USING combines every row with every row"
+      drop-or-truncate: "DROP or TRUNCATE removes a table or all its rows"
   header:
     status: Status
     query: Query

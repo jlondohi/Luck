@@ -121,5 +121,6 @@ that the silent mode shares with the window, without Qt.
    MyPackages.core.metadataCatalog
    MyPackages.core.resultProfile
    MyPackages.core.resultCompare
+   MyPackages.core.queryReview
    MyPackages.core.rowAssertions
    MyPackages.core.typedParameters

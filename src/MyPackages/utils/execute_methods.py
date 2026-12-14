@@ -37,6 +37,7 @@ from MyPackages.ResultExport import ExportPlan, excelRowLimit
 from MyPackages.MyTreeView import ingestionCountQuery
 from MyPackages.core.rowAssertions import AssertionSyntaxError, statementAssertions
 from MyPackages.core.typedParameters import hasDefault, invalidParameters, parameterSpec
+from MyPackages.core.queryReview import defaultReviewRules, reviewRules, reviewStatements
 
 #============================================================
 #SQL text scanning: MyPackages.core.sqlText (without Qt, shared with the silent mode).
@@ -288,6 +289,9 @@ def runQueries(self, queries, cls: Literal['console', 'file']='console', saveAs=
         msg = self.verifyConn()
         if not msg:
             return None
+    #Common mistakes, before anything runs (rules without AI, nothing is sent)
+    if not confirmQueryReview(self, statements):
+        return None
 
     #Creating a list of formatted queries that will be sent to the asyncExecute
     tasks = [] 
@@ -1375,6 +1379,65 @@ def resolveHistoryRows(userSettings: dict | None, policy: AdminPolicy | None = N
         policy = AdminPolicy()
     rows, _ = policy.resolveInt(historyRowsSetting, userSettings, historyRowsDefault, *historyRowsRange)
     return rows, list(policy.warnings)
+
+#Settings of the review of the queries before they run
+queryReviewRulesSetting = 'query-review-rules'
+queryReviewConfirmSetting = 'query-review-confirm'
+
+def resolveQueryReview(userSettings: dict | None, policy: AdminPolicy | None = None) -> tuple[list, bool, list]:
+    """
+    Return the rules of the review of the queries, whether the user is asked before a query
+    with a finding runs, and the problems found.
+
+    Args:
+        userSettings (dict | None): The user's ``config_app.yaml``.
+        policy (AdminPolicy | None): The administrator's policy; read from the system when None.
+
+    Returns:
+        tuple[list[str], bool, list[str]]: The rules (``query-review-rules``), the confirmation
+        (``query-review-confirm``) and the warnings, to be logged by the caller.
+    """
+    if policy is None:
+        policy = AdminPolicy()
+    rules, _ = policy.resolveList(queryReviewRulesSetting, userSettings, list(defaultReviewRules),
+                                  allowed=reviewRules)
+    confirm, _ = policy.resolveBool(queryReviewConfirmSetting, userSettings, True)
+    return rules, confirm, list(policy.warnings)
+
+#Reviewing the queries before they run
+def confirmQueryReview(self, statements, *args) -> bool:
+    """
+    Reviews `statements` with the rules of the user (``core.queryReview``) and, when there
+    are findings, asks whether to run them anyway. Without confirmation
+    (``query-review-confirm: false``) the findings are only logged.
+
+    Args:
+        statements (list[str]): The statements that will run.
+
+    Returns:
+        bool: True when the statements can run.
+    """
+    rules = getattr(self, 'queryReviewRules', defaultReviewRules)
+    findings = reviewStatements(statements, rules)
+    if not findings:
+        return True
+    lines = [self.i18nNes('execution', 'review', 'finding').format(
+                 finding.statement, self.i18nNes('execution', 'review', 'rules', finding.rule))
+             for finding in findings]
+    logging.info('Review of the queries: ' + '; '.join(f'{finding.rule} in statement {finding.statement}'
+                                                       for finding in findings))
+    if not getattr(self, 'queryReviewConfirm', True):
+        return True
+    msg = QMessageBox(self)
+    msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(QMessageBox.Icon.Warning if any(finding.risky for finding in findings)
+                else QMessageBox.Icon.Question)
+    msg.setWindowTitle(self.i18nNes('execution', 'review', 'title'))
+    msg.setText(self.i18nNes('execution', 'review', 'text') + '\n\n' + '\n'.join(lines))
+    msg.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+    msg.setDefaultButton(QMessageBox.StandardButton.No)
+    return msg.exec() == QMessageBox.StandardButton.Yes
 
 def emptyHistory() -> pl.DataFrame:
     """Return an empty query history with the internal columns."""

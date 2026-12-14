@@ -85,6 +85,15 @@ help:
   about: Acerca de
   update: Actualizar
 execution:
+  review:
+    title: Revisión de la consulta
+    text: "La revisión encontró posibles errores. ¿Ejecutar de todos modos?"
+    finding: "Consulta {}: {}"
+    rules:
+      select-star: "SELECT * lee todas las columnas, también las que no se necesitan"
+      dml-without-where: "UPDATE o DELETE sin WHERE cambia todas las filas de la tabla"
+      join-without-condition: "JOIN sin ON ni USING combina cada fila con todas las filas"
+      drop-or-truncate: "DROP o TRUNCATE elimina una tabla o todas sus filas"
   header:
     status: Estado
     query: Consulta
