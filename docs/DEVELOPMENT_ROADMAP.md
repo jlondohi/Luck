@@ -271,7 +271,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-184 | The style profile names are shown in Spanish in every language | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-185 | Autocompletion with the names of the tables and columns | Data engineering | Feature | 🟡 P2 | LUCK-164 | ⬜ PENDING |
 | LUCK-186 | A richer, searchable query history | Data engineering | Feature | 🟡 P2 | — | 🟩 VERIFIED |
-| LUCK-187 | Profile a result: nulls, distinct values, ranges and the most frequent values | Data engineering | Feature | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-187 | Profile a result: nulls, distinct values, ranges and the most frequent values | Data engineering | Feature | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-188 | Export results to Parquet and NDJSON | Data engineering | Feature | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-189 | Data-quality assertions in a block of queries | Data engineering | Feature | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-190 | Optional typed parameters with default values | Data engineering | Feature | 🟡 P2 | — | ⬜ PENDING |
@@ -303,9 +303,9 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
-| 🟡 P2 | 7 | 3 | 47 | 0 | 47/57 |
+| 🟡 P2 | 6 | 3 | 48 | 0 | 48/57 |
 | 🔵 P3 | 18 | 5 | 93 | 4 | 93/116 |
-| **Total** | **27** | **8** | **173** | **4** | **173/208** |
+| **Total** | **26** | **8** | **174** | **4** | **174/208** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -3437,12 +3437,17 @@ Capabilities proposed by the audit A3 (§8) for data engineers. The type **Featu
   - **Manual check (scripted, read-only):** real window on `dsn_impala`: a block (`SELECT 1`, then a statement with a syntax error) and a single `SELECT * ... LIMIT 3` give the DSN, the seconds, `executed`/`failed` and 3 rows; the filter shows one row.
 
 #### LUCK-187 — Profile a result: nulls, distinct values, ranges and the most frequent values
-- **Type:** Feature · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Feature · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-14: computation and window tests, real result of dsn_impala, full suite on Windows and Linux)
 - **Registered (2026-12-13):** audit A3 §8 F3; phase E.
 - **Problem:** to understand a result, the user has to write the aggregate queries by hand.
 - **Recommended solution:** a "Profile" action on the results that computes with Polars, per column, the null %, distinct count, min, max, top values and a histogram, shown in a window like the copy window; when the result is partial, the window says so (the partial/full flag). Optional later: a template that profiles the whole table in the database.
 - **Dependencies:** none. LUCK-189 and LUCK-204 may use it.
 - **Completion criteria:** tests of the computation (types, nulls, empty result, partial result); the full suite and `test_wiki.py` pass on Windows and Linux.
+- **Result (2026-12-14, branch `feat/LUCK-187-result-profile`):**
+  - **Computation:** new `src/MyPackages/core/resultProfile.py` (Polars, no Qt): `profileFrame` gives one row per column, as text: type, rows, nulls, % nulls, distinct values (nulls left out), minimum and maximum (numbers, dates and times, texts, booleans; NaN left out of the range), the five most frequent values with their counts (ties in the order of their values), and a histogram of the finite numbers in 8 ranges of equal width (bar characters). Nested columns get only their counts. The counts use fixed column names, so a column of the user named like them is profiled (found by a test).
+  - **Window:** **Profile the results**, a new action at the end of the cell menu of a result table, calls `window_methods.profileResults(table)`: the profile of the results as they are shown (filters and order), with translated headers, in a `ResultCopyWindow` (new optional argument `titleText`), kept and closed like the copies. A partial result (the `fetched` flag of its tab) is profiled on its fetched rows, and the title says how many. A status table or an empty table gives a message.
+  - **Tests:** new `tests/unit/test_resultProfile.py` (17 tests, 21 cases: columns and order, numbers with nulls, floats with NaN, texts, dates and booleans, nested columns, a column of nulls, an empty result, a result without columns, a partial result, the frequent values and their ties, a column named like the counts, 5 histogram cases), new `tests/gui/test_resultProfileWindow.py` (4, real window: the profile of the filtered results, the title of a partial result and of a full one, a status table), `test_ResultTableCellMenu.py` (the fifth action). Full suite: Windows 1943 passed, 15 skipped; Linux (WSL) 1946 passed, 12 skipped.
+  - **Manual check (scripted, read-only):** the profile of `SELECT * FROM default.luck_dogs` (24 rows, 6 columns) on `dsn_impala` in the real window: counts, ranges, frequent values and histograms as expected. Not done: the optional template that profiles a whole table in the database.
 
 #### LUCK-188 — Export results to Parquet and NDJSON
 - **Type:** Feature · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
