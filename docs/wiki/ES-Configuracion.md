@@ -42,6 +42,7 @@ Los menús se abren con `Alt` y una letra de su nombre. No le asignes a una acci
 | `history-rows` | 100 | Filas que guarda el historial de consultas de la pestaña **Ecosistema** (de 1 a 10000) |
 | `query-review-rules` | `[dml-without-where, join-without-condition, drop-or-truncate]` | Reglas de la [revisión antes de ejecutar una consulta](ES-Editor-y-consultas#revisión-antes-de-ejecutar); agrega `select-star` para revisar `SELECT *`, o escribe `[]` para ninguna |
 | `query-review-confirm` | `true` | Pregunta antes de ejecutar una consulta con un hallazgo de la revisión; `false` solo escribe los hallazgos en el log de depuración |
+| `single-instance` | `true` | Un segundo inicio de LUCK [abre sus archivos en la ventana abierta](ES-Editor-y-consultas#archivos) y termina; `false` abre una ventana por cada inicio |
 
 Un administrador puede fijar estas opciones para todos los usuarios de un equipo en `%ProgramData%\Luck\policy.yaml` en Windows o `/etc/luck/policy.yaml` en Linux: los valores bajo `locked` siempre se aplican, y los valores bajo `defaults` se aplican cuando el usuario no ha puesto uno.
 

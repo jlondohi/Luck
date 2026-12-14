@@ -69,6 +69,7 @@ The editor, the results tables and the other widgets and secondary windows.
    MyPackages.WindowEdges
    MyPackages.MyTooltip
    MyPackages.MySplashScreen
+   MyPackages.SingleInstance
    MyPackages.AboutWidget
 
 Workers

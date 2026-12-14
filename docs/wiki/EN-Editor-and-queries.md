@@ -19,6 +19,8 @@ Each tab of LUCK holds a SQL script: an editor above and its results below. The 
 
 **Open in block** saves the joined script as `combined_script.sql` in your Downloads folder and opens it.
 
+The files named when LUCK starts open in their own tabs too: `Luck.exe query.sql` on Windows, `./Luck query.sql` on Linux, or a `.sql` file opened with LUCK from the file manager. When LUCK is already running for your user, the new start gives its files to that window, which comes to the front, and ends. The setting `single-instance` ([settings](EN-Settings#other-settings)) turns this off, so that every start opens its own window.
+
 ## Running queries
 
 LUCK must be connected to a DSN first (see [ODBC data sources](EN-ODBC-data-sources)).

@@ -86,6 +86,7 @@ Options (`python src/Luck.py --help`):
 
 | Option | Effect |
 |---|---|
+| `<file.sql> ...` | Open these files in tabs; with `single-instance` on (the default), a LUCK already running for the same user and data folder opens them and the new start ends |
 | `-d`, `--debug` | Detailed log |
 | `-s`, `--silent` | Run a `.sql` file without the window (see below) |
 | `-p`, `--path <file.sql>` | SQL file to run (with `--silent`) |

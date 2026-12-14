@@ -19,6 +19,8 @@ Cada pestaña de LUCK contiene un script SQL: un editor arriba y sus resultados 
 
 **Abrir en bloque** guarda el script unido como `combined_script.sql` en tu carpeta de Descargas y lo abre.
 
+Los archivos nombrados al iniciar LUCK también se abren en su pestaña: `Luck.exe consulta.sql` en Windows, `./Luck consulta.sql` en Linux, o un archivo `.sql` abierto con LUCK desde el explorador de archivos. Cuando LUCK ya está abierto para tu usuario, el nuevo inicio le entrega sus archivos a esa ventana, que pasa al frente, y termina. El ajuste `single-instance` ([configuración](ES-Configuracion#otras-opciones)) lo desactiva, para que cada inicio abra su propia ventana.
+
 ## Ejecutar consultas
 
 Primero LUCK debe estar conectado a un DSN (ver [Orígenes de datos ODBC](ES-Origenes-de-datos-ODBC)).

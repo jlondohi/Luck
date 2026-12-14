@@ -184,6 +184,12 @@ def parseArguments():
     #Main arguments
     #--------------
     parser.add_argument(
+        'files',
+        nargs='*',
+        help='SQL files to open, each in its own tab. When LUCK is already running, they are '
+             'opened there and this start ends.'
+    )
+    parser.add_argument(
         '-d', '--debug', 
         action='store_true', 
         help='Enable debug mode to display detailed logs.'
@@ -261,6 +267,12 @@ def parseArguments():
         parser.error("--list-dsn and --check-dsn are used alone, without --silent and its arguments.")
     if args.list_dsn and args.check_dsn is not None:
         parser.error("Use --list-dsn or --check-dsn, not both.")
+    if args.files and (args.silent or args.list_dsn or args.check_dsn is not None):
+        parser.error("The files to open are not used with --silent, --list-dsn or --check-dsn; "
+                     "in silent mode, give the file with --path.")
+    for name in args.files:
+        if not Path(name).is_file():
+            parser.error(f"The file to open does not exist: '{name}'")
     if args.silent:
         if not args.path:
             parser.error("The --path argument is required when running in silent mode.")
@@ -702,12 +714,47 @@ def main():
     #3. Initialize PyQt6 lifecycle
     loadInterface()
     app = QApplication(sys.argv)
+
+    #3.1 One LUCK per user: a running LUCK opens the files of this start, which ends
+    startFiles = [str(Path(name).resolve()) for name in args.files]
+    instanceServer = startSingleInstance(app, startFiles)
+    if instanceServer is False:
+        sys.exit(0)
     
     #4. Starting SplashScreen
-    splash = MySplashScreen(baseDir, UserDataDir, restoredSettings)
+    splash = MySplashScreen(baseDir, UserDataDir, restoredSettings, startFiles=startFiles,
+                            instanceServer=instanceServer)
     splash.show()
     #Linking system/app shutdown
     sys.exit(app.exec())
+
+def startSingleInstance(app, startFiles: list[str]):
+    """
+    Hand ``startFiles`` to the LUCK of this user that is running, or listen for later starts.
+
+    The setting ``single-instance`` (true by default; an administrator can lock it) turns
+    this off: then every start opens its own window.
+
+    Returns:
+        InstanceServer | None | bool: False when a running LUCK received the files (this
+        start ends); otherwise the server that listens for later starts, or None when it is
+        off or cannot listen.
+    """
+    from MyPackages.SingleInstance import InstanceServer, instanceName, sendToRunning, singleInstanceSetting
+    userSettings, _ = readUserAppSettings()
+    policy = AdminPolicy()
+    enabled, source = policy.resolveBool(singleInstanceSetting, userSettings, True)
+    for problem in policy.warnings:
+        logging.warning(problem)
+    if not enabled:
+        logging.info(f"Single instance off ({source}): this start opens its own window")
+        return None
+    name = instanceName(UserDataDir)
+    if sendToRunning(name, startFiles):
+        logging.info(f"LUCK is already running: {len(startFiles)} files handed to it; this start ends")
+        return False
+    server = InstanceServer(app)
+    return server if server.start(name) else None
 
 def runSilent(args) -> int:
     """

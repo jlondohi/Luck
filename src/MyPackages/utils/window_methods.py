@@ -1529,6 +1529,34 @@ def openFile(self, dialog=True, fileNames=[], *args):
         for fileName in fileNames:
             self.newScriptTab(fileName)
 
+#Opening the files of the command line or of another start of LUCK
+def openReceivedFiles(self, files, *args) -> list:
+    """
+    Opens `files` (from the command line, or handed by another start of LUCK), each in its
+    own tab, and brings the window to the front. A file that no longer exists is logged and
+    skipped.
+
+    Args:
+        files (list[str]): Paths of SQL files.
+
+    Returns:
+        list[str]: The files opened.
+    """
+    opened = []
+    for fileName in files:
+        if not os.path.isfile(fileName):
+            logging.warning(f'A file handed to LUCK does not exist and was not opened: {fileName}')
+            continue
+        self.newScriptTab(fileName)
+        opened.append(fileName)
+    logging.info(f'{len(opened)} files opened from the command line or another start of LUCK')
+    #The window comes to the front, also when it was minimized
+    if self.isMinimized():
+        self.showNormal()
+    self.raise_()
+    self.activateWindow()
+    return opened
+
 #Function to open parameter files
 def openFileP(self, dialog=True, fileName='', *args):
     """

@@ -42,6 +42,7 @@ The menus open with `Alt` and a letter of their name. Do not give an action a ke
 | `history-rows` | 100 | Rows kept in the query history of the **Ecosystem** tab (1 to 10000) |
 | `query-review-rules` | `[dml-without-where, join-without-condition, drop-or-truncate]` | Rules of the [review before a query runs](EN-Editor-and-queries#review-before-running); add `select-star` to check `SELECT *`, or write `[]` for none |
 | `query-review-confirm` | `true` | Asks before running a query with a finding of the review; `false` only writes the findings to the debug log |
+| `single-instance` | `true` | A second start of LUCK [opens its files in the running window](EN-Editor-and-queries#files) and ends; `false` opens a window for every start |
 
 An administrator can fix these settings for every user of a computer in `%ProgramData%\Luck\policy.yaml` on Windows or `/etc/luck/policy.yaml` on Linux: values under `locked` always apply, and values under `defaults` apply when the user has not set one.
 

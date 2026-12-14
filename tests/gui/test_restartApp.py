@@ -126,6 +126,32 @@ def testInTheBuildTheExecutableIsNotPassedToItselfAsAnArgument(monkeypatch, argv
     assert mainWindowModule.restartCommand() == expected
 
 
+@pytest.mark.parametrize('frozen, argv, expected', [
+    (False, ['C:/Luck/src/Luck.py', 'C:/scripts/a.sql', '--debug'], ['C:/Python/python.exe', 'C:/Luck/src/Luck.py', '--debug']),
+    (True, ['C:/Luck/Luck.exe', 'C:/scripts/a.sql'], ['C:/Luck/Luck.exe']),
+])
+def testTheFilesOfTheCommandLineAreNotOpenedAgainAfterARestart(monkeypatch, frozen, argv, expected):
+    """Their tabs come back with the session: passing them again would open them twice."""
+    monkeypatch.setattr(mainWindowModule.sys, 'frozen', frozen, raising=False)
+    monkeypatch.setattr(mainWindowModule.sys, 'executable', expected[0])
+    monkeypatch.setattr(mainWindowModule.sys, 'argv', argv)
+
+    assert mainWindowModule.restartCommand() == expected
+
+
+def testTheRestartStopsListeningBeforeTheNewProcessStarts(qtbot, restart):
+    """Otherwise the new process would hand its start to this one, which is ending."""
+    steps, popen, exitApp = restart
+    window = ClosingWindow(steps)
+    window.instanceServer = MagicMock(close=MagicMock(side_effect=lambda: steps.append('server closed')))
+    qtbot.addWidget(window)
+    window.show()
+
+    window.restartApp()
+
+    assert steps.index('server closed') < steps.index('new process')
+
+
 def testTheRestartCommandIsAcceptedByLuck(monkeypatch):
     #The arguments of the command (everything after the program) must pass parseArguments
     import Luck

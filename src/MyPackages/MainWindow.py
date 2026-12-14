@@ -45,17 +45,19 @@ autosaveInterval = 2 * 60 * 1000
 
 def restartCommand() -> list[str]:
     """
-    Return the command that starts LUCK again with the arguments it received.
+    Return the command that starts LUCK again with the options it received.
 
-    From the source code it is the interpreter, the script and its arguments
+    From the source code it is the interpreter, the script and its options
     (``python Luck.py ...``). In the PyInstaller build ``sys.executable`` is LUCK itself
-    and ``sys.argv[0]`` is that same executable, so only the arguments are added:
+    and ``sys.argv[0]`` is that same executable, so only the options are added:
     passing ``sys.argv[0]`` again made the new process reject it as an unknown argument
-    and end at once.
+    and end at once. The files of the command line are left out: their tabs come back
+    with the session, so they would open twice.
     """
+    options = [argument for argument in sys.argv[1:] if argument.startswith('-')]
     if getattr(sys, 'frozen', False):
-        return [sys.executable] + sys.argv[1:]
-    return [sys.executable] + sys.argv
+        return [sys.executable] + options
+    return [sys.executable, sys.argv[0]] + options
 
 #===========================================
 ### Main (Execution in first thread)
@@ -231,6 +233,10 @@ class MainWindow(QMainWindow):
         ##the session was saved, and not at all if the close was refused
         if not self.close():
             return
+        #The new process must not hand its start to this one, which is ending
+        instanceServer = getattr(self, 'instanceServer', None)
+        if instanceServer is not None:
+            instanceServer.close()
         subprocess.Popen(restartCommand())
         QApplication.exit(0)
     
@@ -877,6 +883,7 @@ MainWindow.showAbout = window_methods.showAbout
 MainWindow.showAcercaDe = window_methods.showAbout
 MainWindow.copyResultsToWindow = window_methods.copyResultsToWindow
 MainWindow.profileResults = window_methods.profileResults
+MainWindow.openReceivedFiles = window_methods.openReceivedFiles
 MainWindow.informCompare = window_methods.informCompare
 MainWindow.comparableResults = window_methods.comparableResults
 MainWindow.compareResults = window_methods.compareResults
