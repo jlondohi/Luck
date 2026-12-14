@@ -263,7 +263,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-176 | The conversion of the rows to a DataFrame is done in Python and guesses the column types | Performance | Confirmed (test) | 🟡 P2 | LUCK-171 | 🟩 VERIFIED |
 | LUCK-177 | The syntax highlighter runs more regular expressions than needed per line | Performance | Confirmed (code reading) | 🔵 P3 | LUCK-171 | 🟩 VERIFIED |
 | LUCK-178 | Excel exports go through pandas, which also makes pandas and pyarrow load at start | Dependencies | Confirmed (test) | 🔵 P3 | — | 🟨 IMPLEMENTED |
-| LUCK-179 | The window and the silent mode run the statements with two different loops | Architecture | Improvement | 🔵 P3 | LUCK-167 | ⬜ PENDING |
+| LUCK-179 | The window and the silent mode run the statements with two different loops | Architecture | Improvement | 🔵 P3 | LUCK-167 | 🟩 VERIFIED |
 | LUCK-180 | Widgets can only be built with a full `MainWindow` | Architecture | Improvement | 🔵 P3 | LUCK-179 | ⬜ PENDING |
 | LUCK-181 | Five comments in Spanish in the source code | Quality | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-182 | Internal identifiers with typos: `manuTemplates`, `actionAnalize`, `actionFluffAnalize` | Quality | Improvement | 🔵 P3 | — | ⬜ PENDING |
@@ -302,8 +302,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
 | 🟡 P2 | 10 | 2 | 45 | 0 | 45/57 |
-| 🔵 P3 | 21 | 5 | 88 | 4 | 88/114 |
-| **Total** | **33** | **7** | **166** | **4** | **166/206** |
+| 🔵 P3 | 20 | 5 | 89 | 4 | 89/114 |
+| **Total** | **32** | **7** | **167** | **4** | **167/206** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -470,7 +470,7 @@ Discarded tasks are not counted in "Verified / total".
   - **Manual checks:** Linux (WSL), without `DISPLAY`/`WAYLAND_DISPLAY` and with every import of PyQt6 blocked, `Luck.py --silent` of two queries on the SQLite test DSN: exit code 0, CSV files identical (`cmp`) to those of a normal silent run. Windows, PyQt6 blocked: silent run of a `SELECT` of literals on `dsn_impala`, exit code 0 and the expected CSV. The real window still starts, runs a query on `dsn_impala` and closes. Note: the Qt system libraries were not uninstalled; blocking the import of PyQt6 is a stronger condition (no Qt module at all is loaded).
 
 #### LUCK-179 — The window and the silent mode run the statements with two different loops
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-14: runner tests, full suite on Windows and Linux, the same block in the window and in silent mode)
 - **Registered (2026-12-13):** audit A3 §5, step 3 of the core without Qt; phase D.
 - **Problem:** `AsyncExecute.run` (window) and `SilentRun.runStatements` (silent mode) each have their own loop: connect, execute, fetch, convert, log, stop at the first error. They share some helpers, but the order of the steps, the error handling and the conversion of the rows are written twice and can drift apart (for example, the "file" mode uses `pl.read_database` and the silent mode `fetchall` + `rowsToFrame`, A3 §4 H3).
 - **Evidence:** `src/MyPackages/AsyncExecute.py` (`run`, `downloadFetchedResult`, `downloadResult`); `src/MyPackages/SilentRun.py` (`runStatements`).
@@ -480,6 +480,9 @@ Discarded tasks are not counted in "Verified / total".
   - Both paths use the same runner (code review).
   - Unit tests of the runner with a fake connection, without Qt.
   - The full suite passes on Windows and Linux; a manual run of a block in the window and of the same file in silent mode gives the same statuses (recorded).
+- **Result (2026-12-14, branch `refactor/LUCK-179-query-runner`):** `src/MyPackages/core/queryRunner.py`, without Qt: `StatementResult` (ok, error, frame, truncated, seconds), `driverError`, `executeStatement`, `fetchResult` (all rows, or a limit plus one to know whether there are more) and `runStatement` (both steps; `KeyboardInterrupt` is not caught). `AsyncExecute.executionConsole`, `downloadFetchedResult` and `downloadResult` keep their names and results and call the runner (`errorText` calls `driverError`); `SilentRun.runStatements` keeps its loop, messages and exit codes and calls `runStatement`, fetching the rows only when they are saved. Each caller keeps its own loop (status table and signals in the window; console, CSV files and log in the silent mode): only the step that was written twice is shared. A non-pyodbc error while fetching in the window is now its text (before, the exception object). Sphinx page and wiki "Architecture" (EN/ES) updated.
+  - **Tests:** `tests/unit/test_queryRunner.py` (13 tests with a fake cursor, without Qt or driver); the core still loads no PyQt6 (`test_coreWithoutQt.py`). Full suite: Windows 1854 passed, 14 skipped; Linux (WSL) 1857 passed, 11 skipped; `realdb` tests on the SQLite test DSN (temporary tables only): 9 passed.
+  - **Manual check (scratchpad `check179.py`):** the block `SELECT 1 AS a; SELECT 'two' AS b; SELEC 3; SELECT 4 AS d;` on `dsn_impala`, in the real window and as a file in silent mode: both give Executed, Executed, Failed with the same message of Impala, and the fourth statement does not run (Waiting in the window; "The 1 following statements did not run" and exit code 1 in silent mode).
 
 #### LUCK-180 — Widgets can only be built with a full `MainWindow`
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
