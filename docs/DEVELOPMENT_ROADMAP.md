@@ -265,7 +265,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-178 | Excel exports go through pandas, which also makes pandas and pyarrow load at start | Dependencies | Confirmed (test) | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-179 | The window and the silent mode run the statements with two different loops | Architecture | Improvement | 🔵 P3 | LUCK-167 | 🟩 VERIFIED |
 | LUCK-180 | Widgets can only be built with a full `MainWindow` | Architecture | Improvement | 🔵 P3 | LUCK-179 | ⬜ PENDING |
-| LUCK-181 | Five comments in Spanish in the source code | Quality | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-181 | Five comments in Spanish in the source code | Quality | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-182 | Internal identifiers with typos: `manuTemplates`, `actionAnalize`, `actionFluffAnalize` | Quality | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-183 | Identifiers in Spanish or with typos used outside their module, renamed with compatibility aliases | Quality | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-184 | The style profile names are shown in Spanish in every language | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
@@ -302,8 +302,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
 | 🟡 P2 | 10 | 2 | 45 | 0 | 45/57 |
-| 🔵 P3 | 20 | 5 | 89 | 4 | 89/114 |
-| **Total** | **32** | **7** | **167** | **4** | **167/206** |
+| 🔵 P3 | 19 | 5 | 90 | 4 | 90/114 |
+| **Total** | **31** | **7** | **168** | **4** | **168/206** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -776,13 +776,14 @@ Discarded tasks are not counted in "Verified / total".
 - **Result (2026-12-14):** not flaky under the load tried. A temporary test file (not committed) ran `testEveryUseRestartsTheIdleTime` and `testUnusedConnectionIsClosedAfterTheIdleTimeAndReopenedOnDemand` 200 times each, while one busy process per processor kept the CPU full: Windows (24 processors) 402 passed in 210.9 s; Linux (WSL) 402 passed in 208.0 s. The test is left as it is.
 
 #### LUCK-181 — Five comments in Spanish in the source code
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-14: search recorded, full suite on Windows)
 - **Registered (2026-12-13):** audit A3 §7; language.
 - **Problem:** the source code must be documented in English (CLAUDE.md, section 1), and five comments are still in Spanish.
 - **Evidence:** `src/Luck.py:41` ("Importación de paquetes propios"); `src/MyPackages/AsyncEditor.py:132` ("avanzar hasta línea correcta"); `src/MyPackages/MyResultTable.py:1623` ("Desconectar acciones previas para evitar múltiples conexiones") and `:1632` ("Conectar acciones con el logical_index actual"); `src/MyPackages/MyTitleBar.py:187` ("Mostrar el menú del sistema de Windows"); `src/MyPackages/MyParamsManager.py:161` ("context menú").
 - **Recommended solution:** translate them ("Own packages", "move to the right line", "Disconnecting the previous actions to avoid multiple connections", "Connecting the actions with the current logical_index", "Showing the Windows system menu", "context menu").
 - **Dependencies:** none.
 - **Completion criteria:** no Spanish comment left in `src` (search recorded); the full suite passes.
+- **Result (2026-12-14, branch `docs/LUCK-181-english-comments`):** a search of every comment token of `src` (accented letters and common Spanish words) found the 5 comments of the evidence (now at `Luck.py:35`, `MyResultTable.py:1641,1650`) and 4 more: `MainWindow.py:676` ("Conectar reconectar"), `plain_text_edit_methods.py:675` ("to de parameter bag") and `:728` ("(Iz,Ar,De,Ab)" → "(left, top, right, bottom)"), `polars_methods.py:4` ("dataframe de Polars"). All translated; the search now finds only the name of the author in `Luck.py:2`. No docstring of `src` contains Spanish text (search with `ast`). Full suite on Windows: 1854 passed, 14 skipped (comments only, nothing depends on the system).
 
 #### LUCK-182 — Internal identifiers with typos: `manuTemplates`, `actionAnalize`, `actionFluffAnalize`
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
