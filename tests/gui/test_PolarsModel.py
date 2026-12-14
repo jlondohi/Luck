@@ -55,6 +55,25 @@ def testLongValuesAreTruncatedOnlyForDisplay(sampleData):
     assert model.data(index, Qt.ItemDataRole.ToolTipRole) == 'a much longer value'
 
 
+class UnreadableFrame:
+    """Stands in for the DataFrame of the model: reading a cell fails."""
+    def __getitem__(self, key):
+        raise AssertionError('the cell was read')
+
+
+@pytest.mark.parametrize('role', [Qt.ItemDataRole.FontRole, Qt.ItemDataRole.TextAlignmentRole,
+                                  Qt.ItemDataRole.BackgroundRole, Qt.ItemDataRole.ForegroundRole,
+                                  Qt.ItemDataRole.CheckStateRole, Qt.ItemDataRole.DecorationRole,
+                                  Qt.ItemDataRole.SizeHintRole])
+def testRolesWithoutAValueDoNotReadTheCell(sampleData, role):
+    """Qt asks for about eight roles per painted cell; each one converted the value to text."""
+    model = makeModel(sampleData)
+    index = model.index(0, 0)
+    model.ResultDF = UnreadableFrame()
+
+    assert model.data(index, role) is None
+
+
 def testSetDataFrameResetsTheModel(qtbot, sampleData):
     model = makeModel(sampleData)
 

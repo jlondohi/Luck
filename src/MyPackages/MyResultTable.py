@@ -255,10 +255,13 @@ class CustomDelegate(QStyledItemDelegate):
         schema (dict): DataFrame schema.
         columnNames (list): List of column names.
         lengths (dict): Dictionary indicating columns with constant length.
+        textQColor, rowBrushes, gridPen, statusBrushes, typeQColors: The Qt objects of the
+            profile's colors, built by updatePaint.
 
     Methods:
         __init__(self, parent=None): Initializes the delegate and loads language strings.
         updatePaint(self, profileName, *args): Updates color and style settings from the profile.
+        typeColor(self, dataType): Text color of a data type.
         paint(self, painter, option, index, *args): Custom paint logic for table cells.
     """
     #Defining Slots
@@ -342,6 +345,33 @@ class CustomDelegate(QStyledItemDelegate):
         self.dates_color   = self.profile['result-color_date']
         self.cats_color    = self.profile['result-color_cat']
 
+        #The Qt objects of these colors, built once per profile instead of once per cell
+        self.textQColor = QColor(self.text_color)
+        self.rowBrushes = (QBrush(QColor(self.backgroundColor)), QBrush(QColor(self.alterBackgroundColor)))
+        self.gridPen = QPen(QColor(self.gridlineColor))
+        self.statusBrushes = {self._executed: QBrush(QColor(self.tl_1)),
+                              self._running: QBrush(QColor(self.tl_2)),
+                              self._failed: QBrush(QColor(self.tl_3))}
+        typeColors = ((self.intTypes, self.numbers_color), (self.floatTypes, self.floats_color),
+                      (self.booleanTypes, self.boleans_color), (self.stringTypes, self.strings_color),
+                      (self.dateTypes, self.dates_color), (self.catTypes, self.cats_color))
+        self.typeQColors = tuple((types, QColor(color)) for types, color in typeColors)
+
+    def typeColor(self, dataType):
+        """
+        Text color of a data type in a table of results.
+
+        Args:
+            dataType (pl.DataType): The type of the column.
+
+        Returns:
+            QColor: The color of the type, or the text color for other types.
+        """
+        for types, color in self.typeQColors:
+            if dataType in types:
+                return color
+        return self.textQColor
+
     def paint(self, painter, option, index, *args):
         """
         Paints a cell.
@@ -365,9 +395,8 @@ class CustomDelegate(QStyledItemDelegate):
         # Default
         # -------
         align = self.alignCenter
-        bg_color = option.backgroundBrush
         value = index.data(Qt.ItemDataRole.DisplayRole)
-        color = QColor(self.text_color)
+        color = self.textQColor
         
         #Cell information
         _col = index.column()
@@ -388,35 +417,16 @@ class CustomDelegate(QStyledItemDelegate):
         # Modifying cell characteristics
         # ------------------------------
         #1. Alternate background color
-        row = index.row()
-        bg_color = QBrush(QColor(self.backgroundColor)) if row % 2 == 0 else QBrush(QColor(self.alterBackgroundColor))
+        bg_color = self.rowBrushes[index.row() % 2]
 
         #If it is status, paint the background according to state
         baseSetter = self.parent.cfg_session.index.get('baseSetter')
         if self.rType == 'status':
             #Traffic light
-            if value == self._executed:
-                bg_color = QBrush(QColor(self.tl_1))
-            elif value == self._running:
-                bg_color = QBrush(QColor(self.tl_2))
-            elif value == self._failed:
-                bg_color = QBrush(QColor(self.tl_3))
+            bg_color = self.statusBrushes.get(value, bg_color)
         elif self.rType == 'result' and not baseSetter:
             #Changing colors
-            if _type in self.intTypes:
-                color = QColor(self.numbers_color)
-            elif _type in self.floatTypes:
-                color = QColor(self.floats_color)
-            elif _type in self.booleanTypes:
-                color = QColor(self.boleans_color)
-            elif _type in self.stringTypes:
-                color = QColor(self.strings_color)
-            elif _type in self.dateTypes:
-                color = QColor(self.dates_color)
-            elif _type in self.catTypes:
-                color = QColor(self.cats_color)
-        elif self.rType == 'base' or baseSetter:
-            color = QColor(self.text_color)
+            color = self.typeColor(_type)
 
         #Using the defined color
         option.palette.setColor(QPalette.ColorRole.Text, color)
@@ -424,8 +434,7 @@ class CustomDelegate(QStyledItemDelegate):
         #2. Paint cell background
         painter.fillRect(option.rect, bg_color)
         #3. Paint cell edges
-        pen = QPen(QColor(self.gridlineColor))
-        painter.setPen(pen)
+        painter.setPen(self.gridPen)
         painter.drawRect(option.rect)
         #4. Call base paint
         option.displayAlignment = align
@@ -436,6 +445,14 @@ class CustomDelegate(QStyledItemDelegate):
             font.setBold(True)
             option.font = font
         super().paint(painter, option, index)
+
+#Rows measured, besides the visible ones, to fit the columns of a result to their contents
+resizeContentsRows = 250
+
+#The two roles PolarsModel.data() answers, read once: looking them up on Qt costs more
+##than the rest of a call for a cell
+displayRole = Qt.ItemDataRole.DisplayRole
+toolTipRole = Qt.ItemDataRole.ToolTipRole
 
 #This is a class that is used to create a table model from a Polars Dataframe
 class PolarsModel(QAbstractTableModel):
@@ -525,20 +542,15 @@ class PolarsModel(QAbstractTableModel):
         Returns:
             str or None: The text, or None for an invalid index or another role.
         """
-        if not index.isValid():
+        #Qt asks for many roles per cell: only these two use the value
+        if (role != displayRole and role != toolTipRole) or not index.isValid():
             return None
         #Value to paint
         value = str(self.ResultDF[index.row(), index.column()])
         #Truncating value in cell if the user has defined it
-        if role == Qt.ItemDataRole.DisplayRole:
-            if self.truncValue and len(value) > self.truncValue:
-                return f'{value[:self.truncValue]} {self._trunc}'
-            return value
-        #Showing the value in case of requested a Tooltip
-        if role == Qt.ItemDataRole.ToolTipRole:
-            return value
-        #If everything else fails
-        return None
+        if role == displayRole and self.truncValue and len(value) > self.truncValue:
+            return f'{value[:self.truncValue]} {self._trunc}'
+        return value
 
     #Method to define the header of the table
     def headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole, *args):
@@ -765,6 +777,9 @@ class MyResultTable(QTableView):
         self.setMouseTracking(True)
         #Column properties
         self.horizontalHeader().setDefaultSectionSize(150)
+        #Fitting the columns measures the visible rows and up to this many more (Qt: 1000), which
+        ##took most of the load time of a wide result
+        self.horizontalHeader().setResizeContentsPrecision(resizeContentsRows)
         self.horizontalHeader().setSectionsClickable(True)
         self.horizontalHeader().setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.horizontalHeader().customContextMenuRequested.connect(self.headerMenuH)
