@@ -246,7 +246,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-159 | The silent mode runs statements with parameters that have no value | SQL | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-160 | CSV and Excel exports are written on the interface thread | Performance | Confirmed (code reading) | 🟡 P2 | LUCK-171 | 🟩 VERIFIED |
 | LUCK-161 | The update check can pick the wrong release and fails on pre-release tags | Security | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-162 | A session file with a malformed version stops LUCK at start | Files and paths | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-162 | A session file with a malformed version stops LUCK at start | Files and paths | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-163 | A full garbage collection runs before every query of a block | Performance | Confirmed (code reading) | 🔵 P3 | LUCK-171 | 🟩 VERIFIED |
 | LUCK-164 | The schema tree only works with Impala and Hive | Data engineering | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-165 | The assistants, templates and default DSN belong to one organization: an optional profile | Data engineering | Improvement | 🟡 P2 | — | ⬜ PENDING |
@@ -301,8 +301,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
 | 🟡 P2 | 10 | 2 | 45 | 0 | 45/57 |
-| 🔵 P3 | 25 | 4 | 84 | 4 | 84/113 |
-| **Total** | **37** | **6** | **162** | **4** | **162/205** |
+| 🔵 P3 | 24 | 4 | 85 | 4 | 85/113 |
+| **Total** | **36** | **6** | **163** | **4** | **163/205** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2256,13 +2256,14 @@ Discarded tasks are not counted in "Verified / total".
 - **Implementation (2026-12-14, branch `fix/LUCK-157-atomic-script-save`):** `src/MyPackages/utils/tabs_methods.py`: the new `writeScript` writes the text with `writeAtomically`, in UTF-8 and with the line endings of the system, as the file opened in text mode did; "Save" and "Save as" use it, and their error messages are unchanged. The `.sqlp` parameter files were already written atomically (`YamlHandler.save`). Tests: `tests/unit/test_scriptSave.py` (a failed `fsync` keeps the original script and leaves no temporary file; save and save-as); the failed write test fails before the change. Full suite: Windows 1633 passed, 5 skipped; Linux (WSL) 1636 passed, 2 skipped.
 
 #### LUCK-162 — A session file with a malformed version stops LUCK at start
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-14: tests, a real start and full suite on Windows and Linux)
 - **Registered (2026-12-13):** audit A3 §3 C12; phase C.
 - **Problem:** `checkVersion` splits the version of the session into three numbers and is called outside the `try` of `loadSession`. A session file whose version was edited by hand or damaged raises an error at start, instead of being treated as an incompatible session.
 - **Evidence:** `src/MyPackages/SessionHandler.py:363`, `:742-743`.
 - **Recommended solution:** call `checkVersion` inside the `try`, or treat a version that cannot be parsed as incompatible, with a warning in the log, as the other damaged session files are handled.
 - **Dependencies:** none. Related to LUCK-097.
 - **Completion criteria:** test: a session with the version `abc` or `1.2` opens LUCK with an empty session and a warning; the full suite passes on Windows and Linux.
+- **Result (2026-12-14, branch `fix/LUCK-162-session-version`):** `checkVersion` treats a version that is not three numbers (or not a string) as incompatible, with a warning in the log; `loadSession` then logs that the session was not restored, and the check of a backup copy refuses it as incompatible. New test `testASessionWithAMalformedVersionIsNotRestored` (`abc`, `1.2`, `1.2.0.1`, `1.x.0`, a number and a list): the 6 cases failed before (`ValueError`, `AttributeError` in the constructor of `SessionHandler`) and pass now. Real start of the window (offscreen, temporary user folder) with a `session.json` of version `abc`: before, `ValueError` and no window; after, the window opens with one empty tab and both messages in the log. Full suite: Windows 1822 passed, 14 skipped; Linux (WSL) 1825 passed, 11 skipped.
 
 ### 3.8 Windows compatibility
 
