@@ -396,6 +396,10 @@ class MainWindow(QMainWindow):
         for problem in problems:
             logging.warning(problem)
         logging.info(describeLoginTimeout(self.loginTimeout, source))
+        #Rows kept in the query history: the user's setting or the administrator's policy
+        self.historyRows, problems = execute_methods.resolveHistoryRows(self.cfg_app.index)
+        for problem in problems:
+            logging.warning(problem)
         self.cfg_shortcut     = YamlHandler(str(self.UserDataDir / 'Settings' / 'config_shortcut.yaml'))
         self.syntaxList       = YamlHandler(str(self.UserDataDir / 'Settings' / 'config_syntax_list.yaml'))
         self.list_assist      = YamlHandler(str(self.UserDataDir / 'Settings' / 'config_assistant.yaml'))
@@ -988,6 +992,7 @@ MainWindow.requestMetadata = execute_methods.requestMetadata
 MainWindow.endMetadataRequest = execute_methods.endMetadataRequest
 MainWindow.runTemplate = execute_methods.runTemplate
 MainWindow.processHistory = execute_methods.processHistory
+MainWindow.showHistory = execute_methods.showHistory
 MainWindow.normalizeHistory = execute_methods.normalizeHistory
 MainWindow.historyForDisplay = execute_methods.historyForDisplay
 MainWindow.saveResult = execute_methods.saveResult

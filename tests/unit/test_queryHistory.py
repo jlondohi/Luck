@@ -53,7 +53,7 @@ def makeWindow(languages):
             ##only be in memory
             window.actualSession.history = saved
             window.actualSession.sessionHistoryExists = True
-        for name in ('normalizeHistory', 'historyForDisplay'):
+        for name in ('normalizeHistory', 'historyForDisplay', 'showHistory'):
             if hasattr(execute_methods, name):
                 setattr(window, name, getattr(execute_methods, name).__get__(window))
         return window
@@ -71,7 +71,7 @@ def testAHistoryOfAnotherLanguageIsExtended(makeWindow, saved, language):
     execute_methods.processHistory(window, 'SELECT 9', {})
 
     history = window.actualSession.history
-    assert history.columns == ['type', 'time', 'query', 'params']
+    assert history.columns == list(execute_methods.historyColumns)
     assert history['query'].to_list() == ['SELECT 9'] + saved[saved.columns[2]].to_list()
     assert set(history['type'].to_list()) <= {'single', 'block'}
 
@@ -82,10 +82,10 @@ def testTheHistoryIsSavedWithInternalNamesAndShownTranslated(makeWindow):
     execute_methods.processHistory(window, 'SELECT 9; SELECT 10', {})
 
     reloaded = SessionHandler(window.actualSession.parent).history
-    assert reloaded.columns == ['type', 'time', 'query', 'params']
+    assert reloaded.columns == list(execute_methods.historyColumns)
     assert reloaded['type'].to_list() == ['block', 'single', 'block']
     view = shown(window)
-    assert view.columns == ['Tipo', 'Hora', 'Consulta', 'Parámetros']
+    assert view.columns == ['Tipo', 'Hora', 'Consulta', 'Parámetros', 'DSN', 'Segundos', 'Estado', 'Filas']
     assert view['Tipo'].to_list() == ['Bloque', 'Unitario', 'Bloque']
 
 
@@ -94,8 +94,9 @@ def testANewHistoryIsCreated(makeWindow):
 
     execute_methods.processHistory(window, 'SELECT 1', {'{x}': '1'})
 
-    assert window.actualSession.history.rows() == [('single', window.actualSession.history['time'][0], 'SELECT 1', "{'{x}': '1'}")]
-    assert shown(window).columns == ['Type', 'Time', 'Query', 'Parameters']
+    assert window.actualSession.history.rows() == [
+        ('single', window.actualSession.history['time'][0], 'SELECT 1', "{'{x}': '1'}", '', '', '', '')]
+    assert shown(window).columns == ['Type', 'Time', 'Query', 'Parameters', 'DSN', 'Seconds', 'Status', 'Rows']
 
 
 def testTheHistoryKeepsAtMostOneHundredRows(makeWindow):
@@ -126,5 +127,73 @@ def testTheLoadedHistoryIsShownInTheCurrentLanguage(makeWindow):
     history = window.normalizeHistory(window.actualSession.history)
     view = window.historyForDisplay(history)
 
-    assert view.columns == ['Type', 'Time', 'Query', 'Parameters']
+    assert view.columns == ['Type', 'Time', 'Query', 'Parameters', 'DSN', 'Seconds', 'Status', 'Rows']
     assert view['Type'].to_list() == ['Single']
+
+
+#DSN, duration, status and rows; filter and row limit
+#----------------------------------------------------
+def testAnOlderSessionLoadsWithTheNewColumnsEmpty(makeWindow):
+    window = makeWindow('en-US', englishHistory)
+
+    history = window.normalizeHistory(window.actualSession.history)
+
+    assert history.columns == list(execute_methods.historyColumns)
+    assert history.select('dsn', 'seconds', 'status', 'rows').rows() == [('', '', '', '')] * 2
+    assert history['query'].to_list() == ['SELECT 1', 'SELECT 2; SELECT 3']
+
+
+def testTheDetailsOfTheExecutionAreKeptAndShownTranslated(makeWindow):
+    window = makeWindow('es-CO')
+    window.cfg_session = FakeConfig({'prede_dsn': 'LUCK_TEST'})
+
+    execute_methods.processHistory(window, 'SELECT 1', {}, {'seconds': '0.4', 'status': 'executed', 'rows': '3'})
+    execute_methods.processHistory(window, 'SELEC 2', {}, {'seconds': '0.1', 'status': 'failed', 'rows': ''})
+
+    history = SessionHandler(window.actualSession.parent).history
+    assert history.select('query', 'dsn', 'seconds', 'status', 'rows').rows() == [
+        ('SELEC 2', 'LUCK_TEST', '0.1', 'failed', ''), ('SELECT 1', 'LUCK_TEST', '0.4', 'executed', '3')]
+    assert shown(window)['Estado'].to_list() == ['Falló', 'Ejecutado']
+
+
+def testTheFilterShowsTheRowsWithItsTextInAnyColumn(makeWindow):
+    window = makeWindow('en-US', englishHistory)
+    window.actualSession.history = window.normalizeHistory(window.actualSession.history)
+    window.historyFilter = MagicMock()
+
+    window.historyFilter.text.return_value = '  select 3 '
+    window.showHistory()
+    assert shown(window)['Query'].to_list() == ['SELECT 2; SELECT 3']
+
+    window.historyFilter.text.return_value = 'single'
+    window.showHistory()
+    assert shown(window)['Query'].to_list() == ['SELECT 1']
+
+    window.historyFilter.text.return_value = '2026-12-05'
+    window.showHistory()
+    assert shown(window).height == 2
+
+    window.historyFilter.text.return_value = ''
+    window.showHistory()
+    assert shown(window).height == 2
+
+
+def testTheHistoryKeepsTheRowsOfTheSetting(makeWindow):
+    window = makeWindow('en-US', englishHistory)
+    window.historyRows = 2
+
+    execute_methods.processHistory(window, 'SELECT 9', {})
+
+    assert window.actualSession.history['query'].to_list() == ['SELECT 9', 'SELECT 1']
+
+
+@pytest.mark.parametrize('settings, expected, warned', [
+    ({}, 100, False), ({'history-rows': 500}, 500, False), ({'history-rows': None}, 100, False),
+    ({'history-rows': 0}, 100, True), ({'history-rows': 'many'}, 100, True), ({'history-rows': True}, 100, True)])
+def testTheRowLimitComesFromTheSettings(settings, expected, warned, tmp_path):
+    policy = execute_methods.AdminPolicy(tmp_path / 'no-policy.yaml')
+
+    rows, problems = execute_methods.resolveHistoryRows(settings, policy)
+
+    assert rows == expected
+    assert bool(problems) is warned

@@ -39,6 +39,7 @@ Los menús se abren con `Alt` y una letra de su nombre. No le asignes a una acci
 | `log-max-mb` | 5 | Tamaño al que el log de depuración empieza un archivo nuevo (de 1 a 100 MB) |
 | `log-backup-count` | 3 | Archivos anteriores del log de depuración que se conservan (de 1 a 20) |
 | `login-timeout` | 0 | Segundos que un intento de conexión espera al origen de datos antes de fallar (hasta 3600); 0 deja la espera al controlador ODBC |
+| `history-rows` | 100 | Filas que guarda el historial de consultas de la pestaña **Ecosistema** (de 1 a 10000) |
 
 Un administrador puede fijar estas opciones para todos los usuarios de un equipo en `%ProgramData%\Luck\policy.yaml` en Windows o `/etc/luck/policy.yaml` en Linux: los valores bajo `locked` siempre se aplican, y los valores bajo `defaults` se aplican cuando el usuario no ha puesto uno.
 

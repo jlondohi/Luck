@@ -32,6 +32,7 @@ from MyPackages.MyPlainTextEdit import MyPlainTextEdit
 from MyPackages.AsyncExecute import AsyncExecute
 from MyPackages.utils.window_methods import askSaveFileName
 from MyPackages.AsyncExport import AsyncExport
+from MyPackages.AdminPolicy import AdminPolicy
 from MyPackages.ResultExport import ExportPlan, excelRowLimit
 from MyPackages.MyTreeView import ingestionCountQuery
 
@@ -969,7 +970,7 @@ def newAsyncExecute(self, *args):
     """
     worker = AsyncExecute(None, self)
     worker.status.connect(self.reportData)
-    worker.inProcess.connect(self.processHistory)
+    worker.statementFinished.connect(self.processHistory)
     worker.recInLog.connect(self.reportLog)
     worker.executionFinished.connect(self.endAsyncExecute)
     worker.toFile.connect(self.toFile)
@@ -1042,8 +1043,8 @@ def abandonQuery(self, *args):
     _waiting = self.i18nNes('execution', 'status', 'waiting')
     old = self.asyncExecute
     #Detaching the abandoned executor from the window: nothing it sends is shown
-    for signal in (old.status, old.inProcess, old.recInLog, old.executionFinished, old.toFile,
-                   old.fetchedState):
+    for signal in (old.status, old.inProcess, old.statementFinished, old.recInLog, old.executionFinished,
+                   old.toFile, old.fetchedState):
         try:
             signal.disconnect()
         except TypeError:
@@ -1281,10 +1282,36 @@ def endMetadataRequest(self, requestId, kind, payload, result, error, *args):
         callback(requestId, result, error)
 
 #Query history: stored with fixed internal names, translated only when shown
-historyColumns = ('type', 'time', 'query', 'params')
+historyColumns = ('type', 'time', 'query', 'params', 'dsn', 'seconds', 'status', 'rows')
+#Columns of the histories saved before the DSN, duration, status and rows were kept
+formerHistoryColumns = historyColumns[:4]
 ##i18n keys (tab-eco > history) of the column headers and of the type values
-historyHeaderKeys = {'type': 'type', 'time': 'time', 'query': 'query', 'params': 'param'}
+historyHeaderKeys = {'type': 'type', 'time': 'time', 'query': 'query', 'params': 'param',
+                     'dsn': 'dsn', 'seconds': 'seconds', 'status': 'status', 'rows': 'rows'}
 historyTypeKeys = {'single': 'type-u', 'block': 'type-b'}
+##i18n keys (execution > status) of the status values
+historyStatusKeys = {'executed': 'executed', 'failed': 'failed'}
+#Rows kept in the history (history-rows in config_app.yaml)
+historyRowsSetting = 'history-rows'
+historyRowsDefault = 100
+historyRowsRange = (1, 10000)
+
+def resolveHistoryRows(userSettings: dict | None, policy: AdminPolicy | None = None) -> tuple[int, list]:
+    """
+    Return the number of rows the query history keeps, and the problems found.
+
+    Args:
+        userSettings (dict | None): The user's ``config_app.yaml``.
+        policy (AdminPolicy | None): The administrator's policy; read from the system when None.
+
+    Returns:
+        tuple[int, list[str]]: The rows (1 to 10000, 100 by default) and the warnings of the
+        policy and of invalid values, to be logged by the caller.
+    """
+    if policy is None:
+        policy = AdminPolicy()
+    rows, _ = policy.resolveInt(historyRowsSetting, userSettings, historyRowsDefault, *historyRowsRange)
+    return rows, list(policy.warnings)
 
 def emptyHistory() -> pl.DataFrame:
     """Return an empty query history with the internal columns."""
@@ -1299,7 +1326,8 @@ def normalizeHistory(self, history, *args) -> pl.DataFrame:
     language in use, so a history saved in another language could not be extended.
     The columns are renamed by position (type, time, query, parameters: the order has
     never changed) and the type values of every known language are mapped back. A
-    history that does not have that shape is replaced by an empty one, and logged.
+    history of the four former columns gets the DSN, duration, status and rows empty. A
+    history that does not have either shape is replaced by an empty one, and logged.
 
     Args:
         history (pl.DataFrame | None): History loaded from the session file.
@@ -1309,7 +1337,7 @@ def normalizeHistory(self, history, *args) -> pl.DataFrame:
     """
     if history is None:
         return emptyHistory()
-    if not isinstance(history, pl.DataFrame) or history.width != len(historyColumns):
+    if not isinstance(history, pl.DataFrame) or history.width not in (len(formerHistoryColumns), len(historyColumns)):
         logging.warning(f'The query history has an unexpected shape and was restarted: {type(history).__name__}')
         return emptyHistory()
     try:
@@ -1317,6 +1345,9 @@ def normalizeHistory(self, history, *args) -> pl.DataFrame:
     except Exception as e:
         logging.warning(f'The query history could not be read and was restarted: {type(e).__name__}: {e}')
         return emptyHistory()
+    #The columns added after the first versions, empty for the saved rows
+    history = history.with_columns(pl.lit('').alias(column) for column in historyColumns
+                                   if column not in history.columns)
     #Type values saved translated by previous versions
     translated = {}
     for language in self.dict_languages.values():
@@ -1329,8 +1360,8 @@ def normalizeHistory(self, history, *args) -> pl.DataFrame:
 #Function to translate the history to the current language, only to show it
 def historyForDisplay(self, history, *args) -> pl.DataFrame:
     """
-    Return a copy of the internal `history` with the headers and type values of the
-    current language.
+    Return a copy of the internal `history` with the headers, type values and status values
+    of the current language.
 
     Args:
         history (pl.DataFrame): History with the internal columns.
@@ -1340,18 +1371,41 @@ def historyForDisplay(self, history, *args) -> pl.DataFrame:
     """
     headers = {column: self.i18nNes('tab-eco', 'history', key) for column, key in historyHeaderKeys.items()}
     types = {internal: self.i18nNes('tab-eco', 'history', key) for internal, key in historyTypeKeys.items()}
-    return history.with_columns(pl.col('type').replace(types)).rename(headers)
+    statuses = {internal: self.i18nNes('execution', 'status', key) for internal, key in historyStatusKeys.items()}
+    return history.with_columns(pl.col('type').replace(types), pl.col('status').replace(statuses)).rename(headers)
+
+#Function to show the history, filtered by the text of the filter box
+def showHistory(self, *args):
+    """
+    Shows the query history in the Ecosystem tab, in the current language: only the rows
+    with the text of the filter box (any letter case) in any column, or every row
+    without a text.
+    """
+    history = self.actualSession.history
+    if not isinstance(history, pl.DataFrame):
+        return None
+    #The filter box exists once the Ecosystem tab is built
+    historyFilter = getattr(self, 'historyFilter', None)
+    text = historyFilter.text().strip().lower() if historyFilter is not None else ''
+    if text:
+        history = history.filter(pl.any_horizontal(
+            pl.col(column).fill_null('').str.to_lowercase().str.contains(text, literal=True)
+            for column in historyColumns))
+    self.hitoricResult.loadData(self.historyForDisplay(history), 'base')
 
 #Function to process and store query history
-def processHistory(self, queries, params, *args):
+def processHistory(self, queries, params, details=None, *args):
     """
-    Adds `queries` to the query history (type, time, queries and parameters), keeps the last 100,
-    saves it and shows it in the history table.
+    Adds `queries` to the query history (type, time, queries, parameters, DSN, duration,
+    status and rows), keeps the last ``historyRows``, saves it and shows it in the history table.
 
     Args:
         queries (str): The queries executed.
         params (dict): The parameters used.
+        details (dict | None): 'seconds', 'status' ('executed' or 'failed') and 'rows' of
+            the execution; empty when not given.
     """
+    details = details or {}
     #Previous history in the internal format (empty if it does not exist)
     saved = self.actualSession.history if self.actualSession.sessionHistoryExists else None
     prev = self.normalizeHistory(saved)
@@ -1361,18 +1415,22 @@ def processHistory(self, queries, params, *args):
     now = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     #Creating the new row
     new_row = pl.DataFrame({
-        'type':   [cls],
-        'time':   [now],
-        'query':  [str(queries)],
-        'params': [str(params)]
+        'type':    [cls],
+        'time':    [now],
+        'query':   [str(queries)],
+        'params':  [str(params)],
+        'dsn':     [str(self.cfg_session.index.get('prede_dsn') or '')],
+        'seconds': [str(details.get('seconds', ''))],
+        'status':  [str(details.get('status', ''))],
+        'rows':    [str(details.get('rows', ''))],
     })
-    #Concatenate the new record and the previous ones, and limit 100 rows
-    historial = new_row.vstack(prev.slice(0, 99))
+    #Concatenate the new record and the previous ones, and limit the rows
+    historial = new_row.vstack(prev.slice(0, self.historyRows - 1))
     self.actualSession.history = historial
     #Watching
     self.actualSession.saveSessionHistory()
-    #Showing, in the current language
-    self.hitoricResult.loadData(self.historyForDisplay(historial), 'base')
+    #Showing, in the current language and with the filter of the user
+    self.showHistory()
 
 #Function to add the template to the text
 def runTemplate(self, *args):

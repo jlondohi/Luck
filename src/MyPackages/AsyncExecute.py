@@ -36,6 +36,9 @@ class AsyncExecute(QThread):
         toFile (pl.DataFrame, bool): Emitted when data should be saved to a file.
         recInLog (object): Emitted to record a log entry.
         inProcess (str, dict): Emitted when a query is in process, with its parameters.
+        statementFinished (str, dict, dict): Emitted when a query ends, with its parameters and
+            its details: 'seconds', 'status' ('executed' or 'failed') and 'rows' (the rows
+            of its result, '' when it has none or they are not downloaded).
 
     Attributes:
         parent (QObject): Parent object.
@@ -75,6 +78,7 @@ class AsyncExecute(QThread):
     toFile    = pyqtSignal(pl.DataFrame, bool)
     recInLog  = pyqtSignal(object)
     inProcess = pyqtSignal(str, dict)
+    statementFinished = pyqtSignal(str, dict, dict)
     fetchedState = pyqtSignal(str, bool)
 
     def __init__(self, tab_name, parent):
@@ -276,16 +280,19 @@ class AsyncExecute(QThread):
             #The frame of the previous query is released here; frames hold no reference
             ##cycles, so no garbage collection is needed (a full one ran before each query)
             data = None
+            rows = ''
             if _cls=='console':
                 state, status, error = self.executionConsole(final_query)
                 _type = self._msgBE
                 if singleTask and state:
                     state, status, error, data = self.downloadFetchedResult()
                     _type = self._msgI
+                    rows = data.height if isinstance(data, pl.DataFrame) else ''
 
             elif _cls=='file':
                 state, status, error, data = self.downloadResult(final_query)
                 _type = self._msgF
+                rows = data.height if isinstance(data, pl.DataFrame) else ''
                 if not singleTask and state:
                     _saveAs = False
                 if data is not None and not error:
@@ -309,6 +316,9 @@ class AsyncExecute(QThread):
                     self.queue.clear()
             self.status.emit(self.tasks, self.tab_name, 'status')
             self.inProcess.emit(_query, _params)
+            self.statementFinished.emit(_query, _params, {
+                'seconds': f'{(now - start).total_seconds():.1f}',
+                'status': 'executed' if state else 'failed', 'rows': str(rows)})
             self.toLog((self.cursor, strNow, final_query, _type, status, error, delta))
             if not state:
                 break

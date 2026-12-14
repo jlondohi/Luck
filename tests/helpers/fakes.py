@@ -133,6 +133,7 @@ def makeFakeMain(**attributes) -> SimpleNamespace:
         parenthesisInFlight=None,
         pendingParentheses={},
         exportWorkers=set(),
+        historyRows=100,
     )
     defaults.update(attributes)
     return SimpleNamespace(**defaults)

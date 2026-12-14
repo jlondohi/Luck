@@ -405,3 +405,42 @@ def testStoppingTheFileModeCancelsTheCursorOfTheExecution(runExecutor):
     runExecutor(cursor, tasks, onExecutor=keep)
 
     assert cursor.cancelled is True
+
+
+#Details of each statement for the query history
+#------------------------------------------------
+def collectFinished(collected):
+    return lambda executor: executor.statementFinished.connect(
+        lambda query, params, details: collected.append((query, params, details)))
+
+
+def testAResultReportsItsRowsAndItsStatus(runExecutor):
+    collected = []
+    cursor = FakeCursor(columns=['n'], rows=[(n,) for n in range(4)])
+
+    runExecutor(cursor, makeTasks('SELECT n FROM t'), onExecutor=collectFinished(collected))
+
+    [(query, params, details)] = collected
+    assert (query, details['status'], details['rows']) == ('SELECT n FROM t', 'executed', '4')
+    assert float(details['seconds']) >= 0
+
+
+def testABlockReportsEachStatementWithoutRows(runExecutor):
+    collected = []
+    cursor = FakeCursor(columns=None)
+
+    runExecutor(cursor, makeTasks('CREATE TABLE a (x int)', 'INSERT INTO a VALUES (1)'),
+                onExecutor=collectFinished(collected))
+
+    assert [(query, details['status'], details['rows']) for query, params, details in collected] == [
+        ('CREATE TABLE a (x int)', 'executed', ''), ('INSERT INTO a VALUES (1)', 'executed', '')]
+
+
+def testAFailedStatementReportsItsStatus(runExecutor):
+    collected = []
+    cursor = FakeCursor(executeError=pyodbc.Error('42000', '[42000] syntax error'))
+
+    runExecutor(cursor, makeTasks('SELEC 1'), onExecutor=collectFinished(collected))
+
+    [(query, params, details)] = collected
+    assert (details['status'], details['rows']) == ('failed', '')

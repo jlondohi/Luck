@@ -227,6 +227,11 @@ tab-eco:
     time: Time
     query: Query
     param: Parameters
+    dsn: DSN
+    seconds: Seconds
+    status: Status
+    rows: Rows
+    filter: Filter the history
   tree:
     copy: Copy table
     update: Update DB

@@ -27,7 +27,7 @@ The copy is the file `luck_session_backup.json`, with the text, the parameters a
 The **Ecosystem** tab is always open. It has:
 
 - **Databases**: the databases and tables of the connected DSN. Click a database to open it, and click a table to see its columns in **Table structure**. **Search table** finds a table by name.
-- **History**: the last 100 runs, newest first, with their **Type** (**Single** or **Block**), **Time**, **Query** and **Parameters**. Copy a query from it with the menu of its cells.
+- **History**: the last 100 statements run (the setting `history-rows`), newest first, with their **Type** (**Single** or **Block**), **Time**, **Query**, **Parameters**, **DSN**, **Seconds**, **Status** and **Rows** (the rows of the result, empty when the statement returns none or its rows are not downloaded, as in a block). The rows saved by versions before 1.3.0 have the last four columns empty. **Filter the history** shows only the rows that contain its text in any column, in any letter case. Copy a query from it with the menu of its cells.
 
 Right-click the tree for **Copy table**, **Update DB** (reads the tables of one database again), **Update all**, **Expand**, **Expand all**, **Collapse** and **Collapse all**. With Impala and Hive, the tree shows the databases and reads them with `SHOW DATABASES`, `SHOW TABLES` and `DESCRIBE`. With any other database it shows the schemas, read from the catalog of the ODBC driver: tables and views, without the system tables. A database without schemas, such as SQLite, shows its tables under `main`.
 

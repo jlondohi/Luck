@@ -146,6 +146,9 @@ database tree and of the metadata, and the one of the silent mode. 0 leaves the 
 the ODBC driver, as before. The value in effect and its source are written to the log
 at start.
 
+`history-rows` (100 by default, 1–10000) is the number of rows the query history of
+the Ecosystem tab keeps.
+
 An administrator can set these settings for every user of a machine in a policy file that users
 cannot write: `%ProgramData%\Luck\policy.yaml` on Windows, `/etc/luck/policy.yaml` on
 Linux. Values under `locked` always apply; values under `defaults` apply when the user

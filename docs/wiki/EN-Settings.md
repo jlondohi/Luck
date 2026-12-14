@@ -39,6 +39,7 @@ The menus open with `Alt` and a letter of their name. Do not give an action a ke
 | `log-max-mb` | 5 | Size at which the debug log starts a new file (1 to 100 MB) |
 | `log-backup-count` | 3 | Older debug log files kept (1 to 20) |
 | `login-timeout` | 0 | Seconds a connection attempt waits for the data source before it fails (up to 3600); 0 leaves the wait to the ODBC driver |
+| `history-rows` | 100 | Rows kept in the query history of the **Ecosystem** tab (1 to 10000) |
 
 An administrator can fix these settings for every user of a computer in `%ProgramData%\Luck\policy.yaml` on Windows or `/etc/luck/policy.yaml` on Linux: values under `locked` always apply, and values under `defaults` apply when the user has not set one.
 

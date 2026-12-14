@@ -27,7 +27,7 @@ La copia es el archivo `luck_session_backup.json`, con el texto, los parámetros
 La pestaña **Ecosistema** siempre está abierta. Tiene:
 
 - **Bases de datos**: las bases de datos y las tablas del DSN conectado. Haz clic en una base de datos para abrirla, y en una tabla para ver sus columnas en **Estructura de la tabla**. **Buscar tabla** encuentra una tabla por su nombre.
-- **Historial**: las últimas 100 ejecuciones, de la más reciente a la más antigua, con su **Tipo** (**Unitario** o **Bloque**), **Hora**, **Consulta** y **Parámetros**. Copia una consulta con el menú de sus celdas.
+- **Historial**: las últimas 100 sentencias ejecutadas (el ajuste `history-rows`), de la más reciente a la más antigua, con su **Tipo** (**Unitario** o **Bloque**), **Hora**, **Consulta**, **Parámetros**, **DSN**, **Segundos**, **Estado** y **Filas** (las filas del resultado, vacío cuando la sentencia no devuelve ninguna o sus filas no se descargan, como en un bloque). Las filas guardadas por versiones anteriores a la 1.3.0 tienen vacías las últimas cuatro columnas. **Filtrar el historial** muestra solo las filas que contienen su texto en cualquier columna, sin distinguir mayúsculas. Copia una consulta con el menú de sus celdas.
 
 Haz clic derecho en el árbol para **Copiar tabla**, **Actualizar DB** (vuelve a leer las tablas de una base de datos), **Actualizar todo**, **Expandir**, **Expandir todo**, **Contraer** y **Contraer todo**. Con Impala y Hive, el árbol muestra las bases de datos y las lee con `SHOW DATABASES`, `SHOW TABLES` y `DESCRIBE`. Con cualquier otra base de datos muestra los esquemas, leídos del catálogo del controlador ODBC: tablas y vistas, sin las tablas del sistema. Una base de datos sin esquemas, como SQLite, muestra sus tablas bajo `main`.
 

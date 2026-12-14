@@ -58,6 +58,24 @@ def downloadTree(self, force = False, *args):
         self.lbl_status.setText(self.i18nNes('status-bar', 'update-tree'))
         self.asynTree.start()
 
+#Function to keep the width of a column of the history table
+def rememberHistoryColumnSize(self, index, size, *args):
+    """
+    Keeps the width of the column `index` of the history table in the session settings.
+    A column without a saved width yet (added by a later version) gets one.
+
+    Args:
+        index (int): Position of the column.
+        size (int): Width in pixels.
+    """
+    eco = self.cfg_session.index.setdefault('eco', {})
+    sizes = eco.get('history-frame')
+    if not isinstance(sizes, list):
+        sizes = eco['history-frame'] = []
+    if index >= len(sizes):
+        sizes.extend([size] * (index + 1 - len(sizes)))
+    sizes[index] = size
+
 #Function to update the tree
 def endAsynTree(self, localTree:dict, *args):
     """
@@ -150,22 +168,26 @@ def ecosystemTab(self, *args):
     self.hitoricResult.setStyleSheet( self.dict_styledSheets['MyResultTable'] )
     self.hitoricResult.setFont( QFont(font['result-font'], font['result-size']) )
     self.hitoricResult.sizeChanged.connect(lambda font: self.applyFontSize(font, 'result'))
-    self.hitoricResult.columnSizeChanged.connect(
-        lambda t: self.cfg_session.getNested('eco', 'history-frame').__setitem__(t[0], t[1])
-    )
-    
+    self.hitoricResult.columnSizeChanged.connect(lambda t: rememberHistoryColumnSize(self, *t))
+    #Filter of the rows, by any text of any column
+    self.historyFilter = QLineEdit()
+    self.historyFilter.setPlaceholderText(self.i18nNes('tab-eco', 'history', 'filter'))
+    self.historyFilter.setClearButtonEnabled(True)
+    self.historyFilter.textChanged.connect(self.showHistory)
+    historyLayout.addWidget(self.historyFilter)
     historyLayout.addWidget(self.hitoricResult)
     groupBoxHistory.setLayout(historyLayout)
     #Loading previous results
     if self.actualSession.sessionHistoryExists:
         #Saved histories may use the names of another language
         self.actualSession.history = self.normalizeHistory(self.actualSession.history)
-        self.hitoricResult.loadData(self.historyForDisplay(self.actualSession.history), 'base')
+        self.showHistory()
 
-        sizes = self.cfg_session.getNested('eco', 'history-frame')
-        #Taking the size only of the active columns
+        sizes = self.cfg_session.getNested('eco', 'history-frame') or []
+        #Taking the size only of the active columns; a column without a saved size
+        ##(added by a later version) keeps its default size
         header = self.hitoricResult.horizontalHeader()
-        for i in range(header.count()):
+        for i in range(min(header.count(), len(sizes))):
             header.resizeSection(i, sizes[i])
         
     #Adding objects to splitters
