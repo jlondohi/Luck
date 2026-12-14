@@ -207,8 +207,13 @@ def measureRowsToFrame(scale: float):
         count = int(count * scale)
         rows, description = mixedRows(count)
         gc.collect()
-        tracemalloc.start()
+        #Timed without tracemalloc, which slows the conversion several times; the peak of
+        ##memory is measured in a second run
         seconds, frame = timed(rowsToFrame, description, rows)
+        del frame
+        gc.collect()
+        tracemalloc.start()
+        frame = rowsToFrame(description, rows)
         _, peak = tracemalloc.get_traced_memory()
         tracemalloc.stop()
         record('rowsToFrame', f'{count:,} rows x 20 columns', seconds, pythonPeakMb=peak / 2**20,
