@@ -248,7 +248,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-161 | The update check can pick the wrong release and fails on pre-release tags | Security | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-162 | A session file with a malformed version stops LUCK at start | Files and paths | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-163 | A full garbage collection runs before every query of a block | Performance | Confirmed (code reading) | 🔵 P3 | LUCK-171 | 🟩 VERIFIED |
-| LUCK-164 | The schema tree only works with Impala and Hive | Data engineering | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-164 | The schema tree only works with Impala and Hive | Data engineering | Confirmed (code reading) | 🟡 P2 | — | 🟨 IMPLEMENTED |
 | LUCK-165 | The assistants, templates and default DSN belong to one organization: an optional profile | Data engineering | Improvement | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-166 | The limits of the SQL splitter and of the parameter substitution are not documented | Documentation | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-167 | The silent mode and the SQL helpers depend on the Qt widget stack | Architecture | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
@@ -295,6 +295,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-208 | No test detects invalid escape sequences in the code | Quality | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-209 | A CSV opened in Excel runs the texts that start with `=` as formulas | Security | Recommendation | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-210 | Remove the deprecated aliases of the renamed names | Quality | Improvement | 🔵 P3 | LUCK-183 | ⬜ PENDING |
+| LUCK-211 | The schema tree of file data sources (Access, Excel) | Data engineering | Improvement | 🔵 P3 | LUCK-164 | ⬜ PENDING |
 
 **Totals**
 
@@ -302,9 +303,9 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
-| 🟡 P2 | 10 | 2 | 45 | 0 | 45/57 |
-| 🔵 P3 | 17 | 5 | 93 | 4 | 93/115 |
-| **Total** | **29** | **7** | **171** | **4** | **171/207** |
+| 🟡 P2 | 9 | 3 | 45 | 0 | 45/57 |
+| 🔵 P3 | 18 | 5 | 93 | 4 | 93/116 |
+| **Total** | **29** | **8** | **171** | **4** | **171/208** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -763,6 +764,15 @@ Discarded tasks are not counted in "Verified / total".
 - **Recommended solution:** in the version after 1.3.0, remove the aliases and their tests (`tests/unit/test_renamedNames.py`), and the Sphinx page `MyPackages.AsynTree.rst`; decide whether the fallback of the language keys stays (custom language files may still use them, see the wiki page on adding a language) and rename `asynTree`, `endAsynTree` and `asynTreeFinished` after a search, as LUCK-183 did.
 - **Dependencies:** LUCK-183.
 - **Completion criteria:** no former name left (search recorded), or the fallback kept on purpose (recorded); the full suite, the Sphinx build and `test_wiki.py` pass on Windows and Linux.
+
+#### LUCK-211 — The schema tree of file data sources (Access, Excel)
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-14):** found while checking LUCK-164 with the Windows drivers.
+- **Problem:** the drivers of file sources have no schemas, so the first level of the tree is the catalog, the full path of the file; **Copy table** then gives `path.table`, which is not valid SQL. The Excel driver reports every sheet as `SYSTEM TABLE`, which the tree leaves out, so its tree stays empty.
+- **Evidence:** scripted checks of LUCK-164 (a temporary `.mdb` and `.xlsx`); `src/MyPackages/core/metadataCatalog.py` (`containerOf`, `listedTableTypes`); `src/MyPackages/MyTreeView.py` → `copyTableName`.
+- **Recommended solution:** show the file name as the first level and copy only the table name (quoted when needed) for a catalog that is a path; list the `SYSTEM TABLE` entries of the Excel driver (names ending in `$`).
+- **Dependencies:** LUCK-164.
+- **Completion criteria:** tests with a fake catalog; scripted check with a temporary Access and Excel file on Windows; the full suite passes on Windows and Linux.
 
 #### LUCK-171 — No performance baseline before optimizing
 - **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED
@@ -3371,13 +3381,18 @@ Discarded tasks are not counted in "Verified / total".
 Capabilities proposed by the audit A3 (§8) for data engineers. The type **Feature** and its priorities are described in section 1.
 
 #### LUCK-164 — The schema tree only works with Impala and Hive
-- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-14: Impala, SQLite and Access checked; SQL Server or PostgreSQL on Windows still to check)
 - **Registered (2026-12-13):** audit A3 §3 C9 and §8 F1; phase E.
 - **Problem:** the tree lists databases and tables with `SHOW DATABASES` and `SHOW TABLES IN`, which only Impala, Hive and a few others understand; with SQL Server, PostgreSQL, Oracle or SQLite it stays empty (the wiki says so). The portable ODBC catalog functions of pyodbc (`cursor.tables()`, `cursor.columns()`, `getinfo(SQL_DBMS_NAME)`) are never used.
 - **Evidence:** `src/MyPackages/AsynTree.py:97`, `:107`; `src/MyPackages/AsyncMetadata.py`; `src/MyPackages/MyTreeView.py`.
 - **Recommended solution:** a metadata provider chosen by the DBMS name: the current Impala SQL for Impala and Hive (unchanged behavior), the ODBC catalog functions otherwise. Lazy loading (one database or schema at a time) and the existing cache (`session_tree.json`), in the existing threads.
 - **Dependencies:** none. LUCK-185, LUCK-192 and LUCK-204 depend on it.
 - **Completion criteria:** tests with a fake catalog; the tree fills from a SQLite DSN on Linux (LUCK-169) and from SQL Server or PostgreSQL on Windows (manual check recorded); Impala behaves as before (manual check with `dsn_impala` recorded); the full suite passes on Windows and Linux.
+- **Result (2026-12-14, branch `feat/LUCK-164-catalog-tree`):**
+  - **Implementation:** new `src/MyPackages/core/metadataCatalog.py` (no Qt): `dbmsName` (`getinfo(SQL_DBMS_NAME)`), `usesShowStatements` (Impala, Hive), `readTree`, `readTables`, `describeTable`. Impala and Hive keep `SHOW DATABASES`, `SHOW TABLES IN` and `describe db.table;`. Other databases use `cursor.tables()` (types TABLE and VIEW, grouped by schema, else catalog, else `main`) and `cursor.columns()` (columns name, type, comment, like DESCRIBE; the search arguments are patterns, so the rows are checked by name, and a rejected schema or catalog argument falls back to the next search). `AsyncTree.downloadTree` takes the connection; `AsyncMetadata` gains the kinds `treeTables` and `treeColumns`, used by **Update DB** and by a click on a table (`requestMetadata` gains a `payload` keyword). The assistants keep their DESCRIBE (Impala, LUCK-165). Not lazy per schema: the catalog is read in one call per refresh (a refresh of one schema filters it).
+  - **Tests:** `tests/unit/test_metadataCatalog.py` (19, fake catalog), a worker test in `test_asyncMetadata.py`, a real SQLite test in `tests/realdb` (tree and columns against `sqlite_master` and `PRAGMA table_info`); `FakeConnection.getinfo` reports Impala. Full suite: Windows 1893 passed, 15 skipped; Linux (WSL) 1896 passed, 12 skipped; realdb with `LUCK_TEST` 10 passed.
+  - **Manual checks (scripted, read-only):** `dsn_impala` in the real window: the tree, **Update DB** and the description of a table as before. Linux, real window with the SQLite DSN `LUCK_TEST`: `main` with its tables, update and description. Windows, a temporary Access file made with the Windows driver: tables and a view, columns. The Windows Excel driver reports the sheets as `SYSTEM TABLE`, so its tree stays empty (LUCK-211).
+  - **Pending for VERIFIED:** a check with SQL Server or PostgreSQL on Windows (no such DSN on the development machine).
 
 #### LUCK-165 — The assistants, templates and default DSN belong to one organization: an optional profile
 - **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
