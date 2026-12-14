@@ -241,7 +241,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-154 | The query thread may never report its end, and it writes the tab data of the interface | PyQt6 | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-155 | A tab whose title starts with "Log" cannot be closed and is not saved in the session | Interface | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-156 | Optimizer hints written as comments are removed before the query runs | SQL | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
-| LUCK-157 | Saving a script writes over the file directly | Files and paths | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-157 | Saving a script writes over the file directly | Files and paths | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-158 | Closed tabs are never freed | Performance | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-159 | The silent mode runs statements with parameters that have no value | SQL | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-160 | CSV and Excel exports are written on the interface thread | Performance | Confirmed (code reading) | 🟡 P2 | LUCK-171 | ⬜ PENDING |
@@ -298,9 +298,9 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
-| 🟡 P2 | 21 | 0 | 35 | 0 | 35/56 |
+| 🟡 P2 | 20 | 0 | 36 | 0 | 36/56 |
 | 🔵 P3 | 31 | 3 | 78 | 4 | 78/112 |
-| **Total** | **54** | **3** | **146** | **4** | **146/203** |
+| **Total** | **53** | **3** | **147** | **4** | **147/203** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2194,13 +2194,14 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** tests: a folder where LUCK cannot write is refused when it is chosen; the copy is written at each save with only the text of the session; a missing, read-only or locked folder does not stop the local save and is reported once; a restore from a valid copy and the refusal of a damaged one; the choice kept in `config_app.yaml`. Manual check on Windows and Linux with a local folder and a folder that is removed while LUCK runs.
 
 #### LUCK-157 — Saving a script writes over the file directly
-- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-14, Windows and Linux)
 - **Registered (2026-12-13):** audit A3 §3 C5; phase A.
 - **Problem:** "Save" and the save before closing open the user's `.sql` with `'w'` and write it in place. If the write fails partway (full disk, network share, removed drive), the original script is lost. The settings and session files are already written atomically.
 - **Evidence:** `src/MyPackages/utils/tabs_methods.py:170`, `:196` (`savingChanges`); `src/MyPackages/utils/file_methods.py` (`writeAtomically`).
 - **Recommended solution:** save the scripts (and the `.sqlp` parameter files, if they are written the same way) with `writeAtomically`, which keeps the file's permissions; the messages for permission errors stay as they are.
 - **Dependencies:** none. Related to LUCK-095.
-- **Completion criteria:** tests: a failed write leaves the original file intact; save and save-as still work. The full suite passes on Windows and Linux.
+- **Completion criteria:** tests: a failed write leaves the original file intact; save and save-as still work. The full suite passes on Windows and Linux. ✅ (2026-12-14)
+- **Implementation (2026-12-14, branch `fix/LUCK-157-atomic-script-save`):** `src/MyPackages/utils/tabs_methods.py`: the new `writeScript` writes the text with `writeAtomically`, in UTF-8 and with the line endings of the system, as the file opened in text mode did; "Save" and "Save as" use it, and their error messages are unchanged. The `.sqlp` parameter files were already written atomically (`YamlHandler.save`). Tests: `tests/unit/test_scriptSave.py` (a failed `fsync` keeps the original script and leaves no temporary file; save and save-as); the failed write test fails before the change. Full suite: Windows 1633 passed, 5 skipped; Linux (WSL) 1636 passed, 2 skipped.
 
 #### LUCK-162 — A session file with a malformed version stops LUCK at start
 - **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
