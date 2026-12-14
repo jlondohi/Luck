@@ -258,7 +258,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-171 | No performance baseline before optimizing | Quality | Improvement | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-172 | A metadata test may be flaky on slow machines | Quality | To verify | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-173 | Painting the results table does work for roles and rows that do not need it | Performance | Confirmed (code reading) | 🟡 P2 | LUCK-171 | 🟩 VERIFIED |
-| LUCK-174 | The editor processes the whole document on almost every pause while typing | Performance | Confirmed (code reading) | 🟡 P2 | LUCK-171 | ⬜ PENDING |
+| LUCK-174 | The editor processes the whole document on almost every pause while typing | Performance | Confirmed (code reading) | 🟡 P2 | LUCK-171 | 🟩 VERIFIED |
 | LUCK-175 | The tree search filters on every keystroke | Performance | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-176 | The conversion of the rows to a DataFrame is done in Python and guesses the column types | Performance | To verify | 🟡 P2 | LUCK-171 | ⬜ PENDING |
 | LUCK-177 | The syntax highlighter runs more regular expressions than needed per line | Performance | Confirmed (code reading) | 🔵 P3 | LUCK-171 | ⬜ PENDING |
@@ -299,9 +299,9 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
-| 🟡 P2 | 12 | 2 | 43 | 0 | 43/57 |
+| 🟡 P2 | 11 | 2 | 44 | 0 | 44/57 |
 | 🔵 P3 | 28 | 4 | 80 | 4 | 80/112 |
-| **Total** | **42** | **6** | **156** | **4** | **156/204** |
+| **Total** | **41** | **6** | **157** | **4** | **157/204** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2589,13 +2589,16 @@ Discarded tasks are not counted in "Verified / total".
 - **Tests:** `tests/gui/test_PolarsModel.py` (the roles without a value do not read the cell; 7 cases, fail before) and `tests/gui/test_resultTablePaint.py` (rows measured, a long value in the measured rows widens its column, the color of each data type and of the traffic light). Full suite: Windows 1748 passed, 12 skipped; Linux (WSL) 1751 passed, 9 skipped.
 
 #### LUCK-174 — The editor processes the whole document on almost every pause while typing
-- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ✅ VERIFIED
 - **Registered (2026-12-13):** audit A3 §6; phase C. The cost on large files is not measured.
 - **Problem:** the typing timer waits only the time `toPlainText()` took plus 10 ms. After each pause, the interface thread searches the parameters with a regular expression over the whole text, reads the whole text again in `paintParentheses`, and `applyParentheses` walks every block of the document in Python. Scrolling also highlights the visible blocks again.
 - **Evidence:** `src/MyPackages/MyPlainTextEdit.py:206-225`, `:255-268`; `src/MyPackages/utils/plain_text_edit_methods.py:475`, `:501-515`, `:572`.
 - **Recommended solution:** a minimum delay (about 150–300 ms, a setting if needed); in `applyParentheses`, only the blocks with results and the ones that had data before. Measure with LUCK-171 (typing in a 20k-line file).
 - **Dependencies:** LUCK-171. Related to LUCK-069, LUCK-070 and LUCK-143.
 - **Completion criteria:** measurement before and after recorded; the editor tests (parentheses, autocompletion, parameters) pass on Windows and Linux.
+- **Implementation (2026-12-14, branch `perf/LUCK-174-editor-pause`):** `src/MyPackages/MyPlainTextEdit.py`: the typing timer waits at least `typingPauseMs` (150 ms; before, the time of `toPlainText()` plus 10 ms, about 13 ms on 20k lines). `src/MyPackages/utils/plain_text_edit_methods.py`: `applyParentheses` touches only the lines of the results and the blocks that had parentheses before, kept by the editor in `parenthesisBlocks`, instead of walking every block; a cleared block outside the view is still highlighted again. Scrolling is unchanged.
+- **Measurement (Windows, 20k-line script):** typing 40 keys one every 80 ms at the end of the file: the whole text was processed 40 times, after; once, after the last key; longest pause of the interface 46 → 31 ms. `paintParentheses` of the whole file 35.0 → 27.4 ms (script of LUCK-171).
+- **Tests:** `tests/gui/test_editorTypingPause.py` (2, fail before: the interval, and several keys in a row processed once); `tests/gui/test_asyncEditorThread.py` (a line inserted above keeps the data of the moved lines; a deleted line raises no error). Full suite: Windows 1775 passed, 12 skipped; Linux (WSL) 1778 passed, 9 skipped.
 
 #### LUCK-175 — The tree search filters on every keystroke
 - **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
