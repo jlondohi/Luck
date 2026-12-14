@@ -20,6 +20,15 @@ Si un parámetro de la consulta no tiene valor, LUCK no ejecuta la consulta y li
 
 Cada pestaña recuerda los valores de sus parámetros: si borras un parámetro del script y lo vuelves a escribir, su campo empieza con su último valor.
 
+## Los valores son texto
+
+LUCK escribe cada valor en la consulta tal como está, sin agregar ni escapar comillas:
+
+- Un valor con una comilla rompe el texto que lo contiene: para `'{name}'`, el valor `O'Brien` da `'O'Brien'`. Escribe la comilla dos veces (`O''Brien`).
+- Un valor con `;` o `--` no divide la consulta, porque LUCK divide el script antes de escribir los valores, pero llega a la base de datos dentro de la consulta, que puede leerlo como el final de una sentencia o el inicio de un comentario.
+
+Revisa los valores que vienen de un archivo de parámetros o del portapapeles antes de ejecutar la consulta.
+
 ## El panel de parámetros
 
 Haz clic derecho en el panel para estas opciones:

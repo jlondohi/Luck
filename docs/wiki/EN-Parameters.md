@@ -20,6 +20,15 @@ If a parameter of the query has no value, LUCK does not run the query and lists 
 
 Each tab remembers the values of its parameters: if you delete a parameter from the script and write it again, its field starts with its last value.
 
+## Values are text
+
+LUCK writes each value in the query as it is, without adding or escaping quotes:
+
+- A value with a quote breaks the text that contains it: for `'{name}'`, the value `O'Brien` gives `'O'Brien'`. Write the quote twice (`O''Brien`).
+- A value with `;` or `--` does not split the query, since LUCK splits the script before it writes the values, but it reaches the database inside the query, which may read it as the end of a statement or the start of a comment.
+
+Check the values that come from a parameter file or from the clipboard before you run the query.
+
 ## The parameter panel
 
 Right-click the panel for these options:

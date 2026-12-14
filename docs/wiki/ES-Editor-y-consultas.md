@@ -33,6 +33,14 @@ Primero LUCK debe estar conectado a un DSN (ver [Orígenes de datos ODBC](ES-Ori
 
 Los comentarios (`--` y `/* */`) se quitan antes de ejecutar una consulta, y un `;` dentro de comillas o comentarios no la divide. Las pistas del optimizador son la excepción: un comentario cuyo texto empieza por `+` (`/* +SHUFFLE */`, `/*+ BROADCAST(t) */`, `-- +NOSHUFFLE`) llega a la base de datos tal como está, para que motores como Impala, Hive o Spark puedan usarlo. **Ejecutar todo** pide confirmación antes. Una consulta sola muestra sus filas en los resultados. Varias consultas se ejecutan como un bloque: ver [Ejecución en bloque](ES-Ejecucion-en-bloque).
 
+La forma en que LUCK encuentra los comentarios, las comillas y el final de cada consulta se diseñó para Impala, Hive y MySQL. En otras bases de datos, algunos scripts se dividen distinto de como los leería la base de datos:
+
+- Dentro de comillas, una barra invertida siempre escapa el carácter siguiente. En SQL Server, Oracle o PostgreSQL, un texto que termina en barra invertida, como `'C:\'`, entonces no se cierra, y el resto del script se vuelve una sola consulta. Escribe ese texto de otra forma, por ejemplo con la función de tu base de datos que devuelve un carácter a partir de su código.
+- El cuerpo de una función entre `$$` (PostgreSQL) se divide en cada `;` que contiene.
+- Un comentario de bloque dentro de otro termina en el primer `*/`.
+- Un comentario que empieza por `#` (MySQL) no se quita, y un `;` dentro de él divide la consulta.
+- `GO` (SQL Server) no separa consultas: termina cada consulta con `;`.
+
 Mientras una consulta se ejecuta:
 
 - **SQL** > **Detener ejecución** pide a la base de datos que la cancele.

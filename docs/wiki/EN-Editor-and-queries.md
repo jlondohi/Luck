@@ -33,6 +33,14 @@ LUCK must be connected to a DSN first (see [ODBC data sources](EN-ODBC-data-sour
 
 Comments (`--` and `/* */`) are removed before a query runs, and a `;` inside quotes or comments does not split it. Optimizer hints are the exception: a comment whose text starts with `+` (`/* +SHUFFLE */`, `/*+ BROADCAST(t) */`, `-- +NOSHUFFLE`) reaches the database as it is, so that engines such as Impala, Hive or Spark can use it. **Run all** asks for confirmation first. A single query shows its rows in the results. Several queries run as a block: see [Block execution](EN-Block-execution).
 
+The way LUCK finds comments, quotes and the end of each query was designed for Impala, Hive and MySQL. In other databases, some scripts are split differently than the database would read them:
+
+- Inside quotes, a backslash always escapes the next character. In SQL Server, Oracle or PostgreSQL, a text that ends with a backslash, such as `'C:\'`, then does not close, and the rest of the script becomes one query. Write that text another way, for example with the function of your database that returns a character from its code.
+- A function body between `$$` (PostgreSQL) is split at each `;` inside it.
+- A block comment inside another one ends at the first `*/`.
+- A comment that starts with `#` (MySQL) is not removed, and a `;` inside it splits the query.
+- `GO` (SQL Server) does not separate queries: end each query with `;`.
+
 While a query runs:
 
 - **SQL** > **Stop execution** asks the database to cancel it.
