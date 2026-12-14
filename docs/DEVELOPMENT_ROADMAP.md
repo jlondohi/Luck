@@ -259,7 +259,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-172 | A metadata test may be flaky on slow machines | Quality | To verify | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-173 | Painting the results table does work for roles and rows that do not need it | Performance | Confirmed (code reading) | 🟡 P2 | LUCK-171 | 🟩 VERIFIED |
 | LUCK-174 | The editor processes the whole document on almost every pause while typing | Performance | Confirmed (code reading) | 🟡 P2 | LUCK-171 | 🟩 VERIFIED |
-| LUCK-175 | The tree search filters on every keystroke | Performance | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-175 | The tree search filters on every keystroke | Performance | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-176 | The conversion of the rows to a DataFrame is done in Python and guesses the column types | Performance | Confirmed (test) | 🟡 P2 | LUCK-171 | 🟩 VERIFIED |
 | LUCK-177 | The syntax highlighter runs more regular expressions than needed per line | Performance | Confirmed (code reading) | 🔵 P3 | LUCK-171 | ⬜ PENDING |
 | LUCK-178 | Excel exports go through pandas, which also makes pandas and pyarrow load at start | Dependencies | To verify | 🔵 P3 | — | ⬜ PENDING |
@@ -300,8 +300,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
 | 🟡 P2 | 10 | 2 | 45 | 0 | 45/57 |
-| 🔵 P3 | 27 | 4 | 81 | 4 | 81/112 |
-| **Total** | **39** | **6** | **159** | **4** | **159/204** |
+| 🔵 P3 | 26 | 4 | 82 | 4 | 82/112 |
+| **Total** | **38** | **6** | **160** | **4** | **160/204** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2602,13 +2602,14 @@ Discarded tasks are not counted in "Verified / total".
 - **Tests:** `tests/gui/test_editorTypingPause.py` (2, fail before: the interval, and several keys in a row processed once); `tests/gui/test_asyncEditorThread.py` (a line inserted above keeps the data of the moved lines; a deleted line raises no error). Full suite: Windows 1775 passed, 12 skipped; Linux (WSL) 1778 passed, 9 skipped.
 
 #### LUCK-175 — The tree search filters on every keystroke
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED
 - **Registered (2026-12-13):** audit A3 §6; phase C.
 - **Problem:** each change of the search text saves the state of the tree, filters the proxy recursively and expands the matches, with no delay; with many tables, typing a word repeats the work for every letter.
 - **Evidence:** `src/MyPackages/MyTreeView.py:164-180`.
 - **Recommended solution:** filter after a short pause (about 200 ms, a single-shot `QTimer`).
 - **Dependencies:** none.
 - **Completion criteria:** test: several quick changes filter once; the tree tests pass on Windows and Linux.
+- **Result (2026-12-14, branch `perf/LUCK-175-tree-search-pause`):** `MyTreeView.scheduleFilter` waits for a pause of `filterPauseMs` (200 ms, single-shot `QTimer`) before `filterTree`; an empty text shows the whole tree at once and drops the pending filter. The search bar of the Ecosystem tab connects to it (`ecosystem_methods.py`); `filterTree` still filters at once when called directly. Tests: `tests/gui/test_treeViewDatabases.py` (three changes in a row filter once, with the last text; clearing applies at once) and `tests/gui/test_treeSearchBar.py` (the real search bar; fails before). Full suite: Windows 1797 passed, 14 skipped; Linux (WSL) 1800 passed, 11 skipped.
 
 #### LUCK-176 — The conversion of the rows to a DataFrame is done in Python and guesses the column types
 - **Type:** To verify → Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED
