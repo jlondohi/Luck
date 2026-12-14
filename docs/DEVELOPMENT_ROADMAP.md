@@ -291,7 +291,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-204 | AI assistance with the schema as context | AI | Feature | 🔵 P3 | LUCK-164, LUCK-203 | ⬜ PENDING |
 | LUCK-205 | The CI workflow runs for every push to any branch, and twice while a pull request is open | Distribution | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-206 | Opening a connection has no time limit, and an administrator cannot set one | SQL | Improvement | 🔵 P3 | — | ⬜ PENDING |
-| LUCK-207 | A script saved with a UTF-8 BOM sends the BOM to the database | SQL | Confirmed (test) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-207 | A script saved with a UTF-8 BOM sends the BOM to the database | SQL | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 
 **Totals**
 
@@ -299,9 +299,9 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
-| 🟡 P2 | 18 | 1 | 38 | 0 | 38/57 |
+| 🟡 P2 | 17 | 1 | 39 | 0 | 39/57 |
 | 🔵 P3 | 31 | 3 | 78 | 4 | 78/112 |
-| **Total** | **51** | **4** | **149** | **4** | **149/204** |
+| **Total** | **50** | **4** | **150** | **4** | **150/204** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1743,13 +1743,19 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check: with a policy that sets a short limit and an unreachable source, the attempt ends after about that time (Windows and Linux, recorded).
 
 #### LUCK-207 — A script saved with a UTF-8 BOM sends the BOM to the database
-- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-14, Windows and Linux)
 - **Registered (2026-12-14):** found during the check of LUCK-159 in the autonomous phase of 1.3.0; phase A.
 - **Problem:** scripts are read with the `utf-8` codec, which keeps the byte order mark that many Windows editors (and PowerShell 5.1) write at the start of a UTF-8 file. The mark becomes an invisible U+FEFF at the start of the text, and `cleanQ` sends it to the database with the first statement. Impala refuses it: `ParseException: Syntax error in line 1: ï»¿SELECT 2026 AS y … Unexpected character`. It happens in the silent mode and in the window (the editor shows nothing), and the text kept in the session keeps the character.
 - **Evidence:** `src/MyPackages/SilentRun.py` (`readStatements`, `read_text(encoding='utf-8')`); `src/MyPackages/utils/plain_text_edit_methods.py` (`newScriptTab`), `src/MyPackages/utils/tabs_methods.py` (`unsavedChanges`), `src/MyPackages/utils/window_methods.py` (open in block, reload the script) read with `encoding='utf-8'`. Reproduced on 2026-12-14 with `src/Luck.py --silent` on `dsn_impala` and a file written by `Set-Content -Encoding utf8`.
 - **Recommended solution:** read the scripts with `utf-8-sig` through one helper without Qt, in the four places of the window and in the silent mode; `cleanQ` also removes U+FEFF outside quotes, for texts already kept in sessions or pasted. A script opened with a BOM is saved without it.
 - **Dependencies:** none. Related to LUCK-028 and LUCK-157.
-- **Completion criteria:** tests: a script with a BOM opens without the character, compares as unchanged with its file, and runs (window and silent mode); `cleanQ` removes U+FEFF outside quotes and keeps it inside; the full suite passes on Windows and Linux; a silent run on `dsn_impala` of a file with a BOM succeeds (recorded).
+- **Completion criteria:** tests: a script with a BOM opens without the character, compares as unchanged with its file, and runs (window and silent mode); `cleanQ` removes U+FEFF outside quotes and keeps it inside; the full suite passes on Windows and Linux; a silent run on `dsn_impala` of a file with a BOM succeeds (recorded). ✅ (2026-12-14)
+- **Implementation (2026-12-14, branch `fix/LUCK-207-utf8-bom`):** the recommended solution, authorized within the autonomous phase (section 4 of its request: new defects found may be registered and fixed).
+  - `src/MyPackages/utils/file_methods.py`: `readScript` (and `scriptEncoding = 'utf-8-sig'`), without Qt. Used by `newScriptTab`, `unsavedChanges`, "open in block" and the reload of the script (`window_methods.py`), and by `SilentRun.readStatements`.
+  - `src/MyPackages/utils/execute_methods.py`: `cleanQ` removes U+FEFF from the code outside quotes (`byteOrderMark`), and `statementStarts` skips it, so the anchors still match.
+  - Also found: before the change, a script opened with a BOM showed as changed at once (the editor text and the file text differed), a test shows it.
+  - Tests: `tests/unit/test_byteOrderMark.py` (8 tests: reading with and without a BOM, `cleanQ` outside and inside quotes, statement starts, silent run of a file with a BOM) and a test of the real window in `tests/gui/test_closeTab.py` (opens without the character and unchanged; fails before the change). `tests/unit/test_silencedExceptions.py` makes `readScript` fail instead of `open`. Full suite: Windows 1665 passed, 5 skipped; Linux (WSL) 1668 passed, 2 skipped.
+  - Real silent run (`src/Luck.py --silent`, temporary `LOCALAPPDATA`) of a file written by `Set-Content -Encoding utf8` (first bytes 239,187,191) on `dsn_impala`: "[1/1] Executed", exit code 0 (before: syntax error, exit code 1).
 
 ### 3.6 Security and privacy
 
