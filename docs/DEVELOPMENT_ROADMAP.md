@@ -247,7 +247,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-160 | CSV and Excel exports are written on the interface thread | Performance | Confirmed (code reading) | 🟡 P2 | LUCK-171 | 🟩 VERIFIED |
 | LUCK-161 | The update check can pick the wrong release and fails on pre-release tags | Security | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-162 | A session file with a malformed version stops LUCK at start | Files and paths | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
-| LUCK-163 | A full garbage collection runs before every query of a block | Performance | Confirmed (code reading) | 🔵 P3 | LUCK-171 | ⬜ PENDING |
+| LUCK-163 | A full garbage collection runs before every query of a block | Performance | Confirmed (code reading) | 🔵 P3 | LUCK-171 | 🟩 VERIFIED |
 | LUCK-164 | The schema tree only works with Impala and Hive | Data engineering | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-165 | The assistants, templates and default DSN belong to one organization: an optional profile | Data engineering | Improvement | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-166 | The limits of the SQL splitter and of the parameter substitution are not documented | Documentation | Improvement | 🔵 P3 | — | ⬜ PENDING |
@@ -300,8 +300,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
 | 🟡 P2 | 11 | 2 | 44 | 0 | 44/57 |
-| 🔵 P3 | 28 | 4 | 80 | 4 | 80/112 |
-| **Total** | **41** | **6** | **157** | **4** | **157/204** |
+| 🔵 P3 | 27 | 4 | 81 | 4 | 81/112 |
+| **Total** | **40** | **6** | **158** | **4** | **158/204** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2561,13 +2561,14 @@ Discarded tasks are not counted in "Verified / total".
 - **Measurement with the real window (scripted, "save as" with the dialog answered by the script, a timer every 20 ms on the interface thread):** Windows: 1M × 20 CSV, 0.2 s, longest pause of the interface 22 ms; 100k × 20 Excel, 31.9 s, longest pause 160 ms; 990k × 20 Excel (the largest Excel), 265.3 s, 12,242 timer ticks (about 92 % of the expected ones), longest pause 1.25 s, while the conversion to pandas holds the GIL. Linux (WSL): 1M × 20 CSV, 0.2 s, 22 ms; 100k × 20 Excel, 20.3 s, 174 ms. Before, the window was frozen for the whole write (28.5 s for 100k × 20 Excel in the baseline). Files checked: every row present and the success message shown.
 
 #### LUCK-163 — A full garbage collection runs before every query of a block
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ✅ VERIFIED
 - **Registered (2026-12-13):** audit A3 §3 C14; phase C.
 - **Problem:** in the loop of `AsyncExecute.run`, `if 'data' in locals(): del data; gc.collect()` is always true, because `data = None` is set before the loop. A full collection runs before every query; it runs in the worker but holds the GIL, so the interface also pauses.
 - **Evidence:** `src/MyPackages/AsyncExecute.py:209`, `:266-268`.
 - **Recommended solution:** release the previous frame (`data = None`) and run `gc.collect()` only when the previous result was large, or not at all; measure with LUCK-171 (a block of 200 small queries).
 - **Dependencies:** LUCK-171 for the measurement.
 - **Completion criteria:** measurement before and after recorded; the full suite passes on Windows and Linux.
+- **Result (2026-12-14, branch `perf/LUCK-163-block-gc`):** `src/MyPackages/AsyncExecute.py` no longer runs `gc.collect()` in the loop; `data = None` before each query releases the previous frame, which holds no reference cycles (the `gc` import was removed). Test: `testABlockOfQueriesRunsNoGarbageCollection` (`tests/sql/test_AsyncExecute.py`, fails before). Measurement (script of LUCK-171, `--only block`, 200 small queries with an in-memory cursor and the window loaded): Windows 14.33 → 0.76 ms per query (2.865 → 0.152 s); Linux (WSL) 15.67 → 0.55 ms (3.134 → 0.110 s). Full suite: Windows 1776 passed, 12 skipped; Linux 1779 passed, 9 skipped.
 
 #### LUCK-173 — Painting the results table does work for roles and rows that do not need it
 - **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ✅ VERIFIED
