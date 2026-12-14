@@ -261,7 +261,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-174 | The editor processes the whole document on almost every pause while typing | Performance | Confirmed (code reading) | 🟡 P2 | LUCK-171 | 🟩 VERIFIED |
 | LUCK-175 | The tree search filters on every keystroke | Performance | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-176 | The conversion of the rows to a DataFrame is done in Python and guesses the column types | Performance | Confirmed (test) | 🟡 P2 | LUCK-171 | 🟩 VERIFIED |
-| LUCK-177 | The syntax highlighter runs more regular expressions than needed per line | Performance | Confirmed (code reading) | 🔵 P3 | LUCK-171 | ⬜ PENDING |
+| LUCK-177 | The syntax highlighter runs more regular expressions than needed per line | Performance | Confirmed (code reading) | 🔵 P3 | LUCK-171 | 🟩 VERIFIED |
 | LUCK-178 | Excel exports go through pandas, which also makes pandas and pyarrow load at start | Dependencies | To verify | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-179 | The window and the silent mode run the statements with two different loops | Architecture | Improvement | 🔵 P3 | LUCK-167 | ⬜ PENDING |
 | LUCK-180 | Widgets can only be built with a full `MainWindow` | Architecture | Improvement | 🔵 P3 | LUCK-179 | ⬜ PENDING |
@@ -300,8 +300,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
 | 🟡 P2 | 10 | 2 | 45 | 0 | 45/57 |
-| 🔵 P3 | 26 | 4 | 82 | 4 | 82/112 |
-| **Total** | **38** | **6** | **160** | **4** | **160/204** |
+| 🔵 P3 | 25 | 4 | 83 | 4 | 83/112 |
+| **Total** | **37** | **6** | **161** | **4** | **161/204** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2627,13 +2627,14 @@ Discarded tasks are not counted in "Verified / total".
 - **Tests:** `tests/unit/test_rowsToFrame.py` (new, 16), file mode in `tests/sql/test_AsyncExecute.py` (5: every row, repeated names, no result set, error, stop cancels the cursor), `tests/realdb/test_realOdbc.py` (repeated names and the same types in both modes, with the real SQLite driver; 9 passed in WSL). Real check with `dsn_impala`: both modes give the same frame (`id`, `id_2`, decimal, text, timestamp, boolean, null). Full suite: Windows 1794 passed, 14 skipped; Linux (WSL) 1797 passed, 11 skipped.
 
 #### LUCK-177 — The syntax highlighter runs more regular expressions than needed per line
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-14: measured, colors compared and full suite on Windows and Linux)
 - **Registered (2026-12-13):** audit A3 §6; phase C. Not measured.
 - **Problem:** each block runs 20 or more regular expressions, 11 of them for the `Bloque_i` rules of block headings, even on lines without `--#`, and each pass builds a `special_format` that is not used.
 - **Evidence:** `src/MyPackages/MySyntaxHighlighter.py:277-296`.
 - **Recommended solution:** one expression with a capture group for the block headings, skipped when the line has no `--#`; remove the unused format. Measure `rehighlight()` of a 20k-line file with LUCK-171.
 - **Dependencies:** LUCK-171.
 - **Completion criteria:** measurement recorded; `tests/gui/test_syntaxHighlighter.py` and the full suite pass on Windows and Linux; colors unchanged (manual check recorded).
+- **Result (2026-12-14, branch `perf/LUCK-177-highlighter-rules`):** the rules of block headings run only on lines that contain `--#`, and one expression with a capture group (`--#(\d+)`) replaces the 11 `Bloque_i` expressions; the colors of each number are prepared once in `updateSettings`. The unused `special_format` is gone. The behavior is kept exactly, including a number with leading zeros (`--#01`) or past `max-colored-blocks`, which takes the last color, and positions after wide characters (UTF-16). `rehighlight()` of 20k lines (`tests/manual/performanceBaseline.py --only editor`, 3 runs): Windows 2.40–2.72 s → 1.58–1.87 s; Linux 1.84–1.86 s → 1.32–1.33 s. Colors: a script compared the format (color, weight, italics, background) of every character of 3,020 lines (fixed cases and random combinations of headings, comments, strings, parentheses and wide characters) between the old and the new highlighter, with the 5 bundled profiles and 4 values of `max-colored-blocks`: no difference. Four new tests in `tests/gui/test_syntaxHighlighter.py` (which also pass with the old highlighter); 23 passed. Full suite: Windows 1801 passed, 14 skipped; Linux (WSL) 1804 passed, 11 skipped.
 
 ### 3.11 Dependencies and distribution
 
