@@ -253,7 +253,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-166 | The limits of the SQL splitter and of the parameter substitution are not documented | Documentation | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-167 | The silent mode and the SQL helpers depend on the Qt widget stack | Architecture | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-168 | The test runs measure no coverage and have no protection against hangs | Quality | Improvement | 🟡 P2 | — | 🟨 IMPLEMENTED |
-| LUCK-169 | No test runs against a real ODBC database | Quality | Improvement | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-169 | No test runs against a real ODBC database | Quality | Improvement | 🟡 P2 | — | 🟨 IMPLEMENTED |
 | LUCK-170 | Missing direct tests: parameters, versions and dialect cases of the splitter | Quality | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-171 | No performance baseline before optimizing | Quality | Improvement | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-172 | A metadata test may be flaky on slow machines | Quality | To verify | 🔵 P3 | — | ⬜ PENDING |
@@ -299,9 +299,9 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
-| 🟡 P2 | 15 | 1 | 41 | 0 | 41/57 |
+| 🟡 P2 | 14 | 2 | 41 | 0 | 41/57 |
 | 🔵 P3 | 30 | 4 | 78 | 4 | 78/112 |
-| **Total** | **47** | **5** | **152** | **4** | **152/204** |
+| **Total** | **46** | **6** | **152** | **4** | **152/204** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -702,13 +702,19 @@ Discarded tasks are not counted in "Verified / total".
   - Pending: the first CI run on GitHub with the coverage artifacts (needs a push of the release branch).
 
 #### LUCK-169 — No test runs against a real ODBC database
-- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-14: tests pass on Linux with a real SQLite DSN; the CI job runs on the next push)
 - **Registered (2026-12-13):** audit A3 §5; phase B.
 - **Problem:** every SQL test uses a mocked pyodbc; the autouse fixture blocks `pyodbc.connect`. SQLite ODBC is only used by the smoke test of the Linux package, on tags and manual runs. The behavior of a real driver (column types, `fetchmany`, `cancel`, closing, errors with SQLSTATE) is never checked automatically.
 - **Evidence:** `tests/conftest.py:68-89`; `.github/workflows/ci.yml:63,91-95`.
 - **Recommended solution:** an opt-in marker (for example `realdb`) and a CI job on `ubuntu-24.04` with `libsqliteodbc` and a DSN created in the job, covering connect, execute, fetch with `fetch+1`, the types of `rowsToFrame`, cancel, close, a statement error, and a silent mode run. Skipped when the DSN does not exist, so local runs are unchanged.
 - **Dependencies:** none. Related to LUCK-153, LUCK-154, LUCK-164 and LUCK-176.
 - **Completion criteria:** the job runs and passes on GitHub (run recorded); the tests are skipped without the DSN; the full suite passes on Windows and Linux.
+- **Implementation (2026-12-14, branch `test/LUCK-169-real-odbc`):**
+  - `tests/realdb/test_realOdbc.py` (folder marker `realdb`, declared in `pytest.ini` and `tests/conftest.py`, whose blocking of pyodbc does not apply to it): 7 tests on the real driver: a query returns its rows and closes its cursor; the fetch limit (`fetch+1`) keeps the first rows and marks the result as cut; the column types of the driver reach the frame (integer, big integer, real, text, date, timestamp, boolean, and a row of NULLs); a statement error keeps the driver's message (`[HY000] ... no such table`) and stops the block; stopping a running query cancels it in the database (the slow query ends at once, the connection stays usable); the silent mode runs a script with a parameter and saves its rows; the silent mode reports a statement error (exit code 1).
+  - Safety: they run only when `LUCK_REALDB_DSN` names a DSN of an **SQLite** database (checked with `SQL_DBMS_NAME`), and create only `TEMP` tables. `LUCK_REALDB_REQUIRED=1` turns a missing or wrong DSN into a failure, so the CI job cannot pass with every test skipped.
+  - `.github/workflows/ci.yml`: new job `realdb` ("Real ODBC database", `ubuntu-24.04`, every run of the workflow) that installs `libsqliteodbc`, writes a DSN file for an empty database in `$RUNNER_TEMP` and runs `python -m pytest -q -m realdb`. `tests/unit/test_ciWorkflow.py` checks it. `tests/README.md` explains how to run them locally.
+  - Checks: the driver probed first in WSL (types, error, `SQLCancel` interrupts after 0.5 s). Linux (WSL) with a temporary DSN: 7 passed; with `LUCK_REALDB_REQUIRED=1` and no DSN (Windows): 7 errors, as intended. Full suite without the DSN: Windows 1689 passed, 12 skipped; Linux 1692 passed, 9 skipped.
+  - Pending: the first run of the job on GitHub (needs a push of the release branch).
 
 #### LUCK-170 — Missing direct tests: parameters, versions and dialect cases of the splitter
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
