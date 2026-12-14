@@ -379,7 +379,7 @@ def testOtherAssistantsAreQueuedWhileAQueryIsRunning():
 def makeConnectedWindow(dsn):
     window = makeFakeMain(
         cfg_session=FakeConfig({'prede_dsn': dsn}), lbl_status=MagicMock(), bt_connect=MagicMock(),
-        firstConexionSignal=MagicMock(), recordingLog=False, metadataDsn=None,
+        firstConnectionSignal=MagicMock(), recordingLog=False, metadataDsn=None,
         openMetadataConnection=MagicMock(), cursorIsWorking=False, retiredConnections=[])
     #connectedDSN closes the replaced connection
     window.retireConnection = partial(execute_methods.retireConnection, window)

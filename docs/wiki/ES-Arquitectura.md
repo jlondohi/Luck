@@ -51,7 +51,7 @@ La interfaz nunca espera a la base de datos ni a la red. Cada tarea lenta se eje
 | `AsyncExecute` | `QThread` | Ejecuta las consultas de una pestaña, una tras otra, e informa el estado de cada una |
 | `AsyncConnectionManager` | `QThread` | Abre la conexión al DSN |
 | `AsyncMetadata` | `QObject` en su propio `QThread` | Consultas rápidas de metadatos (`DESCRIBE`, `SHOW TABLES`) con su propia conexión |
-| `AsynTree` | `QThread` | Lee las bases de datos y las tablas del árbol |
+| `AsyncTree` | `QThread` | Lee las bases de datos y las tablas del árbol |
 | `AsyncEditor` | `QObject` en su propio `QThread` | Empareja los paréntesis del editor |
 | `Updater` | `QObject` | Pregunta a GitHub por la versión más reciente |
 | `SessionBackupWriter` | Hilo de Python | Escribe la copia de respaldo de la sesión en la carpeta que eligió el usuario |

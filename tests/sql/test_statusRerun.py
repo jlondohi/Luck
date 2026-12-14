@@ -14,7 +14,7 @@ from helpers.fakes import FakeConnection, FakeCursor, fakeI18n, makeFakeMain
 tabName = 'tab_1'
 executed = fakeI18n('execution', 'status', 'executed')
 failed = fakeI18n('execution', 'status', 'failed')
-waiting = fakeI18n('execution', 'status', 'wating')
+waiting = fakeI18n('execution', 'status', 'waiting')
 
 
 class FailingCursor(FakeCursor):

@@ -1,4 +1,4 @@
-"""Database tree download tests for MyPackages.AsynTree with a mocked pyodbc layer.
+"""Database tree download tests for MyPackages.AsyncTree with a mocked pyodbc layer.
 
 A failure reaches the interface instead of raising in the thread.
 The tree uses its own short-lived connection, never the shared parent.conn.
@@ -14,7 +14,7 @@ import pyodbc
 import pytest
 from PyQt6.QtCore import QObject
 
-from MyPackages.AsynTree import AsynTree
+from MyPackages.AsyncTree import AsyncTree
 from MyPackages.utils import ecosystem_methods
 from helpers.fakes import FakeConfig, FakeConnection, makeFakeMain
 
@@ -54,7 +54,7 @@ class SharedConnection:
     """The shared parent.conn: any use by the tree thread is a failure."""
 
     def __getattr__(self, name):
-        raise AssertionError(f'AsynTree used the shared connection ({name})')
+        raise AssertionError(f'AsyncTree used the shared connection ({name})')
 
 
 @pytest.fixture
@@ -71,9 +71,9 @@ def makeParent(**attributes):
 
 
 def runTree(parent=None) -> tuple:
-    """Run AsynTree.run synchronously; return (emitted values, parent)."""
+    """Run AsyncTree.run synchronously; return (emitted values, parent)."""
     parent = parent or makeParent()
-    worker = AsynTree(parent)
+    worker = AsyncTree(parent)
     emitted = []
     worker.asynTreeFinished.connect(emitted.append)
     worker.run()
@@ -181,7 +181,7 @@ def testFailureReachesTheInterfaceThread(qtbot, connect):
         return FakeConnection(TreeCursor({}, failing={'SHOW DATABASES;'}))
     connect.side_effect = failingConnect
     window = Window()
-    worker = AsynTree(window)
+    worker = AsyncTree(window)
     worker.asynTreeFinished.connect(window.endAsynTree)
 
     worker.start()

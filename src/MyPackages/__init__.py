@@ -17,7 +17,7 @@ import types
 lazyClasses = {name: name for name in (
     'AboutWidget', 'MySearchWidget', 'YamlHandler', 'MyLineNumberArea', 'MyResultTable',
     'SessionHandler', 'AsyncConnectionManager', 'AsyncEditor', 'AsyncMetadata', 'AsyncExecute',
-    'AsynTree', 'MyPlainTextEdit', 'MyParamsManager', 'MyTooltip', 'MyTitleBar', 'MyTreeView',
+    'AsyncTree', 'AsynTree', 'MyPlainTextEdit', 'MyParamsManager', 'MyTooltip', 'MyTitleBar', 'MyTreeView',
     'Updater', 'CssHandler')}
 lazyClasses['MyFlowLayout'] = 'MyParamsManager'
 

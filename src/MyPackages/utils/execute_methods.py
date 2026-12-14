@@ -102,7 +102,7 @@ def connectedDSN(self, conn, dsn=None, *args):
     Receives the result of the connection thread.
 
     With a connection: the replaced one is retired, the new one is kept, the status bar and the
-    connection button show it, ``firstConexionSignal`` is emitted, the metadata connection is
+    connection button show it, ``firstConnectionSignal`` is emitted, the metadata connection is
     opened when the DSN changed (not on the periodic reconnection) and the DSN is written to the
     log when it is being recorded. Without one, the status bar shows that there is no connection.
 
@@ -136,7 +136,7 @@ def connectedDSN(self, conn, dsn=None, *args):
         self.bt_connect.setProperty('connected', True)
         self.bt_connect.style().unpolish(self.bt_connect)
         self.bt_connect.style().polish(self.bt_connect)
-        self.firstConexionSignal.emit()
+        self.firstConnectionSignal.emit()
         #Opening the metadata connection at start and when the DSN changes; the periodic
         #reconnection to the same DSN does not reopen it
         if self.dsn != self.metadataDsn:
@@ -266,7 +266,7 @@ def runQueries(self, queries, cls: Literal['console', 'file']='console', saveAs=
             position of that text in the editor. Each row of the status table then
             keeps the place where its query starts, for "Go to query".
     """
-    _wating  = self.i18nNes('execution', 'status', 'wating')
+    _waiting  = self.i18nNes('execution', 'status', 'waiting')
     _running = self.i18nNes('execution', 'status', 'running')
     
     #Save session
@@ -319,7 +319,7 @@ def runQueries(self, queries, cls: Literal['console', 'file']='console', saveAs=
             return
         #Adding the new row to the status DataFrame
         new_row = template_row.copy()
-        new_row['status'] = _wating
+        new_row['status'] = _waiting
         new_row['query']  = query
         new_row['params'] = params
         new_row['cls']    = cls
@@ -1038,7 +1038,7 @@ def abandonQuery(self, *args):
 
     _failed = self.i18nNes('execution', 'status', 'failed')
     _running = self.i18nNes('execution', 'status', 'running')
-    _wating = self.i18nNes('execution', 'status', 'wating')
+    _waiting = self.i18nNes('execution', 'status', 'waiting')
     old = self.asyncExecute
     #Detaching the abandoned executor from the window: nothing it sends is shown
     for signal in (old.status, old.inProcess, old.recInLog, old.executionFinished, old.toFile,
@@ -1069,7 +1069,7 @@ def abandonQuery(self, *args):
     tasks = old.tasks
     if isinstance(tasks, pl.DataFrame) and 'status' in tasks.columns:
         _abandoned = self.i18nNes('execution', 'msgs', 'msg15')
-        pending = pl.col('status').is_in([_running, _wating])
+        pending = pl.col('status').is_in([_running, _waiting])
         tasks = tasks.with_columns(
               pl.when(pending).then(pl.lit(_abandoned)).otherwise(pl.col('error')).alias('error')
             , pl.when(pending).then(pl.lit(_failed)).otherwise(pl.col('status')).alias('status'))

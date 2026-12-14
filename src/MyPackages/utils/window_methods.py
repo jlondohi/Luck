@@ -260,6 +260,43 @@ def isValidProfile(profile) -> bool:
     trafficLight = profile['result-trafficlight']
     return isinstance(trafficLight, list) and len(trafficLight) == 3
 
+#Keys of the language files that were renamed: (new path, former path). A language file
+##written before (for example a custom one) still has the former key
+renamedLanguageKeys = (
+    (('execution', 'status', 'waiting'), ('execution', 'status', 'wating')),
+    (('ai', 'analyze-query1'), ('ai', 'analize-query1')),
+    (('ai', 'analyze-query2'), ('ai', 'analize-query2')),
+)
+
+def adoptRenamedLanguageKeys(texts: dict) -> list:
+    """
+    Give each renamed key of a language file the text of its former key, when the file has
+    only the former one, so that a language file written before the rename still shows its
+    texts. The file itself is not changed.
+
+    Args:
+        texts (dict): The content of a language file, changed in place.
+
+    Returns:
+        list[str]: The keys that took the text of their former key, as 'a.b.c'.
+    """
+    adopted = []
+    for newPath, oldPath in renamedLanguageKeys:
+        oldSection = texts
+        for key in oldPath[:-1]:
+            oldSection = oldSection.get(key) if isinstance(oldSection, dict) else None
+        if not isinstance(oldSection, dict) or oldSection.get(oldPath[-1]) in (None, ''):
+            continue
+        newSection = texts
+        for key in newPath[:-1]:
+            if not isinstance(newSection.get(key), dict):
+                newSection[key] = {}
+            newSection = newSection[key]
+        if newSection.get(newPath[-1]) in (None, ''):
+            newSection[newPath[-1]] = oldSection[oldPath[-1]]
+            adopted.append('.'.join(newPath))
+    return adopted
+
 def loadProfiles(profilesDir) -> dict:
     """
     Loads the style profiles of a folder, skipping the ones that cannot be used.
@@ -1586,7 +1623,7 @@ def saveFilePAs(self, *args):
     return fileName
 
 #About window
-def showAcercaDe(self, *args):
+def showAbout(self, *args):
     """
     Shows the About window.
     """

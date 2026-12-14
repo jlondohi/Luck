@@ -78,8 +78,8 @@ sql:
   start-log: Iniciar grabación
   end-log: Detener grabación
 ai:
-  analize-query1: Analizar consulta con AI
-  analize-query2: Analizar consulta con
+  analyze-query1: Analizar consulta con AI
+  analyze-query2: Analizar consulta con
 help:
   about: Acerca de
   update: Actualizar
@@ -96,7 +96,7 @@ execution:
     saveAs: Guardar como
     table: Tabla
   status:
-    wating: Esperando
+    waiting: Esperando
     running: Ejecutando
     executed: Ejecutado
     failed: Falló

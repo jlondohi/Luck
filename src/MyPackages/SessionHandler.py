@@ -384,7 +384,7 @@ class SessionHandler:
     #Function to check the shape of a tree
     def checkSessionTree(self, tree, *args):
         """
-        Checks that `tree` has the shape written by AsynTree: an object with a
+        Checks that `tree` has the shape written by AsyncTree: an object with a
         `date` text in the form YYYY-MM-DD and a `tree` object whose value for each
         database is an object of tables.
 

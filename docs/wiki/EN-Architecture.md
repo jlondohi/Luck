@@ -51,7 +51,7 @@ The interface never waits for the database or the network. Each slow task runs i
 | `AsyncExecute` | `QThread` | Runs the queries of a tab, one after another, and reports the status of each one |
 | `AsyncConnectionManager` | `QThread` | Opens the connection to the DSN |
 | `AsyncMetadata` | `QObject` in its own `QThread` | Quick metadata queries (`DESCRIBE`, `SHOW TABLES`) with a connection of its own |
-| `AsynTree` | `QThread` | Reads the databases and tables of the tree |
+| `AsyncTree` | `QThread` | Reads the databases and tables of the tree |
 | `AsyncEditor` | `QObject` in its own `QThread` | Matches the parentheses of the editor |
 | `Updater` | `QObject` | Asks GitHub for the latest version |
 | `SessionBackupWriter` | Python thread | Writes the backup copy of the session in the folder chosen by the user |

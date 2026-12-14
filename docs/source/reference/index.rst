@@ -84,6 +84,7 @@ The tasks that run outside the interface thread and report back with signals.
    MyPackages.ResultExport
    MyPackages.AsyncConnectionManager
    MyPackages.AsyncMetadata
+   MyPackages.AsyncTree
    MyPackages.AsynTree
    MyPackages.AsyncEditor
    MyPackages.Updater

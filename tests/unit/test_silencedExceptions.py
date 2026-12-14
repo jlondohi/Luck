@@ -24,7 +24,7 @@ justifiedSilentBlocks = {
     ('SilentRun.py', 'readAppSettings', 'FileNotFoundError'): 'no settings yet: the built-in login timeout is used',
     ('queryRows.py', 'rowsToFrame', '(TypeError, OverflowError)'):
         'values of several types in one column are built again with their common type',
-    ('AsynTree.py', 'downloadTree', 'Exception'):
+    ('AsyncTree.py', 'downloadTree', 'Exception'):
         'the statistics query is no longer run, so nothing can fail there',
     ('MyParamsManager.py', 'actionPaste', 'json.JSONDecodeError'): 'the clipboard holds no JSON',
     ('MyResultTable.py', 'headerMenuH', 'TypeError'): 'disconnect() without a previous connection',

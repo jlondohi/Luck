@@ -23,7 +23,7 @@ from MyPackages.MainWindow import MainWindow
 reParameters = MainWindow.re_parameters
 executed = fakeI18n('execution', 'status', 'executed')
 failed = fakeI18n('execution', 'status', 'failed')
-waiting = fakeI18n('execution', 'status', 'wating')
+waiting = fakeI18n('execution', 'status', 'waiting')
 menuKeys = ['go-to-query', 'stop', 'abandon', 'rerun-previous', 'rerun-current', 'run-current-following']
 
 

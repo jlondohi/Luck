@@ -32,7 +32,7 @@ from MyPackages.AsyncExecute import AsyncExecute
 from MyPackages.AsyncConnectionManager import AsyncConnectionManager
 from MyPackages.MyTitleBar import MyTitleBar
 from MyPackages.CssHandler import CssHandler
-from MyPackages.AsynTree import AsynTree
+from MyPackages.AsyncTree import AsyncTree
 from MyPackages.AsyncEditor import AsyncEditor
 from MyPackages.AsyncMetadata import AsyncMetadata
 from MyPackages.utils import (ai_methods, create_menus, set_shortcuts
@@ -65,7 +65,8 @@ class MainWindow(QMainWindow):
     Main application window for the Luck SQL editor, managing tabs, themes, sessions, and database connections.
 
     Signals:
-        firstConexionSignal (): Emitted when the first connection is established.
+        firstConnectionSignal (): Emitted when the first connection is established.
+        firstConexionSignal (): Deprecated former name of firstConnectionSignal.
         splitHChanged (int): Emitted when the horizontal splitter changes.
         splitVChanged (int): Emitted when the vertical splitter changes.
         sendTextEditor (object, str): Emitted to send the text editor and its content.
@@ -157,7 +158,9 @@ class MainWindow(QMainWindow):
         
     #Signals
     #--------------------------
-    firstConexionSignal = pyqtSignal()
+    firstConnectionSignal = pyqtSignal()
+    #Deprecated former name of the signal, to be removed in a later version
+    firstConexionSignal = firstConnectionSignal
     splitHChanged  = pyqtSignal(int)
     splitVChanged  = pyqtSignal(int)
     sendTextEditor = pyqtSignal(object, str)
@@ -417,6 +420,9 @@ class MainWindow(QMainWindow):
         #Preparing language
         self.lgg = self.cfg_session.index.get('language', 'en-US')
         i18n = YamlHandler(str(self.paths.i18nDir / f'{self.lgg}.yaml'))
+        adopted = window_methods.adoptRenamedLanguageKeys(i18n.index)
+        if adopted:
+            logging.info(f"The language file {self.lgg} uses former keys, still read: {', '.join(adopted)}")
         self.i18nNes = i18n.getNested
 
         #Checking the profile of the session before anything is styled with it
@@ -589,7 +595,7 @@ class MainWindow(QMainWindow):
         #----------------------------
         #connection with excute worker
         #Shared connection: used only by AsyncExecute (second thread). Other threads open
-        #their own connection: AsynTree and AsyncMetadata.
+        #their own connection: AsyncTree and AsyncMetadata.
         self.conn = None
         #Shared connections replaced during a query, closed when it ends
         self.retiredConnections = []
@@ -610,10 +616,10 @@ class MainWindow(QMainWindow):
         self.asyncConnMan.conManFinished.connect(self.connectedDSN)
         self.asyncConnMan.conManError.connect(self.reportLog)
         self.asyncConnMan.finished.connect(self.startPendingConnection)
-        self.firstConexionSignal.connect(self.downloadTree)
+        self.firstConnectionSignal.connect(self.downloadTree)
         
         #Connecting with tree updater
-        self.asynTree = AsynTree(self)
+        self.asynTree = AsyncTree(self)
         self.asynTree.asynTreeFinished.connect(self.endAsynTree)
         
         #Connection with analyzer
@@ -856,7 +862,9 @@ MainWindow.openBlockFilesP = window_methods.openBlockFilesP
 MainWindow.reloadETL = window_methods.reloadETL
 MainWindow.saveFileAs = window_methods.saveFileAs
 MainWindow.saveFilePAs = window_methods.saveFilePAs
-MainWindow.showAcercaDe = window_methods.showAcercaDe
+MainWindow.showAbout = window_methods.showAbout
+#Deprecated former name of showAbout, to be removed in a later version
+MainWindow.showAcercaDe = window_methods.showAbout
 MainWindow.copyResultsToWindow = window_methods.copyResultsToWindow
 MainWindow.resultTables = window_methods.resultTables
 MainWindow.unlinkResults = window_methods.unlinkResults

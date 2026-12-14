@@ -78,8 +78,8 @@ sql:
   start-log: Start recording
   end-log: Stop recording
 ai:
-  analize-query1: Analyze query with AI
-  analize-query2: Analyze query with
+  analyze-query1: Analyze query with AI
+  analyze-query2: Analyze query with
 help:
   about: About
   update: Update
@@ -96,7 +96,7 @@ execution:
     saveAs: Save as
     table: Table
   status:
-    wating: Waiting
+    waiting: Waiting
     running: Running
     executed: Executed
     failed: Failed

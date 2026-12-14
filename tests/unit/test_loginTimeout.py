@@ -16,7 +16,7 @@ from MyPackages import SilentRun
 from MyPackages.AdminPolicy import AdminPolicy
 from MyPackages.AsyncConnectionManager import AsyncConnectionManager
 from MyPackages.AsyncMetadata import AsyncMetadata
-from MyPackages.AsynTree import AsynTree
+from MyPackages.AsyncTree import AsyncTree
 from MyPackages.ConnectionOptions import (connectArgs, describeLoginTimeout, loginTimeoutDefault,
                                           loginTimeoutSetting, resolveLoginTimeout)
 from helpers.fakes import FakeConfig, FakeConnection, FakeCursor, makeFakeMain
@@ -109,7 +109,7 @@ def testTheConnectionOfTheQueriesUsesTheLimit(qtbot, connectCalls):
 def testTheConnectionOfTheTreeUsesTheLimit(qtbot, connectCalls):
     parent = makeFakeMain(cfg_session=FakeConfig({'prede_dsn': dsn}), loginTimeout=9)
 
-    AsynTree(parent).run()
+    AsyncTree(parent).run()
 
     assert connectCalls[0] == ((f'DSN={dsn}',), {'autocommit': True, 'timeout': 9})
 

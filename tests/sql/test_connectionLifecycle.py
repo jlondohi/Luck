@@ -43,7 +43,7 @@ def makeWindow(dsn='DSN_A', **attributes):
     attributes = {'sender': MagicMock(return_value=None), 'pendingDsnConnection': False, **attributes}
     window = makeFakeMain(
         cfg_session=FakeConfig({'prede_dsn': dsn}), lbl_status=MagicMock(), bt_connect=MagicMock(),
-        firstConexionSignal=MagicMock(), recordingLog=False, metadataDsn=None,
+        firstConnectionSignal=MagicMock(), recordingLog=False, metadataDsn=None,
         openMetadataConnection=MagicMock(), cursorIsWorking=False, retiredConnections=[], abandonedExecutions=[], resultCopyWindows=[], relinkResults=MagicMock(),
         timerDsn=MagicMock(), animationTimer=MagicMock(), updateTrayIcon=MagicMock(),
         tabChanged=MagicMock(), setAbandonEnabled=MagicMock(), **attributes)
@@ -132,7 +132,7 @@ def testDsnChosenWhileConnectingEndsConnectedToTheDsnChosen():
     assert stale.closed
     assert window.conn is None
     window.lbl_status.setText.assert_not_called()
-    window.firstConexionSignal.emit.assert_not_called()
+    window.firstConnectionSignal.emit.assert_not_called()
     window.openMetadataConnection.emit.assert_not_called()
 
     #The thread ends: the pending connection starts, now to DSN_B

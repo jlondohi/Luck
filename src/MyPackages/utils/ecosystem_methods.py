@@ -1,5 +1,5 @@
 """
-The Ecosystem tab and its tree: reading the databases and tables with ``AsynTree`` and
+The Ecosystem tab and its tree: reading the databases and tables with ``AsyncTree`` and
 opening the tab. Its functions are bound to ``MainWindow`` as methods, so they take the
 window as ``self``.
 """
@@ -21,12 +21,12 @@ from MyPackages.MyTreeView import MyTreeView
 #Function to download the tree
 def downloadTree(self, force = False, *args):
     """
-    Reads the databases and tables of the data source for the tree, with ``AsynTree``.
+    Reads the databases and tables of the data source for the tree, with ``AsyncTree``.
 
     It runs when the saved tree is older than ``tree-update-in`` days, or when `force` is
     True; not without a connection, nor while the tree is being read. Without `force`, it is
     the automatic check of the first connection, so it disconnects itself from
-    ``firstConexionSignal``.
+    ``firstConnectionSignal``.
 
     Args:
         force (bool): Read the tree whatever its age.
@@ -39,8 +39,8 @@ def downloadTree(self, force = False, *args):
     if not msg:
         return None
 
-    if not force and self.firstConexionSignal:
-        self.firstConexionSignal.disconnect(self.downloadTree)
+    if not force and self.firstConnectionSignal:
+        self.firstConnectionSignal.disconnect(self.downloadTree)
     
     #Obtaining reference data
     if self.actualSession.sessionTreeExists:
@@ -61,7 +61,7 @@ def downloadTree(self, force = False, *args):
 #Function to update the tree
 def endAsynTree(self, localTree:dict, *args):
     """
-    Slot of ``AsynTree``: saves the tree read and shows it, or shows an error in the status bar
+    Slot of ``AsyncTree``: saves the tree read and shows it, or shows an error in the status bar
     when nothing was read.
 
     Args:

@@ -113,8 +113,8 @@ def createPMenu(self, *args):
     self.actionRecLog       = QAction(self.i18nNes('sql', 'start-log'), self)
 
     #AI Menu Actions
-    self.actionAnalyze     = QAction(self.i18nNes('ai', 'analize-query1'), self)
-    self.actionLintAnalyze = QAction(self.i18nNes('ai', 'analize-query2'), self)
+    self.actionAnalyze     = QAction(self.i18nNes('ai', 'analyze-query1'), self)
+    self.actionLintAnalyze = QAction(self.i18nNes('ai', 'analyze-query2'), self)
     
     #Help menu actions
     self.actionAbout    = QAction(self.i18nNes('help', 'about'), self)
@@ -431,7 +431,7 @@ def createPMenu(self, *args):
     #AI Menu Actions
 
     #Menu ActionsHelp
-    self.actionAbout.triggered.connect(self.showAcercaDe)
+    self.actionAbout.triggered.connect(self.showAbout)
     self.actionUpdate.triggered.connect(self.startUpdate)
 
     #5. Checking in Menus the actions previously defined by the user

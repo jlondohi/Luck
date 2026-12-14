@@ -96,8 +96,8 @@ sql:
   assistant: F8
   start/end-log: Ctrl+L
 ai:
-  analize-query1:
-  analize-query2:
+  analyze-query1:
+  analyze-query2:
 help:
   about: Ctrl+J
   update: Ctrl+U

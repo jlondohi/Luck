@@ -122,7 +122,7 @@ class AsyncExecute(QThread):
         self._running   = self.i18nNes('execution', 'status', 'running')
         self._executed  = self.i18nNes('execution', 'status', 'executed')
         self._failed    = self.i18nNes('execution', 'status', 'failed')
-        self._wating    = self.i18nNes('execution', 'status', 'wating')
+        self._waiting    = self.i18nNes('execution', 'status', 'waiting')
         #Msgs
         self._msg0  = self.i18nNes('execution', 'msgs', 'msg0')
         self._msg1  = self.i18nNes('execution', 'msgs', 'msg1')
@@ -395,7 +395,7 @@ class AsyncExecute(QThread):
                 if row in busy or not 0 <= row < self.tasks.height:
                     continue
                 self.tasks = pm.replace_row(self.tasks, row,
-                    {'status': self._wating, 'shape': '', 'time': '', 'resources': '', 'error': ''})
+                    {'status': self._waiting, 'shape': '', 'time': '', 'resources': '', 'error': ''})
                 self.queue.append(row)
                 busy.add(row)
                 queued.append(row)
