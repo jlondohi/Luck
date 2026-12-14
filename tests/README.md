@@ -52,6 +52,7 @@ the limit off, for example to debug a test step by step.
 | `tests/export/` | `export` | CSV and Excel exports written to temporary folders. |
 | `tests/gui/` | `gui` | PyQt6 widgets and models driven by pytest-qt. |
 | `tests/integration/` | `integration` | Several real components working together. |
+| `tests/realdb/` | `realdb` | Queries and the silent mode on a real ODBC driver (an SQLite database); skipped without `LUCK_REALDB_DSN` (see below). |
 | `tests/helpers/` | — | Shared test doubles (`fakes.py`). |
 | `tests/manual/` | — | Files for manual checks and screenshots; pytest does not run them. `LuckShowcase.sql`: three demo tables and one query per major SQL reading technique (see its header). `wikiScreenshots.py`: the screenshots of the wiki (see its header). `performanceBaseline.py`: times and memory of the paths that the planned optimizations touch, to compare before and after a change (see its header). |
 
@@ -65,7 +66,22 @@ Applied automatically to every test:
 - `LOCALAPPDATA`, `APPDATA`, `XDG_DATA_HOME`, `XDG_CONFIG_HOME`, `HOME` and
   `USERPROFILE` point to a temporary folder.
 - `pyodbc.connect`, `pyodbc.dataSources`, `requests` and `os.startfile` raise
-  an error unless the test replaces them with a mock.
+  an error unless the test replaces them with a mock. The `realdb` tests keep
+  `pyodbc`.
+
+## Tests on a real ODBC database (`tests/realdb/`)
+
+They run only when `LUCK_REALDB_DSN` names the DSN of an SQLite database
+(driver `SQLite3`, package `libsqliteodbc` on Debian and Ubuntu), and they
+refuse any other database system. They create only temporary tables, which
+SQLite drops when the connection closes. The CI job `Real ODBC database`
+creates such a DSN on Linux and sets `LUCK_REALDB_REQUIRED=1`, which turns a
+missing DSN into a failure. To run them on Linux, with a DSN file of your own:
+
+```
+printf '[luck_realdb]\nDriver = SQLite3\nDatabase = /tmp/luck-realdb.db\n' > /tmp/luck-odbc.ini
+ODBCINI=/tmp/luck-odbc.ini LUCK_REALDB_DSN=luck_realdb .venv/bin/python -m pytest -m realdb
+```
 
 ## Writing tests
 

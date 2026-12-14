@@ -99,7 +99,7 @@ def testTheBuildOptionsOfTheWorkflowExist(workflow):
     assert usedOptions and usedOptions <= declared
 
 
-@pytest.mark.parametrize('job', ['tests', 'packages'])
+@pytest.mark.parametrize('job', ['tests', 'realdb', 'packages'])
 def testTheRequirementFilesOfTheWorkflowExist(workflow, job):
     files = re.findall(r'pip install -r (\S+)', stepsRun(workflow['jobs'][job]))
 
@@ -111,7 +111,19 @@ def testTheWorkflowUsesNoSecretAndOnlyTheReleaseWrites(workflow, workflowText):
     assert 'secrets.' not in workflowText
     assert workflow['permissions'] == {'contents': 'read'}
     assert {name: job.get('permissions') for name, job in workflow['jobs'].items()} == {
-        'tests': None, 'packages': None, 'release': {'contents': 'write'}}
+        'tests': None, 'realdb': None, 'packages': None, 'release': {'contents': 'write'}}
+
+
+def testTheRealDatabaseTestsRunOnLinuxAndMayNotBeSkipped(workflow):
+    realdb = workflow['jobs']['realdb']
+    [step] = [step for step in realdb['steps'] if step.get('name') == 'Real ODBC tests']
+
+    assert realdb['runs-on'].startswith('ubuntu')
+    assert realdb.get('if') is None
+    assert 'libsqliteodbc' in stepsRun(realdb)
+    assert step['env'] == {'LUCK_REALDB_DSN': 'luck_realdb', 'LUCK_REALDB_REQUIRED': '1'}
+    assert '[luck_realdb]' in step['run'] and 'Driver = SQLite3' in step['run']
+    assert 'python -m pytest -q -m realdb' in step['run']
 
 
 def testOnlyAVersionTagDraftsAReleaseAfterThePackages(workflow):

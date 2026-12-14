@@ -3,7 +3,8 @@
 The rest of the suite replaces pyodbc with fakes, so it never sees how a real driver
 reports column types, errors or a cancelled statement. These tests run only when the
 environment variable ``LUCK_REALDB_DSN`` names an ODBC data source of an **SQLite**
-database (driver ``SQLite3``); otherwise they are skipped. They create only temporary
+database (driver ``SQLite3``); otherwise they are skipped, or fail when
+``LUCK_REALDB_REQUIRED`` is ``1``. They create only temporary
 tables (``CREATE TEMP TABLE``), which SQLite drops when the connection closes, and they
 refuse any other database system.
 
@@ -24,6 +25,8 @@ from MyPackages.ConnectionOptions import openConnection
 from helpers.fakes import fakeI18n, makeFakeMain
 
 dsnVariable = 'LUCK_REALDB_DSN'
+#Set by the CI job: there, a missing or wrong DSN fails the tests instead of skipping them
+requiredVariable = 'LUCK_REALDB_REQUIRED'
 tabName = 'tab_1'
 #A statement that SQLite needs several seconds to finish: only a cancel ends it sooner
 slowQuery = ('WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 300000000) '
@@ -32,21 +35,28 @@ countQuery = ('WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WH
               'SELECT x FROM c')
 
 
+def notAvailable(reason: str):
+    """Skip the test, or fail it when the run requires the real database."""
+    if os.environ.get(requiredVariable, '').strip() == '1':
+        pytest.fail(f'{reason} ({requiredVariable} is set)')
+    pytest.skip(reason)
+
+
 @pytest.fixture(scope='module')
 def realDsn() -> str:
     """The DSN of the tests, or a skip when it is not configured."""
     dsn = os.environ.get(dsnVariable, '').strip()
     if not dsn:
-        pytest.skip(f'{dsnVariable} is not set: no real ODBC database for these tests')
+        notAvailable(f'{dsnVariable} is not set: no real ODBC database for these tests')
     if dsn not in pyodbc.dataSources():
-        pytest.skip(f'The DSN {dsn} of {dsnVariable} does not exist')
+        notAvailable(f'The DSN {dsn} of {dsnVariable} does not exist')
     connection = pyodbc.connect(f'DSN={dsn}', timeout=10)
     try:
         dbms = connection.getinfo(pyodbc.SQL_DBMS_NAME)
     finally:
         connection.close()
     if dbms != 'SQLite':
-        pytest.skip(f'{dsnVariable} must name an SQLite database, not {dbms}')
+        notAvailable(f'{dsnVariable} must name an SQLite database, not {dbms}')
     return dsn
 
 
