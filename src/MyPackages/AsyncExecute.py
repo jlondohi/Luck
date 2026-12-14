@@ -36,9 +36,7 @@ class AsyncExecute(QThread):
         toFile (pl.DataFrame, bool): Emitted when data should be saved to a file.
         recInLog (object): Emitted to record a log entry.
         inProcess (str, dict): Emitted when a query is in process, with its parameters.
-        statementFinished (str, dict, dict): Emitted when a query ends, with its parameters and
-            its details: 'seconds', 'status' ('executed' or 'failed') and 'rows' (the rows
-            of its result, '' when it has none or they are not downloaded).
+        statementFinished (str, dict, dict): Emitted when a query ends, with its parameters and its details: 'seconds', 'status' ('executed' or 'failed') and 'rows' (the rows of its result, '' when it has none or they are not downloaded).
 
     Attributes:
         parent (QObject): Parent object.
