@@ -1,4 +1,4 @@
-"""Writing of a result to a CSV or Excel file, without Qt.
+"""Writing of a result to a CSV, Excel, Parquet or NDJSON file, without Qt.
 
 The interface decides where a result goes (``ExportPlan``); ``exportResult`` writes it,
 falling back to the data folder as LUCK always did, and returns what happened
@@ -39,7 +39,7 @@ class ExportPlan:
         path (str): The file to write.
         fallbackPath (str): The file of the data folder used when `path` cannot be written for
             lack of permission (``'save'`` and ``'excelTooLarge'``).
-        fileType (str): ``'csv'`` or ``'excel'``.
+        fileType (str): ``'csv'``, ``'excel'``, ``'parquet'`` or ``'ndjson'``.
         sep (str): The separator of a CSV.
         title (str): The title of the message shown after a save to the data folder (the plan
             ``'default'``, or a fallback).
@@ -79,16 +79,21 @@ def describeError(exc: BaseException) -> str:
 
 def writeResult(data: pl.DataFrame, path: str, fileType: str = 'csv', sep: str = ';'):
     """
-    Write `data` to `path`, as Excel or as a CSV with `sep` and a header.
+    Write `data` to `path`, as Excel, Parquet (with the types of its columns), NDJSON (one
+    JSON object per line) or a CSV with `sep` and a header.
 
     Args:
         data (pl.DataFrame): The result.
         path (str): The file.
-        fileType (str): ``'excel'`` or ``'csv'``.
+        fileType (str): ``'excel'``, ``'parquet'``, ``'ndjson'`` or ``'csv'``.
         sep (str): The separator of a CSV.
     """
     if fileType == 'excel':
         writeExcel(data, path)
+    elif fileType == 'parquet':
+        data.write_parquet(path)
+    elif fileType == 'ndjson':
+        data.write_ndjson(path)
     else:
         data.write_csv(file=path, separator=sep, include_header=True)
 

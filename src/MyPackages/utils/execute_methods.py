@@ -1534,7 +1534,10 @@ def reportData(self, data, tab_name, rType, *args):
         #The tooltip of the tab says whether its result is partial or full
         self.updateTabTooltips()
 
-#Function to save the file (csv or xlsx)
+#File types of the extensions that the save dialog offers
+savedFileTypes = {'.csv': 'csv', '.xlsx': 'excel', '.parquet': 'parquet', '.ndjson': 'ndjson'}
+
+#Function to save the file (csv, xlsx, parquet or ndjson)
 def toFile(self, data:pl.DataFrame, saveAs=False, *args):
     """
     Saves `data` to a file.
@@ -1542,7 +1545,7 @@ def toFile(self, data:pl.DataFrame, saveAs=False, *args):
     Without `saveAs`, it is a CSV with the separator of the system in the data folder, named
     with the date and time, and it is opened (the user is told where it is when it cannot be
     opened). With `saveAs`, the user chooses the name and the type: CSV with comma, semicolon or
-    pipe, or Excel; a typed ``.xlsx`` or ``.csv`` decides the type. An Excel file with more rows
+    pipe, Excel, Parquet or NDJSON; a typed extension of one of these types decides the type. An Excel file with more rows
     than Excel holds is saved as CSV (``toFile_excelError``), and a cancelled dialog saves to the
     data folder (``toFile_defaultSave``). The file is written in a worker thread
     (``startExport``).
@@ -1556,6 +1559,8 @@ def toFile(self, data:pl.DataFrame, saveAs=False, *args):
     _toFile2 = self.i18nNes('save-files', 'toFile2')
     _toFile3 = self.i18nNes('save-files', 'toFile3')
     _toFile4 = self.i18nNes('save-files', 'toFile4')
+    _toFile8 = self.i18nNes('save-files', 'toFile8')
+    _toFile9 = self.i18nNes('save-files', 'toFile9')
     _save2   = self.i18nNes('save-files', 'save2')
     _saveM3  = self.i18nNes('save-files', 'saveM3')
 
@@ -1568,10 +1573,12 @@ def toFile(self, data:pl.DataFrame, saveAs=False, *args):
         #Defining file type dictionary (each label names its own separator;
         #the first filter is the default one in the dialog)
         dic_clss = {
-            f'{_toFile1} (*.csv)': ',',  #Comma-delimited
-            f'{_toFile2} (*.csv)': ';',  #Semicolon-delimited
-            f'{_toFile3} (*.csv)': '|',  #Pipe-delimited
-            f'{_toFile4} (*.xlsx)': ''
+            f'{_toFile1} (*.csv)': ('csv', ','),  #Comma-delimited
+            f'{_toFile2} (*.csv)': ('csv', ';'),  #Semicolon-delimited
+            f'{_toFile3} (*.csv)': ('csv', '|'),  #Pipe-delimited
+            f'{_toFile4} (*.xlsx)': ('excel', ''),
+            f'{_toFile8} (*.parquet)': ('parquet', ''),
+            f'{_toFile9} (*.ndjson)': ('ndjson', ''),
         }
         
         #Opening save as window
@@ -1586,15 +1593,14 @@ def toFile(self, data:pl.DataFrame, saveAs=False, *args):
             return
         
         #A typed extension of an offered type decides the type; otherwise the filter does
-        #(the comma is the separator when a .csv name is saved with the Excel filter)
-        suffix = os.path.splitext(fileName)[1].lower()
-        if suffix == '.xlsx' or (suffix != '.csv' and cls == f'{_toFile4} (*.xlsx)'):
-            if data.height > excelRowLimit: #Excel does not support more than a million rows
-                self.toFile_excelError(data, fileName, download_folder)
-            else:
-                self.toFile_save(data, fileName, download_folder, file_type='excel')
+        #(the comma is the separator when a .csv name is saved with another filter)
+        filterType, filterSep = dic_clss.get(cls, ('csv', ','))
+        fileType = savedFileTypes.get(os.path.splitext(fileName)[1].lower(), filterType)
+        sep = filterSep if fileType == filterType == 'csv' else ','
+        if fileType == 'excel' and data.height > excelRowLimit: #Excel does not support more than a million rows
+            self.toFile_excelError(data, fileName, download_folder)
         else:
-            self.toFile_save(data, fileName, download_folder, file_type='csv', sep=dic_clss.get(cls) or ',')
+            self.toFile_save(data, fileName, download_folder, file_type=fileType, sep=sep)
     else:
         #Saving to download path, with the separator of the system, and opening the file
         self.startExport(data, ExportPlan('quick', download_folder, sep=defaultCsvSeparator()))
@@ -1693,7 +1699,7 @@ def showOpenExportError(self, path, *args):
 #toFile auxiliary function
 def toFile_save(self, data, fileName, download_folder, file_type='csv', sep=';', *args):
     """
-    Writes `data` to `fileName`, as Excel or as CSV with `sep`, and tells the user. When the file
+    Writes `data` to `fileName`, as Excel, Parquet, NDJSON or CSV with `sep`, and tells the user. When the file
     cannot be written for lack of permission, it is saved to `download_folder` instead; any
     other error is shown to the user. Written in a worker thread (``startExport``).
 
@@ -1701,7 +1707,7 @@ def toFile_save(self, data, fileName, download_folder, file_type='csv', sep=';',
         data (pl.DataFrame): The result.
         fileName (str): The file chosen by the user.
         download_folder (str): The file of the data folder used instead.
-        file_type (str): 'excel' or 'csv'.
+        file_type (str): 'excel', 'parquet', 'ndjson' or 'csv'.
         sep (str): The separator of the CSV.
     """
     self.startExport(data, ExportPlan('save', fileName, download_folder, file_type, sep,

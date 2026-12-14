@@ -342,6 +342,8 @@ save-files:
   toFile5: Log file
   toFile6: SQL file
   toFile7: SQL parameter files
+  toFile8: Parquet file
+  toFile9: JSON lines file (NDJSON)
   save1: Save
   save2: Save file
   save3: Saved as

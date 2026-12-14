@@ -1,8 +1,10 @@
-"""CSV and Excel export tests for MyPackages.utils.execute_methods.toFile*.
+"""CSV, Excel, Parquet and NDJSON export tests for MyPackages.utils.execute_methods.toFile*.
 
 Files are written to pytest's temporary folder and read back. Dialogs, message
 boxes, the system locale and the "open folder" call are replaced with mocks.
 """
+import datetime as dt
+import json
 from unittest.mock import MagicMock
 
 import openpyxl
@@ -114,7 +116,8 @@ def testCommaFilterIsTheDefault(exporter, sampleData, uiMocks):
     fileFilter = uiMocks['fileDialog'].getSaveFileName.call_args.args[3]
     assert fileFilter.split(';;') == [
         f"{fakeI18n('save-files', key)} ({pattern})"
-        for key, pattern in (('toFile1', '*.csv'), ('toFile2', '*.csv'), ('toFile3', '*.csv'), ('toFile4', '*.xlsx'))
+        for key, pattern in (('toFile1', '*.csv'), ('toFile2', '*.csv'), ('toFile3', '*.csv'), ('toFile4', '*.xlsx'),
+                             ('toFile8', '*.parquet'), ('toFile9', '*.ndjson'))
     ]
 
 
@@ -174,3 +177,78 @@ def testTypedOtherExtensionFollowsTheFilter(exporter, sampleData, tmp_path, uiMo
     exporter.toFile(sampleData, saveAs=True)
 
     assert pl.read_csv(target, separator=';').equals(sampleData)
+
+
+# --- Parquet and NDJSON -----------------------------------------------------------------------
+
+parquetFilter = f"{fakeI18n('save-files', 'toFile8')} (*.parquet)"
+ndjsonFilter = f"{fakeI18n('save-files', 'toFile9')} (*.ndjson)"
+
+
+@pytest.fixture
+def typedData() -> pl.DataFrame:
+    """A result with the types a query returns, and nulls."""
+    return pl.DataFrame({
+        'id': pl.Series([1, 2, None], dtype=pl.Int64),
+        'amount': pl.Series([1.5, None, -2.25], dtype=pl.Float64),
+        'price': pl.Series(['12.30', None, '0.01'], dtype=pl.String).cast(pl.Decimal(10, 2)),
+        'name': ['Luck', None, 'Ñandú; "quoted"\nline'],
+        'active': [True, False, None],
+        'day': [dt.date(2026, 12, 14), None, dt.date(1999, 1, 1)],
+        'moment': [dt.datetime(2026, 12, 14, 9, 30, 5, 123000), None, dt.datetime(2000, 2, 29)],
+        'big': pl.Series([2**62, -2**62, None], dtype=pl.Int64),
+    })
+
+
+def testParquetKeepsEveryTypeAndNull(exporter, typedData, tmp_path, uiMocks):
+    target = tmp_path / 'result.parquet'
+    uiMocks['fileDialog'].getSaveFileName.return_value = (str(target), parquetFilter)
+
+    exporter.toFile(typedData, saveAs=True)
+
+    read = pl.read_parquet(target)
+    assert read.schema == typedData.schema
+    assert read.equals(typedData)
+
+
+def testNdjsonHasOneObjectPerRowAndReadsBackWithTheSameTypes(exporter, typedData, tmp_path, uiMocks):
+    target = tmp_path / 'result.ndjson'
+    uiMocks['fileDialog'].getSaveFileName.return_value = (str(target), ndjsonFilter)
+
+    exporter.toFile(typedData, saveAs=True)
+
+    lines = target.read_text(encoding='utf-8').splitlines()
+    assert len(lines) == typedData.height
+    assert json.loads(lines[1])['name'] is None and json.loads(lines[2])['name'] == 'Ñandú; "quoted"\nline'
+    #JSON has no decimal type: decimals are written as text, which keeps every digit
+    assert json.loads(lines[0])['price'] == '12.30'
+    schema = {**typedData.schema, 'price': pl.String}
+    read = pl.read_ndjson(target, schema=schema).with_columns(pl.col('price').cast(pl.Decimal(10, 2)))
+    assert read.equals(typedData)
+
+
+@pytest.mark.parametrize(('typedName', 'selectedFilter', 'reader'), [
+    ('a.parquet', csvFilter, pl.read_parquet),
+    ('b.ndjson', excelFilter, pl.read_ndjson),
+    ('c.csv', parquetFilter, lambda path: pl.read_csv(path, separator=',')),
+    ('d', parquetFilter, pl.read_parquet),
+    ('e.txt', ndjsonFilter, pl.read_ndjson),
+])
+def testTheTypedExtensionOrTheFilterDecidesTheType(exporter, sampleData, tmp_path, uiMocks,
+                                                   typedName, selectedFilter, reader):
+    uiMocks['fileDialog'].getSaveFileName.return_value = (str(tmp_path / typedName), selectedFilter)
+
+    exporter.toFile(sampleData, saveAs=True)
+
+    [saved] = list(tmp_path.glob(f'{typedName}*'))
+    assert reader(saved).equals(sampleData)
+
+
+def testAResultThatParquetCannotHoldIsReported(exporter, tmp_path, uiMocks):
+    target = tmp_path / 'objects.parquet'
+    data = pl.DataFrame({'o': pl.Series([object(), object()], dtype=pl.Object)})
+
+    exporter.toFile_save(data, str(target), str(tmp_path / 'default.csv'), file_type='parquet')
+
+    assert not (tmp_path / 'default.csv').exists()
+    assert uiMocks['messageBox'].called
