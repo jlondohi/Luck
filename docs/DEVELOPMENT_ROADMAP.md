@@ -274,7 +274,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-187 | Profile a result: nulls, distinct values, ranges and the most frequent values | Data engineering | Feature | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-188 | Export results to Parquet and NDJSON | Data engineering | Feature | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-189 | Data-quality assertions in a block of queries | Data engineering | Feature | 🟡 P2 | — | 🟩 VERIFIED |
-| LUCK-190 | Optional typed parameters with default values | Data engineering | Feature | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-190 | Optional typed parameters with default values | Data engineering | Feature | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-191 | Compare two results | Data engineering | Feature | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-192 | View the execution plan of a query | Data engineering | Feature | 🔵 P3 | LUCK-164 | ⬜ PENDING |
 | LUCK-193 | SQL over the results and local files | Data engineering | Feature | 🔵 P3 | LUCK-179 | ⬜ PENDING |
@@ -303,9 +303,9 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
-| 🟡 P2 | 4 | 3 | 50 | 0 | 50/57 |
+| 🟡 P2 | 3 | 3 | 51 | 0 | 51/57 |
 | 🔵 P3 | 18 | 5 | 93 | 4 | 93/116 |
-| **Total** | **24** | **8** | **176** | **4** | **176/208** |
+| **Total** | **23** | **8** | **177** | **4** | **177/208** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -3468,12 +3468,13 @@ Capabilities proposed by the audit A3 (§8) for data engineers. The type **Featu
 - **Result (2026-12-14, branch `feat/LUCK-189-row-assertions`):** new module `MyPackages.core.rowAssertions` (without Qt): a line comment `--#assert empty`, `--#assert not empty` or `--#assert rows <op> N` (`=`, `==`, `!=`, `<>`, `<`, `<=`, `>`, `>=`) belongs to the statement it is written in or to the next one; several must all hold. The `--#-` headings and their navigation are not changed (the mark is a different comment). `queryRunner.countRows` counts the rows left on a cursor in batches, without keeping them. Window: `runQueries` reads the assertions from the editor text (aligned with the statements as the "Go to query" anchors; a text that does not match gives none) into a hidden `assert` column of the status table; an invalid assertion shows a message and runs nothing. `AsyncExecute.checkAssertions` counts the rows (a single query: the rows shown, plus the rest past the fetch limit; a block: the cursor; **Query and save**: the saved frame), and a condition not met marks the query as failed with "Assertion not met: <condition> (<n> rows)", stops the block and saves no file; a statement without a result set fails. The query history records the counted rows. Silent mode: `readScriptStatements`, `checkRows`, exit code 4 (`exitAssertion`); rows that fail are not saved; an invalid assertion ends with code 2. Tests: `tests/unit/test_rowAssertions.py` (34 cases), `tests/sql/test_AsyncExecute.py` (+6), `tests/unit/test_executeMethods.py` (+3), `tests/unit/test_silentRun.py` (+7 cases), `tests/realdb/test_realOdbc.py` (+2, SQLite in WSL: 12 passed). Real window on `dsn_impala` with a fetch limit of 5 (script, read-only): `rows = 24` holds with 5 rows shown, `rows > 24` fails with its message, a block stops at its failed `empty` and leaves the third query waiting; the silent mode ends with 4 and with 0 (CSV saved). Full suite: Windows 2002 passed, 17 skipped; Linux (WSL) 2005 passed, 14 skipped; `test_wiki.py` passes. Wiki Block execution and Silent mode EN/ES, `docs/DEVELOPMENT.md` and Sphinx updated.
 
 #### LUCK-190 — Optional typed parameters with default values
-- **Type:** Feature · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Feature · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-14: tests of each type, escaping and colon parameters; window and silent mode on dsn_impala; full suite on Windows and Linux)
 - **Registered (2026-12-13):** audit A3 §8 F6; phase E.
 - **Problem:** parameters are untyped text: the user writes the quotes of strings, joins lists by hand and has no dates relative to today.
 - **Recommended solution:** an opt-in syntax such as `{region:str}` (adds and escapes the quotes), `{ids:list}`, `{d:date=today-1}`, implemented once in `applyParams` so that the window and the silent mode stay the same. The current pattern already accepts `:`, so existing scripts that use a colon inside braces must keep working (search the cases first).
 - **Dependencies:** none. Related to LUCK-166 and LUCK-170.
 - **Completion criteria:** tests of each type, of escaping and of existing parameters with `:`; the full suite and `test_wiki.py` pass on Windows and Linux.
+- **Result (2026-12-14, branch `feat/LUCK-190-typed-parameters`):** new module `MyPackages.core.typedParameters` (without Qt). A placeholder written exactly `{name:type}` or `{name:type=default}`, with the types `str` (quoted, quotes doubled), `num` (checked number), `list` (items separated by commas or line breaks, each quoted), `numlist` (checked numbers) and `date` (`YYYY-MM-DD`, `today`, `today-N`, `today+N`, written quoted; relative dates are evaluated when the query runs), is written by `applyParams`, shared by the window and the silent mode. Any other text between braces (`{12:30}`, `{a:other}`, `{"a":1}`) is an ordinary parameter, unchanged; the bundled settings contain no colon parameter. The parameter keys stay the placeholders as written, so `{region}` and `{region:str}` are two fields. Window: `verifyFilterParams` fills an empty typed field with its default (shown as the field's placeholder text), does not count it as missing, and reports values that do not fit their type (new key `execution.msgs.param-invalid`) without running. Silent mode: `bindParams` fills a typed parameter from the value of its name (`--params '{"region": "North"}'` fills `{region:str}`) or as written, then its default; an invalid value ends with code 2. `docs/DEVELOPMENT.md` also corrected: a parameter without a value runs nothing in silent mode (it said it was left as written). Tests: `tests/unit/test_typedParameters.py` (49 cases), `tests/unit/test_executeMethods.py` (+3), `tests/unit/test_silentRun.py` (+5), `tests/sql/test_AsyncExecute.py` (+1), `tests/gui/test_paramsManagerTabs.py` (+1). Real window on `dsn_impala` (script, SELECT of literals): `{r:str}` = `O'Brien`, `{d:date=today-1}` empty (placeholder `today-1`) gave 2026-12-13, `{n:num=2}` default, `{c:list}` and `{i:numlist}` in `IN`; the silent mode saved the same row and ended with 2 for `1,two`. Full suite: Windows 2062 passed, 17 skipped; Linux (WSL) 2065 passed, 14 skipped; realdb SQLite 12 passed; `test_wiki.py` passes. Wiki Parameters EN/ES updated.
 
 #### LUCK-191 — Compare two results
 - **Type:** Feature · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
