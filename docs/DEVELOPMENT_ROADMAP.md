@@ -267,7 +267,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-180 | Widgets can only be built with a full `MainWindow` | Architecture | Improvement | 🔵 P3 | LUCK-179 | ⬜ PENDING |
 | LUCK-181 | Five comments in Spanish in the source code | Quality | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-182 | Internal identifiers with typos: `manuTemplates`, `actionAnalize`, `actionFluffAnalize` | Quality | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-183 | Identifiers in Spanish or with typos used outside their module, renamed with compatibility aliases | Quality | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-183 | Identifiers in Spanish or with typos used outside their module, renamed with compatibility aliases | Quality | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-184 | The style profile names are shown in Spanish in every language | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-185 | Autocompletion with the names of the tables and columns | Data engineering | Feature | 🟡 P2 | LUCK-164 | ⬜ PENDING |
 | LUCK-186 | A richer, searchable query history | Data engineering | Feature | 🟡 P2 | — | ⬜ PENDING |
@@ -294,6 +294,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-207 | A script saved with a UTF-8 BOM sends the BOM to the database | SQL | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-208 | No test detects invalid escape sequences in the code | Quality | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-209 | A CSV opened in Excel runs the texts that start with `=` as formulas | Security | Recommendation | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-210 | Remove the deprecated aliases of the renamed names | Quality | Improvement | 🔵 P3 | LUCK-183 | ⬜ PENDING |
 
 **Totals**
 
@@ -302,8 +303,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
 | 🟡 P2 | 10 | 2 | 45 | 0 | 45/57 |
-| 🔵 P3 | 18 | 5 | 91 | 4 | 91/114 |
-| **Total** | **30** | **7** | **169** | **4** | **169/206** |
+| 🔵 P3 | 18 | 5 | 92 | 4 | 92/115 |
+| **Total** | **30** | **7** | **170** | **4** | **170/207** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -755,6 +756,14 @@ Discarded tasks are not counted in "Verified / total".
 - **Dependencies:** none. Related to LUCK-178.
 - **Completion criteria:** the decision recorded; if an option is added, tests of the texts that change and of the numbers that do not; the full suite passes on Windows and Linux.
 
+#### LUCK-210 — Remove the deprecated aliases of the renamed names
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-14):** LUCK-183 kept the former names as deprecated aliases, to be removed in a later version.
+- **Problem:** the aliases `MainWindow.showAcercaDe`, `MainWindow.firstConexionSignal`, the module `MyPackages/AsynTree.py` (class `AsynTree`) and the fallback of the former language keys (`window_methods.renamedLanguageKeys`) only exist for compatibility. Related names with the same typo were left as they were: `MainWindow.asynTree`, `endAsynTree` and the signal `AsyncTree.asynTreeFinished`.
+- **Recommended solution:** in the version after 1.3.0, remove the aliases and their tests (`tests/unit/test_renamedNames.py`), and the Sphinx page `MyPackages.AsynTree.rst`; decide whether the fallback of the language keys stays (custom language files may still use them, see the wiki page on adding a language) and rename `asynTree`, `endAsynTree` and `asynTreeFinished` after a search, as LUCK-183 did.
+- **Dependencies:** LUCK-183.
+- **Completion criteria:** no former name left (search recorded), or the fallback kept on purpose (recorded); the full suite, the Sphinx build and `test_wiki.py` pass on Windows and Linux.
+
 #### LUCK-171 — No performance baseline before optimizing
 - **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED
 - **Registered (2026-12-13):** audit A3 §5 and §6; phase B.
@@ -797,7 +806,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Result (2026-12-14, branch `refactor/LUCK-182-identifier-typos`):** a search of `src`, `tests`, the wiki, the Sphinx sources, `docs/DEVELOPMENT.md` and `README.md` (code, strings, styles, settings) found the three names only in `utils/create_menus.py` (8 uses) and `utils/window_methods.py` (1): no `getattr`, style sheet, setting, test or page used them. Renamed to `menuTemplates`, `actionAnalyze` and `actionLintAnalyze` (no alias, internal names); the search finds no old name outside the roadmap. The i18n keys `analize-query1/2` belong to LUCK-183. Full suite (includes `test_wiki.py`): Windows 1854 passed, 14 skipped; Linux (WSL) 1857 passed, 11 skipped.
 
 #### LUCK-183 — Identifiers in Spanish or with typos used outside their module, renamed with compatibility aliases
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-14: alias and key tests, Sphinx build, full suite on Windows and Linux)
 - **Registered (2026-12-13):** audit A3 §7; language.
 - **Problem:** some names used by several modules, tests, documentation or users' files are in Spanish or have typos: the injected method `showAcercaDe`, the signal `firstConexionSignal`, the module and class `AsynTree`, and the i18n keys `execution.status.wating`, `ai.analize-query1` and `ai.analize-query2`.
 - **Evidence:** `MainWindow.py:836` and `create_menus.py:434` (`showAcercaDe`); `firstConexionSignal` (8 uses; `tests/gui/test_asyncMetadata.py:382`, `tests/sql/test_connectionLifecycle.py:41`); `AsynTree` (12 uses; `tests/sql/test_AsynTree.py`, `docs/source/reference/MyPackages.AsynTree.rst`, `docs/wiki/EN-Architecture.md`, `ES-Arquitectura.md`); `wating` (`AsyncExecute.py:151`, `tests/gui/test_statusTableMenu.py:25`, `tests/sql/test_statusRerun.py:17`); both language files.
@@ -808,6 +817,11 @@ Discarded tasks are not counted in "Verified / total".
   - Search the repository first (`getattr`, signal connections, serialization, documentation), as the rule on public identifiers requires.
 - **Dependencies:** none. Related to LUCK-182.
 - **Completion criteria:** the new names used everywhere, the aliases tested (old name still works, deprecated); a language file with the old keys still shows its texts (test); the full suite, the Sphinx build and `test_wiki.py` pass on Windows and Linux.
+- **Result (2026-12-14, branch `refactor/LUCK-183-renames-with-aliases`):**
+  - **Search first:** the names appear in `src` (8 modules), the two language files and `config_shortcut.yaml` (empty shortcut keys `ai.analize-query1/2`, not read by `set_shortcuts`), 7 test files, the Sphinx reference and the wiki page "Architecture"; no `getattr`, serialization or style sheet uses them.
+  - **Renamed:** `showAbout` (the injected method `showAcercaDe` stays as a deprecated alias of the same function); `firstConnectionSignal` (`firstConexionSignal` is the same signal object, a connection through either name receives both); module and class `AsyncTree` (`MyPackages/AsynTree.py` re-exports it as `AsynTree`, with a deprecated docstring; the package gives either class); i18n keys `execution.status.waiting`, `ai.analyze-query1`, `ai.analyze-query2` in both language files and in `config_shortcut.yaml`. `window_methods.adoptRenamedLanguageKeys` gives a renamed key the text of its former key when a language file only has the former one (custom files); `MainWindow` applies it when it loads the language and logs it. The test file `tests/sql/test_AsynTree.py` became `test_AsyncTree.py`. Not renamed (out of the scope of this task): `asynTree`, `endAsynTree` and the signal `asynTreeFinished`, listed in LUCK-210.
+  - **Tests:** `tests/unit/test_renamedNames.py` (9 tests: the former module and class, the former method, the former signal, the bundled files use only the new keys, a file with the former keys still shows its texts through `YamlHandler.getNested` and is not rewritten, a new key is not replaced, files without the keys are left as they are). Full suite: Windows 1864 passed, 14 skipped; Linux (WSL) 1867 passed, 11 skipped (both include the Sphinx build and `test_wiki.py`).
+  - **Aliases to remove:** LUCK-210.
 
 ### 3.3 Python and PyQt6
 
