@@ -140,6 +140,50 @@ def testWordPatternEscapesAndKeepsBoundaries():
     assert MySyntaxHighlighter.wordPattern('<=') == QRegularExpression.escape('<=')
 
 
+#Block headings: --# and a number
+#--------------------------------
+def blockColor(highlighter, number: int) -> str:
+    return highlighter.myFormatB(number).foreground().color().name().lower()
+
+
+def testEachNumberedHeadingTakesTheColorOfItsNumber(qapp, profile, syntaxIndex):
+    text = '--#0 first\n--#1 second\n--#3 fourth'
+    highlighter = makeHighlighter(qapp, profile, syntaxIndex, text)
+    for line, number in enumerate((0, 1, 3)):
+        colors = lineColors(highlighter, line)
+        assert colors == [blockColor(highlighter, number)] * len(colors)
+
+
+def testAHeadingWithoutAColorOfItsOwnTakesTheLastColor(qapp, profile, syntaxIndex):
+    #Numbers past the colored blocks, and numbers with leading zeros
+    text = '--#99 far\n--#01 zero'
+    highlighter = makeHighlighter(qapp, profile, syntaxIndex, text)
+    last = blockColor(highlighter, highlighter._blocks - 1)
+    for line in (0, 1):
+        colors = lineColors(highlighter, line)
+        assert colors == [last] * len(colors)
+
+
+def testAHeadingColorsTheLineFromWhereItStarts(qapp, profile, syntaxIndex):
+    #The lowest number with a color of its own wins from its position to the end
+    text = 'SELECT 1 --#99 a --#2 b'
+    highlighter = makeHighlighter(qapp, profile, syntaxIndex, text)
+    colors = lineColors(highlighter, 0)
+    assert colors[0] == colorOf(profile, 'command_format')
+    assert set(colors[text.index('--#99'):text.index('--#2')]) == {blockColor(highlighter, highlighter._blocks - 1)}
+    assert set(colors[text.index('--#2'):]) == {blockColor(highlighter, 2)}
+
+
+def testAHeadingAfterTextWithWideCharactersKeepsItsPosition(qapp, profile, syntaxIndex):
+    #Qt counts positions in UTF-16 units: the emoji takes two
+    text = '\U0001F43A --#1 wolf'
+    highlighter = makeHighlighter(qapp, profile, syntaxIndex, text)
+    start = len(text.encode('utf-16-le')) // 2 - len('--#1 wolf')
+    assert colorAt(highlighter, 0, start - 1) != blockColor(highlighter, 1)
+    assert all(colorAt(highlighter, 0, column) == blockColor(highlighter, 1)
+               for column in range(start, start + len('--#1 wolf')))
+
+
 #Multi-line /* */ comments
 #-------------------------
 def testAMultiLineCommentIsColoredOnEveryLine(qapp, profile, syntaxIndex):

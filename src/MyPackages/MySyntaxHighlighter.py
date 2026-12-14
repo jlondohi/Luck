@@ -9,6 +9,9 @@ from PyQt6.QtCore import QRegularExpression
 #====================================================
 ### Creating a custom class for SQL syntax highlighting
 #====================================================
+#Rules of the block headings, applied only to lines with --#
+blockHeadingRules = ('Bloques', 'Bloques_i')
+
 class MySyntaxHighlighter(QSyntaxHighlighter):
     """
     Custom QSyntaxHighlighter for SQL syntax highlighting with support for color profiles and parenthesis coloring.
@@ -242,12 +245,11 @@ class MySyntaxHighlighter(QSyntaxHighlighter):
         #Blocks
         format = self.myFormat('block_format')
         rules['Bloques'] = (QRegularExpression(r'--#([^0-9]|$)[^\n]*', sensitive), format) #Started with --#
-        #Numbered Blocks
+        #Numbered Blocks: --# and a number, each number with its color (numberedBlockFormats);
+        ##one expression finds them all (see highlightNumberedBlocks)
         format = self.myFormatB(self._blocks-1)
-        rules['Bloques_i'] = (QRegularExpression(r'--#\d+[^\n]*', sensitive), format) #Started with --# and a number
-        for i in range(self._blocks):
-            format = self.myFormatB(i)
-            rules[f'Bloque_{i}'] = (QRegularExpression(rf'--#{i}(?!\d)[^\n]*', sensitive), format) #Started with --#i
+        rules['Bloques_i'] = (QRegularExpression(r'--#(\d+)', sensitive), format)
+        self.numberedBlockFormats = [self.myFormatB(i) for i in range(self._blocks)]
 
         #Bringing rules to the classroom slot
         self.rules = rules
@@ -274,9 +276,9 @@ class MySyntaxHighlighter(QSyntaxHighlighter):
 
         #Formatting according to rules
         #-----------------------------
-        for key in self.rules.keys():
-            char_format = self.rules[key][1]
-            regex = self.rules[key][0]
+        #The rules of the block headings only apply to lines with --#
+        hasHeading = '--#' in text
+        for key, (regex, char_format) in self.rules.items():
             if regex is None:
                 #/* */ comments: the block state tells whether the line starts inside one
                 ranges, inComment = self.blockCommentRanges(text, self.previousBlockState() == 1)
@@ -284,16 +286,48 @@ class MySyntaxHighlighter(QSyntaxHighlighter):
                     self.setFormat(index, length, char_format)
                 self.setCurrentBlockState(1 if inComment else 0)
                 continue
+            if key in blockHeadingRules and not hasHeading:
+                continue
+            if key == 'Bloques_i':
+                self.highlightNumberedBlocks(text, regex, char_format)
+                continue
             match = regex.match(text)
-            special_format = char_format.foreground().color()
-            special_format.setAlpha(128)  #Opacity
-
             while match.hasMatch():
                 index = match.capturedStart()
                 length = match.capturedLength() 
                 self.setFormat(index, length, char_format)
                 #Finding the next match
                 match = regex.match(text, match.capturedEnd())
+
+    def highlightNumberedBlocks(self, text, regex, lastFormat, *args):
+        """
+        Colors the numbered block headings (``--#`` and a number) of a line, to its end.
+
+        From the first heading, the line takes `lastFormat`; then, for each number below
+        ``max-colored-blocks`` in increasing order, the text from its first heading takes the
+        color of that number. A number with leading zeros (``--#01``) keeps `lastFormat`. This
+        is what one expression per number did, with a single expression.
+
+        Args:
+            text (str): The text of the line.
+            regex (QRegularExpression): ``--#(\d+)``.
+            lastFormat (QTextCharFormat): The format of numbers without a color of their own.
+        """
+        #Positions of Qt (UTF-16), as setFormat expects
+        lineLength = len(text.encode('utf-16-le')) // 2
+        firstOf = {}
+        matches = regex.globalMatch(text)
+        while matches.hasNext():
+            match = matches.next()
+            firstOf.setdefault(match.captured(1), match.capturedStart())
+        if not firstOf:
+            return
+        start = min(firstOf.values())
+        self.setFormat(start, lineLength - start, lastFormat)
+        for number, blockFormat in enumerate(self.numberedBlockFormats):
+            start = firstOf.get(str(number))
+            if start is not None:
+                self.setFormat(start, lineLength - start, blockFormat)
 
     def getParenFormat(self, colorIndex: int, *args) -> QTextCharFormat:
         """
