@@ -5,7 +5,7 @@ the status and the results of each one with signals.
 The functions at module level (``applyParams``, ``rowsToFrame``, ``formatLogEntry``) are
 shared with silent mode, so both write the same results and log entries.
 """
-import re, yaml, gc, pyodbc, logging, threading
+import re, yaml, pyodbc, logging, threading
 import polars as pl
 from datetime import datetime
 from PyQt6.QtCore import pyqtSignal, QThread
@@ -304,14 +304,10 @@ class AsyncExecute(QThread):
                 self.status.emit(self.tasks, self.tab_name, 'status')
                 break
 
-            #Cleaning memory
-            #---------------
-            if 'data' in locals():
-                del data
-                gc.collect()
-            
             #Running query
             #-------------
+            #The frame of the previous query is released here; frames hold no reference
+            ##cycles, so no garbage collection is needed (a full one ran before each query)
             data = None
             if _cls=='console':
                 state, status, error = self.executionConsole(final_query)

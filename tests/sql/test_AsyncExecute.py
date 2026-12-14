@@ -326,3 +326,15 @@ def testStoppingBeforeTheCursorExistsDoesNotFail(qtbot):
     executor.closeCursor()
 
     assert executor._stop is True
+
+def testABlockOfQueriesRunsNoGarbageCollection(runExecutor, monkeypatch):
+    """A full collection ran before every query of a block and paused the interface too."""
+    import gc
+    collections = []
+    monkeypatch.setattr(gc, 'collect', lambda *args: collections.append(args) or 0)
+    cursor = FakeCursor(columns=['n'], rows=[(1,)])
+
+    runExecutor(cursor, makeTasks('SELECT 1', 'SELECT 2', 'SELECT 3'))
+
+    assert cursor.executed == ['SELECT 1', 'SELECT 2', 'SELECT 3']
+    assert collections == []
