@@ -93,6 +93,11 @@ Options (`python src/Luck.py --help`):
 | `-j`, `--params <json>` | Query parameters as a JSON object (with `--silent`) |
 | `-o`, `--output <folder>` | Save each query that returns rows as a CSV file there (with `--silent`) |
 | `-l`, `--log <file>` | Append the log of each query to this file (with `--silent`) |
+| `--params-file <file.sqlp>` | Take the parameter values from a parameter file; `--params` replaces them (with `--silent`) |
+| `--format csv\|parquet\|ndjson` | Format of the files saved in `--output` (with `--silent`) |
+| `--summary <file.json>` | Write the result of each statement as JSON (`schemaVersion` 1; with `--silent`) |
+| `--list-dsn` | List the ODBC data sources and their drivers, without the window |
+| `--check-dsn <name>` | Connect to a data source and disconnect: exit code 0 or 3, without the window |
 
 ### Silent mode
 

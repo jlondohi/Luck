@@ -192,7 +192,8 @@ def parseArguments():
         '-s', '--silent', 
         action='store_true', 
         help='Run a .sql file without opening the window (requires --path and --dsn). '
-             'Exit code: 0 executed, 1 SQL error, 2 invalid arguments, 3 no connection.'
+             'Exit code: 0 executed, 1 SQL error, 2 invalid arguments, 3 no connection, '
+             '4 assertion not met.'
     )
     
     #Additional parameters
@@ -223,11 +224,43 @@ def parseArguments():
         type=str,
         help='File where the log of each query is appended (Requires --silent).'
     )
+    parser.add_argument(
+        '--params-file',
+        type=str,
+        help='Parameter file (.sqlp) with the values of the parameters; --params replaces '
+             'its values (Requires --silent).'
+    )
+    parser.add_argument(
+        '--format',
+        choices=('csv', 'parquet', 'ndjson'),
+        help='Format of the files saved in --output: csv (default), parquet or ndjson (Requires --silent).'
+    )
+    parser.add_argument(
+        '--summary',
+        type=str,
+        help='JSON file where the result of each statement is written (Requires --silent).'
+    )
+    parser.add_argument(
+        '--list-dsn',
+        action='store_true',
+        help='List the ODBC data sources and their drivers, without opening the window.'
+    )
+    parser.add_argument(
+        '--check-dsn',
+        type=str,
+        metavar='DSN',
+        help='Connect to the data source and disconnect, without opening the window. '
+             'Exit code: 0 connected, 3 no connection.'
+    )
     
     args = parser.parse_args()
     
     # Validation block for CLI constraints
-    silentOptions = ('path', 'params', 'dsn', 'output', 'log')
+    silentOptions = ('path', 'params', 'dsn', 'output', 'log', 'params_file', 'format', 'summary')
+    if (args.list_dsn or args.check_dsn is not None) and (args.silent or any(getattr(args, name) for name in silentOptions)):
+        parser.error("--list-dsn and --check-dsn are used alone, without --silent and its arguments.")
+    if args.list_dsn and args.check_dsn is not None:
+        parser.error("Use --list-dsn or --check-dsn, not both.")
     if args.silent:
         if not args.path:
             parser.error("The --path argument is required when running in silent mode.")
@@ -250,9 +283,16 @@ def parseArguments():
             parser.error(f"--output must be a folder: '{args.output}'")
         if args.log and Path(args.log).is_dir():
             parser.error(f"--log must be a file: '{args.log}'")
+        if args.params_file and not Path(args.params_file).is_file():
+            parser.error(f"The parameter file does not exist: '{args.params_file}'")
+        if args.summary and Path(args.summary).is_dir():
+            parser.error(f"--summary must be a file: '{args.summary}'")
+        if args.format and not args.output:
+            parser.error("--format needs --output, the folder where the files are saved.")
             
     elif any(getattr(args, name) for name in silentOptions):
-        parser.error("The arguments --path, --params, --dsn, --output and --log require --silent to be enabled.")
+        parser.error("The arguments --path, --params, --params-file, --dsn, --output, --format, --log "
+                     "and --summary require --silent to be enabled.")
         
     return args
 
@@ -640,6 +680,8 @@ def main():
     #1.1 flow if application is activated with special parameters
     if (args.silent):
         sys.exit(runSilent(args))
+    if args.list_dsn or args.check_dsn is not None:
+        sys.exit(runDsnCommand(args))
     
     #2. Initialize environment and Logs before the interface
     setupLogging()
@@ -683,10 +725,28 @@ def runSilent(args) -> int:
     try:
         return SilentRun.runSilent(args.path, args.dsn, args.params, args.output, args.log,
                                    settingsDir=settingsDir,
-                                   i18nDir=AppPaths(baseDir).i18nDir)
+                                   i18nDir=AppPaths(baseDir).i18nDir,
+                                   paramsFile=args.params_file,
+                                   outputFormat=args.format or 'csv',
+                                   summaryPath=args.summary)
     except KeyboardInterrupt:
         logging.warning("Silent mode: stopped by the user")
         return SilentRun.exitInterrupted
+
+def runDsnCommand(args) -> int:
+    """
+    List the ODBC data sources (``--list-dsn``) or check one (``--check-dsn``), without the
+    window, with the user's settings and the debug log of a normal start.
+
+    Returns:
+        int: The exit code (see MyPackages.SilentRun).
+    """
+    from MyPackages import SilentRun
+    setupLogging()
+    prepareEnvironment()
+    if args.list_dsn:
+        return SilentRun.listDataSources()
+    return SilentRun.checkDsn(args.check_dsn, settingsDir=settingsDir)
 
 if __name__ == '__main__':
     main()

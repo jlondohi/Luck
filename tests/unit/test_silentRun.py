@@ -352,6 +352,157 @@ def testTheAssertionsAreReadWithTheStatements(sqlFile):
     assert SilentRun.readStatements(sqlFile) == statements
 
 
+# --- Parameter file, formats and summary ------------------------------------------------
+
+def testAParameterFileGivesTheValuesAndParamsReplacesThem(sqlFile, database, tmp_path):
+    conn, cursor, calls, connect = database
+    paramsFile = tmp_path / 'monthly load.sqlp'
+    paramsFile.write_text("'{year}': '2024'\nregion: North\n'{empty}':\n", encoding='utf-8')
+    sqlFile.write_text('SELECT {year}, {region:str};', encoding='utf-8')
+
+    assert SilentRun.readParamsFile(paramsFile) == {'{year}': '2024', '{region}': 'North', '{empty}': ''}
+    assert run(sqlFile, connect, params=None, paramsFile=paramsFile) == SilentRun.exitOk
+    assert run(sqlFile, connect, params='{"year": 2026}', paramsFile=paramsFile) == SilentRun.exitOk
+    assert cursor.executed == ["SELECT 2024, 'North'", "SELECT 2026, 'North'"]
+
+
+@pytest.mark.parametrize('content', ['[1, 2]', "'{year}': [unclosed"])
+def testAnInvalidParameterFileRunsNothing(sqlFile, database, tmp_path, content):
+    conn, cursor, calls, connect = database
+    paramsFile = tmp_path / 'bad.sqlp'
+    paramsFile.write_text(content, encoding='utf-8')
+
+    assert run(sqlFile, connect, params=None, paramsFile=paramsFile) == SilentRun.exitInvalid
+    assert calls == []
+
+
+@pytest.mark.parametrize('outputFormat, read', [
+    ('parquet', pl.read_parquet),
+    ('ndjson', pl.read_ndjson),
+])
+def testTheRowsAreSavedInTheChosenFormat(sqlFile, database, tmp_path, outputFormat, read):
+    output = tmp_path / 'out'
+
+    assert run(sqlFile, database[3], outputDir=output, outputFormat=outputFormat) == SilentRun.exitOk
+
+    [saved] = output.iterdir()
+    assert saved.name == f'monthly load-03.{outputFormat}'
+    assert read(saved).to_dicts() == [{'n': 2026, 'label': 'a;b'}, {'n': 2025, 'label': 'c'}]
+
+
+def testAnUnknownFormatIsAnError(sqlFile, database):
+    assert run(sqlFile, database[3], outputFormat='xml') == SilentRun.exitInvalid
+
+
+def readSummary(path):
+    import json
+    return json.loads(path.read_text(encoding='utf-8'))
+
+
+def testTheSummaryGivesTheResultOfEachStatement(sqlFile, database, tmp_path, monkeypatch):
+    monkeypatch.setattr(SilentRun, 'defaultCsvSeparator', lambda: ',')
+    summaryPath = tmp_path / 'summary.json'
+    output = tmp_path / 'out'
+
+    assert run(sqlFile, database[3], outputDir=output, summaryPath=summaryPath) == SilentRun.exitOk
+
+    summary = readSummary(summaryPath)
+    assert summary['schemaVersion'] == SilentRun.summarySchemaVersion == 1
+    assert (summary['file'], summary['dsn'], summary['exitCode']) == (str(sqlFile), 'LUCK_TEST', 0)
+    assert summary['started'] <= summary['finished']
+    statements = summary['statements']
+    assert [(entry['number'], entry['line'], entry['status'], entry['rows'], entry['error'])
+            for entry in statements] == [(1, 2, 'executed', None, None), (2, 3, 'executed', None, None),
+                                         (3, 4, 'executed', 2, None)]
+    assert statements[2]['output'] == str(output / 'monthly load-03.csv')
+    assert statements[0]['output'] is None
+    assert all(isinstance(entry['seconds'], (int, float)) for entry in statements)
+
+
+def testTheSummaryNamesTheFailureAndTheStatementsNotRun(sqlFile, database, tmp_path):
+    summaryPath = tmp_path / 'summary.json'
+    sqlFile.write_text('SELECT 1;\nSELECT FAIL;\n\nSELECT 3;', encoding='utf-8')
+
+    assert run(sqlFile, database[3], summaryPath=summaryPath) == SilentRun.exitSqlError
+
+    summary = readSummary(summaryPath)
+    assert summary['exitCode'] == SilentRun.exitSqlError
+    assert [(entry['line'], entry['status']) for entry in summary['statements']] == [
+        (1, 'executed'), (2, 'failed'), (4, 'not-run')]
+    assert 'Table not found: missing' in summary['statements'][1]['error']
+    assert summary['statements'][2]['seconds'] is None
+
+
+def testTheSummaryNamesAnAssertionThatFailed(sqlFile, countingDatabase, tmp_path):
+    cursor, connect = countingDatabase
+    summaryPath = tmp_path / 'summary.json'
+    sqlFile.write_text('--#assert empty\nSELECT n FROM errors;', encoding='utf-8')
+
+    assert run(sqlFile, connect, summaryPath=summaryPath) == SilentRun.exitAssertion
+
+    [entry] = readSummary(summaryPath)['statements']
+    assert (entry['status'], entry['rows']) == ('assertion-failed', 2)
+
+
+def testAnInvalidRunStillWritesItsSummary(sqlFile, database, tmp_path):
+    summaryPath = tmp_path / 'summary.json'
+
+    assert run(sqlFile, database[3], params=None, summaryPath=summaryPath) == SilentRun.exitInvalid
+
+    summary = readSummary(summaryPath)
+    assert (summary['exitCode'], summary['statements']) == (SilentRun.exitInvalid, [])
+
+
+def testASummaryThatCannotBeWrittenKeepsTheExitCode(sqlFile, database, tmp_path, capsys):
+    summaryPath = tmp_path / 'missing folder' / 'summary.json'
+
+    assert run(sqlFile, database[3], summaryPath=summaryPath) == SilentRun.exitOk
+    assert 'cannot be written' in capsys.readouterr().err
+
+
+# --- Data sources -------------------------------------------------------------------------
+
+def testTheDataSourcesAreListedWithTheirDrivers(capsys):
+    code = SilentRun.listDataSources(lambda: {'zeta': 'Driver Z', 'Alpha': 'Driver A'})
+
+    assert code == SilentRun.exitOk
+    assert capsys.readouterr().out.splitlines() == ['Alpha\tDriver A', 'zeta\tDriver Z']
+
+
+def testWithoutDataSourcesTheListSaysSo(capsys):
+    assert SilentRun.listDataSources(lambda: {}) == SilentRun.exitOk
+    assert 'No ODBC data source' in capsys.readouterr().out
+
+
+def testAnOdbcManagerThatFailsIsReported(capsys):
+    def failing():
+        raise pyodbc.Error('IM001', '[IM001] no manager')
+
+    assert SilentRun.listDataSources(failing) == SilentRun.exitNoConnection
+    assert 'no manager' in capsys.readouterr().err
+
+
+def testCheckingADataSourceConnectsAndCloses(database, capsys):
+    conn, cursor, calls, connect = database
+
+    assert SilentRun.checkDsn('LUCK_TEST', connect=connect) == SilentRun.exitOk
+
+    assert calls == [('DSN=LUCK_TEST', True)] and conn.closed
+    assert 'The DSN LUCK_TEST was connected' in capsys.readouterr().out
+
+
+def testADataSourceThatFailsEndsWithCode3(capsys):
+    def connect(text, autocommit=False):
+        raise pyodbc.InterfaceError('IM002', '[IM002] Data source name not found')
+
+    assert SilentRun.checkDsn('NOPE', connect=connect) == SilentRun.exitNoConnection
+    assert 'Data source name not found' in capsys.readouterr().err
+
+
+def testCheckingWithoutANameIsInvalid():
+    assert SilentRun.checkDsn('  ') == SilentRun.exitInvalid
+
+
 # --- Command line -------------------------------------------------------------------------
 
 def parse(monkeypatch, *arguments):
@@ -367,6 +518,25 @@ def testTheSilentModeTakesItsOptions(monkeypatch, sqlFile, tmp_path):
     assert args.output == str(tmp_path / 'out') and args.log == str(tmp_path / 'r.log')
 
 
+def testTheSilentModeTakesItsNewOptions(monkeypatch, sqlFile, tmp_path):
+    paramsFile = tmp_path / 'p.sqlp'
+    paramsFile.write_text("'{year}': 1", encoding='utf-8')
+    args = parse(monkeypatch, '--silent', '--path', str(sqlFile), '--dsn', 'X', '--params-file', str(paramsFile),
+                 '--output', str(tmp_path / 'out'), '--format', 'parquet', '--summary', str(tmp_path / 's.json'))
+
+    assert (args.params_file, args.format, args.summary) == (str(paramsFile), 'parquet', str(tmp_path / 's.json'))
+
+
+@pytest.mark.parametrize('arguments, expected', [
+    (['--list-dsn'], (True, None)),
+    (['--check-dsn', 'MY_DSN'], (False, 'MY_DSN')),
+])
+def testTheDataSourceCommandsAreUsedAlone(monkeypatch, arguments, expected):
+    args = parse(monkeypatch, *arguments)
+
+    assert (args.list_dsn, args.check_dsn) == expected and not args.silent
+
+
 @pytest.mark.parametrize('arguments', [
     ['--silent', '--path', '{sql}'],                                   #no --dsn
     ['--silent', '--dsn', 'X'],                                        #no --path
@@ -376,6 +546,14 @@ def testTheSilentModeTakesItsOptions(monkeypatch, sqlFile, tmp_path):
     ['--silent', '--path', '{sql}', '--dsn', 'X', '--params', '[1]'],
     ['--silent', '--path', '{sql}', '--dsn', 'X', '--output', '{sql}'],  #a file, not a folder
     ['--silent', '--path', '{sql}', '--dsn', 'X', '--log', '{folder}'],  #a folder, not a file
+    ['--silent', '--path', '{sql}', '--dsn', 'X', '--params-file', 'missing.sqlp'],
+    ['--silent', '--path', '{sql}', '--dsn', 'X', '--summary', '{folder}'],
+    ['--silent', '--path', '{sql}', '--dsn', 'X', '--format', 'parquet'],  #no --output
+    ['--silent', '--path', '{sql}', '--dsn', 'X', '--output', 'out', '--format', 'xml'],
+    ['--silent', '--path', '{sql}', '--dsn', 'X', '--list-dsn'],
+    ['--list-dsn', '--check-dsn', 'X'],
+    ['--check-dsn', 'X', '--output', 'out'],
+    ['--summary', 's.json'],
     ['--dsn', 'X'],                                                    #without --silent
     ['--output', 'out'],
     ['--log', 'run.log'],
@@ -404,3 +582,14 @@ def testMainEndsWithTheExitCodeOfTheRun(monkeypatch, sqlFile):
 
     assert ended.value.code == SilentRun.exitSqlError
     assert received['args'].dsn == 'X'
+
+
+@pytest.mark.parametrize('arguments', [['--list-dsn'], ['--check-dsn', 'X']])
+def testMainEndsWithTheExitCodeOfADataSourceCommand(monkeypatch, arguments):
+    monkeypatch.setattr(Luck, 'runDsnCommand', lambda args: SilentRun.exitNoConnection)
+    monkeypatch.setattr(Luck.sys, 'argv', ['Luck.py', *arguments])
+
+    with pytest.raises(SystemExit) as ended:
+        Luck.main()
+
+    assert ended.value.code == SilentRun.exitNoConnection

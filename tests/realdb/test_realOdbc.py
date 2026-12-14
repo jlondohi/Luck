@@ -234,6 +234,29 @@ def testTheAssertionsOfABlockCountTheRowsOfTheDriver(conn):
     assert status['error'].to_list()[1] == fakeI18n('execution', 'msgs', 'assert-failed')
 
 
+def testTheSilentModeSavesParquetAndWritesItsSummary(realDsn, tmp_path):
+    import json
+    sqlPath = tmp_path / 'report.sql'
+    sqlPath.write_text(f'{countQuery};\nSELECT * FROM luckMissingTable;\nSELECT 1;\n', encoding='utf-8')
+    summaryPath = tmp_path / 'summary.json'
+
+    code = SilentRun.runSilent(sqlPath, realDsn, outputDir=tmp_path / 'out', outputFormat='parquet',
+                               summaryPath=summaryPath)
+
+    assert code == SilentRun.exitSqlError
+    assert pl.read_parquet(tmp_path / 'out' / 'report-01.parquet')['x'].to_list() == list(range(1, 11))
+    summary = json.loads(summaryPath.read_text(encoding='utf-8'))
+    assert [(entry['status'], entry['rows']) for entry in summary['statements']] == [
+        ('executed', 10), ('failed', None), ('not-run', None)]
+    assert 'luckMissingTable' in summary['statements'][1]['error']
+
+
+def testTheDataSourceIsCheckedAndListed(realDsn, capsys):
+    assert SilentRun.checkDsn(realDsn) == SilentRun.exitOk
+    assert SilentRun.listDataSources() == SilentRun.exitOk
+    assert realDsn in capsys.readouterr().out
+
+
 def testTheSilentModeEndsWithCode4WhenAnAssertionIsNotMet(realDsn, tmp_path):
     sqlPath = tmp_path / 'checks.sql'
     sqlPath.write_text(f'--#assert rows = 10\n{countQuery};\n--#assert empty\n{countQuery};\nSELECT 1;\n',
