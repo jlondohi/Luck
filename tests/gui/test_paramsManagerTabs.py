@@ -14,8 +14,9 @@ from PyQt6.QtWidgets import QLineEdit, QPlainTextEdit, QWidget
 from MyPackages.MyParamsManager import MyFlowLayout
 from MyPackages.utils import plain_text_edit_methods as ptem
 from helpers.fakes import FakeConfig, makeFakeQtParent
+from MyPackages.MainWindow import MainWindow
 
-reParameters = r'\{([^\n{}]*)\}'  # Same pattern as MainWindow.re_parameters
+reParameters = MainWindow.re_parameters
 boundFunctions = ('updatePManager', 'addParamToManager', 'paramDefiner', 'paramSearcher',
                   'findSpecialEntries')
 

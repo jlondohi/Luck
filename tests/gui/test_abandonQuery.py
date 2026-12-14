@@ -19,8 +19,9 @@ from PyQt6.QtWidgets import QMessageBox
 
 from MyPackages.utils import execute_methods
 from helpers.fakes import FakeConfig, FakeConnection, FakeCursor, fakeI18n
+from MyPackages.MainWindow import MainWindow
 
-reParameters = r'\{([^\n{}]*)\}'  # Same pattern as MainWindow.re_parameters
+reParameters = MainWindow.re_parameters
 tabName = 'Script 1'
 
 

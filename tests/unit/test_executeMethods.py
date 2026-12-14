@@ -13,8 +13,9 @@ from MyPackages.utils import execute_methods
 from MyPackages.utils.execute_methods import (iterSqlSegments, splitSqlStatements,
                                               sqlSeparatorPositions)
 from helpers.fakes import makeFakeMain
+from MyPackages.MainWindow import MainWindow
 
-reParameters = r'\{([^\n{}]*)\}'  # Same pattern as MainWindow.re_parameters
+reParameters = MainWindow.re_parameters
 backslash = chr(92)
 paragraphSeparator = chr(0x2029)  # Line break returned by QTextCursor.selectedText()
 
@@ -313,3 +314,43 @@ def testVerifyFilterParamsWithoutTabsReturnsNone():
     fake = makeFakeMain(tabWidget=None)
 
     assert execute_methods.verifyFilterParams(fake, 'SELECT 1') is None
+
+
+# --- splitSqlStatements: documented limits ---------------------------------------------
+#The splitter follows the rules of Impala, Hive and MySQL. These tests pin how it treats
+#the syntax of other databases, which the wiki describes as limits.
+
+def testABackslashBeforeAQuoteKeepsTheStringOpen():
+    """In SQL Server, Oracle or PostgreSQL 'C:\\' is a closed string; here the backslash
+    escapes the quote, so the rest of the text is one statement."""
+    text = f"SELECT 'C:{backslash}' AS p; SELECT 2"
+    assert splitSqlStatements(text) == [text]
+
+
+def testADollarQuotedBodyIsSplitAtItsSeparators():
+    text = 'CREATE FUNCTION f() RETURNS int AS $$ SELECT 1; $$ LANGUAGE sql; SELECT 2'
+    assert splitSqlStatements(text) == ['CREATE FUNCTION f() RETURNS int AS $$ SELECT 1',
+                                        '$$ LANGUAGE sql', 'SELECT 2']
+
+
+def testANestedBlockCommentEndsAtTheFirstClosingMark():
+    assert splitSqlStatements('SELECT 1 /* a /* b */ ; c */; SELECT 2') == [
+        'SELECT 1 /* a /* b */', 'c */', 'SELECT 2']
+
+
+def testAHashCommentIsNotAComment():
+    assert splitSqlStatements('SELECT 1 # note; x\nSELECT 2') == ['SELECT 1 # note', 'x\nSELECT 2']
+
+
+def testAGoLineDoesNotSeparateStatements():
+    text = 'SELECT 1\nGO\nSELECT 2'
+    assert splitSqlStatements(text) == [text]
+
+
+@pytest.mark.parametrize('text, expected', [
+    ("SELECT 'it''s; ok'; SELECT 2", ["SELECT 'it''s; ok'", 'SELECT 2']),
+    ('SELECT "a;b"; SELECT 2', ['SELECT "a;b"', 'SELECT 2']),
+    ('SELECT `a;b`; SELECT 2', ['SELECT `a;b`', 'SELECT 2']),
+])
+def testSeparatorsInsideQuotesAreKept(text, expected):
+    assert splitSqlStatements(text) == expected
