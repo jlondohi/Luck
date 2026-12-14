@@ -268,7 +268,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-181 | Five comments in Spanish in the source code | Quality | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-182 | Internal identifiers with typos: `manuTemplates`, `actionAnalize`, `actionFluffAnalize` | Quality | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-183 | Identifiers in Spanish or with typos used outside their module, renamed with compatibility aliases | Quality | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-184 | The style profile names are shown in Spanish in every language | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-184 | The style profile names are shown in Spanish in every language | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-185 | Autocompletion with the names of the tables and columns | Data engineering | Feature | 🟡 P2 | LUCK-164 | ⬜ PENDING |
 | LUCK-186 | A richer, searchable query history | Data engineering | Feature | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-187 | Profile a result: nulls, distinct values, ranges and the most frequent values | Data engineering | Feature | 🟡 P2 | — | ⬜ PENDING |
@@ -303,8 +303,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
 | 🟡 P2 | 10 | 2 | 45 | 0 | 45/57 |
-| 🔵 P3 | 18 | 5 | 92 | 4 | 92/115 |
-| **Total** | **30** | **7** | **170** | **4** | **170/207** |
+| 🔵 P3 | 17 | 5 | 93 | 4 | 93/115 |
+| **Total** | **29** | **7** | **171** | **4** | **171/207** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1552,13 +1552,14 @@ Discarded tasks are not counted in "Verified / total".
 - **Implementation (2026-12-14, branch `fix/LUCK-155-log-tab-rule`):** the recommended solution. `closeTab` (`src/MyPackages/utils/tabs_methods.py`) and `SessionHandler.saveSession` recognize the special tab by its absence from `tabInfo` (the Ecosystem tab is the only tab without data there), not by its title; the `'Log'` rule and the comparison with the translated title of the Ecosystem tab are removed. Tests: `tests/unit/test_SessionHandler.py` (scripts titled `Logistics.sql` and `Log` are saved) and `tests/gui/test_closeTab.py` (the real window: a script titled `Logistics.sql` is saved, read back and closed; the Ecosystem tab is neither closed nor saved); 2 of the 3 tests fail before the change. Full suite on Windows: 1630 passed, 5 skipped.
 
 #### LUCK-184 — The style profile names are shown in Spanish in every language
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-14: menu tests in both languages, full suite on Windows and Linux)
 - **Registered (2026-12-13):** audit A3 §7; language.
 - **Problem:** the profiles `Clasico`, `Clasico duende verde`, `Gris duende verde` and `Gris oscuro` are shown by their file names, so a user of the English interface sees Spanish names. The names are also file names and the value saved in `internal_profile`, so renaming the files would break the users' settings.
 - **Evidence:** `src/resources/styles/profiles/*.yaml`; `src/resources/settings/config_session.yaml:3`; `docs/wiki/EN-Settings.md:13`.
 - **Recommended solution:** keep the files and the saved values; show a translated name through `i18nNes` (keys in both language files, for example "Classic", "Classic green goblin", "Gray green goblin", "Dark gray"), with the file name as the fallback for profiles without a key (custom ones). Update the wiki pages in both languages.
 - **Dependencies:** none.
 - **Completion criteria:** the menu shows the translated names in each language and still applies and saves the same profile (tests); `test_i18nKeys` and `test_wiki.py` pass on Windows and Linux.
+- **Result (2026-12-14, branch `feat/LUCK-184-profile-names`):** the files and the saved value are unchanged. `window_methods.profileDisplayName` gives the name of the section `profiles` of the language file (key: the file name), or the file name when there is none (custom profiles). Each action of **View** > **Style profile** shows that name and carries the file name as its data: `captureProfileFormat` saves the data, and the checked action is found by its data. Names: Classic, Classic green goblin, Gray green goblin, Dark gray, Monokai; Clásico, Clásico duende verde, Gris duende verde, Gris oscuro, Monokai. Wiki "Settings" and "Adding a language or a style profile" updated in both languages. Tests: `tests/gui/test_profileNames.py` (8: the fallback, a name for every bundled profile in each language, the menu of the real window in each language with the session profile checked, choosing a translated name saves the file name in each language, a custom profile shown and saved by its file name). `test_i18nKeys` and `test_wiki.py` pass. Full suite: Windows 1872 passed, 14 skipped; Linux (WSL) 1875 passed, 11 skipped.
 
 ### 3.5 Databases and SQL execution
 
