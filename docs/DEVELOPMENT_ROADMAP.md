@@ -285,7 +285,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-198 | A Visual Studio Code extension that runs SQL files through LUCK | Integration | Feature | 🔵 P3 | LUCK-196, LUCK-197 | ⬜ PENDING |
 | LUCK-199 | Open a file in the running LUCK | Integration | Feature | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-200 | A local service for editors (deferred) | Integration | Decision | 🔵 P3 | LUCK-179, LUCK-196 | ⬜ PENDING |
-| LUCK-201 | Review a query with deterministic rules before it runs | AI | Feature | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-201 | Review a query with deterministic rules before it runs | AI | Feature | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-202 | The administrator policy only accepts whole numbers | AI | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-203 | Optional AI assistance: explain a query and diagnose an error | AI | Feature | 🔵 P3 | LUCK-202 | ⬜ PENDING |
 | LUCK-204 | AI assistance with the schema as context | AI | Feature | 🔵 P3 | LUCK-164, LUCK-203 | ⬜ PENDING |
@@ -305,8 +305,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
 | 🟡 P2 | 3 | 3 | 51 | 0 | 51/57 |
-| 🔵 P3 | 16 | 5 | 96 | 4 | 96/117 |
-| **Total** | **21** | **8** | **180** | **4** | **180/209** |
+| 🔵 P3 | 15 | 5 | 97 | 4 | 97/117 |
+| **Total** | **20** | **8** | **181** | **4** | **181/209** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -3581,12 +3581,13 @@ Stages of the integration with the command line and with editors such as Visual 
 Optional assistance proposed by the audit A3 (§10). Any feature that sends data out of the computer changes the privacy policy and needs the developer's explicit authorization (CLAUDE.md section 11).
 
 #### LUCK-201 — Review a query with deterministic rules before it runs
-- **Type:** Feature · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Feature · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-14: tests of each rule, real window on dsn_impala, full suite on Windows and Linux)
 - **Registered (2026-12-13):** audit A3 §10; phase G.
 - **Problem:** common mistakes (`SELECT *` on large tables, no partition filter, a JOIN without a condition, `UPDATE` or `DELETE` without `WHERE`) are only noticed after the query runs.
 - **Recommended solution:** a review with rules, without AI and without sending anything, shown as warnings for the current query; the rules configurable; the risky ones (DML without `WHERE`) may ask for confirmation.
 - **Dependencies:** none. Related to LUCK-203.
 - **Completion criteria:** tests of each rule; the full suite and `test_wiki.py` pass on Windows and Linux.
+- **Result (2026-12-14, branch `feat/LUCK-201-query-review`):** new module `MyPackages.core.queryReview` (without Qt, no AI, nothing sent): the words of each statement outside quotes and comments, with their depth of parentheses, are checked by four rules: `select-star` (`SELECT *` in any SELECT; `t.*` and `count(*)` are not reported), `dml-without-where` (UPDATE/DELETE without a top-level WHERE; risky), `join-without-condition` (a JOIN without ON/USING; CROSS and NATURAL JOIN are not reported) and `drop-or-truncate` (risky). Settings in `config_app.yaml`, resolved with the policy types of LUCK-202 (`resolveQueryReview`): `query-review-rules` (list, default all but `select-star`, which would be noise) and `query-review-confirm` (true). In the window, `runQueries` calls `confirmQueryReview` after the connection check and before the parameters: with findings, a question lists them per statement (warning icon when one is risky, No by default); without confirmation they are only logged. Decisions for the developer: the non-risky findings also ask (a confirmation was preferred to a status-bar note, which would hide the connection state); a partition-filter rule needs the table metadata and was not done; the silent mode does not review its file; statements run again from a status table are not reviewed again. i18n `execution.review.*`. Tests: `tests/unit/test_queryReview.py` (41 cases: each rule, quotes, depth, settings and policy, the question, the log, `runQueries` stopping). Real window on `dsn_impala` (script; the executor was intercepted for the DELETE case so that nothing could reach the database): `DELETE FROM default.luck_dogs` was reported and, answered No, never reached the executor; a JOIN without ON was reported and, answered Yes, ran (576 rows). Full suite: Windows 2161 passed, 19 skipped; Linux (WSL) 2164 passed, 16 skipped; `test_wiki.py` passes. Wiki Editor and queries and Settings EN/ES updated.
 
 #### LUCK-202 — The administrator policy only accepts whole numbers
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-14: policy tests, full suite on Windows and Linux)
