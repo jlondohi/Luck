@@ -68,11 +68,11 @@ def conn(realDsn):
     connection.close()
 
 
-def makeTasks(*queries) -> pl.DataFrame:
+def makeTasks(*queries, cls: str = 'console') -> pl.DataFrame:
     """Build the task DataFrame the way execute_methods.runQueries does."""
     return pl.DataFrame([
         {'status': '', 'query': query, 'params': '{}', 'shape': '', 'time': '',
-         'resources': '', 'error': '', 'cls': 'console', 'saveAs': False}
+         'resources': '', 'error': '', 'cls': cls, 'saveAs': False}
         for query in queries
     ])
 
@@ -138,6 +138,37 @@ def testTheColumnTypesOfTheDriverReachTheFrame(conn):
     assert result.row(0) == (1, 9000000000, 1.5, 'á', dt.date(2026, 12, 14),
                              dt.datetime(2026, 12, 14, 10, 20, 30), True)
     assert result.row(1) == (None,) * 7
+
+
+def testRepeatedColumnNamesKeepEveryColumnInBothModes(conn):
+    """The console mode kept one of the two columns; the file mode failed (DuplicateError)."""
+    query = 'SELECT 1 AS id, 2 AS id'
+    console, _, consoleSignals = makeExecutor(conn, makeTasks(query))
+    console.run()
+    fileExecutor, _, _ = makeExecutor(conn, makeTasks(query, cls='file'))
+    saved = []
+    fileExecutor.toFile.connect(lambda data, saveAs: saved.append(data))
+    fileExecutor.run()
+
+    [shown] = resultFrames(consoleSignals)
+    assert shown.columns == ['id', 'id_2'] and shown.row(0) == (1, 2)
+    assert saved[0].equals(shown)
+
+
+def testBothModesGiveTheSameTypes(conn):
+    cursor = conn.cursor()
+    cursor.execute('CREATE TEMP TABLE luckModes (i INTEGER, r REAL, t TEXT, d DATE, ts TIMESTAMP)')
+    cursor.execute("INSERT INTO luckModes VALUES (1, 1.5, 'a', '2026-12-14', '2026-12-14 10:20:30')")
+    cursor.close()
+    console, _, consoleSignals = makeExecutor(conn, makeTasks('SELECT * FROM luckModes'))
+    console.run()
+    fileExecutor, _, _ = makeExecutor(conn, makeTasks('SELECT * FROM luckModes', cls='file'))
+    saved = []
+    fileExecutor.toFile.connect(lambda data, saveAs: saved.append(data))
+    fileExecutor.run()
+
+    [shown] = resultFrames(consoleSignals)
+    assert saved[0].schema == shown.schema and saved[0].equals(shown)
 
 
 def testAStatementErrorKeepsTheMessageOfTheDriverAndStopsTheBlock(conn):

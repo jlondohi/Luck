@@ -28,7 +28,7 @@ def makeTasks(*queries, params: str = '{}', cls: str = 'console') -> pl.DataFram
 @pytest.fixture
 def runExecutor(qtbot):
     """Run AsyncExecute synchronously and collect the signals it emits."""
-    def runner(cursor: FakeCursor, tasks: pl.DataFrame, fetch: int = 100):
+    def runner(cursor: FakeCursor, tasks: pl.DataFrame, fetch: int = 100, onExecutor=None):
         parent = makeFakeMain(conn=FakeConnection(cursor), fetch=fetch,
                               tabInfo={tabName: {'fetched': None}})
         executor = AsyncExecute(tabName, parent)
@@ -39,6 +39,8 @@ def runExecutor(qtbot):
             lambda tab, fetched: parent.tabInfo[tab].__setitem__('fetched', fetched))
         executor.executionFinished.connect(emitted['finished'].append)
         executor.recInLog.connect(emitted['log'].append)
+        if onExecutor is not None:
+            onExecutor(executor)
         executor.prepareTask(tasks)
         executor.run()
         return parent, emitted
@@ -338,3 +340,68 @@ def testABlockOfQueriesRunsNoGarbageCollection(runExecutor, monkeypatch):
 
     assert cursor.executed == ['SELECT 1', 'SELECT 2', 'SELECT 3']
     assert collections == []
+
+
+# --- File mode (Query and save) -----------------------------------------------------------
+
+def runFileTask(runExecutor, cursor, saveAs=False):
+    """Run one query in file mode and return the frames sent to toFile and the signals."""
+    saved = []
+    tasks = makeTasks('SELECT * FROM t', cls='file').with_columns(pl.lit(saveAs).alias('saveAs'))
+    parent, emitted = runExecutor(cursor, tasks, onExecutor=lambda executor: executor.toFile.connect(
+        lambda data, asked: saved.append((data, asked))))
+    return saved, emitted
+
+
+def testTheFileModeSavesEveryRowFromTheCursorOfTheExecution(runExecutor):
+    cursor = FakeCursor(columns=['n'], rows=[(n,) for n in range(250)])
+
+    saved, emitted = runFileTask(runExecutor, cursor, saveAs=True)
+
+    [(data, saveAs)] = saved
+    assert data['n'].to_list() == list(range(250)) and saveAs is True
+    assert cursor.executed == ['SELECT * FROM t']
+    assert resultFrames(emitted) == []
+    assert emitted['finished'] == [fakeI18n('execution', 'status', 'executed')]
+
+
+def testTheFileModeKeepsRepeatedColumnNames(runExecutor):
+    """pl.read_database raised DuplicateError for SELECT a.id, b.id."""
+    saved, _ = runFileTask(runExecutor, FakeCursor(columns=['id', 'id'], rows=[(1, 2)]))
+
+    [(data, _)] = saved
+    assert data.columns == ['id', 'id_2'] and data.row(0) == (1, 2)
+
+
+def testTheFileModeWithoutAResultSetSavesNothing(runExecutor):
+    saved, emitted = runFileTask(runExecutor, FakeCursor(columns=None))
+
+    assert saved == []
+    assert emitted['finished'] == [fakeI18n('execution', 'status', 'executed')]
+
+
+def testAnErrorOfTheFileModeIsReported(runExecutor):
+    error = pyodbc.ProgrammingError('42S02', '[42S02] Table not found')
+    saved, emitted = runFileTask(runExecutor, FakeCursor(executeError=error))
+
+    assert saved == []
+    assert emitted['finished'] == [fakeI18n('execution', 'status', 'failed')]
+    assert emitted['status'][-1][1].row(0, named=True)['error'] == '[42S02] Table not found'
+
+
+def testStoppingTheFileModeCancelsTheCursorOfTheExecution(runExecutor):
+    """pl.read_database used a cursor of its own, which killProcess could not cancel."""
+    class SlowCursor(FakeCursor):
+        def fetchall(self):
+            executor.killProcess()
+            return super().fetchall()
+    cursor = SlowCursor(columns=['n'], rows=[(1,)])
+    executor = None
+
+    def keep(created):
+        nonlocal executor
+        executor = created
+    tasks = makeTasks('SELECT * FROM t', cls='file')
+    runExecutor(cursor, tasks, onExecutor=keep)
+
+    assert cursor.cancelled is True
