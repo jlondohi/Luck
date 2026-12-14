@@ -1,10 +1,6 @@
 Compute incremental stats: COMPUTE INCREMENTAL STATS {table}
 Compute stats: COMPUTE STATS {table}
 Count: SELECT COUNT(*) FROM {table}
-Count by ingestion: SELECT INGESTION_YEAR, INGESTION_MONTH, INGESTION_DAY, COUNT(1)
-  FROM {table} GROUP BY 1, 2, 3 ORDER BY 1 DESC, 2 DESC , 3 DESC
-Count by f_analisis: SELECT F_ANALISIS, COUNT(1)
-  FROM {table} GROUP BY 1 ORDER BY 1 DESC
 Count by {input}: SELECT {input}, COUNT(1)
   FROM {table} GROUP BY 1 ORDER BY 1 DESC
 Copy columns: DESCRIBE {table}
@@ -17,5 +13,5 @@ Select all: SELECT * FROM {table}
 Show create table: SHOW CREATE TABLE {table}
 Show partitions: SHOW PARTITIONS {table}
 Show table stats: SHOW TABLE STATS {table}
-Show zones LZ: SHOW DATABASES
-Show tables of zone: SHOW TABLES IN {table}
+Show databases: SHOW DATABASES
+Show tables of database: SHOW TABLES IN {table}

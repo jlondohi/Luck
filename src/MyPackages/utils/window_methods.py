@@ -10,6 +10,8 @@ import os, sys, platform, subprocess, tempfile \
     , string, random, base64, getpass, socket \
     , logging, threading, time
 from datetime import datetime, date
+from pathlib import Path
+import yaml
 from Crypto.Cipher import AES
 from Crypto.Util.Padding import pad, unpad
 from functools import partial
@@ -201,6 +203,96 @@ def captureProfileFormat(self, *args):
     self.cfg_session.index['internal_profile'] = profileName
     self.cfg_session.save()
     self.applyProfileFormat(profileName)
+
+#Optional packs of assistants and templates
+#-------------------------
+#Files of a pack, each added to the user's file of the same name
+settingPackFiles = ('config_assistant.yaml', 'config_templates.yaml')
+
+def settingPackNames(packsDir) -> list[str]:
+    """
+    Returns the names of the optional packs: the folders of `packsDir`.
+
+    Args:
+        packsDir (Path): The folder of the packs (AppPaths.settingPacksDir).
+
+    Returns:
+        list[str]: The folder names, sorted; empty when the folder does not exist.
+    """
+    packsDir = Path(packsDir)
+    if not packsDir.is_dir():
+        return []
+    return sorted(item.name for item in packsDir.iterdir() if item.is_dir())
+
+def addSettingPack(packDir, handlers: dict) -> dict[str, list[str]]:
+    """
+    Adds the items of a pack to the user's assistants and templates.
+
+    An item the user already has (same name) keeps the user's value; nothing is removed.
+
+    Args:
+        packDir (Path): The folder of the pack.
+        handlers (dict): The YamlHandler of each user's file, by file name.
+
+    Returns:
+        dict[str, list[str]]: The names added to each file.
+
+    Raises:
+        OSError, yaml.YAMLError, ValueError: When a file of the pack cannot be read or a
+            user's file cannot be saved; the files saved before stay saved.
+    """
+    added = {}
+    for fileName in settingPackFiles:
+        packFile = Path(packDir) / fileName
+        if not packFile.is_file():
+            continue
+        with open(packFile, encoding='utf-8') as file:
+            items = yaml.safe_load(file) or {}
+        if not isinstance(items, dict):
+            raise ValueError(f'{packFile} does not hold a dictionary')
+        handler = handlers[fileName]
+        names = [name for name in items if name not in handler.index]
+        if names:
+            handler.index.update({name: items[name] for name in names})
+            if not handler.save():
+                raise OSError(f'Unable to save {fileName}')
+        added[fileName] = names
+    return added
+
+def applySettingPack(self, *args):
+    """
+    Adds the pack of the menu action that sent the signal to the user's assistants and
+    templates, and offers to restart LUCK, which builds its menus from them.
+    """
+    sender = self.sender()
+    if not sender:
+        return
+    packName = sender.data()
+    msg = QMessageBox(self)
+    msg.setWindowIcon(self.icon)
+    msg.setWindowTitle(self.i18nNes('packs-msg', 'title'))
+    try:
+        added = addSettingPack(self.paths.settingPacksDir / packName,
+                               {'config_assistant.yaml': self.list_assist,
+                                'config_templates.yaml': self.list_tmplts})
+    except (OSError, yaml.YAMLError, ValueError) as e:
+        logging.error(f'Unable to add the pack {packName}: {type(e).__name__}: {e}')
+        msg.setIcon(QMessageBox.Icon.Warning)
+        msg.setText(self.i18nNes('packs-msg', 'failed'))
+        msg.exec()
+        return
+    assistants = len(added.get('config_assistant.yaml', []))
+    templates = len(added.get('config_templates.yaml', []))
+    logging.info(f'Pack {packName} added: {assistants} assistants, {templates} templates')
+    if not assistants and not templates:
+        msg.setText(self.i18nNes('packs-msg', 'nothing'))
+        msg.exec()
+        return
+    msg.setText(self.i18nNes('packs-msg', 'added').format(assistants, templates))
+    msg.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+    msg.setDefaultButton(QMessageBox.StandardButton.Yes)
+    if msg.exec() == QMessageBox.StandardButton.Yes:
+        self.restartApp()
 
 #Style profiles
 #-------------------------

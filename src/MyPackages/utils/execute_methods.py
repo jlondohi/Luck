@@ -147,7 +147,8 @@ def connectedDSN(self, conn, dsn=None, *args):
         if self.recordingLog:
             self.log_file.write(f'\n[{_dsnC.upper()}]: {self.dsn}')
     else:
-        self.lbl_status.setText(_nc_db.format(self.dsn))
+        #Without a DSN (a new installation) the status bar asks for one
+        self.lbl_status.setText(_nc_db.format(self.dsn) if self.dsn else self.i18nNes('status-bar', 'no-dsn'))
         self.bt_connect.setProperty('connected', False)
         self.bt_connect.style().unpolish(self.bt_connect)
         self.bt_connect.style().polish(self.bt_connect)

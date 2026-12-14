@@ -77,6 +77,7 @@ sql:
   assistant: Asistente
   start-log: Iniciar grabación
   end-log: Detener grabación
+  packs: Agregar asistentes y plantillas
 ai:
   analyze-query1: Analizar consulta con AI
   analyze-query2: Analizar consulta con
@@ -171,6 +172,7 @@ status-bar:
   end-e: Finalizado con error
   cmic: Revisar, datos faltantes o erroneos
   nc-db: Sin conexión con {}
+  no-dsn: "Ningún DSN elegido: elige uno en SQL > Seleccionar DSN"
   sc-db: Conectando con {}
   c-db: Conectado con {}
   update-tree: Actualizando árbol ...
@@ -376,3 +378,11 @@ profiles:
   Gris duende verde: Gris duende verde
   Gris oscuro: Gris oscuro
   Monokai: Monokai
+#Names of the optional packs of assistants and templates, by folder name
+setting-packs:
+  impala-ingestion: Impala — zonas de ingesta
+packs-msg:
+  title: Asistentes y plantillas
+  added: "Se agregaron {} asistentes y {} plantillas. LUCK los muestra en sus menús después de reiniciar. ¿Reiniciar LUCK ahora?"
+  nothing: "Tus asistentes y plantillas ya tienen cada elemento de este paquete: no se agregó nada."
+  failed: "No se pudo agregar el paquete. El detalle quedó en el log de depuración."

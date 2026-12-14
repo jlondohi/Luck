@@ -87,3 +87,5 @@ Un título de bloque es una línea que empieza con `--#-`. **Abrir en bloque** e
 ## Plantillas
 
 **SQL** > **Plantillas** (`F7`) inserta un fragmento de SQL ya escrito en el cursor. Las palabras entre llaves de una plantilla, como `{TABLE_NAME}`, son [parámetros](ES-Parametros).
+
+Una instalación nueva tiene plantillas y asistentes generales (**SQL** > **Asistente**). **SQL** > **Agregar asistentes y plantillas** > **Impala — zonas de ingesta** agrega los de un lago de datos organizado en zonas de ingesta: tablas copiadas entre las zonas `{STARTING_ZONE}` y `{END_ZONE}`, y las columnas `ingestion_year`, `ingestion_month` e `ingestion_day`. Solo se agregan los elementos que no tienes, así que los tuyos se conservan, y LUCK los muestra después de reiniciar.

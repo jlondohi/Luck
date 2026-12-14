@@ -77,6 +77,7 @@ sql:
   assistant: Assistant
   start-log: Start recording
   end-log: Stop recording
+  packs: Add assistants and templates
 ai:
   analyze-query1: Analyze query with AI
   analyze-query2: Analyze query with
@@ -171,6 +172,7 @@ status-bar:
   end-e: Finished with error
   cmic: Check, missing or incorrect data
   nc-db: No connection to {}
+  no-dsn: "No DSN chosen: choose one in SQL > Select DSN"
   sc-db: Connecting to {}
   c-db: Connected to {}
   update-tree: Updating tree ...
@@ -376,3 +378,11 @@ profiles:
   Gris duende verde: Gray green goblin
   Gris oscuro: Dark gray
   Monokai: Monokai
+#Names of the optional packs of assistants and templates, by folder name
+setting-packs:
+  impala-ingestion: Impala — ingestion zones
+packs-msg:
+  title: Assistants and templates
+  added: "Added {} assistants and {} templates. LUCK shows them in its menus after a restart. Restart LUCK now?"
+  nothing: "Your assistants and templates already have every item of this pack: nothing was added."
+  failed: "The pack could not be added. The details were written to the debug log."

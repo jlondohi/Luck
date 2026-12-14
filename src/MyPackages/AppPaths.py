@@ -33,6 +33,7 @@ class AppPaths:
         i18nDir (Path): Translations, one file per language.
         settingsDir (Path): Default settings, copied to the user folder at the start.
         examplesDir (Path): Example SQL files for the user.
+        settingPacksDir (Path): Optional packs of assistants and templates, one folder each.
     """
 
     def __init__(self, baseDir):
@@ -58,3 +59,4 @@ class AppPaths:
         self.i18nDir      = self.resourcesDir / 'i18n'
         self.settingsDir  = self.resourcesDir / 'settings'
         self.examplesDir  = self.resourcesDir / 'examples'
+        self.settingPacksDir = self.resourcesDir / 'packs'

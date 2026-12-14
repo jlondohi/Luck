@@ -816,6 +816,7 @@ MainWindow.buildTabTooltip = window_methods.buildTabTooltip
 MainWindow.applySelectedLanguage = window_methods.applySelectedLanguage
 MainWindow.styler = window_methods.styler
 MainWindow.captureProfileFormat = window_methods.captureProfileFormat
+MainWindow.applySettingPack = window_methods.applySettingPack
 MainWindow.applyProfileFormat = window_methods.applyProfileFormat
 
 MainWindow.updateTrayIcon = window_methods.updateTrayIcon

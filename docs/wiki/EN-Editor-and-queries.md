@@ -87,3 +87,5 @@ A block heading is a line that starts with `--#-`. **Open in block** writes one 
 ## Templates
 
 **SQL** > **Templates** (`F7`) inserts a ready-made piece of SQL at the cursor. The words between braces in a template, such as `{TABLE_NAME}`, are [parameters](EN-Parameters).
+
+A new installation has general templates and assistants (**SQL** > **Assistant**). **SQL** > **Add assistants and templates** > **Impala — ingestion zones** adds the ones of a data lake organized in ingestion zones: tables copied between the zones `{STARTING_ZONE}` and `{END_ZONE}`, and the columns `ingestion_year`, `ingestion_month` and `ingestion_day`. Only the items you do not have are added, so yours are kept, and LUCK shows them after a restart.

@@ -227,6 +227,8 @@ def createPMenu(self, *args):
     self.menuSQL.addSeparator()
     self.menuSQL.addMenu(self.menuTemplates)
     self.menuSQL.addMenu(self.menuAssistant)
+    self.menuSettingPacks = QMenu(self.i18nNes('sql', 'packs'), self)
+    self.menuSQL.addMenu(self.menuSettingPacks)
     self.menuSQL.addSeparator()
     self.menuSQL.addAction(self.actionRecLog)
 
@@ -343,6 +345,13 @@ def createPMenu(self, *args):
         self.menuTemplates.addAction(template_assist)
         self.centralwidget.addAction(template_assist)
         self.menuTemplates.addSeparator() if count % 4 == 0 else None
+    #Creating actions for the optional packs of assistants and templates
+    for packName in window_methods.settingPackNames(self.paths.settingPacksDir):
+        packName_i18n = self.i18nNes('setting-packs', packName)
+        action_pack = QAction(packName_i18n if isinstance(packName_i18n, str) and packName_i18n else packName, self)
+        action_pack.setData(packName)
+        action_pack.triggered.connect(self.applySettingPack)
+        self.menuSettingPacks.addAction(action_pack)
     #Creating the shortcuts for these custom functions
     self.actionShowAssistant = QAction('Show assistant', self)
     self.actionShowTemplates = QAction('Show tmplts', self)

@@ -21,9 +21,16 @@ srcDir = Path(__file__).resolve().parents[2] / 'src'
 status, table, error = 'execution.header.status', 'execution.header.table', 'execution.header.error'
 
 
-def bundledAssistants() -> dict:
+def genericAssistants() -> dict:
+    """The assistants of a new installation."""
     with open(srcDir / 'resources' / 'settings' / 'config_assistant.yaml', encoding='utf-8') as file:
         return yaml.safe_load(file)
+
+
+def bundledAssistants() -> dict:
+    """The assistants of a new installation with the optional pack of ingestion zones added."""
+    with open(srcDir / 'resources' / 'packs' / 'impala-ingestion' / 'config_assistant.yaml', encoding='utf-8') as file:
+        return {**genericAssistants(), **yaml.safe_load(file)}
 
 
 @pytest.fixture
@@ -73,6 +80,12 @@ def testTheDeveloperChoseTheseAssistants():
     assert treeAssistants == ('Count', 'Count by ingestion', 'Count by f_analisis', 'Copy columns',
                               'Describe', 'Show create table')
     assert set(treeAssistants) <= set(bundledAssistants())
+
+
+def testANewInstallationOffersTheGenericTreeAssistants(tree, monkeypatch):
+    tree.parent.list_assist = FakeConfig(genericAssistants())
+    openTableMenu(tree, monkeypatch)
+    assert submenuTexts(tree) == ['Count', 'Copy columns', 'Describe', 'Show create table']
 
 
 def testTheTableMenuOffersOnlyTheChosenAssistants(tree, monkeypatch):

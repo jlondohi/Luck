@@ -27,4 +27,4 @@ The complete steps are in [ODBC requirements](https://github.com/jlondohi/Luck/b
 1. Choose the DSN in **SQL** > **Select DSN**. LUCK connects to it, and the status bar shows the connection.
 2. If the connection drops, use **SQL** > **Connect/Reconnect DSN**.
 
-LUCK remembers the last DSN you chose and connects to it the next time it starts.
+LUCK has no default DSN: on the first start, choose one. It remembers the last DSN you chose and connects to it the next time it starts.
