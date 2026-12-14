@@ -272,7 +272,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-185 | Autocompletion with the names of the tables and columns | Data engineering | Feature | 🟡 P2 | LUCK-164 | ⬜ PENDING |
 | LUCK-186 | A richer, searchable query history | Data engineering | Feature | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-187 | Profile a result: nulls, distinct values, ranges and the most frequent values | Data engineering | Feature | 🟡 P2 | — | 🟩 VERIFIED |
-| LUCK-188 | Export results to Parquet and NDJSON | Data engineering | Feature | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-188 | Export results to Parquet and NDJSON | Data engineering | Feature | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-189 | Data-quality assertions in a block of queries | Data engineering | Feature | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-190 | Optional typed parameters with default values | Data engineering | Feature | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-191 | Compare two results | Data engineering | Feature | 🔵 P3 | — | ⬜ PENDING |
@@ -303,9 +303,9 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
-| 🟡 P2 | 6 | 3 | 48 | 0 | 48/57 |
+| 🟡 P2 | 5 | 3 | 49 | 0 | 49/57 |
 | 🔵 P3 | 18 | 5 | 93 | 4 | 93/116 |
-| **Total** | **26** | **8** | **174** | **4** | **174/208** |
+| **Total** | **25** | **8** | **175** | **4** | **175/208** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -3450,12 +3450,13 @@ Capabilities proposed by the audit A3 (§8) for data engineers. The type **Featu
   - **Manual check (scripted, read-only):** the profile of `SELECT * FROM default.luck_dogs` (24 rows, 6 columns) on `dsn_impala` in the real window: counts, ranges, frequent values and histograms as expected. Not done: the optional template that profiles a whole table in the database.
 
 #### LUCK-188 — Export results to Parquet and NDJSON
-- **Type:** Feature · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Feature · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-14: export tests read back, real result of dsn_impala, full suite on Windows and Linux)
 - **Registered (2026-12-13):** audit A3 §8 F4; phase E.
 - **Problem:** results can only be saved as CSV or Excel; data pipelines usually exchange Parquet or JSON lines.
 - **Recommended solution:** Parquet and NDJSON filters in the save dialog (`toFile_save`), written with Polars (`write_parquet`, `write_ndjson`); the same formats in the silent mode through LUCK-196.
 - **Dependencies:** none. Related to LUCK-160 and LUCK-196.
 - **Completion criteria:** export tests read the files back with the same types; the full suite and `test_wiki.py` pass on Windows and Linux.
+- **Result (2026-12-14, branch `feat/LUCK-188-parquet-ndjson-export`):** `ResultExport.writeResult` writes `'parquet'` (`write_parquet`, native to Polars: pyarrow is not needed) and `'ndjson'` (`write_ndjson`). The **Save as** dialog of `toFile` offers "Parquet file (*.parquet)" and "JSON lines file (NDJSON) (*.ndjson)" (keys `save-files.toFile8`, `toFile9`); a typed `.csv`, `.xlsx`, `.parquet` or `.ndjson` decides the type (`savedFileTypes`), otherwise the filter does; a `.csv` saved with another filter uses the comma, as before. NDJSON has no decimal type: decimals are written as text, which keeps every digit; dates are ISO text. The silent mode is left to LUCK-196. Tests (`tests/export/test_exportFiles.py`, 8 new cases): Parquet read back with the same schema and values (integers, floats, decimals, texts with quotes and line breaks, booleans, dates, datetimes, 64-bit integers, nulls); NDJSON one object per row, read back with the same values (decimals read as text and cast); the typed extension or the filter decides (5 cases); a result that Parquet cannot hold (objects) is reported. Real result of `dsn_impala` (24 rows: integers, texts, floats, `DECIMAL(9,2)`, timestamps) written and read back equal in both formats (script, read-only). Full suite: Windows 1951 passed, 15 skipped; Linux (WSL) 1954 passed, 12 skipped; `test_wiki.py` passes. Wiki Results EN/ES updated.
 
 #### LUCK-189 — Data-quality assertions in a block of queries
 - **Type:** Feature · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
