@@ -245,7 +245,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-158 | Closed tabs are never freed | Performance | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-159 | The silent mode runs statements with parameters that have no value | SQL | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-160 | CSV and Excel exports are written on the interface thread | Performance | Confirmed (code reading) | 🟡 P2 | LUCK-171 | 🟩 VERIFIED |
-| LUCK-161 | The update check can pick the wrong release and fails on pre-release tags | Security | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-161 | The update check can pick the wrong release and fails on pre-release tags | Security | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-162 | A session file with a malformed version stops LUCK at start | Files and paths | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-163 | A full garbage collection runs before every query of a block | Performance | Confirmed (code reading) | 🔵 P3 | LUCK-171 | 🟩 VERIFIED |
 | LUCK-164 | The schema tree only works with Impala and Hive | Data engineering | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
@@ -300,8 +300,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
 | 🟡 P2 | 10 | 2 | 45 | 0 | 45/57 |
-| 🔵 P3 | 25 | 4 | 83 | 4 | 83/112 |
-| **Total** | **37** | **6** | **161** | **4** | **161/204** |
+| 🔵 P3 | 24 | 4 | 84 | 4 | 84/112 |
+| **Total** | **36** | **6** | **162** | **4** | **162/204** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2062,13 +2062,14 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** wording approved by the developer and the policy updated. ✅ (2026-12-09: wording approved; policy updated. Tests: `test_privacyPolicy.py` 3 passed (3 failed with the previous policy); full suite Windows 771 passed, 1 skipped; Linux 770 passed, 2 skipped)
 
 #### LUCK-161 — The update check can pick the wrong release and fails on pre-release tags
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-14: tests and full suite on Windows and Linux)
 - **Registered (2026-12-13):** audit A3 §3 C11; phase C.
 - **Problem:** `getLatestRelease` reads `/releases` and the check takes `releases[0]`. That list includes pre-releases and is ordered by date, not by version, so a hotfix of an older version published after a newer one hides it, and a pre-release would be announced. `decomposeVersion` raises `ValueError` on a tag such as `v1.3.0-rc1`, and in the manual check `compareVersion` runs outside the `try`.
 - **Evidence:** `src/MyPackages/Updater.py:84-91`, `:133`; `src/MyPackages/utils/window_methods.py:1750` (`decomposeVersion`), `:1875`.
 - **Recommended solution:** skip `prerelease` (and `draft`) entries and choose the highest version, or use `/releases/latest`; parse versions defensively (a tag that cannot be parsed is ignored with a warning in the log).
 - **Dependencies:** none. Related to LUCK-073, LUCK-108, LUCK-152 and LUCK-170.
 - **Completion criteria:** tests with lists of releases (pre-release, hotfix after a newer version, unparsable tag); the full suite passes on Windows and Linux.
+- **Result (2026-12-14, branch `fix/LUCK-161-update-release-choice`):** `Updater.py` gains `releaseVersion` (a tag of three numbers, with or without `v`, else None) and `pickLatestRelease`, which skips drafts, pre-releases and tags that are not versions (with a warning in the log) and chooses the highest version; `checkForUpdate` uses it, so the manual and automatic checks only compare valid versions. `/releases/latest` was not used because it answers 404 when the repository has no release, a case LUCK already handles. Eight new tests in `tests/unit/test_Updater.py` (a fix of 1.2 published after 1.3.0, pre-releases and drafts, unparsable tags, only pre-releases, the tag parser, the manual check with a pre-release tag and the automatic check); they fail with the previous code and pass now. Full suite: Windows 1816 passed, 14 skipped; Linux (WSL) 1819 passed, 11 skipped.
 
 ### 3.7 File and path management
 
