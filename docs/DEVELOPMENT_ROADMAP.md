@@ -256,7 +256,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-169 | No test runs against a real ODBC database | Quality | Improvement | 🟡 P2 | — | 🟨 IMPLEMENTED |
 | LUCK-170 | Missing direct tests: parameters, versions and dialect cases of the splitter | Quality | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-171 | No performance baseline before optimizing | Quality | Improvement | 🟡 P2 | — | 🟩 VERIFIED |
-| LUCK-172 | A metadata test may be flaky on slow machines | Quality | To verify | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-172 | A metadata test may be flaky on slow machines | Quality | To verify | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-173 | Painting the results table does work for roles and rows that do not need it | Performance | Confirmed (code reading) | 🟡 P2 | LUCK-171 | ⬜ PENDING |
 | LUCK-174 | The editor processes the whole document on almost every pause while typing | Performance | Confirmed (code reading) | 🟡 P2 | LUCK-171 | ⬜ PENDING |
 | LUCK-175 | The tree search filters on every keystroke | Performance | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
@@ -300,8 +300,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
 | 🟡 P2 | 14 | 2 | 41 | 0 | 41/57 |
-| 🔵 P3 | 29 | 4 | 79 | 4 | 79/112 |
-| **Total** | **45** | **6** | **153** | **4** | **153/204** |
+| 🔵 P3 | 28 | 4 | 80 | 4 | 80/112 |
+| **Total** | **44** | **6** | **154** | **4** | **154/204** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -737,13 +737,14 @@ Discarded tasks are not counted in "Verified / total".
 - **Result (2026-12-14, branch `test/LUCK-171-performance-baseline`):** `tests/manual/performanceBaseline.py` (described in `tests/README.md`) measures the paths above, plus a block of 200 small queries and the memory left after closing 20 tabs with results; `--quick`, `--only` and `--json` for later comparisons. Full runs on Windows 11 and Linux (WSL), both recorded in the log. Main figures (Windows / Linux): `rowsToFrame` 1M × 20 = 24.7 s / 21.5 s; `PolarsModel.data()` ≈ 2.5 / 1.9 µs per call, the same for every role; loading 10k × 200 = 7.9 / 6.1 s, of which `resizeColumnsToContents` is 7.9 / 6.0 s (one repaint: 0.02 s); `rehighlight()` of 20k lines = 2.3 / 1.8 s; a pause while typing (parameters and parentheses) ≤ 0.04 s; 200 small queries ≈ 31 / 29 ms each; CSV 1M × 20 = 0.13 / 0.20 s; Excel 1M × 20 = 261 / 179 s with ≈ 2.6 GB of extra memory; 20 tabs of 100k × 20 opened and closed leave 191 / 231 MB and 3 result tables alive. The first figures point at `resizeColumnsToContents` (LUCK-173) and the Excel export (LUCK-160, LUCK-178) as the largest costs; the retained memory points at the model of each results table, whose QObject parent is the main window (followed in LUCK-158).
 
 #### LUCK-172 — A metadata test may be flaky on slow machines
-- **Type:** To verify · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** To verify · **Priority:** 🔵 P3 · **Status:** ✅ VERIFIED
 - **Registered (2026-12-13):** audit A3 §4 H4; phase B.
 - **Problem:** the test waits 200 ms against an idle timeout of 0.4 s; on a slow CI runner the timer may fire too late or too early.
 - **Evidence:** `tests/gui/test_asyncMetadata.py:155-158`.
 - **Recommended solution:** run the test repeatedly under load; if it fails, wait for the condition with `qtbot.waitUntil` instead of a fixed time.
 - **Dependencies:** none.
 - **Completion criteria:** 200 repetitions under load without a failure (recorded), or the test changed and passing.
+- **Result (2026-12-14):** not flaky under the load tried. A temporary test file (not committed) ran `testEveryUseRestartsTheIdleTime` and `testUnusedConnectionIsClosedAfterTheIdleTimeAndReopenedOnDemand` 200 times each, while one busy process per processor kept the CPU full: Windows (24 processors) 402 passed in 210.9 s; Linux (WSL) 402 passed in 208.0 s. The test is left as it is.
 
 #### LUCK-181 — Five comments in Spanish in the source code
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
