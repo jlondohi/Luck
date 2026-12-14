@@ -266,7 +266,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-179 | The window and the silent mode run the statements with two different loops | Architecture | Improvement | 🔵 P3 | LUCK-167 | 🟩 VERIFIED |
 | LUCK-180 | Widgets can only be built with a full `MainWindow` | Architecture | Improvement | 🔵 P3 | LUCK-179 | ⬜ PENDING |
 | LUCK-181 | Five comments in Spanish in the source code | Quality | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-182 | Internal identifiers with typos: `manuTemplates`, `actionAnalize`, `actionFluffAnalize` | Quality | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-182 | Internal identifiers with typos: `manuTemplates`, `actionAnalize`, `actionFluffAnalize` | Quality | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-183 | Identifiers in Spanish or with typos used outside their module, renamed with compatibility aliases | Quality | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-184 | The style profile names are shown in Spanish in every language | Interface | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-185 | Autocompletion with the names of the tables and columns | Data engineering | Feature | 🟡 P2 | LUCK-164 | ⬜ PENDING |
@@ -302,8 +302,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
 | 🟡 P2 | 10 | 2 | 45 | 0 | 45/57 |
-| 🔵 P3 | 19 | 5 | 90 | 4 | 90/114 |
-| **Total** | **31** | **7** | **168** | **4** | **168/206** |
+| 🔵 P3 | 18 | 5 | 91 | 4 | 91/114 |
+| **Total** | **30** | **7** | **169** | **4** | **169/206** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -786,7 +786,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Result (2026-12-14, branch `docs/LUCK-181-english-comments`):** a search of every comment token of `src` (accented letters and common Spanish words) found the 5 comments of the evidence (now at `Luck.py:35`, `MyResultTable.py:1641,1650`) and 4 more: `MainWindow.py:676` ("Conectar reconectar"), `plain_text_edit_methods.py:675` ("to de parameter bag") and `:728` ("(Iz,Ar,De,Ab)" → "(left, top, right, bottom)"), `polars_methods.py:4` ("dataframe de Polars"). All translated; the search now finds only the name of the author in `Luck.py:2`. No docstring of `src` contains Spanish text (search with `ast`). Full suite on Windows: 1854 passed, 14 skipped (comments only, nothing depends on the system).
 
 #### LUCK-182 — Internal identifiers with typos: `manuTemplates`, `actionAnalize`, `actionFluffAnalize`
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-14: search recorded, full suite on Windows and Linux)
 - **Registered (2026-12-13):** audit A3 §7; language.
 - **Problem:** three internal names have typos ("manu" for "menu", "Analize" for "Analyze").
 - **Evidence:** `manuTemplates` (5 uses: `create_menus.py`, `window_methods.py:907`); `actionAnalize` and `actionFluffAnalize` (`create_menus.py:116-117,234-235`).
@@ -794,6 +794,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Recommended solution:** rename them to `menuTemplates`, `actionAnalyze` and `actionLintAnalyze` (or the name the AI menu needs in LUCK-203), after searching the repository (code, tests, wiki, Sphinx) as `.claude/rules/public-api-compatibility.md` requires. They are internal: no alias.
 - **Dependencies:** none. Related to LUCK-203 (the AI menu).
 - **Completion criteria:** no use of the old names left (search recorded); the full suite and `tests/unit/test_wiki.py` pass on Windows and Linux.
+- **Result (2026-12-14, branch `refactor/LUCK-182-identifier-typos`):** a search of `src`, `tests`, the wiki, the Sphinx sources, `docs/DEVELOPMENT.md` and `README.md` (code, strings, styles, settings) found the three names only in `utils/create_menus.py` (8 uses) and `utils/window_methods.py` (1): no `getattr`, style sheet, setting, test or page used them. Renamed to `menuTemplates`, `actionAnalyze` and `actionLintAnalyze` (no alias, internal names); the search finds no old name outside the roadmap. The i18n keys `analize-query1/2` belong to LUCK-183. Full suite (includes `test_wiki.py`): Windows 1854 passed, 14 skipped; Linux (WSL) 1857 passed, 11 skipped.
 
 #### LUCK-183 — Identifiers in Spanish or with typos used outside their module, renamed with compatibility aliases
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
