@@ -244,7 +244,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-157 | Saving a script writes over the file directly | Files and paths | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-158 | Closed tabs are never freed | Performance | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-159 | The silent mode runs statements with parameters that have no value | SQL | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
-| LUCK-160 | CSV and Excel exports are written on the interface thread | Performance | Confirmed (code reading) | 🟡 P2 | LUCK-171 | ⬜ PENDING |
+| LUCK-160 | CSV and Excel exports are written on the interface thread | Performance | Confirmed (code reading) | 🟡 P2 | LUCK-171 | 🟩 VERIFIED |
 | LUCK-161 | The update check can pick the wrong release and fails on pre-release tags | Security | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-162 | A session file with a malformed version stops LUCK at start | Files and paths | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-163 | A full garbage collection runs before every query of a block | Performance | Confirmed (code reading) | 🔵 P3 | LUCK-171 | ⬜ PENDING |
@@ -299,9 +299,9 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
-| 🟡 P2 | 13 | 2 | 42 | 0 | 42/57 |
+| 🟡 P2 | 12 | 2 | 43 | 0 | 43/57 |
 | 🔵 P3 | 28 | 4 | 80 | 4 | 80/112 |
-| **Total** | **43** | **6** | **155** | **4** | **155/204** |
+| **Total** | **42** | **6** | **156** | **4** | **156/204** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -2545,13 +2545,20 @@ Discarded tasks are not counted in "Verified / total".
   - Test: `testTheModelAndDelegateOfAClosedTabAreFreed` in `tests/gui/test_closeTab.py` (fails before the change). Full suite: Windows 1686 passed, 5 skipped; Linux (WSL) 1689 passed, 2 skipped.
 
 #### LUCK-160 — CSV and Excel exports are written on the interface thread
-- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ✅ VERIFIED
 - **Registered (2026-12-13):** audit A3 §3 C6 and §5 (step 4 of the core without Qt); phase C.
 - **Problem:** the query thread emits `toFile`, and the slot `execute_methods.toFile` writes the file on the interface thread: `write_csv`, or for Excel `to_pandas()` plus `to_excel` (a second full copy of the data, up to about 1M rows). The window freezes for the whole write. On Linux, the default save then waits for `xdg-open`.
 - **Evidence:** `src/MyPackages/utils/execute_methods.py:1559-1690` (`toFile`, `toFile_save`, `toFile_defaultSave`), `:1630`, `:1673-1674`.
 - **Recommended solution:** a writer without Qt that returns the path or the error (instead of showing `QMessageBox`), run in a worker; the interface shows the message when the worker ends and keeps the wait cursor, overwrite and permission paths as they are today. Measure before and after with LUCK-171.
 - **Dependencies:** LUCK-171 for the measurement. Related to LUCK-067, LUCK-178 and LUCK-179.
 - **Completion criteria:** tests: the export runs outside the interface thread and the existing export tests pass; the interface keeps responding while 1M × 20 rows are exported (measured, recorded); manual check on Windows and Linux (recorded).
+- **Implementation (2026-12-14, branch `perf/LUCK-160-export-worker`):**
+  - `src/MyPackages/ResultExport.py` (new, without Qt): `ExportPlan` (quick, save, Excel with too many rows, or the data folder), `exportResult` (writes, falls back to the data folder on `PermissionError` as before, and returns an `ExportOutcome` instead of showing messages) and `writeResult`. `src/MyPackages/AsyncExport.py` (new): the `QThread` that runs it and emits the outcome.
+  - `src/MyPackages/utils/execute_methods.py`: `toFile` keeps the dialog and the choice of the type on the interface thread; `toFile_save`, `toFile_excelError` and `toFile_defaultSave` keep their signatures and start the worker (`startExport`, with the busy cursor); `finishExport` restores the cursor and shows the same messages as before. The quick export (`F5`) also opens the file from the worker (`openExportedFile`), so `xdg-open` no longer holds the window. Changes of behavior: an error other than a missing permission (for example a missing folder) is now shown as an error instead of reaching the slot as an exception; the pointer is the busy cursor, since the window can be used.
+  - `src/MyPackages/utils/window_methods.py`: `closeEvent` waits for the exports still writing (`waitForExports`), so that closing LUCK does not leave a file incomplete. `MainWindow.exportWorkers` keeps the running workers.
+  - Wiki (`EN-Results.md`, `ES-Resultados.md`): the file is written in the background and closing LUCK waits for it. Sphinx reference: the two new modules.
+  - Tests: `tests/unit/test_resultExport.py` (14: every plan, the fallbacks and the errors), `tests/gui/test_asyncExport.py` (6: the worker, the window stays responsive during a slow write, messages, closing waits); the existing export tests use `bindExportFunctions` (`tests/helpers/fakes.py`), which writes in the calling thread. Full suite: Windows 1771 passed, 12 skipped; Linux (WSL) 1774 passed, 9 skipped.
+- **Measurement with the real window (scripted, "save as" with the dialog answered by the script, a timer every 20 ms on the interface thread):** Windows: 1M × 20 CSV, 0.2 s, longest pause of the interface 22 ms; 100k × 20 Excel, 31.9 s, longest pause 160 ms; 990k × 20 Excel (the largest Excel), 265.3 s, 12,242 timer ticks (about 92 % of the expected ones), longest pause 1.25 s, while the conversion to pandas holds the GIL. Linux (WSL): 1M × 20 CSV, 0.2 s, 22 ms; 100k × 20 Excel, 20.3 s, 174 ms. Before, the window was frozen for the whole write (28.5 s for 100k × 20 Excel in the baseline). Files checked: every row present and the success message shown.
 
 #### LUCK-163 — A full garbage collection runs before every query of a block
 - **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
