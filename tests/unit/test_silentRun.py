@@ -231,6 +231,82 @@ def testAnOutputFolderThatCannotBeCreatedIsAnError(sqlFile, database, tmp_path):
     assert run(sqlFile, database[3], outputDir=blocker / 'out') == SilentRun.exitInvalid
 
 
+# --- Assertions (--#assert) ---------------------------------------------------------------
+
+class ConsumingScriptCursor(ScriptCursor):
+    """A ScriptCursor whose rows are consumed by fetchmany, as a database cursor."""
+
+    def execute(self, query, *params):
+        self.left = list(self.rows)
+        return super().execute(query, *params)
+
+    def fetchmany(self, size=1):
+        taken, self.left = self.left[:size], self.left[size:]
+        return taken
+
+
+@pytest.fixture
+def countingDatabase():
+    cursor = ConsumingScriptCursor()
+    return cursor, lambda text, autocommit=False: FakeConnection(cursor)
+
+
+@pytest.mark.parametrize('output', [False, True])
+def testAssertionsThatHoldLetTheRunContinue(sqlFile, countingDatabase, tmp_path, output):
+    cursor, connect = countingDatabase
+    sqlFile.write_text('--#assert rows = 2\nSELECT n FROM t;\n--#assert not empty\nSELECT 2;', encoding='utf-8')
+
+    code = run(sqlFile, connect, outputDir=tmp_path / 'out' if output else None)
+
+    assert code == SilentRun.exitOk
+    assert cursor.executed == ['SELECT n FROM t', 'SELECT 2']
+
+
+@pytest.mark.parametrize('output', [False, True])
+def testAnAssertionNotMetEndsWithCode4(sqlFile, countingDatabase, tmp_path, capsys, output):
+    cursor, connect = countingDatabase
+    sqlFile.write_text('SELECT 1;\n--#assert empty\nSELECT n FROM errors;\nSELECT 3;', encoding='utf-8')
+    folder = tmp_path / 'out'
+
+    code = run(sqlFile, connect, outputDir=folder if output else None)
+
+    assert code == SilentRun.exitAssertion == 4
+    assert cursor.executed == ['SELECT 1', 'SELECT n FROM errors']
+    error = capsys.readouterr().err
+    assert '[2/3] Failed' in error and 'Assertion not met: empty (2 rows)' in error
+    assert 'The 1 following statements did not run.' in error
+    if output:
+        #The rows that do not meet the assertion are not saved
+        assert [path.name for path in folder.iterdir()] == ['monthly load-01.csv']
+
+
+def testAnAssertionOnAStatementWithoutRowsFails(sqlFile, countingDatabase, capsys):
+    cursor, connect = countingDatabase
+    sqlFile.write_text('--#assert not empty\nCREATE TABLE t (n INT);', encoding='utf-8')
+
+    assert run(sqlFile, connect) == SilentRun.exitAssertion
+    assert 'needs a statement that returns rows: not empty' in capsys.readouterr().err
+
+
+def testAnInvalidAssertionRunsNothing(sqlFile, database, capsys):
+    conn, cursor, calls, connect = database
+    sqlFile.write_text('--#assert rows about 3\nSELECT 1;', encoding='utf-8')
+
+    assert run(sqlFile, connect) == SilentRun.exitInvalid
+    assert calls == [] and cursor.executed == []
+    assert 'invalid assertion' in capsys.readouterr().err
+
+
+def testTheAssertionsAreReadWithTheStatements(sqlFile):
+    sqlFile.write_text('SELECT 1;\n--#assert rows >= 1\nSELECT 2;', encoding='utf-8')
+
+    statements, assertions = SilentRun.readScriptStatements(sqlFile)
+
+    assert statements == ['SELECT 1', 'SELECT 2']
+    assert [[condition.text for condition in conditions] for conditions in assertions] == [[], ['rows >= 1']]
+    assert SilentRun.readStatements(sqlFile) == statements
+
+
 # --- Command line -------------------------------------------------------------------------
 
 def parse(monkeypatch, *arguments):

@@ -86,6 +86,34 @@ def fetchResult(cursor, limit: int | None = None) -> StatementResult:
     return StatementResult(True, frame=frame, truncated=truncated, seconds=time.perf_counter() - start)
 
 
+#Rows read at a time when they are only counted
+countBatchSize = 10000
+
+
+def countRows(cursor, batchSize: int = countBatchSize) -> int | None:
+    """
+    Count the rows left in the statement just executed on `cursor`, without keeping them.
+
+    Args:
+        cursor: A cursor whose statement was executed (its rows may be partly fetched).
+        batchSize (int): Rows read at a time.
+
+    Returns:
+        int | None: The rows; None when the statement returns no rows.
+
+    Raises:
+        Exception: The error of the driver while the rows are read.
+    """
+    if not cursor.description:
+        return None
+    count = 0
+    while True:
+        rows = cursor.fetchmany(batchSize)
+        if not rows:
+            return count
+        count += len(rows)
+
+
 def runStatement(cursor, query: str, fetch: bool = True, limit: int | None = None) -> StatementResult:
     """
     Execute `query` on `cursor` and, if `fetch`, fetch its rows (see ``fetchResult``). A

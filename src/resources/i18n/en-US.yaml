@@ -121,6 +121,9 @@ execution:
     msg15: Abandoned by the user; it may keep running on the server
     msg13: "The previous query is being stopped.\nTry again when it ends."
     msgE: Error
+    assert-failed: "Assertion not met: {} ({} rows)"
+    assert-no-rows: "The assertion needs a statement that returns rows: {}"
+    assert-syntax: Assertion with an error
     msgI: Single execution
     msgBE: Block execution
     msgF: Download to local file

@@ -15,8 +15,9 @@ from MyPackages.utils import polars_methods as pm
 #==============================================================================
 from MyPackages.core.sqlText import applyParams, formatLogEntry  # noqa: F401,E402
 from MyPackages.core.queryRows import uniqueColumnNames, rowsToFrame  # noqa: F401,E402
-from MyPackages.core.queryRunner import (StatementResult, driverError, executeStatement,  # noqa: E402
-    fetchResult, runStatement)
+from MyPackages.core.queryRunner import (StatementResult, countRows, driverError,  # noqa: E402
+    executeStatement, fetchResult, runStatement)
+from MyPackages.core.rowAssertions import failedAssertions, parseAssertion  # noqa: E402
 
 #==============================================================================
 ### Creating AsyncExecute (Execution in second thread)
@@ -233,6 +234,8 @@ class AsyncExecute(QThread):
             _params  = yaml.safe_load(row['params'])
             _cls     = row['cls']
             _saveAs  = row['saveAs']
+            #Conditions on the rows of the query (--#assert), one per line
+            _asserts = [parseAssertion(text) for text in (row.get('assert') or '').split('\n') if text]
             
             #Creating the final query to execute
             #-----------------------------------
@@ -286,11 +289,16 @@ class AsyncExecute(QThread):
                     state, status, error, data = self.downloadFetchedResult()
                     _type = self._msgI
                     rows = data.height if isinstance(data, pl.DataFrame) else ''
+                if state and _asserts:
+                    state, status, error, rows = self.checkAssertions(_asserts, data if singleTask else None,
+                        downloaded=singleTask)
 
             elif _cls=='file':
                 state, status, error, data = self.downloadResult(final_query)
                 _type = self._msgF
                 rows = data.height if isinstance(data, pl.DataFrame) else ''
+                if state and _asserts:
+                    state, status, error, rows = self.checkAssertions(_asserts, data, complete=True)
                 if not singleTask and state:
                     _saveAs = False
                 if data is not None and not error:
@@ -444,9 +452,48 @@ class AsyncExecute(QThread):
             tuple: (_state (bool), _status (str), _error (str), _data (pl.DataFrame or None))
         """
         result = fetchResult(self.cursor, int(self.fetch))
+        #The row read past the limit to know it: an assertion counts it and the rest
+        self.lastFetchTruncated = result.truncated
         if result.truncated and not self.abandoned:
             self.fetchedState.emit(self.tab_name, True)
         return result.ok, self.statusOf(result), result.error, result.frame
+
+    #Checking the assertions (--#assert) of the query just run
+    def checkAssertions(self, assertions, data=None, downloaded=False, complete=False, *args) -> tuple:
+        """
+        Counts the rows of the query just run and checks its assertions.
+
+        The rows not downloaded are counted on the cursor without keeping them. With
+        `downloaded`, `data` holds the rows read by ``downloadFetchedResult`` (at most the
+        fetch limit, plus the one read past it when the result was truncated); with
+        `complete`, `data` holds every row and the cursor is not read.
+
+        Args:
+            assertions (list[RowAssertion]): The conditions of the query.
+            data (pl.DataFrame | None): The rows already downloaded.
+            downloaded (bool): The rows were downloaded with the fetch limit.
+            complete (bool): `data` holds every row.
+
+        Returns:
+            tuple: (_state (bool), _status (str), _error (str), _rows (int or '')).
+        """
+        try:
+            if complete or downloaded:
+                rows = data.height if isinstance(data, pl.DataFrame) else None
+                if downloaded and rows is not None and getattr(self, 'lastFetchTruncated', False):
+                    rows += 1 + (countRows(self.cursor) or 0)
+            else:
+                rows = countRows(self.cursor)
+        except Exception as exc:
+            return False, self._failed, driverError(exc), ''
+        if rows is None:
+            texts = ', '.join(assertion.text for assertion in assertions)
+            return False, self._failed, self.i18nNes('execution', 'msgs', 'assert-no-rows').format(texts), ''
+        failed = failedAssertions(assertions, rows)
+        if failed:
+            texts = ', '.join(assertion.text for assertion in failed)
+            return False, self._failed, self.i18nNes('execution', 'msgs', 'assert-failed').format(texts, rows), rows
+        return True, self._executed, '', rows
 
     #Running under the typology file waiting for the result to download
     def downloadResult(self, query, *args):

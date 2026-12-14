@@ -444,3 +444,93 @@ def testAFailedStatementReportsItsStatus(runExecutor):
 
     [(query, params, details)] = collected
     assert (details['status'], details['rows']) == ('failed', '')
+
+
+#Assertions on the rows of a query (--#assert)
+#---------------------------------------------
+class ConsumingCursor(FakeCursor):
+    """A cursor whose rows are consumed by fetchmany, as a database cursor."""
+
+    def execute(self, query, *params):
+        self.left = list(self.rows)
+        return super().execute(query, *params)
+
+    def fetchmany(self, size=1):
+        taken, self.left = self.left[:size], self.left[size:]
+        return taken
+
+
+def withAssertions(tasks: pl.DataFrame, *conditions: str) -> pl.DataFrame:
+    return tasks.with_columns(pl.Series('assert', list(conditions)))
+
+
+def lastStatus(emitted) -> pl.DataFrame:
+    return [data for kind, data in emitted['status'] if kind == 'status'][-1]
+
+
+def testAnAssertionCountsTheRowsPastTheFetchLimit(runExecutor):
+    collected = []
+    cursor = ConsumingCursor(columns=['n'], rows=[(n,) for n in range(10)])
+    tasks = withAssertions(makeTasks('SELECT n FROM t'), 'rows = 10')
+
+    parent, emitted = runExecutor(cursor, tasks, fetch=3, onExecutor=collectFinished(collected))
+
+    [result] = resultFrames(emitted)
+    assert result['n'].to_list() == [0, 1, 2]
+    assert emitted['finished'] == [fakeI18n('execution', 'status', 'executed')]
+    assert collected[0][2]['rows'] == '10'
+
+
+def testAnAssertionNotMetFailsTheQuery(runExecutor):
+    collected = []
+    cursor = ConsumingCursor(columns=['n'], rows=[(1,), (2,)])
+    tasks = withAssertions(makeTasks('SELECT n FROM errors'), 'empty')
+
+    parent, emitted = runExecutor(cursor, tasks, onExecutor=collectFinished(collected))
+
+    status = lastStatus(emitted)
+    assert status['status'].to_list() == [fakeI18n('execution', 'status', 'failed')]
+    assert status['error'].to_list() == [fakeI18n('execution', 'msgs', 'assert-failed')]
+    assert (collected[0][2]['status'], collected[0][2]['rows']) == ('failed', '2')
+
+
+def testAnAssertionNotMetStopsTheBlock(runExecutor):
+    cursor = ConsumingCursor(columns=['n'], rows=[(1,), (2,), (3,)])
+    tasks = withAssertions(makeTasks('SELECT n FROM a', 'SELECT n FROM b', 'SELECT n FROM c'),
+                           'rows >= 1', 'rows = 2', '')
+
+    parent, emitted = runExecutor(cursor, tasks)
+
+    assert cursor.executed == ['SELECT n FROM a', 'SELECT n FROM b']
+    failed = fakeI18n('execution', 'status', 'failed')
+    assert lastStatus(emitted)['status'].to_list()[:2] == [fakeI18n('execution', 'status', 'executed'), failed]
+
+
+def testAnAssertionOnAStatementWithoutRowsFails(runExecutor):
+    cursor = ConsumingCursor(columns=None)
+    tasks = withAssertions(makeTasks('INSERT INTO t VALUES (1)'), 'not empty')
+
+    parent, emitted = runExecutor(cursor, tasks)
+
+    assert lastStatus(emitted)['error'].to_list() == [fakeI18n('execution', 'msgs', 'assert-no-rows')]
+
+
+def testAnAssertionOfTheFileModeCountsTheSavedRows(runExecutor):
+    saved = []
+    cursor = ConsumingCursor(columns=['n'], rows=[(n,) for n in range(5)])
+    tasks = withAssertions(makeTasks('SELECT n FROM t', cls='file'), 'rows > 4')
+
+    parent, emitted = runExecutor(cursor, tasks, onExecutor=lambda executor: executor.toFile.connect(
+        lambda data, asked: saved.append(data)))
+
+    assert [data.height for data in saved] == [5]
+    assert emitted['finished'] == [fakeI18n('execution', 'status', 'executed')]
+
+
+def testTasksWithoutTheAssertColumnStillRun(runExecutor):
+    """Status tables kept before the assertions existed have no 'assert' column."""
+    cursor = ConsumingCursor(columns=['n'], rows=[(1,)])
+
+    parent, emitted = runExecutor(cursor, makeTasks('SELECT n FROM t'))
+
+    assert emitted['finished'] == [fakeI18n('execution', 'status', 'executed')]

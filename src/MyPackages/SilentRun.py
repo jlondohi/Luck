@@ -7,7 +7,8 @@ Usage::
 The statements of the file run in order on the DSN, as "Run all" does in the window:
 the comments are removed and the statements are split at the ';' outside quotes and
 comments, the parameters are replaced, and the run stops at the first
-statement that fails. Each statement that returns rows is saved as a CSV file in
+statement that fails. A statement with assertions (``--#assert``) also stops the run
+when the number of its rows does not meet them (exit code 4). Each statement that returns rows is saved as a CSV file in
 ``--output``; without it, its rows are discarded. ``--log`` appends to a file the
 entry of each statement, as the query log recorded from the window. Every statement
 is also written to the debug log of LUCK, without its text.
@@ -25,7 +26,8 @@ from pathlib import Path
 import pyodbc
 
 from MyPackages.core.sqlText import applyParams, cleanSql, defaultCsvSeparator, formatLogEntry, splitSqlStatements
-from MyPackages.core.queryRunner import driverError, runStatement
+from MyPackages.core.queryRunner import countRows, driverError, runStatement
+from MyPackages.core.rowAssertions import AssertionSyntaxError, failedAssertions, statementAssertions
 from MyPackages.utils.file_methods import readScript
 from MyPackages.ConnectionOptions import describeLoginTimeout, openConnection, resolveLoginTimeout
 
@@ -34,6 +36,7 @@ exitOk          = 0  #Every statement ran
 exitSqlError    = 1  #A statement failed, or its rows could not be saved; the next ones did not run
 exitInvalid     = 2  #Invalid arguments, file or parameters (argparse uses 2 for its errors too)
 exitNoConnection = 3 #The DSN could not be connected
+exitAssertion   = 4  #The rows of a statement did not meet its assertions; the next ones did not run
 exitInterrupted = 130 #Stopped by the user (Ctrl+C)
 
 #Parameters written in a query: {name} (same pattern as MainWindow.re_parameters)
@@ -81,6 +84,22 @@ def readStatements(path: Path) -> list[str]:
     Raises:
         SilentRunError: The file cannot be read or has nothing to run.
     """
+    return readScriptStatements(path)[0]
+
+
+def readScriptStatements(path: Path) -> tuple[list[str], list[list]]:
+    """
+    Return the statements of the .sql file ``path``, without comments, and the assertions
+    (``--#assert``) of each one.
+
+    Returns:
+        tuple: (statements (list[str]), assertions (list[list[RowAssertion]])), one entry
+        of assertions per statement.
+
+    Raises:
+        SilentRunError: The file cannot be read, has nothing to run or has an assertion
+            that is not written in a known form.
+    """
     try:
         text = readScript(path)
     except (OSError, UnicodeDecodeError) as exc:
@@ -88,7 +107,14 @@ def readStatements(path: Path) -> list[str]:
     statements = splitSqlStatements(cleanSql(text))
     if not statements:
         raise SilentRunError(f'The file {path} has no statement to run')
-    return statements
+    try:
+        assertions = statementAssertions(text)
+    except AssertionSyntaxError as exc:
+        raise SilentRunError(f'The file {path} has an invalid assertion: {exc}') from exc
+    if len(assertions) != len(statements):
+        #Not expected: the assertions could not be matched with the statements
+        raise SilentRunError(f'The assertions of the file {path} cannot be matched with its statements')
+    return statements, assertions
 
 
 def missingParams(statements: list[str], params: dict) -> list[str]:
@@ -169,7 +195,8 @@ def runSilent(sqlPath, dsn: str, paramsText: str | None = None, outputDir=None, 
             system when None.
 
     Returns:
-        int: The exit code (exitOk, exitSqlError, exitInvalid, exitNoConnection or exitInterrupted).
+        int: The exit code (exitOk, exitSqlError, exitInvalid, exitNoConnection, exitAssertion
+        or exitInterrupted).
     """
     connect = connect or pyodbc.connect
     sqlPath = Path(sqlPath)
@@ -178,7 +205,7 @@ def runSilent(sqlPath, dsn: str, paramsText: str | None = None, outputDir=None, 
         if not dsn or not dsn.strip():
             raise SilentRunError('--dsn is required in silent mode')
         params = parseParams(paramsText)
-        statements = readStatements(sqlPath)
+        statements, assertions = readScriptStatements(sqlPath)
         missing = missingParams(statements, params)
         if missing:
             #As in the window, nothing runs while a parameter has no value
@@ -214,7 +241,8 @@ def runSilent(sqlPath, dsn: str, paramsText: str | None = None, outputDir=None, 
             say(f'Error: the DSN {dsn} could not be connected: {driverError(exc)}', error=True)
             return exitNoConnection
         try:
-            return runStatements(conn, statements, params, sqlPath, outputDir, logFile, labels)
+            return runStatements(conn, statements, params, sqlPath, outputDir, logFile, labels,
+                                 assertions=assertions)
         finally:
             try:
                 conn.close()
@@ -225,9 +253,34 @@ def runSilent(sqlPath, dsn: str, paramsText: str | None = None, outputDir=None, 
             logFile.close()
 
 
-def runStatements(conn, statements, params, sqlPath, outputDir, logFile, labels) -> int:
-    """Run the statements in order on ``conn``; stop at the first that fails. Return the exit code."""
+def checkRows(cursor, result, assertions) -> str:
+    """
+    Check the assertions of the statement just run: return '' when its rows meet them, or
+    the message of the failure. The rows not fetched are counted on ``cursor``.
+
+    Raises:
+        Exception: The error of the driver while the rows are counted.
+    """
+    if not assertions:
+        return ''
+    rows = result.frame.height if result.frame is not None else countRows(cursor)
+    texts = ', '.join(assertion.text for assertion in assertions)
+    if rows is None:
+        return f'Assertion needs a statement that returns rows: {texts}'
+    failed = failedAssertions(assertions, rows)
+    if failed:
+        return f'Assertion not met: {", ".join(assertion.text for assertion in failed)} ({rows} rows)'
+    return ''
+
+
+def runStatements(conn, statements, params, sqlPath, outputDir, logFile, labels, assertions=None) -> int:
+    """
+    Run the statements in order on ``conn``; stop at the first that fails, or whose rows do
+    not meet its assertions (``assertions``: one list per statement, None for none). Return
+    the exit code.
+    """
     total = len(statements)
+    assertions = assertions or [[] for _ in statements]
     cursor = conn.cursor()
     try:
         for number, statement in enumerate(statements, start=1):
@@ -240,7 +293,9 @@ def runStatements(conn, statements, params, sqlPath, outputDir, logFile, labels)
                 #The runner of the window: the rows are fetched only to be saved
                 result = runStatement(cursor, query, fetch=outputDir is not None)
                 error = result.error
-                if result.frame is not None:
+                #As in the window, rows that do not meet the assertions are not saved
+                failed = checkRows(cursor, result, assertions[number - 1]) if not error else ''
+                if result.frame is not None and not failed:
                     saved = Path(outputDir) / f'{sqlPath.stem}-{number:02d}.csv'
                     result.frame.write_csv(file=saved, separator=defaultCsvSeparator(), include_header=True)
             except KeyboardInterrupt:
@@ -253,7 +308,9 @@ def runStatements(conn, statements, params, sqlPath, outputDir, logFile, labels)
                 return exitInterrupted
             except Exception as exc:
                 error = driverError(exc)
+                failed = ''
             seconds = int(time.perf_counter() - start)
+            error = error or failed
             status = labels['failed'] if error else labels['executed']
             if logFile is not None:
                 logFile.write(formatLogEntry(labels, timestamp, query, labels['kind'], status,
@@ -264,7 +321,7 @@ def runStatements(conn, statements, params, sqlPath, outputDir, logFile, labels)
                 say(f'[{number}/{total}] Failed ({seconds} s): {error}', error=True)
                 if number < total:
                     say(f'The {total - number} following statements did not run.', error=True)
-                return exitSqlError
+                return exitAssertion if failed else exitSqlError
             detail = f', rows saved in {saved}' if saved else ''
             logging.info(f'Silent mode: statement {number} of {total} executed ({seconds} s){detail}')
             say(f'[{number}/{total}] Executed ({seconds} s){detail}')

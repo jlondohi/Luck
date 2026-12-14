@@ -121,6 +121,9 @@ execution:
     msg15: Abandonada por el usuario; puede seguir ejecutándose en el servidor
     msg13: "Se está deteniendo la consulta anterior.\nVuelve a intentarlo cuando termine."
     msgE: Error
+    assert-failed: "Aserción no cumplida: {} ({} filas)"
+    assert-no-rows: "La aserción necesita una sentencia que devuelva filas: {}"
+    assert-syntax: Aserción con un error
     msgI: Ejecución individual
     msgBE: Ejecución en bloque
     msgF: Descarga a archivo local

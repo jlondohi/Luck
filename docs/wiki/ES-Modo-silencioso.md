@@ -44,6 +44,10 @@ Con `--output`, cada consulta que devuelve filas se guarda como `<nombre del arc
 
 Con `--log`, la entrada de cada consulta se agrega al archivo, con el mismo formato e idioma que [un log grabado desde la ventana](ES-Pestanas-sesiones-e-historial#grabar-un-log).
 
+## Aserciones de filas
+
+Las [aserciones de filas](ES-Ejecucion-en-bloque#aserciones-de-filas) del archivo (`--#assert`) se comprueban como en la ventana: cuando las filas de una consulta no las cumplen, la ejecución se detiene, sus filas no se guardan y LUCK termina con el código 4. Una aserción que no está escrita en una forma conocida no ejecuta nada y termina con el código 2.
+
 ## Códigos de salida
 
 | Código | Significado |
@@ -52,6 +56,7 @@ Con `--log`, la entrada de cada consulta se agrega al archivo, con el mismo form
 | 1 | Una sentencia falló, o sus filas no se pudieron guardar; las siguientes no se ejecutaron |
 | 2 | Una opción, el archivo, los parámetros, la carpeta de salida o el archivo de log no son válidos |
 | 3 | No se pudo conectar el DSN |
+| 4 | Las filas de una sentencia no cumplieron sus [aserciones](#aserciones-de-filas); las siguientes no se ejecutaron |
 | 130 | Se detuvo con `Ctrl+C` |
 
 La compilación de Windows no muestra mensajes en la consola. Lee su código de salida con `start /wait Luck.exe --silent ...` seguido de `echo %ERRORLEVEL%` en `cmd`, o con `(Start-Process Luck.exe -ArgumentList ... -Wait -PassThru).ExitCode` en PowerShell, y lee los detalles en el archivo de `--log` o en el log de depuración.

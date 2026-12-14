@@ -196,6 +196,44 @@ def testRunQueriesKeepsSeparatorsInsideQuotes():
     fake.asyncExecute.start.assert_called_once()
 
 
+def runQueriesFrom(text, monkeypatch):
+    """Run `text` as if sent from an editor; return the fake window and the message box."""
+    messageBox = MagicMock(name='QMessageBox')
+    monkeypatch.setattr(execute_methods, 'QMessageBox', messageBox)
+    fake = MagicMock(name='MainWindow')
+    fake.cursorIsWorking = False
+    fake.verifyConn.return_value = True
+    fake.re_parameters = reParameters
+    fake.verifyFilterParams = MethodType(execute_methods.verifyFilterParams, fake)
+    fake.startAsyncExecute = MethodType(execute_methods.startAsyncExecute, fake)
+    fake.anchorQueries.side_effect = lambda origin, statements: [''] * len(statements)
+    execute_methods.runQueries(fake, execute_methods.cleanSql(text), origin=(None, text, 0))
+    return fake, messageBox
+
+
+def testRunQueriesKeepsTheAssertionsOfEachQuery(monkeypatch):
+    text = '--#assert empty\nSELECT 1;\nSELECT 2;\n--#assert rows >= 1\n--#assert rows < 9\nSELECT 3;'
+
+    fake, messageBox = runQueriesFrom(text, monkeypatch)
+
+    [tasks] = fake.asyncExecute.prepareTask.call_args.args
+    assert tasks['assert'].to_list() == ['empty', '', 'rows >= 1\nrows < 9']
+    messageBox.assert_not_called()
+
+
+def testRunQueriesWithAnInvalidAssertionRunsNothing(monkeypatch):
+    fake, messageBox = runQueriesFrom('--#assert rows about 3\nSELECT 1;', monkeypatch)
+
+    fake.asyncExecute.prepareTask.assert_not_called()
+    messageBox.return_value.exec.assert_called_once()
+
+
+def testQueriesWithoutTheirEditorTextHaveNoAssertions():
+    assert execute_methods.queryAssertions(None, ['SELECT 1', 'SELECT 2']) == ['', '']
+    #The text does not match the statements: nothing is guessed
+    assert execute_methods.queryAssertions((None, '--#assert empty\nSELECT 1;', 0), ['SELECT 1', 'SELECT 2']) == ['', '']
+
+
 @pytest.mark.parametrize('text', ['', '  \n', ';', ' ; ;\n'])
 def testRunQueriesWithNothingToExecuteDoesNotStartTheExecutor(text):
     """Starting AsyncExecute with no tasks closed the application."""

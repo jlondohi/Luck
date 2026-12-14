@@ -8,6 +8,22 @@
 
 El bloque se detiene en la primera consulta que falla; las siguientes no se ejecutan. Para ver las filas de una consulta, ejecútala sola con **Ejecutar consulta** (`F9`).
 
+## Aserciones de filas
+
+Un comentario `--#assert` comprueba el número de filas de la consulta que le sigue, para que un bloque se detenga cuando los datos no son los esperados:
+
+```sql
+--#assert empty
+SELECT * FROM load_errors WHERE load_date = '{date}';
+
+--#assert rows >= 1000
+SELECT * FROM sales WHERE load_date = '{date}';
+```
+
+Las condiciones son `empty` (vacía), `not empty` (no vacía) y `rows` seguido de `=`, `!=`, `<`, `<=`, `>` o `>=` y un número. Una consulta puede tener varias aserciones, una por línea, y todas deben cumplirse. Cuando una no se cumple, la consulta queda como fallida, su error nombra la condición y las filas que tuvo, y el bloque se detiene como tras un error. Una consulta con una aserción debe devolver filas; una que no devuelve ninguna, como un `INSERT`, falla.
+
+Las filas se cuentan sin guardarlas: los resultados siguen mostrando solo las primeras filas (el límite de descarga), y **Consultar y guardar** no guarda las filas de una consulta cuya aserción falla. Una aserción que no está escrita en una de estas formas detiene la ejecución antes de que empiece cualquier consulta. Las mismas aserciones funcionan en el [modo silencioso](ES-Modo-silencioso).
+
 ## El menú de la tabla de estatus
 
 Haz clic derecho en una línea de la tabla de estatus:

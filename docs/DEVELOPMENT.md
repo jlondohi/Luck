@@ -109,7 +109,9 @@ with a warning. With `--output`, each query that returns rows is saved as
 `;` where the decimal point is a comma); without it, the rows are discarded. With
 `--log`, the entry of each query is appended to the file, in the format and the
 language of the query log recorded from the window. Each query is also written to
-the debug log, without its text, and to the console.
+the debug log, without its text, and to the console. A comment `--#assert empty`,
+`--#assert not empty` or `--#assert rows >= N` checks the rows of the statement
+that follows it (`MyPackages.core.rowAssertions`), as in the window.
 
 | Exit code | Meaning |
 |---|---|
@@ -117,6 +119,7 @@ the debug log, without its text, and to the console.
 | 1 | A statement failed (or its rows could not be saved); the following ones did not run |
 | 2 | Invalid arguments, file, parameters, output folder or log file |
 | 3 | The DSN could not be connected |
+| 4 | The rows of a statement did not meet its `--#assert` comments; the following ones did not run |
 | 130 | Stopped with Ctrl+C |
 
 The Windows build has no console: its messages are not shown. Read the

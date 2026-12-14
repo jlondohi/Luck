@@ -44,6 +44,10 @@ With `--output`, each query that returns rows is saved as `<file name>-<number>.
 
 With `--log`, the entry of each query is added to the file, in the same format and language as [a log recorded from the window](EN-Tabs-sessions-and-history#recording-a-log).
 
+## Row assertions
+
+The [row assertions](EN-Block-execution#row-assertions) of the file (`--#assert`) are checked as in the window: when the rows of a query do not meet them, the run stops, its rows are not saved and LUCK ends with code 4. An assertion that is not written in a known form runs nothing and ends with code 2.
+
 ## Exit codes
 
 | Code | Meaning |
@@ -52,6 +56,7 @@ With `--log`, the entry of each query is added to the file, in the same format a
 | 1 | A statement failed, or its rows could not be saved; the following ones did not run |
 | 2 | An option, the file, the parameters, the output folder or the log file is not valid |
 | 3 | The DSN could not be connected |
+| 4 | The rows of a statement did not meet its [assertions](#row-assertions); the following ones did not run |
 | 130 | Stopped with `Ctrl+C` |
 
 The Windows build does not show messages in the console. Read its exit code with `start /wait Luck.exe --silent ...` followed by `echo %ERRORLEVEL%` in `cmd`, or with `(Start-Process Luck.exe -ArgumentList ... -Wait -PassThru).ExitCode` in PowerShell, and read the details in the `--log` file or in the debug log.

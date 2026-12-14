@@ -35,6 +35,7 @@ from MyPackages.AsyncExport import AsyncExport
 from MyPackages.AdminPolicy import AdminPolicy
 from MyPackages.ResultExport import ExportPlan, excelRowLimit
 from MyPackages.MyTreeView import ingestionCountQuery
+from MyPackages.core.rowAssertions import AssertionSyntaxError, statementAssertions
 
 #============================================================
 #SQL text scanning: MyPackages.core.sqlText (without Qt, shared with the silent mode).
@@ -303,7 +304,22 @@ def runQueries(self, queries, cls: Literal['console', 'file']='console', saveAs=
         , 'saveAs':     False
         #Place of the query in its editor, for "Go to query"
         , 'anchor':     ''
+        #Conditions on the rows of the query (--#assert), one per line
+        , 'assert':     ''
     }
+
+    #Assertions of the queries, read from the text with its comments
+    try:
+        assertions = queryAssertions(origin, statements)
+    except AssertionSyntaxError as exc:
+        msg = QMessageBox()
+        msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
+        msg.setWindowIcon(self.icon)
+        msg.setIcon(QMessageBox.Icon.Critical)
+        msg.setWindowTitle(self.i18nNes('execution', 'msgs', 'assert-syntax'))
+        msg.setText(str(exc))
+        msg.exec()
+        return None
     
     #Separating Queries and Parameters
     #---------------------------------
@@ -331,6 +347,8 @@ def runQueries(self, queries, cls: Literal['console', 'file']='console', saveAs=
     #Places of the queries in their editor
     for row, anchor in zip(tasks, self.anchorQueries(origin, statements)):
         row['anchor'] = anchor
+    for row, conditions in zip(tasks, assertions):
+        row['assert'] = conditions
     
     #Creating the DataFrame with the status
     tasks = pl.DataFrame(tasks)
@@ -791,6 +809,32 @@ def anchorQueries(self, origin, statements, *args) -> list:
         self.queryAnchors[anchor] = cursor
         anchors.append(anchor)
     return anchors
+
+#Function to read the assertions (--#assert) of the queries sent from an editor
+def queryAssertions(origin, statements) -> list:
+    """
+    Return, for each statement, its assertions (``--#assert``) as text, one per line.
+
+    The assertions are read from the text of the editor, with its comments; they are only
+    kept when its statements match `statements` one by one, as the places of
+    ``anchorQueries``.
+
+    Args:
+        origin (tuple or None): (editor, text, offset), as runQueries receives it.
+        statements (list[str]): The statements that will run, from the text without comments.
+
+    Returns:
+        list[str]: The conditions of each statement ('' when it has none).
+
+    Raises:
+        AssertionSyntaxError: When an assertion is not written in a known form.
+    """
+    if not origin:
+        return [''] * len(statements)
+    found = statementAssertions(origin[1])
+    if len(found) != len(statements):
+        return [''] * len(statements)
+    return ['\n'.join(assertion.text for assertion in conditions) for conditions in found]
 
 #Function to forget the places of the queries that no status table shows
 def pruneQueryAnchors(self, *frames) -> None:

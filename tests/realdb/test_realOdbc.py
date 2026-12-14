@@ -222,6 +222,26 @@ def testTheSilentModeReportsAStatementError(realDsn, tmp_path):
     assert SilentRun.runSilent(sqlPath, realDsn) == SilentRun.exitSqlError
 
 
+def testTheAssertionsOfABlockCountTheRowsOfTheDriver(conn):
+    tasks = makeTasks(countQuery, countQuery).with_columns(pl.Series('assert', ['rows = 10', 'empty']))
+    executor, parent, emitted = makeExecutor(conn, tasks, fetch=3)
+
+    executor.run()
+
+    status = [data for kind, data in emitted['status'] if kind == 'status'][-1]
+    assert status['status'].to_list() == [fakeI18n('execution', 'status', 'executed'),
+                                          fakeI18n('execution', 'status', 'failed')]
+    assert status['error'].to_list()[1] == fakeI18n('execution', 'msgs', 'assert-failed')
+
+
+def testTheSilentModeEndsWithCode4WhenAnAssertionIsNotMet(realDsn, tmp_path):
+    sqlPath = tmp_path / 'checks.sql'
+    sqlPath.write_text(f'--#assert rows = 10\n{countQuery};\n--#assert empty\n{countQuery};\nSELECT 1;\n',
+                       encoding='utf-8')
+
+    assert SilentRun.runSilent(sqlPath, realDsn) == SilentRun.exitAssertion
+
+
 def testTheSchemaTreeOfSqliteComesFromTheOdbcCatalog(conn):
     tree = metadataCatalog.readTree(conn)
 
