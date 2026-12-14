@@ -14,7 +14,8 @@ def closeTab(self, tab_index, *args):
     """
     Closes the tab at `tab_index`, asking first whether to save its changes.
 
-    The Log and Ecosystem tabs are not closed. When the script has unsaved changes, the user
+    The Ecosystem tab, the only tab without data in ``tabInfo``, is not closed. When the
+    script has unsaved changes, the user
     chooses: Save (the tab is closed only if the save succeeds), Discard, or Cancel (nothing
     changes). Except on Cancel, the session is saved afterwards.
 
@@ -23,10 +24,9 @@ def closeTab(self, tab_index, *args):
     """
     #Getting the name of the tab
     tab_name = self.tabWidget.widget(tab_index).objectName() 
-    #The tab is not closable if it is 'Log' or 'Ecosystem'
-    tab_text = self.tabWidget.tabText(tab_index)
-    if ( tab_text.startswith('Log') or
-        tab_text == self.i18nNes('tab-eco', 'eco') ):
+    #Only script tabs are closed: the Ecosystem tab has no data in tabInfo. Its title is
+    ##not used, so a script such as 'Logistics.sql' can be closed
+    if tab_name not in self.tabInfo:
         return None
 
     #Check for unsaved changes

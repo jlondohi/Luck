@@ -671,3 +671,16 @@ def testTheCopyBeingRestoredIsNotReplacedByTheCloseBeforeTheRestart(sessionsDir,
     assert handler.waitForBackup(5)
 
     assert (backupDir / sessionModule.backupFileName).read_bytes() == copy
+
+
+def testAScriptWhoseTitleStartsWithLogIsSaved(sessionsDir):
+    """Tabs titled 'Log...' were left out of the session, a rule of an old Log tab."""
+    tabInfo = {'tab_1': makeTab('SELECT 1'), 'tab_2': makeTab('SELECT 2')}
+    parent = makeParent(tabs=[('ecosystemTab', fakeI18n('tab-eco', 'eco')),
+                              ('tab_1', 'Logistics.sql'), ('tab_2', 'Log')])
+    SessionHandler(parent).saveSession(tabInfo)
+
+    session = SessionHandler(makeParent()).session
+
+    assert [session[0]['text_editor'], session[1]['text_editor']] == ['SELECT 1', 'SELECT 2']
+    assert sorted(session, key=str) == [0, 1, 'version']

@@ -464,13 +464,11 @@ class SessionHandler:
         session = {'version': self.version}
         for tab_index in range(self.parent.tabWidget.count()):
             tab_name = self.parent.tabWidget.widget(tab_index).objectName()
-            #Verifying that the information of the log or ecosystem will not be saved
-            tab_text = self.parent.tabWidget.tabText(tab_index)
-            if ( tab_text.startswith('Log') or
-                tab_text == self.i18nNes('tab-eco', 'eco') ):
-                continue
-
+            #Only script tabs are saved: the Ecosystem tab has no data in tabInfo. Its title
+            ##is not used, so a script such as 'Logistics.sql' is saved
             tab_data = tabInfo.get(tab_name)
+            if tab_data is None:
+                continue
             #Saving all the information in a dictionary
             template = self.parent.tabInfoTemplate.copy()
             session[count] = template

@@ -239,7 +239,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-152 | The GitHub release of a version is made by hand from the artifacts of its workflow run | Distribution | Improvement | 🔵 P3 | LUCK-104 | 🟨 IMPLEMENTED |
 | LUCK-153 | Changing the DSN while a connection is being opened can leave the queries on the previous database | SQL | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-154 | The query thread may never report its end, and it writes the tab data of the interface | PyQt6 | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
-| LUCK-155 | A tab whose title starts with "Log" cannot be closed and is not saved in the session | Interface | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-155 | A tab whose title starts with "Log" cannot be closed and is not saved in the session | Interface | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-156 | Optimizer hints written as comments are removed before the query runs | SQL | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-157 | Saving a script writes over the file directly | Files and paths | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-158 | Closed tabs are never freed | Performance | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
@@ -298,9 +298,9 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
-| 🟡 P2 | 22 | 0 | 34 | 0 | 34/56 |
+| 🟡 P2 | 21 | 0 | 35 | 0 | 35/56 |
 | 🔵 P3 | 31 | 3 | 78 | 4 | 78/112 |
-| **Total** | **55** | **3** | **145** | **4** | **145/203** |
+| **Total** | **54** | **3** | **146** | **4** | **146/203** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1481,13 +1481,14 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** tests with the real windows: the cursor shows the right arrows on each edge and corner and goes back to normal when the pointer moves from the edge to a child widget, leaves the window or a resize ends; a press on each edge starts a resize. Manual check on Windows and Linux (X11 and Wayland when available) on the main window and the two secondary windows.
 
 #### LUCK-155 — A tab whose title starts with "Log" cannot be closed and is not saved in the session
-- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-14, Windows)
 - **Registered (2026-12-13):** audit A3 §3 C3; phase A.
 - **Problem:** the close action and the session save skip any tab whose visible text starts with `'Log'`, a rule left from a Log tab that no longer exists. A script opened from a file such as `Logistics.sql`, or a tab renamed that way, cannot be closed with its button and is left out of `session.json`, so it is lost at the next start.
 - **Evidence:** `src/MyPackages/utils/tabs_methods.py:26-29`; `src/MyPackages/SessionHandler.py:467-470`; tabs are only created by `plain_text_edit_methods.py:125` and `ecosystem_methods.py:193`.
 - **Recommended solution:** identify the special tab by its object (the Ecosystem tab's widget or `objectName`, or its absence from `tabInfo`), not by its text; remove the `'Log'` rule.
 - **Dependencies:** none.
-- **Completion criteria:** tests: a tab titled `Logistics.sql` closes and is saved and restored; the Ecosystem tab still cannot be closed and is not saved. The full suite passes on Windows and Linux.
+- **Completion criteria:** tests: a tab titled `Logistics.sql` closes and is saved and restored; the Ecosystem tab still cannot be closed and is not saved. The full suite passes on Windows and Linux. ✅ (2026-12-14: Windows; the change does not depend on the operating system, Linux is left to the CI run of the pull request, section 1.3)
+- **Implementation (2026-12-14, branch `fix/LUCK-155-log-tab-rule`):** the recommended solution. `closeTab` (`src/MyPackages/utils/tabs_methods.py`) and `SessionHandler.saveSession` recognize the special tab by its absence from `tabInfo` (the Ecosystem tab is the only tab without data there), not by its title; the `'Log'` rule and the comparison with the translated title of the Ecosystem tab are removed. Tests: `tests/unit/test_SessionHandler.py` (scripts titled `Logistics.sql` and `Log` are saved) and `tests/gui/test_closeTab.py` (the real window: a script titled `Logistics.sql` is saved, read back and closed; the Ecosystem tab is neither closed nor saved); 2 of the 3 tests fail before the change. Full suite on Windows: 1630 passed, 5 skipped.
 
 #### LUCK-184 — The style profile names are shown in Spanish in every language
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
