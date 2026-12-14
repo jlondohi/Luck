@@ -262,7 +262,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-175 | The tree search filters on every keystroke | Performance | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-176 | The conversion of the rows to a DataFrame is done in Python and guesses the column types | Performance | Confirmed (test) | 🟡 P2 | LUCK-171 | 🟩 VERIFIED |
 | LUCK-177 | The syntax highlighter runs more regular expressions than needed per line | Performance | Confirmed (code reading) | 🔵 P3 | LUCK-171 | 🟩 VERIFIED |
-| LUCK-178 | Excel exports go through pandas, which also makes pandas and pyarrow load at start | Dependencies | To verify | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-178 | Excel exports go through pandas, which also makes pandas and pyarrow load at start | Dependencies | Confirmed (test) | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-179 | The window and the silent mode run the statements with two different loops | Architecture | Improvement | 🔵 P3 | LUCK-167 | ⬜ PENDING |
 | LUCK-180 | Widgets can only be built with a full `MainWindow` | Architecture | Improvement | 🔵 P3 | LUCK-179 | ⬜ PENDING |
 | LUCK-181 | Five comments in Spanish in the source code | Quality | Improvement | 🔵 P3 | — | ⬜ PENDING |
@@ -293,6 +293,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-206 | Opening a connection has no time limit, and an administrator cannot set one | SQL | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-207 | A script saved with a UTF-8 BOM sends the BOM to the database | SQL | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-208 | No test detects invalid escape sequences in the code | Quality | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
+| LUCK-209 | A CSV opened in Excel runs the texts that start with `=` as formulas | Security | Recommendation | 🔵 P3 | — | ⬜ PENDING |
 
 **Totals**
 
@@ -301,8 +302,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
 | 🟡 P2 | 10 | 2 | 45 | 0 | 45/57 |
-| 🔵 P3 | 23 | 4 | 86 | 4 | 86/113 |
-| **Total** | **35** | **6** | **164** | **4** | **164/205** |
+| 🔵 P3 | 23 | 5 | 86 | 4 | 86/114 |
+| **Total** | **35** | **7** | **164** | **4** | **164/206** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -736,6 +737,15 @@ Discarded tasks are not counted in "Verified / total".
 - **Dependencies:** none. Related to LUCK-168.
 - **Completion criteria:** the test fails with a module that contains `"\d"` in a normal string and passes on the repository; the full suite passes on Windows and Linux.
 - **Result (2026-12-14, branch `test/LUCK-208-escape-sequences`):** `tests/unit/test_escapeSequences.py` compiles every `.py` of `src/` and `tests/` from its text with `SyntaxWarning` as an error. Its self-test finds the warning in a temporary module and not in raw strings or escaped backslashes; run on the highlighter of commit `e2e5a0a` it reports `MySyntaxHighlighter.py:313: invalid escape sequence '\d'`; the repository passes. Full suite: Windows 1824 passed, 14 skipped; Linux (WSL) 1827 passed, 11 skipped.
+
+#### LUCK-209 — A CSV opened in Excel runs the texts that start with `=` as formulas
+- **Type:** Recommendation · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-14):** found during LUCK-178 in the autonomous phase of 1.3.0.
+- **Problem:** the CSV files of LUCK keep each text as it comes from the database. When a CSV is opened in Excel (the quick export opens it with the default program), a text that starts with `=`, `+`, `-` or `@` is read as a formula, so a value such as `=HYPERLINK(...)` becomes active (CSV or formula injection). The Excel files no longer have this problem since LUCK-178.
+- **Evidence:** `src/MyPackages/ResultExport.py` (`writeResult`, CSV branch: `write_csv`).
+- **Recommended solution:** decide with the developer, since every option changes the data of the file: an option (off by default, or on for the quick export only) that writes such texts with a leading `'`; or a warning in the wiki. Numbers with a sign are numbers, not texts, and must not change.
+- **Dependencies:** none. Related to LUCK-178.
+- **Completion criteria:** the decision recorded; if an option is added, tests of the texts that change and of the numbers that do not; the full suite passes on Windows and Linux.
 
 #### LUCK-171 — No performance baseline before optimizing
 - **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED
@@ -2907,13 +2917,20 @@ Discarded tasks are not counted in "Verified / total".
   - Full suite: Windows 1615 passed, 5 skipped; Linux (WSL) 1618 passed, 2 skipped.
 
 #### LUCK-178 — Excel exports go through pandas, which also makes pandas and pyarrow load at start
-- **Type:** To verify · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-14: tests, measurements and full suite on Windows and Linux; the manual check on the Windows package is pending)
 - **Registered (2026-12-13):** audit A3 §4 H5; phase C.
 - **Problem:** the Excel export converts the frame with `to_pandas()` before `to_excel(engine='xlsxwriter')`, a second full copy of the data. To avoid the native crash of LUCK-067, `Luck.py` imports `pyarrow` and `pandas` before the window, which adds to the start time and to the package size. Polars can write Excel itself with xlsxwriter (`write_excel`), without pandas.
 - **Evidence:** `src/MyPackages/utils/execute_methods.py:1673-1674`; `src/Luck.py:34-38`; `requirements.txt` (pandas, pyarrow, numpy).
 - **Recommended solution:** to verify first: export with `write_excel` (formats, dates, large numbers, the row limit), then test on Windows whether the crash of LUCK-067 can still happen, and measure the start time (`python -X importtime`) and the package size. Only if everything holds: remove the early imports and, if nothing else uses them, the dependencies (with the developer's authorization, CLAUDE.md section 3).
 - **Dependencies:** related to LUCK-067 and LUCK-160.
 - **Completion criteria:** the export tests (read back with openpyxl) pass with `write_excel`; manual check on the Windows package that saving to Excel does not close LUCK (recorded); measurements recorded.
+- **Result (2026-12-14, branch `perf/LUCK-178-excel-without-pandas`; dependencies removed with the developer's authorization of 2026-12-14):**
+  - **Verification of `write_excel`:** it keeps the values but always writes an Excel table (banded style and filter buttons), changes the formats (thousands separators, negative numbers in red, floats shown with 3 decimals) and fails with binary columns; 100k × 20: 14.5 s and 526 MB of extra peak memory, against 27.9 s and 337 MB through pandas. Writing with xlsxwriter itself in `constant_memory` mode took 12.6 s and 3 MB. The latter was chosen: same sheet as before (header in bold with a border, no table), less memory, no pandas.
+  - **Defects of the previous export found on the way:** a text that starts with `=` was written as a formula (formula injection: a value from the database such as `=HYPERLINK(...)` became an active formula), and a result with an `Int128` column (integers beyond Int64, kept since LUCK-176) failed with `ArrowInvalid`.
+  - **Change:** `ResultExport.writeExcel` and `excelColumnWriter`: rows written one by one in constant memory; numbers, booleans, dates (`yyyy-mm-dd`), date-times, times and durations by their type; texts always as texts (`strings_to_formulas`, `strings_to_urls` and `strings_to_numbers` off); NaN and null as empty cells, infinities as the text `inf`; time zones removed; other types (binary, lists) as their text. `Luck.py` no longer imports `pyarrow` and `pandas`; `pandas`, `pyarrow` and `numpy` leave `requirements.txt`, and their own dependencies (`python-dateutil`, `six`, `tzdata`) leave `constraints.txt`; `luck.spec` excludes the three libraries, which the hooks of PyInstaller bundled whenever they were installed. Tests: 6 new tests in `tests/unit/test_resultExport.py` (4 fail with the previous code), `test_startupImports.py` and `test_requirements.py` rewritten, a test of the spec in `test_packaging.py`; wiki pages "Results" (EN/ES): types and texts in Excel.
+  - **Measurements:** 1M × 20 to Excel: 130 s and about 50 MB of extra memory (baseline through pandas: 261 s and about 2.6 GB). Real window, "save as" Excel in the background: 100k rows 12.0 s with a longest pause of the interface of 34 ms (before: 31.9 s, 160 ms); 990k rows 118.5 s, 33 ms (before: 265.3 s, 1247 ms). Linux, `performanceBaseline.py --only export --quick` (100k × 20): 9.0 s. Start: importing pyarrow and pandas cost 0.52 to 0.55 s (warm cache, Windows), no longer paid. Package: Windows folder 413 → 288 MiB (284.8 MiB in a second build); Linux folder 604.0 → 397.7 MiB, `.tar.gz` 197.7 → 129.8 MiB.
+  - **Tests run:** full suite: Windows 1831 passed, 14 skipped; Linux (WSL) 1834 passed, 11 skipped; Linux in a clean environment created only from the requirement files (without pandas, pyarrow and numpy): 1829 passed, 15 skipped (the 4 extra skips need the documentation packages). Linux package built and started (`build.py --smoke-test --package`).
+  - **Pending:** the manual check on the Windows package that saving to Excel does not close LUCK. The Windows package builds, but Smart App Control blocked the unsigned executable in two of three builds on this machine, so the check was not run; the cause of the old crash (pyarrow loaded inside the running application) no longer exists, since pyarrow is neither imported nor bundled.
 
 #### LUCK-205 — The CI workflow runs for every push to any branch, and twice while a pull request is open
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-13; verified with the first pull request into `main`)
