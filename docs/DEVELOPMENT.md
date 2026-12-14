@@ -172,6 +172,14 @@ defaults:
   log-backup-count: 5
 ```
 
+In the code, `MyPackages.AdminPolicy.AdminPolicy` resolves a setting from `locked`, the
+user's settings, `defaults` and the built-in value, in this order, and returns the value
+with its source. Each type of setting has its method, which skips an invalid value with a
+warning: `resolveInt` (a whole number in a range), `resolveBool` (YAML `true` or
+`false` only), `resolveChoice` (one of some texts, written exactly) and `resolveList` (a
+list of texts, optionally limited to some values; an empty list is a valid value). A new
+setting that an administrator may lock uses one of them.
+
 To try a change without touching your own settings, point the variable to an
 empty folder:
 
