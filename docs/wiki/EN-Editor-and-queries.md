@@ -31,7 +31,7 @@ LUCK must be connected to a DSN first (see [ODBC data sources](EN-ODBC-data-sour
 | **SQL** > **Run queries above** | | The queries before the cursor |
 | **SQL** > **Run query and below** | | The query at the cursor and the following ones |
 
-Comments (`--` and `/* */`) are removed before a query runs, and a `;` inside quotes or comments does not split it. **Run all** asks for confirmation first. A single query shows its rows in the results. Several queries run as a block: see [Block execution](EN-Block-execution).
+Comments (`--` and `/* */`) are removed before a query runs, and a `;` inside quotes or comments does not split it. Optimizer hints are the exception: a comment whose text starts with `+` (`/* +SHUFFLE */`, `/*+ BROADCAST(t) */`, `-- +NOSHUFFLE`) reaches the database as it is, so that engines such as Impala, Hive or Spark can use it. **Run all** asks for confirmation first. A single query shows its rows in the results. Several queries run as a block: see [Block execution](EN-Block-execution).
 
 While a query runs:
 

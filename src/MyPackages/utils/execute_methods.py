@@ -113,6 +113,17 @@ def iterSqlSegments(text: str):
     if codeStart < length:
         yield 'code', text[codeStart:]
 
+def isHintComment(kind: str, chunk: str) -> bool:
+    """Return True when the comment `chunk` is an optimizer hint, which must reach the database.
+
+    Impala, Hive and Spark read hints from comments whose text starts with '+', after
+    optional spaces: ``/*+ BROADCAST(t) */``, ``/* +SHUFFLE */``, ``--+NOSHUFFLE``,
+    ``-- +NOSHUFFLE``.
+    """
+    if kind not in ('lineComment', 'blockComment'):
+        return False
+    return chunk[2:].lstrip(' \t').startswith('+')
+
 def sqlSeparatorPositions(text: str) -> list:
     """Return the positions of the ';' that separate statements in `text`.
 
@@ -155,7 +166,8 @@ def statementStarts(text: str) -> list:
                     current = None
                 elif current is None and not char.isspace():
                     current = offset + index
-        elif kind == 'quoted' and current is None:
+        elif (kind == 'quoted' or isHintComment(kind, chunk)) and current is None:
+            #Quotes and optimizer hints are kept by cleanQ: they start a statement
             current = offset
         offset += len(chunk)
     if current is not None:
@@ -652,7 +664,8 @@ def cleanQ(self, queries, params={}, *args):
     """
     Returns `queries` without comments, ready to execute: line comments are removed, a block
     comment becomes a space (so the words around it stay apart), line breaks become ``\\n`` and
-    the text is stripped.
+    the text is stripped. Optimizer hints (comments whose text starts with ``+``, such as
+    ``/* +SHUFFLE */`` or ``-- +NOSHUFFLE``) are kept as they are, so that the database reads them.
 
     Args:
         queries (str): The SQL text.
@@ -665,7 +678,10 @@ def cleanQ(self, queries, params={}, *args):
     queries = normalizeLineBreaks(queries)
     cleaned = []
     for kind, chunk in iterSqlSegments(queries):
-        if kind == 'blockComment':
+        if isHintComment(kind, chunk):
+            #Optimizer hints change the plan of the query: they reach the database
+            cleaned.append(chunk)
+        elif kind == 'blockComment':
             #A space keeps the surrounding words apart: a/*x*/FROM -> a FROM
             cleaned.append(' ')
         elif kind != 'lineComment':

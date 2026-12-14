@@ -31,7 +31,7 @@ Primero LUCK debe estar conectado a un DSN (ver [Orígenes de datos ODBC](ES-Ori
 | **SQL** > **Ejecutar consultas anteriores** | | Las consultas antes del cursor |
 | **SQL** > **Ejecutar consulta y siguientes** | | La consulta del cursor y las siguientes |
 
-Los comentarios (`--` y `/* */`) se quitan antes de ejecutar una consulta, y un `;` dentro de comillas o comentarios no la divide. **Ejecutar todo** pide confirmación antes. Una consulta sola muestra sus filas en los resultados. Varias consultas se ejecutan como un bloque: ver [Ejecución en bloque](ES-Ejecucion-en-bloque).
+Los comentarios (`--` y `/* */`) se quitan antes de ejecutar una consulta, y un `;` dentro de comillas o comentarios no la divide. Las pistas del optimizador son la excepción: un comentario cuyo texto empieza por `+` (`/* +SHUFFLE */`, `/*+ BROADCAST(t) */`, `-- +NOSHUFFLE`) llega a la base de datos tal como está, para que motores como Impala, Hive o Spark puedan usarlo. **Ejecutar todo** pide confirmación antes. Una consulta sola muestra sus filas en los resultados. Varias consultas se ejecutan como un bloque: ver [Ejecución en bloque](ES-Ejecucion-en-bloque).
 
 Mientras una consulta se ejecuta:
 

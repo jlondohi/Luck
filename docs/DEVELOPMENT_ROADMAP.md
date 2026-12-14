@@ -240,7 +240,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-153 | Changing the DSN while a connection is being opened can leave the queries on the previous database | SQL | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-154 | The query thread may never report its end, and it writes the tab data of the interface | PyQt6 | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-155 | A tab whose title starts with "Log" cannot be closed and is not saved in the session | Interface | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
-| LUCK-156 | Optimizer hints written as comments are removed before the query runs | SQL | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-156 | Optimizer hints written as comments are removed before the query runs | SQL | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-157 | Saving a script writes over the file directly | Files and paths | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-158 | Closed tabs are never freed | Performance | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-159 | The silent mode runs statements with parameters that have no value | SQL | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
@@ -298,9 +298,9 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
-| 🟡 P2 | 20 | 0 | 36 | 0 | 36/56 |
+| 🟡 P2 | 19 | 0 | 37 | 0 | 37/56 |
 | 🔵 P3 | 31 | 3 | 78 | 4 | 78/112 |
-| **Total** | **53** | **3** | **147** | **4** | **147/203** |
+| **Total** | **52** | **3** | **148** | **4** | **148/203** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1703,13 +1703,15 @@ Discarded tasks are not counted in "Verified / total".
 - **Verified (2026-12-13):** automated tests on Windows and Linux, and the manual checks accepted by the developer. Observation: when the DSN is changed during an attempt that never answers, the new DSN waits until the driver gives up (about 20 s on Windows and 67 s on Linux with the Impala VM off), and closing LUCK meanwhile waits up to 10 s for the connection thread; the login timeout of LUCK-206 shortens both.
 
 #### LUCK-156 — Optimizer hints written as comments are removed before the query runs
-- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-14, Windows)
 - **Registered (2026-12-13):** audit A3 §3 C4; phase A.
 - **Problem:** `cleanQ` removes every line and block comment before execution. Impala, Hive and Spark read optimizer hints from comments (`/* +SHUFFLE */`, `/*+ BROADCAST(t) */`, `-- +NOSHUFFLE`), so the query runs with another plan, without any warning.
 - **Evidence:** `src/MyPackages/utils/execute_methods.py:620-643` (`cleanQ`); `iterSqlSegments`. Neither a test nor a roadmap task mentions hints.
 - **Recommended solution:** keep the comments whose text starts with `+` (`/*+`, `/* +`, `--+`, `-- +`) as they are; keep removing the others. The splitter is not changed. Document it in the wiki page on the editor and queries (both languages).
 - **Dependencies:** none. Related to LUCK-028 and LUCK-166.
-- **Completion criteria:** tests of `cleanQ` with each form of hint and with ordinary comments; the full suite passes on Windows and Linux; manual check on `dsn_impala` that a query with a hint runs (recorded).
+- **Completion criteria:** tests of `cleanQ` with each form of hint and with ordinary comments; the full suite passes on Windows and Linux; manual check on `dsn_impala` that a query with a hint runs (recorded). ✅ (2026-12-14: Windows; no dependency on the operating system, Linux is left to the CI run of the pull request, section 1.3)
+- **Implementation (2026-12-14, branch `fix/LUCK-156-optimizer-hints`):** `src/MyPackages/utils/execute_methods.py`: the new `isHintComment` recognizes a comment whose text starts with `+` after optional spaces or tabs; `cleanQ` keeps those comments as they are and keeps removing the others; `statementStarts` counts a hint as the start of a statement, so that the anchors of the status table still match the statements of `cleanQ` one by one. The splitter is not changed, and a `;` inside a hint does not split the statement. Documented in `docs/wiki/EN-Editor-and-queries.md` and `ES-Editor-y-consultas.md`. Tests: `tests/unit/test_executeMethods.py`, 13 new cases (block and line hints, ordinary comments with a `+` that are still removed, a `;` inside a hint, the statement starts). Full suite on Windows: 1646 passed, 5 skipped.
+  - Scripted check of the real window with `dsn_impala`: `SELECT /* +STRAIGHT_JOIN */ … JOIN /* +BROADCAST */ …` runs and returns its row; `EXPLAIN` of the same join gives `HASH JOIN [INNER JOIN, BROADCAST]` without a hint and `HASH JOIN [INNER JOIN, PARTITIONED]` with `-- +SHUFFLE`, so the hint reaches the planner.
 
 #### LUCK-159 — The silent mode runs statements with parameters that have no value
 - **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING

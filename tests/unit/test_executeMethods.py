@@ -54,6 +54,43 @@ def testCleanQReturnsEmptyTextForCommentsOnly():
     assert cleanQ('  -- only a comment\n/* and a block */  ') == ''
 
 
+# --- cleanQ: optimizer hints ----------------------------------------------------------
+
+@pytest.mark.parametrize('hint', ['/*+ BROADCAST(t) */', '/* +SHUFFLE */', '/*\t+SHUFFLE */',
+                                  '/*+SHUFFLE*/'])
+def testCleanQKeepsBlockCommentHints(hint):
+    """Impala, Hive and Spark read optimizer hints from comments: they reach the database."""
+    sql = f'SELECT {hint} a FROM t JOIN u ON t.id = u.id /* a note */'
+
+    assert cleanQ(sql) == f'SELECT {hint} a FROM t JOIN u ON t.id = u.id'
+
+
+@pytest.mark.parametrize('hint', ['--+NOSHUFFLE', '-- +NOSHUFFLE', '--  +SHUFFLE'])
+def testCleanQKeepsLineCommentHints(hint):
+    sql = f'INSERT INTO t {hint}\nSELECT a FROM u -- ordinary comment\nWHERE a > 1'
+
+    assert cleanQ(sql) == f'INSERT INTO t {hint}\nSELECT a FROM u \nWHERE a > 1'
+
+
+@pytest.mark.parametrize('comment', ['/* note + text */', '-- a + b', '/** +x */', '-- -+x'])
+def testCleanQStillRemovesOrdinaryComments(comment):
+    assert '+' not in cleanQ(f'SELECT 1 {comment}\n')
+
+
+def testAHintWithASemicolonDoesNotSplitTheStatement():
+    cleaned = cleanQ('SELECT /* +x; y */ 1; SELECT 2')
+
+    assert splitSqlStatements(cleaned) == ['SELECT /* +x; y */ 1', 'SELECT 2']
+
+
+def testStatementStartsCountAHintAloneAsAStatement():
+    """The anchors of the status table follow the statements of cleanQ, one by one."""
+    text = '-- +NOSHUFFLE\n;\n-- only a comment\n;SELECT 1'
+
+    assert len(execute_methods.statementStarts(text)) == len(splitSqlStatements(cleanQ(text)))
+    assert execute_methods.statementStarts(text) == [0, text.index('SELECT')]
+
+
 # --- cleanQ: user spacing is preserved --------------------------------------------------
 
 def testCleanQPreservesSpacingAndLineBreaks():
