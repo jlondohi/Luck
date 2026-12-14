@@ -39,6 +39,18 @@ def testThePackageStillGivesItsClassesWhenAskedFor(srcPath):
     assert result.stdout.split() == ['False', 'YamlHandler', 'MyPackages.MyParamsManager']
 
 
+def testAClassOfThePackageIsTheClassAlsoAfterItsModuleWasImported(srcPath):
+    #Python makes each imported module an attribute of its package: the class is kept
+    code = ("import sys; sys.path.insert(0, '.'); import MyPackages.SessionHandler; "
+            "from MyPackages import SessionHandler; import MyPackages; "
+            "print(isinstance(SessionHandler, type), MyPackages.SessionHandler is SessionHandler, "
+            "type(sys.modules['MyPackages.SessionHandler']).__name__)")
+    result = runPython(code, srcPath)
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.split() == ['True', 'True', 'module']
+
+
 def testAnUnknownNameOfThePackageIsAnAttributeError(srcPath):
     code = ("import sys; sys.path.insert(0, '.'); import MyPackages\n"
             "try:\n    MyPackages.NoSuchClass\nexcept AttributeError as exc:\n    print(exc)")
