@@ -250,7 +250,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-163 | A full garbage collection runs before every query of a block | Performance | Confirmed (code reading) | 🔵 P3 | LUCK-171 | 🟩 VERIFIED |
 | LUCK-164 | The schema tree only works with Impala and Hive | Data engineering | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-165 | The assistants, templates and default DSN belong to one organization: an optional profile | Data engineering | Improvement | 🟡 P2 | — | ⬜ PENDING |
-| LUCK-166 | The limits of the SQL splitter and of the parameter substitution are not documented | Documentation | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-166 | The limits of the SQL splitter and of the parameter substitution are not documented | Documentation | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-167 | The silent mode and the SQL helpers depend on the Qt widget stack | Architecture | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-168 | The test runs measure no coverage and have no protection against hangs | Quality | Improvement | 🟡 P2 | — | 🟨 IMPLEMENTED |
 | LUCK-169 | No test runs against a real ODBC database | Quality | Improvement | 🟡 P2 | — | 🟨 IMPLEMENTED |
@@ -302,8 +302,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
 | 🟡 P2 | 10 | 2 | 45 | 0 | 45/57 |
-| 🔵 P3 | 22 | 5 | 87 | 4 | 87/114 |
-| **Total** | **34** | **7** | **165** | **4** | **165/206** |
+| 🔵 P3 | 21 | 5 | 88 | 4 | 88/114 |
+| **Total** | **33** | **7** | **166** | **4** | **166/206** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -3335,13 +3335,14 @@ Discarded tasks are not counted in "Verified / total".
 - **Verified (2026-12-11):** no reference to the files is left; `tests/unit/test_sphinxDocs.py` passed (16), and the full suite: Windows 1487 passed, 5 skipped; Linux 1490 passed, 2 skipped. No manual check is needed: LUCK itself does not use them.
 
 #### LUCK-166 — The limits of the SQL splitter and of the parameter substitution are not documented
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-14: wiki EN/ES, `test_wiki.py`)
 - **Registered (2026-12-13):** audit A3 §3 (design limitations); phase D.
 - **Problem:** the splitter was designed for Impala, Hive and MySQL (LUCK-028), and some of its rules are wrong for other databases: inside quotes a backslash is always an escape, so in SQL Server, Oracle or PostgreSQL a string such as `'C:\'` never closes and the rest of the text becomes one statement; `$$` bodies, nested comments, `#` comments and `GO` batches are not handled. Parameters are replaced as plain text, with no quoting: a value with `;`, `--` or `'` reaches the driver as it is. A user cannot know any of this.
 - **Evidence:** `src/MyPackages/utils/execute_methods.py:66-69` (`findQuotedEnd`); `src/MyPackages/AsyncExecute.py:16-26` (`applyParams`).
 - **Recommended solution:** describe the limits in the wiki pages on the editor and queries and on parameters (both languages), with the advice of checking parameter values that come from files or the clipboard; optionally, a warning when a value contains `;` or `--`. A dialect option would be part of LUCK-165.
 - **Dependencies:** none. Related to LUCK-028, LUCK-165 and LUCK-170.
 - **Completion criteria:** the wiki pages updated in both languages; `test_wiki.py` passes.
+- **Result (2026-12-14, branch `docs/LUCK-166-splitter-limits`):** each limit was first checked with the functions of `MyPackages.core.sqlText`: `'C:\'` keeps the rest of the script in one statement; a `$$` body is split at its `;`; a nested comment ends at the first `*/`; a `#` comment is kept and split; `GO` is not a separator; `applyParams` writes `O'Brien` and `1; DROP TABLE t --` as they are, after the script is split. "Editor and queries" (EN/ES) gains the list of these limits with advice; "Parameters" (EN/ES) gains the section "Values are text" (quotes, `;` and `--` in values, checking values from files or the clipboard). The optional warning for values with `;` or `--` was not added (left with the dialect option of LUCK-165). `test_wiki.py`: 228 passed. Documentation only: the full suite was not run for this change.
 
 ---
 
