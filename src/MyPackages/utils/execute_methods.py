@@ -47,6 +47,10 @@ from MyPackages.MyTreeView import ingestionCountQuery
 #returns U+2029 (paragraph separator) instead of '\n'.
 sqlLineBreaks = (('\r\n', '\n'), ('\r', '\n'), ('\u2029', '\n'), ('\u2028', '\n'))
 
+#Invisible mark that some editors write at the start of a UTF-8 file; cleanQ removes it
+##outside quotes
+byteOrderMark = '\ufeff'
+
 def normalizeLineBreaks(text: str) -> str:
     """Convert every line separator variant into '\\n'."""
     for old, new in sqlLineBreaks:
@@ -164,7 +168,7 @@ def statementStarts(text: str) -> list:
                     if current is not None:
                         starts.append(current)
                     current = None
-                elif current is None and not char.isspace():
+                elif current is None and not char.isspace() and char != byteOrderMark:
                     current = offset + index
         elif (kind == 'quoted' or isHintComment(kind, chunk)) and current is None:
             #Quotes and optimizer hints are kept by cleanQ: they start a statement
@@ -664,7 +668,7 @@ def cleanQ(self, queries, params={}, *args):
     """
     Returns `queries` without comments, ready to execute: line comments are removed, a block
     comment becomes a space (so the words around it stay apart), line breaks become ``\\n`` and
-    the text is stripped. Optimizer hints (comments whose text starts with ``+``, such as
+    the text is stripped. A byte order mark (U+FEFF) outside quotes is removed. Optimizer hints (comments whose text starts with ``+``, such as
     ``/* +SHUFFLE */`` or ``-- +NOSHUFFLE``) are kept as they are, so that the database reads them.
 
     Args:
@@ -684,6 +688,10 @@ def cleanQ(self, queries, params={}, *args):
         elif kind == 'blockComment':
             #A space keeps the surrounding words apart: a/*x*/FROM -> a FROM
             cleaned.append(' ')
+        elif kind == 'code':
+            #A byte order mark (U+FEFF) is never SQL: one at the start of a file or of a
+            ##text kept in a session would reach the database and break the statement
+            cleaned.append(chunk.replace(byteOrderMark, ''))
         elif kind != 'lineComment':
             cleaned.append(chunk)
     #Generating output

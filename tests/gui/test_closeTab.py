@@ -176,3 +176,16 @@ def testClosingTheLastScriptOpensAnEmptyOne(mainWindow):
     assert mainWindow.current_tabName in mainWindow.tabInfo
     assert not sip.isdeleted(mainWindow.current_etlEditor)
     assert mainWindow.current_etlEditor.toPlainText() == ''
+
+
+# --- Scripts saved with a UTF-8 byte order mark -------------------------------------------
+
+def testAScriptWithABomOpensWithoutItAndIsUnchanged(mainWindow, tmp_path):
+    import codecs
+    script = tmp_path / 'bom.sql'
+    script.write_bytes(codecs.BOM_UTF8 + b'SELECT 1')
+
+    mainWindow.newScriptTab(script.as_posix())
+
+    assert mainWindow.current_etlEditor.toPlainText() == 'SELECT 1'
+    assert mainWindow.unsavedChanges(mainWindow.current_tabName) is False

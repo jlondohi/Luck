@@ -193,7 +193,7 @@ def testAnUnreadableOriginalScriptIsLogged(monkeypatch, tmp_path, caplog):
 
     def failingOpen(*args, **kwargs):
         raise PermissionError('denied')
-    monkeypatch.setattr(tabs_methods, 'open', failingOpen, raising=False)
+    monkeypatch.setattr(tabs_methods, 'readScript', failingOpen)
 
     with caplog.at_level(logging.WARNING):
         changed = tabs_methods.unsavedChanges(window, 'tab')

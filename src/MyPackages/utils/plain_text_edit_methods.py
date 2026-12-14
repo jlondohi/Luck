@@ -19,6 +19,7 @@ from MyPackages import (MySearchWidget, MyPlainTextEdit
     , YamlHandler)
 from MyPackages.AsyncEditor import ParenthesisBlockData
 from MyPackages.utils.execute_methods import sqlSeparatorPositions
+from MyPackages.utils.file_methods import readScript
 
 #==================================================================
 #Creating functions related to the Scripts tabs (Editor and Param)
@@ -134,10 +135,8 @@ def newScriptTab(self, origin = '', *args):
     dict_params  = {}
     if origin != '':
         #Loading script
-        file = open(origin, 'r' , encoding='utf-8')
-        text = file.read()
+        text = readScript(origin)
         textEditor.setPlainText( text )
-        file.close()
         #Changing the name of the tab
         origin = origin.replace('\\', '/')
         name   = origin.rsplit('/', 1)[-1]

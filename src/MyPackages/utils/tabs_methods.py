@@ -7,7 +7,7 @@ import logging, os
 #Importing PyQt6 packages
 from PyQt6.QtWidgets import QMessageBox
 from MyPackages import YamlHandler
-from MyPackages.utils.file_methods import writeAtomically
+from MyPackages.utils.file_methods import readScript, writeAtomically
 #=============================================
 #Creating functions related to tabs in general
 #=============================================
@@ -137,9 +137,7 @@ def unsavedChanges(self, tab_name, *args):
     elif tab_data['origin'] != '' and os.path.exists(tab_data['origin']):
         script_edit = tab_data['text_editor'].toPlainText()
         try:
-            file = open(tab_data['origin'], 'r' , encoding='utf-8')
-            script_org = file.read()
-            file.close()
+            script_org = readScript(tab_data['origin'])
         except Exception as exc:
             #The tab is then treated as changed; the reason is logged
             logging.warning(f"Unable to read {tab_data['origin']} to compare it with the tab: {type(exc).__name__}: {exc}")

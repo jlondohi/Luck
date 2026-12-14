@@ -6,6 +6,28 @@ import tempfile
 from pathlib import Path
 
 
+#Encoding of the scripts: UTF-8, without the byte order mark that some editors write
+scriptEncoding = 'utf-8-sig'
+
+#Function to read the text of a script
+def readScript(path, *args) -> str:
+    """
+    Returns the text of the script file `path`, read as UTF-8. The byte order mark that some
+    editors write at the start of a UTF-8 file (Windows editors, PowerShell) is left out: it
+    would reach the database as an invisible character and break the first statement.
+
+    Args:
+        path (str or Path): The script file.
+
+    Returns:
+        str: The text, with its line breaks as '\\n'.
+
+    Raises:
+        OSError, UnicodeDecodeError: When the file cannot be read.
+    """
+    with open(path, 'r', encoding=scriptEncoding) as file:
+        return file.read()
+
 #Function to write a file without losing the previous one if the write fails
 def writeAtomically(path, writer, *args):
     """

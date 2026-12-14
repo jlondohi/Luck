@@ -25,6 +25,7 @@ from MyPackages import (AboutWidget, Updater, YamlHandler
     , MyTooltip, MySearchWidget)
 from MyPackages.MyTooltip import errorPointerKey
 from MyPackages.AdminPolicy import AdminPolicy
+from MyPackages.utils.file_methods import readScript
 from MyPackages.ResultCopyWindow import ResultCopyWindow
 from MyPackages.UnlinkedResultsWindow import UnlinkedResultsWindow
 from MyPackages.SessionHandler import backupSetting, backupFileName, checkBackupFolder
@@ -1398,14 +1399,13 @@ def openBlockFiles(self, dialog=True, fileNames=[], *args):
         count = 0
         for fileName in fileNames:
             count += 1
-            with open(fileName, 'r', encoding='utf-8') as file:
-                content = file.read()
-                combined_content += \
-                    '--'+'#'*40 + '\n' \
-                    + '--#- ' + heading.format(count, str(fileName).rsplit('/', 1)[-1]) \
-                    + '\n' + '--'+'#'*40 + '\n'*2 \
-                    + content \
-                    + '\n'*2
+            content = readScript(fileName)
+            combined_content += \
+                '--'+'#'*40 + '\n' \
+                + '--#- ' + heading.format(count, str(fileName).rsplit('/', 1)[-1]) \
+                + '\n' + '--'+'#'*40 + '\n'*2 \
+                + content \
+                + '\n'*2
         
         #Saving combined content to a file in downloads
         temp_file = os.path.join(self.cfg_app.index.get('dataPath'), 'combined_script.sql')
@@ -1482,9 +1482,7 @@ def reloadETL(self, *args):
         #Loading the ETL again
         origin = tab_data['origin'] 
         textEditor = tab_data['text_editor']
-        file = open(origin, 'r' , encoding='utf-8')
-        textEditor.setPlainText( file.read() )
-        file.close()
+        textEditor.setPlainText( readScript(origin) )
         #Save session
         self.actualSession.saveSession(self.tabInfo)
 

@@ -26,6 +26,7 @@ import pyodbc
 
 from MyPackages.AsyncExecute import applyParams, formatLogEntry, rowsToFrame
 from MyPackages.utils.execute_methods import cleanQ, defaultCsvSeparator, splitSqlStatements
+from MyPackages.utils.file_methods import readScript
 
 #Exit codes of the silent mode
 exitOk          = 0  #Every statement ran
@@ -80,7 +81,7 @@ def readStatements(path: Path) -> list[str]:
         SilentRunError: The file cannot be read or has nothing to run.
     """
     try:
-        text = path.read_text(encoding='utf-8')
+        text = readScript(path)
     except (OSError, UnicodeDecodeError) as exc:
         raise SilentRunError(f'The file {path} cannot be read: {exc}') from exc
     statements = splitSqlStatements(cleanQ(None, text))
