@@ -45,6 +45,7 @@ class ClosingWindow(QMainWindow):
         self.tabInfo = {'tab-1': {}}
         self.recordingLog = True
         self.recLog = MagicMock(side_effect=lambda *args: steps.append('log saved'))
+        self.exportWorkers = set()
         self.editorThread = MagicMock()
         self.asyncExecute = MagicMock(isRunning=MagicMock(return_value=False))
         self.asyncConnMan = MagicMock()

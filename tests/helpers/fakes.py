@@ -120,6 +120,7 @@ def makeFakeMain(**attributes) -> SimpleNamespace:
         cfg_session=FakeConfig(),
         parenthesisInFlight=None,
         pendingParentheses={},
+        exportWorkers=set(),
     )
     defaults.update(attributes)
     return SimpleNamespace(**defaults)
