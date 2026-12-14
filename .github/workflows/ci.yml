@@ -58,8 +58,19 @@ jobs:
           sudo apt-get install -y --no-install-recommends unixodbc libegl1 libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0 libfontconfig1 libdbus-1-3
       - name: Dependencies
         run: python -m pip install -r requirements-dev.txt
+      #Under coverage (.coveragerc): the report of each system is kept with the run
       - name: Test suite
-        run: python -m pytest -q
+        run: python -m coverage run -m pytest -q
+      - name: Coverage report
+        run: |
+          python -m coverage report
+          python -m coverage html
+      - name: Upload the coverage report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: coverage-${{ runner.os }}
+          path: htmlcov
+          if-no-files-found: error
 
   packages:
     name: Package (${{ matrix.os }})

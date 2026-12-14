@@ -34,6 +34,15 @@ also works over SSH or in CI). To watch widgets on screen, set
 `QT_QPA_PLATFORM` before running pytest (`windows` on Windows, `xcb` or
 `wayland` on Linux).
 
+The CI runs the suite under coverage (`.coveragerc`, lines and branches) on
+Windows and Linux and keeps each HTML report as an artifact of the run
+(`coverage-Windows`, `coverage-Linux`).
+
+A test that runs longer than `hang_timeout` (`pytest.ini`, 120 seconds) is taken
+as hung: the stacks of every thread are printed and the run stops with an error,
+instead of waiting for the time limit of the CI job. `-o hang_timeout=0` turns
+the limit off, for example to debug a test step by step.
+
 ## Layout
 
 | Folder | Marker | Content |

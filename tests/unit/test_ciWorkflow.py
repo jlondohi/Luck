@@ -51,7 +51,18 @@ def testTheSuiteRunsOnWindowsAndLinux(workflow):
 
     assert any(system.startswith('windows') for system in systems)
     assert any(system.startswith('ubuntu') for system in systems)
-    assert 'python -m pytest' in stepsRun(workflow['jobs']['tests'])
+    assert '-m pytest' in stepsRun(workflow['jobs']['tests'])
+
+
+def testTheSuiteRunsUnderCoverageAndKeepsTheReport(workflow):
+    tests = workflow['jobs']['tests']
+    uploads = [step['with'] for step in tests['steps']
+               if step.get('uses', '').startswith('actions/upload-artifact@')]
+
+    assert 'python -m coverage run -m pytest' in stepsRun(tests)
+    assert 'python -m coverage html' in stepsRun(tests)
+    assert uploads == [{'name': 'coverage-${{ runner.os }}', 'path': 'htmlcov',
+                        'if-no-files-found': 'error'}]
 
 
 def testThePythonVersionIsTheOneOfTheProject(workflow):

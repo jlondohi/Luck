@@ -10,6 +10,7 @@ This module isolates every test from the developer's machine:
   network requests and ``os.startfile`` are blocked. A test that needs them
   must replace them with a mock explicitly.
 """
+import faulthandler
 import os
 import sys
 from pathlib import Path
@@ -26,6 +27,9 @@ srcDir = repoDir / 'src'
 # Test folders whose name becomes a marker for every test they contain.
 folderMarkers = ('unit', 'sql', 'export', 'gui', 'integration')
 
+# The copy of the error output used by the hang protection.
+hangStreamKey = pytest.StashKey()
+
 
 def pytest_collection_modifyitems(config, items):
     """Assign markers from the test folder and skip Windows-only tests elsewhere."""
@@ -36,6 +40,42 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(getattr(pytest.mark, relativeParts[0]))
         if sys.platform != 'win32' and 'windows_only' in item.keywords:
             item.add_marker(skipWindowsOnly)
+
+
+def pytest_addoption(parser):
+    """Register the ``hang_timeout`` setting of pytest.ini."""
+    parser.addini('hang_timeout', 'Seconds after which a running test is taken as hung '
+                  '(0: no limit).', default='0')
+
+
+def pytest_configure(config):
+    """Keep a copy of the real error output, where the stacks of a hung test are written."""
+    config.stash[hangStreamKey] = os.fdopen(os.dup(sys.__stderr__.fileno()), 'w')
+
+
+def pytest_unconfigure(config):
+    """Close the copy of the error output."""
+    stream = config.stash.get(hangStreamKey, None)
+    if stream is not None:
+        stream.close()
+
+
+@pytest.hookimpl(hookwrapper=True, trylast=True)
+def pytest_runtest_protocol(item, nextitem):
+    """Stop the run of a hung test, after printing the stacks of every thread.
+
+    pytest's own ``faulthandler_timeout`` only prints the stacks and lets the test go on,
+    so a test waiting for a stuck thread would still run until the CI job times out.
+    """
+    limit = float(item.config.getini('hang_timeout'))
+    if limit > 0:
+        stream = item.config.stash[hangStreamKey]
+        faulthandler.dump_traceback_later(limit, exit=True, file=stream)
+    try:
+        yield
+    finally:
+        if limit > 0:
+            faulthandler.cancel_dump_traceback_later()
 
 
 def blockedCall(name: str):
