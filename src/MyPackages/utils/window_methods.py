@@ -910,7 +910,7 @@ def showMenu(self, cls, *args):
         self.menuAssistant.exec(self.mapToGlobal(cursor_pos))
     elif cls == 'tmplts':
         cursor_pos = self.mapFromGlobal(QCursor.pos())
-        self.manuTemplates.exec(self.mapToGlobal(cursor_pos))
+        self.menuTemplates.exec(self.mapToGlobal(cursor_pos))
     elif cls == 'ai':
         self.menuAI.exec(self.fm_title.bt_ai.mapToGlobal(self.fm_title.bt_ai.rect().bottomLeft()))
 

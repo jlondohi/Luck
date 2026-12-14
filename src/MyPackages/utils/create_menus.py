@@ -113,8 +113,8 @@ def createPMenu(self, *args):
     self.actionRecLog       = QAction(self.i18nNes('sql', 'start-log'), self)
 
     #AI Menu Actions
-    self.actionAnalize      = QAction(self.i18nNes('ai', 'analize-query1'), self)
-    self.actionFluffAnalize = QAction(self.i18nNes('ai', 'analize-query2'), self)
+    self.actionAnalyze     = QAction(self.i18nNes('ai', 'analize-query1'), self)
+    self.actionLintAnalyze = QAction(self.i18nNes('ai', 'analize-query2'), self)
     
     #Help menu actions
     self.actionAbout    = QAction(self.i18nNes('help', 'about'), self)
@@ -209,7 +209,7 @@ def createPMenu(self, *args):
     self.menuSQL        = QMenu(self)
     self.menuSelectDSN  = QMenu(self.i18nNes('sql', 'sel-dsn'), self)
     self.menuAssistant  = QMenu(self.i18nNes('sql', 'assistant'), self)
-    self.manuTemplates  = QMenu(self.i18nNes('sql', 'tmplts'), self)
+    self.menuTemplates  = QMenu(self.i18nNes('sql', 'tmplts'), self)
     self.menuSQL.addMenu(self.menuSelectDSN)
     self.menuSQL.addAction(self.actionConnectDSN)
     self.menuSQL.addSeparator()
@@ -225,14 +225,14 @@ def createPMenu(self, *args):
     self.menuSQL.addAction(self.actionSaveResult)
     self.menuSQL.addAction(self.actionSaveResultAs)
     self.menuSQL.addSeparator()
-    self.menuSQL.addMenu(self.manuTemplates)
+    self.menuSQL.addMenu(self.menuTemplates)
     self.menuSQL.addMenu(self.menuAssistant)
     self.menuSQL.addSeparator()
     self.menuSQL.addAction(self.actionRecLog)
 
     self.menuAI     = QMenu(self)
-    self.menuAI.addAction(self.actionAnalize)
-    self.menuAI.addAction(self.actionFluffAnalize)
+    self.menuAI.addAction(self.actionAnalyze)
+    self.menuAI.addAction(self.actionLintAnalyze)
     
     self.menuHelp   = QMenu(self)
     self.menuHelp.addAction(self.actionAbout)
@@ -338,9 +338,9 @@ def createPMenu(self, *args):
         template_assist.setShortcut(QKeySequence(str(count)))
         template_assist.triggered.connect(self.runTemplate)
         template_assist.setShortcut(QKeySequence(shortcut))
-        self.manuTemplates.addAction(template_assist)
+        self.menuTemplates.addAction(template_assist)
         self.centralwidget.addAction(template_assist)
-        self.manuTemplates.addSeparator() if count % 4 == 0 else None
+        self.menuTemplates.addSeparator() if count % 4 == 0 else None
     #Creating the shortcuts for these custom functions
     self.actionShowAssistant = QAction('Show assistant', self)
     self.actionShowTemplates = QAction('Show tmplts', self)
