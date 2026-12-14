@@ -90,9 +90,13 @@ def readStatements(path: Path) -> list[str]:
 
 
 def missingParams(statements: list[str], params: dict) -> list[str]:
-    """Return the parameters written in the statements that ``params`` does not give, sorted."""
+    """
+    Return the parameters written in the statements that have no value, sorted: those that
+    ``params`` does not give and those it gives empty (``""`` or ``null``), as the window
+    counts a parameter whose field is empty.
+    """
     written = {f'{{{name}}}' for statement in statements for name in re.findall(parameterPattern, statement)}
-    return sorted(written - set(params))
+    return sorted(key for key in written if params.get(key, '') == '')
 
 
 def readLabels(settingsDir: Path | None, i18nDir: Path | None) -> dict:
@@ -163,10 +167,8 @@ def runSilent(sqlPath, dsn: str, paramsText: str | None = None, outputDir=None, 
         statements = readStatements(sqlPath)
         missing = missingParams(statements, params)
         if missing:
-            #As in the window, a parameter without a value is left in the query as written
-            message = f'Parameters without a value, left as written: {", ".join(missing)}'
-            logging.warning(f'Silent mode: {message}')
-            say(f'Warning: {message}', error=True)
+            #As in the window, nothing runs while a parameter has no value
+            raise SilentRunError(f'Parameters without a value: {", ".join(missing)}; nothing was run')
         if outputDir is not None:
             outputDir = Path(outputDir)
             try:

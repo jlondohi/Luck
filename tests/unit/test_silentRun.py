@@ -89,6 +89,13 @@ def testTheParametersWithoutAValueAreListed():
     assert SilentRun.missingParams(statements, {'{a}': '1'}) == ['{b}']
 
 
+def testEmptyParametersCountAsWithoutAValue():
+    """The window does not run a query whose parameter field is empty."""
+    statements = ['SELECT {a}, {b}, {c}']
+
+    assert SilentRun.missingParams(statements, SilentRun.parseParams('{"a": "", "b": null, "c": 0}')) == ['{a}', '{b}']
+
+
 # --- Running ------------------------------------------------------------------------------
 
 def testTheStatementsRunInOrderWithTheirParameters(sqlFile, database, capsys):
@@ -138,13 +145,16 @@ def testInvalidParametersOrAnEmptyFileDoNotConnect(sqlFile, database, params, co
     assert calls == []
 
 
-def testAParameterWithoutAValueIsLeftAsWrittenWithAWarning(sqlFile, database, capsys):
-    _, cursor, _, connect = database
+@pytest.mark.parametrize('params', [None, '{"year": ""}', '{"other": 1}'])
+def testAParameterWithoutAValueRunsNothing(sqlFile, database, capsys, params):
+    """The silent mode ran the statements with {year} left as written, while the window
+    refuses to run them: the same script gave different results."""
+    _, cursor, calls, connect = database
 
-    assert run(sqlFile, connect, params=None) == SilentRun.exitOk
+    assert run(sqlFile, connect, params=params) == SilentRun.exitInvalid
 
-    assert cursor.executed[1] == 'INSERT INTO t VALUES ({year})'
-    assert 'Parameters without a value, left as written: {year}' in capsys.readouterr().err
+    assert calls == [] and cursor.executed == []
+    assert 'Parameters without a value: {year}; nothing was run' in capsys.readouterr().err
 
 
 def testAStopByTheUserCancelsTheQuery(sqlFile):

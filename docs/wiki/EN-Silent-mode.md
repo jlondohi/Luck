@@ -36,7 +36,7 @@ Linux:
 Luck.exe --silent --path report.sql --dsn MY_DSN --params "{\"year\": 2026, \"region\": \"North\"}"
 ```
 
-A parameter of the file without a value is left as it is written, with a warning.
+As in the window, every parameter of the file needs a value: if one is missing or empty, LUCK runs nothing, names the parameters without a value and ends with code 2.
 
 ## Results and log
 

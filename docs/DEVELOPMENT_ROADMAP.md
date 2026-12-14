@@ -243,7 +243,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-156 | Optimizer hints written as comments are removed before the query runs | SQL | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-157 | Saving a script writes over the file directly | Files and paths | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-158 | Closed tabs are never freed | Performance | Confirmed (test) | 🟡 P2 | — | 🟨 IMPLEMENTED |
-| LUCK-159 | The silent mode runs statements with parameters that have no value | SQL | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-159 | The silent mode runs statements with parameters that have no value | SQL | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-160 | CSV and Excel exports are written on the interface thread | Performance | Confirmed (code reading) | 🟡 P2 | LUCK-171 | ⬜ PENDING |
 | LUCK-161 | The update check can pick the wrong release and fails on pre-release tags | Security | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-162 | A session file with a malformed version stops LUCK at start | Files and paths | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
@@ -298,9 +298,9 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
-| 🟡 P2 | 18 | 1 | 37 | 0 | 37/56 |
+| 🟡 P2 | 17 | 1 | 38 | 0 | 38/56 |
 | 🔵 P3 | 31 | 3 | 78 | 4 | 78/112 |
-| **Total** | **51** | **4** | **148** | **4** | **148/203** |
+| **Total** | **50** | **4** | **149** | **4** | **149/203** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1714,14 +1714,15 @@ Discarded tasks are not counted in "Verified / total".
   - Scripted check of the real window with `dsn_impala`: `SELECT /* +STRAIGHT_JOIN */ … JOIN /* +BROADCAST */ …` runs and returns its row; `EXPLAIN` of the same join gives `HASH JOIN [INNER JOIN, BROADCAST]` without a hint and `HASH JOIN [INNER JOIN, PARTITIONED]` with `-- +SHUFFLE`, so the hint reaches the planner.
 
 #### LUCK-159 — The silent mode runs statements with parameters that have no value
-- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-14, Windows)
 - **Registered (2026-12-13):** audit A3 §3 C8; phase A.
 - **Problem:** in the window, a query with a `{name}` parameter without a value does not run (`verifyFilterParams`). The silent mode only logs a warning and runs the statement with `{name}` left in the text, so the same script gives an error or a different result depending on how it is run.
 - **Evidence:** `src/MyPackages/SilentRun.py:92` (`missingParams`), `:164-168`; `docs/wiki/EN-Silent-mode.md`, `ES-Modo-silencioso.md` (documented behavior).
 - **Decision of the developer (2026-12-13):** the silent mode must refuse to run, following the rules of the window.
 - **Recommended solution:** when parameters are missing, the silent mode runs nothing, prints and logs the missing names, and ends with `exitInvalid` (2). Update the wiki pages (both languages) and the tests of the silent mode.
 - **Dependencies:** none. LUCK-196 depends on it.
-- **Completion criteria:** tests: missing parameters end with code 2 and no statement is run; the full suite and `test_wiki.py` pass on Windows and Linux.
+- **Completion criteria:** tests: missing parameters end with code 2 and no statement is run; the full suite and `test_wiki.py` pass on Windows and Linux. ✅ (2026-12-14: Windows; no dependency on the operating system, Linux is left to the CI run of the pull request, section 1.3)
+- **Implementation (2026-12-14, branch `fix/LUCK-159-silent-missing-params`):** `src/MyPackages/SilentRun.py`: `missingParams` also counts the parameters given empty (`""` or `null`), as the window counts an empty field; when any is missing, `runSilent` raises `SilentRunError` before connecting: the message "Parameters without a value: {year}; nothing was run" is printed and logged, and the exit code is `exitInvalid` (2). Wiki: `EN-Silent-mode.md` and `ES-Modo-silencioso.md`. Tests: `tests/unit/test_silentRun.py` (no parameters, an empty value, another parameter: code 2, no connection, nothing run; empty values listed). Full suite on Windows: 1657 passed, 5 skipped. A run of `src/Luck.py --silent` on `dsn_impala` with a temporary `LOCALAPPDATA` ended with code 2 and the message; the same run with `--params` reached the database and revealed LUCK-207 (a UTF-8 BOM sent to the database).
 
 #### LUCK-206 — Opening a connection has no time limit, and an administrator cannot set one
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
