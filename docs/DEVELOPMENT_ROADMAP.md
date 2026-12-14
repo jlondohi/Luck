@@ -270,7 +270,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-183 | Identifiers in Spanish or with typos used outside their module, renamed with compatibility aliases | Quality | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-184 | The style profile names are shown in Spanish in every language | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-185 | Autocompletion with the names of the tables and columns | Data engineering | Feature | 🟡 P2 | LUCK-164 | ⬜ PENDING |
-| LUCK-186 | A richer, searchable query history | Data engineering | Feature | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-186 | A richer, searchable query history | Data engineering | Feature | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-187 | Profile a result: nulls, distinct values, ranges and the most frequent values | Data engineering | Feature | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-188 | Export results to Parquet and NDJSON | Data engineering | Feature | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-189 | Data-quality assertions in a block of queries | Data engineering | Feature | 🟡 P2 | — | ⬜ PENDING |
@@ -303,9 +303,9 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
-| 🟡 P2 | 8 | 3 | 46 | 0 | 46/57 |
+| 🟡 P2 | 7 | 3 | 47 | 0 | 47/57 |
 | 🔵 P3 | 18 | 5 | 93 | 4 | 93/116 |
-| **Total** | **28** | **8** | **172** | **4** | **172/208** |
+| **Total** | **27** | **8** | **173** | **4** | **173/208** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -3420,13 +3420,21 @@ Capabilities proposed by the audit A3 (§8) for data engineers. The type **Featu
 - **Completion criteria:** tests with a fake catalog; the list never blocks the editor (measured on a large catalog); the autocompletion tests pass on Windows and Linux.
 
 #### LUCK-186 — A richer, searchable query history
-- **Type:** Feature · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Feature · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-14: history, filter and executor tests, real window on dsn_impala, full suite on Windows and Linux)
 - **Registered (2026-12-13):** audit A3 §8 F2; phase E.
 - **Problem:** the history keeps 100 rows with the type, time, query and parameters; it has no DSN, duration, status or row count, and it cannot be searched.
 - **Evidence:** `src/MyPackages/utils/execute_methods.py:1363`, `:1449` (`processHistory`); `SessionHandler.normalizeHistory`.
 - **Recommended solution:** add the DSN, duration, status and rows; a migration in `normalizeHistory` for older sessions; a filter box on the history table; the row limit as a setting.
 - **Dependencies:** none.
 - **Completion criteria:** tests: an older session file loads with the new columns empty; the filter; the full suite and `test_wiki.py` pass on Windows and Linux.
+- **Result (2026-12-14, branch `feat/LUCK-186-richer-history`):**
+  - **Columns:** the history keeps `type`, `time`, `query`, `params`, `dsn`, `seconds`, `status` (`executed` or `failed`, translated when shown) and `rows` (the rows of the result; empty for a statement without a result or whose rows are not downloaded, as in a block). `normalizeHistory` gives the four former columns the new ones empty. The DSN is the one of the session.
+  - **Details:** `AsyncExecute` emits a new signal `statementFinished(query, params, details)` after each statement, connected to `processHistory` (which gains an optional `details` argument) instead of `inProcess`, which is still emitted; an abandoned executor is detached from it too.
+  - **Filter:** a box "Filter the history" above the table (`showHistory`) shows the rows with its text in any column, in any letter case; a new row respects it.
+  - **Row limit:** `history-rows` in `config_app.yaml` (100 by default, 1 to 10000), resolved at start with the administrator's policy like the other whole-number settings (`resolveHistoryRows`).
+  - **Column widths:** a session with the four former widths loads (the new columns keep their default width) and a width of a new column is kept (`rememberHistoryColumnSize`); the distributed session has eight widths.
+  - **Tests:** `tests/unit/test_queryHistory.py` (updated, plus: older session with the new columns empty, details kept and translated, the filter, the row limit, 6 cases of the setting), `tests/sql/test_AsyncExecute.py` (3: rows and status of a result, a block without rows, a failed statement), new `tests/gui/test_historyFilter.py` (4, real window: a former session with its widths, the filter box, a new row and the filter, the width of a new column). First full run: the Sphinx build rejected the indentation of the signal docstring (fixed in 058a83c). Then Windows 1920 passed, 15 skipped; Linux (WSL) 1923 passed, 12 skipped.
+  - **Manual check (scripted, read-only):** real window on `dsn_impala`: a block (`SELECT 1`, then a statement with a syntax error) and a single `SELECT * ... LIMIT 3` give the DSN, the seconds, `executed`/`failed` and 3 rows; the filter shows one row.
 
 #### LUCK-187 — Profile a result: nulls, distinct values, ranges and the most frequent values
 - **Type:** Feature · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
