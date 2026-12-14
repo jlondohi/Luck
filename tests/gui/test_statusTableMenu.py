@@ -53,7 +53,7 @@ class FakeWindow(QObject):
     """MainWindow with the execution methods of LUCK bound to it."""
 
     for name in ('runQueries', 'startAsyncExecute', 'verifyFilterParams', 'verifyConn', 'cleanQ',
-                 'identifyQuery', 'runShortTask', 'newAsyncExecute', 'setAbandonEnabled',
+                 'identifyQuery', 'runShortTask', 'newAsyncExecute', 'setTabFetched', 'setAbandonEnabled',
                  'abandonQuery', 'endAbandonedQueries', 'endAsyncExecute', 'reportData',
                  'closeRetiredConnections', 'stopExcWorker', 'anchorQueries', 'pruneQueryAnchors',
                  'resultTabName', 'statusTasks', 'runnableStatusRows', 'rerunStatusRows',

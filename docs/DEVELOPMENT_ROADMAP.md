@@ -238,7 +238,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-151 | The resize cursors of the window edges stay on after the pointer leaves the edge | Interface | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-152 | The GitHub release of a version is made by hand from the artifacts of its workflow run | Distribution | Improvement | 🔵 P3 | LUCK-104 | 🟨 IMPLEMENTED |
 | LUCK-153 | Changing the DSN while a connection is being opened can leave the queries on the previous database | SQL | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
-| LUCK-154 | The query thread may never report its end, and it writes the tab data of the interface | PyQt6 | Confirmed (code reading) | 🟠 P1 | — | ⬜ PENDING |
+| LUCK-154 | The query thread may never report its end, and it writes the tab data of the interface | PyQt6 | Confirmed (code reading) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-155 | A tab whose title starts with "Log" cannot be closed and is not saved in the session | Interface | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-156 | Optimizer hints written as comments are removed before the query runs | SQL | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-157 | Saving a script writes over the file directly | Files and paths | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
@@ -297,10 +297,10 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | Priority | ⬜ Pending | 🟨 Implemented | 🟩 Verified | ⬛ Discarded | Verified / total |
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
-| 🟠 P1 | 3 | 0 | 24 | 0 | 24/27 |
+| 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
 | 🟡 P2 | 22 | 0 | 34 | 0 | 34/56 |
 | 🔵 P3 | 31 | 3 | 78 | 4 | 78/112 |
-| **Total** | **56** | **3** | **144** | **4** | **144/203** |
+| **Total** | **55** | **3** | **145** | **4** | **145/203** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -921,16 +921,22 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check. ✅ (2026-12-06, Windows: LUCK was run unchanged from a launcher outside the repository that raised a test error in a slot 20 seconds after start; the developer saw the message in Spanish and LUCK kept responding normally; `Luck-Debug.log` recorded the error with its traceback and, at the end, "Luck ended well"). Not run on Linux, by the developer's decision: the change does not touch code that behaves differently on Linux, and the automated tests there include a real application run.
 
 #### LUCK-154 — The query thread may never report its end, and it writes the tab data of the interface
-- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (code reading) · **Priority:** 🟠 P1 · **Status:** 🟩 VERIFIED (2026-12-14, Windows)
 - **Registered (2026-12-13):** audit A3 §3 C2; phase A.
 - **Problem:** `AsyncExecute.run` only reaches `executionFinished` if nothing fails outside its inner `try` blocks. `self.conn.cursor()` is called outside any `try`: with a closed or broken connection it raises, the signal is not emitted, `cursorIsWorking` stays True and LUCK stays "working" until the user chooses Abandon. The worker also writes `self.parent.tabInfo[self.tab_name]['fetched']` from its thread; `closeTab` lets the user close the tab while its query runs, and then that line raises `KeyError` with the same effect. LUCK-086 fixed one path of this kind, not the general one.
 - **Evidence:** `src/MyPackages/AsyncExecute.py:193-195` (`cursor()`), `:205` and `:446-450` (`tabInfo` written from the thread); `src/MyPackages/utils/tabs_methods.py` (`closeTab` does not check `cursorIsWorking`); `src/MyPackages/utils/execute_methods.py:1075` (`endAsyncExecute` only connected to `executionFinished`).
 - **Recommended solution:** wrap the body of `run` in `try`/`finally` so that it always marks the pending tasks as failed when needed and emits `executionFinished`; send the `fetched` flag in the result signal and let the interface thread write it, skipping a tab that no longer exists.
 - **Dependencies:** none. Related to LUCK-086 and LUCK-179.
 - **Completion criteria:**
-  - Tests: `cursor()` raising and a tab closed during a truncated query both end with `executionFinished` and `cursorIsWorking` False; no write to `tabInfo` from the worker.
-  - The full suite passes on Windows and Linux.
-  - Manual check with `dsn_impala`: close a tab while its query runs, then run another query (recorded).
+  - Tests: `cursor()` raising and a tab closed during a truncated query both end with `executionFinished` and `cursorIsWorking` False; no write to `tabInfo` from the worker. ✅ (2026-12-14)
+  - The full suite passes on Windows and Linux. ✅ (2026-12-14: Windows; the change does not depend on the operating system, so Linux is left to the CI run of the pull request, as section 1.3 allows)
+  - Manual check with `dsn_impala`: close a tab while its query runs, then run another query (recorded). ✅ (2026-12-14, scripted check of the real window, see below)
+- **Implementation (2026-12-14, branch `fix/LUCK-154-query-thread-end`):** the recommended solution.
+  - `src/MyPackages/AsyncExecute.py`: `run` calls the new `runQueue` (the former body) inside `try`/`except`/`finally`: an unexpected error is logged, the running and waiting tasks are shown as failed with its text (`failPendingTasks`, `errorText`), and `finally` always lowers `working`, emits the result, if any, and `executionFinished`. The new signal `fetchedState(str, bool)` reports whether the result is partial instead of writing `tabInfo` from the thread. `cursor` starts as None; `killProcess` and `closeCursor` accept an executor without a cursor.
+  - `src/MyPackages/utils/execute_methods.py`: the slot `setTabFetched` writes the flag in the data of the tab, skipping a closed tab and an abandoned executor; `newAsyncExecute` connects it and `abandonQuery` disconnects it. `src/MyPackages/MainWindow.py`: the injected method.
+  - Tests: `tests/sql/test_AsyncExecute.py`, 4 new tests (connection without cursor, unexpected error in the loop, flag reported for a closed tab, stop before the cursor exists); `tests/gui/test_queryThreadEnd.py`, 3 tests with the real thread and the execution methods of the window (broken connection then another query, tab closed during a partial query, the flag reaches the tab). The fakes of `test_abandonQuery.py` and `test_statusTableMenu.py` bind the new slot.
+  - Results: execution tests 133 passed; full suite on Windows 1627 passed, 5 skipped.
+  - Scripted check with `dsn_impala` (the real `MainWindow`, a temporary user folder, fetch limit 2): a query of 3 rows that sleeps 4 s runs in a second tab; the tab is closed while it runs; the execution ends 3.1 s later with LUCK no longer working, and `SELECT 41 + 1` then runs in the remaining tab and shows 42.
 
 ### 3.4 Graphical interface and user experience
 
@@ -3462,7 +3468,7 @@ Relevant facts from the audit that require no action for now. They are kept so n
 Tasks with no pending dependencies, by priority (state on 2026-12-13):
 
 1. 🔴 **P0:** none pending; all 8 P0 tasks are VERIFIED (LUCK-028, LUCK-036, LUCK-042, LUCK-043, LUCK-044, LUCK-057, LUCK-059, LUCK-092).
-2. 🟠 **P1:** LUCK-154 (audit A3, phase A), with no dependencies; LUCK-153 is VERIFIED. LUCK-105 is on hold until a code-signing certificate is available, and LUCK-106 depends on it. Every other P1 task is VERIFIED.
+2. 🟠 **P1:** LUCK-153 and LUCK-154 (audit A3, phase A) are VERIFIED. LUCK-105 is on hold until a code-signing certificate is available, and LUCK-106 depends on it. Every other P1 task is VERIFIED.
 3. 🟡 **P2:** the tasks of the audit A3, in the order of its phases (below). LUCK-101 is pending and related to the signing of LUCK-105; the verification of LUCK-041 comes after LUCK-101.
 4. 🔵 **P3:** the tasks of the audit A3, in the order of its phases. Implemented and waiting for their verification: LUCK-088 (check of the MSIX package, on hold with LUCK-105) and LUCK-152 (the tag of the next version).
 5. **Recommended enabler:** LUCK-171 (performance baseline), even though it is P2, because the optimizations of phase C are measured with it. The earlier enablers are done: the test infrastructure (LUCK-000) and the isolated tests (LUCK-007) are VERIFIED, and no `xfail` test is pending.

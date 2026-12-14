@@ -34,6 +34,9 @@ def runExecutor(qtbot):
         executor = AsyncExecute(tabName, parent)
         emitted = {'status': [], 'finished': [], 'log': []}
         executor.status.connect(lambda data, tab, kind: emitted['status'].append((kind, data)))
+        #The window writes the flag the worker reports (setTabFetched)
+        executor.fetchedState.connect(
+            lambda tab, fetched: parent.tabInfo[tab].__setitem__('fetched', fetched))
         executor.executionFinished.connect(emitted['finished'].append)
         executor.recInLog.connect(emitted['log'].append)
         executor.prepareTask(tasks)
@@ -245,3 +248,81 @@ def testStoppingABlockWhoseQueryIsNotCancelledEndsTheExecution(qtbot):
     assert first['status'] == fakeI18n('execution', 'status', 'executed')
     assert second['status'] == failed
     assert second['error'] == fakeI18n('execution', 'msgs', 'msg5')
+
+
+class BrokenConnection(FakeConnection):
+    """Connection that no longer gives a cursor, as a closed or broken one."""
+
+    def cursor(self):
+        raise pyodbc.OperationalError('08S01', '[08S01] Communication link failure')
+
+
+def testAConnectionWithoutCursorStillEndsTheExecution(qtbot):
+    """cursor() was called outside any try: its error ended the thread without
+    executionFinished, so LUCK stayed working until the user abandoned the query."""
+    parent = makeFakeMain(conn=BrokenConnection(), fetch=100, tabInfo={tabName: {'fetched': None}})
+    executor = AsyncExecute(tabName, parent)
+    finished, statuses = [], []
+    executor.executionFinished.connect(finished.append)
+    executor.status.connect(lambda data, tab, kind: statuses.append((kind, data)))
+    executor.prepareTask(makeTasks('SELECT 1', 'SELECT 2'))
+
+    executor.run()
+
+    failed = fakeI18n('execution', 'status', 'failed')
+    assert finished == [failed]
+    assert executor.working is False
+    assert executor.queue == []
+    kind, table = statuses[-1]
+    assert kind == 'status'
+    assert table['status'].to_list() == [failed, failed]
+    assert table['error'].to_list() == ['[08S01] Communication link failure'] * 2
+
+
+def testAnUnexpectedErrorInTheLoopMarksTheRunningTaskAsFailed(qtbot, monkeypatch):
+    """Any error outside the guarded calls ends the execution with the failed status."""
+    cursor = FakeCursor(columns=['n'], rows=[(1,)])
+    parent = makeFakeMain(conn=FakeConnection(cursor), fetch=100, tabInfo={tabName: {'fetched': None}})
+    executor = AsyncExecute(tabName, parent)
+    finished, statuses = [], []
+    executor.executionFinished.connect(finished.append)
+    executor.status.connect(lambda data, tab, kind: statuses.append((kind, data)))
+    monkeypatch.setattr(executor, 'executionConsole', MagicMock(side_effect=RuntimeError('boom')))
+    executor.prepareTask(makeTasks('SELECT 1', 'SELECT 2'))
+
+    executor.run()
+
+    failed = fakeI18n('execution', 'status', 'failed')
+    assert finished == [failed]
+    assert statuses[-1][1]['status'].to_list() == [failed, failed]
+    assert statuses[-1][1]['error'].to_list() == ['boom', 'boom']
+    assert cursor.closed is True
+
+
+def testTheWorkerReportsTheFetchFlagInsteadOfWritingTheTabData(qtbot):
+    """The worker wrote tabInfo from its thread: with the tab closed while its query ran,
+    the write raised KeyError and executionFinished was never emitted."""
+    cursor = FakeCursor(columns=['n'], rows=[(n,) for n in range(5)])
+    parent = makeFakeMain(conn=FakeConnection(cursor), fetch=3, tabInfo={})  #the tab is closed
+    executor = AsyncExecute(tabName, parent)
+    finished, flags = [], []
+    executor.executionFinished.connect(finished.append)
+    executor.fetchedState.connect(lambda tab, fetched: flags.append((tab, fetched)))
+    executor.prepareTask(makeTasks('SELECT n FROM t'))
+
+    executor.run()
+
+    assert finished == [fakeI18n('execution', 'status', 'executed')]
+    assert flags == [(tabName, False), (tabName, True)]
+    assert parent.tabInfo == {}
+
+
+def testStoppingBeforeTheCursorExistsDoesNotFail(qtbot):
+    """killProcess and closeCursor accept an executor that has no cursor yet."""
+    parent = makeFakeMain(conn=FakeConnection(FakeCursor()), fetch=100, tabInfo={})
+    executor = AsyncExecute(tabName, parent)
+
+    executor.killProcess()
+    executor.closeCursor()
+
+    assert executor._stop is True

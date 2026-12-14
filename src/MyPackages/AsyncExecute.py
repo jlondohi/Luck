@@ -65,7 +65,8 @@ class AsyncExecute(QThread):
 
     Signals:
         status (pl.DataFrame, object, str): Emitted to update the status of the execution.
-        executionFinished (str): Emitted when execution is finished, passing the final status. It does not hide the inherited QThread.finished signal.
+        executionFinished (str): Emitted when execution is finished, passing the final status, also when it stops on an unexpected error. It does not hide the inherited QThread.finished signal.
+        fetchedState (str, bool): Emitted with the tab name and whether its result is partial (more rows than the fetch limit). The window writes it in the data of the tab: the worker never writes the data of the interface.
         toFile (pl.DataFrame, bool): Emitted when data should be saved to a file.
         recInLog (object): Emitted to record a log entry.
         inProcess (str, dict): Emitted when a query is in process, with its parameters.
@@ -88,6 +89,9 @@ class AsyncExecute(QThread):
     Methods:
         __init__(self, tab_name, parent): Initializes the AsyncExecute object.
         run(self, *args): Executes all tasks in order.
+        runQueue(self, *args): Runs the queued tasks; called by run, which always reports the end.
+        failPendingTasks(self, error, *args): Marks the running and waiting tasks as failed.
+        errorText(exc): The text of an error as the status table shows it.
         prepareTask(self, nextTask, *args): Prepares and updates the tasks to be executed.
         requeueTasks(self, rows, tasks=None, *args): Runs again rows of the status table, in place.
         executionConsole(self, query, *args): Executes a query in console mode.
@@ -104,6 +108,7 @@ class AsyncExecute(QThread):
     toFile    = pyqtSignal(pl.DataFrame, bool)
     recInLog  = pyqtSignal(object)
     inProcess = pyqtSignal(str, dict)
+    fetchedState = pyqtSignal(str, bool)
 
     def __init__(self, tab_name, parent):
         """
@@ -129,6 +134,8 @@ class AsyncExecute(QThread):
         #Abandoned by the user: the query keeps running, but the window is no longer
         ##changed
         self.abandoned    = False
+        #Cursor of the running execution; None until the connection gives one
+        self.cursor       = None
         #---
 
         self.tab_name = tab_name
@@ -179,6 +186,11 @@ class AsyncExecute(QThread):
         """
         Executes all tasks in the tasks DataFrame in order.
 
+        The end is always reported: when the execution stops on an unexpected error (a broken
+        connection that gives no cursor, for example), the running and waiting tasks are shown
+        as failed and ``executionFinished`` is emitted with the failed status, so the window
+        does not stay working.
+
         Args:
             *args: Additional arguments (unused).
 
@@ -187,22 +199,53 @@ class AsyncExecute(QThread):
             executionFinished (str): When execution is complete.
             toFile (pl.DataFrame, bool): When data should be saved to a file.
             inProcess (str, dict): When a query is in process.
+            fetchedState (str, bool): Whether the result of the tab is partial.
+        """
+        status = self._failed
+        data = None
+        try:
+            status, data = self.runQueue()
+        except Exception as exc:
+            logging.exception("The query execution stopped on an unexpected error")
+            self.failPendingTasks(self.errorText(exc))
+            status = self._failed
+            data = None
+        finally:
+            #Going down Flag of Working
+            with self.lock:
+                self.working = False
+            #Emmiting the data
+            if isinstance(data, pl.DataFrame):
+                self.status.emit(data, self.tab_name, 'result')
+            #Finishing the work
+            self.executionFinished.emit(status)
+
+    #Running the queued tasks, one after another
+    def runQueue(self, *args) -> tuple:
+        """
+        Runs the queued tasks in order, until the queue is empty, a task fails or the user
+        stops the execution. Unexpected errors are left to ``run``, which reports the end.
+
+        Returns:
+            tuple: (status (str), data (pl.DataFrame | None)): the status of the last task and
+            the result to show, if any.
         """
         #Starting
         #--------
         self.conn = self.parent.conn
         self.current_task=0
+        #Forgetting the cursor of the previous execution before asking for a new one: when
+        ##the connection gives none, nothing refers to a closed cursor
+        self.cursor = None
         self.cursor = self.conn.cursor()
         _type = self._msgBE
 
         #Nothing to execute: finishing normally instead of failing below
         if not self.queue:
-            self.working = False
-            self.executionFinished.emit(self._executed)
-            return
+            return self._executed, None
 
         #Restoring fetch mark
-        self.parent.tabInfo[self.tab_name]['fetched'] = False
+        self.fetchedState.emit(self.tab_name, False)
         #Raising Flag of Working: from here on, new tasks are added to the queue
         self.working = True
         status = self._executed
@@ -306,18 +349,40 @@ class AsyncExecute(QThread):
             self.toLog((self.cursor, strNow, final_query, _type, status, error, delta))
             if not state:
                 break
-        
-        #Going down Flag of Working
+        return status, data
+
+    #Showing the running and waiting tasks as failed, after an unexpected error
+    def failPendingTasks(self, error: str, *args):
+        """
+        Marks the running task and the queued ones as failed with `error`, empties the queue
+        and emits the status table. Used when the execution stops on an unexpected error.
+
+        Args:
+            error (str): The text of the error, shown in the status table.
+        """
         with self.lock:
-            self.working = False
-        
-        #Emmiting the data
-        #-----------------
-        if isinstance(data, pl.DataFrame):
-            self.status.emit(data, self.tab_name, 'result')
-        
-        #Finishing the work
-        self.executionFinished.emit(status)
+            tasks = self.tasks
+            rows = list(self.queue)
+            self.queue.clear()
+            if not isinstance(tasks, pl.DataFrame) or 'status' not in tasks.columns:
+                return None
+            current = self.current_task
+            if (isinstance(current, int) and 0 <= current < tasks.height
+                    and tasks['status'][current] == self._running):
+                rows.insert(0, current)
+            for row in rows:
+                if 0 <= row < tasks.height:
+                    tasks = pm.replace_row(tasks, row,
+                        {'status': self._failed, 'time': '', 'error': error})
+            self.tasks = tasks
+        self.status.emit(tasks, self.tab_name, 'status')
+
+    @staticmethod
+    def errorText(exc: Exception) -> str:
+        """Return the text of an error as the status table shows it: the message of a pyodbc error."""
+        if isinstance(exc, pyodbc.Error):
+            return str(exc.args[1]) if len(exc.args) > 1 else str(exc)
+        return str(exc)
 
     #Function to prepare the entrance tasks and update the necessary slots for 
     # the proper functioning of the AsyncExecute
@@ -447,7 +512,7 @@ class AsyncExecute(QThread):
             if _len > self.fetch:
                 rows = rows[:self.fetch]
                 if not self.abandoned:
-                    self.parent.tabInfo[self.tab_name]['fetched'] = True
+                    self.fetchedState.emit(self.tab_name, True)
             #Creating DataFrame, respecting the types of each column
             _data = rowsToFrame(description, rows)
             #Handling the NO error
@@ -498,7 +563,9 @@ class AsyncExecute(QThread):
         """
         self._stop = True
         self.working = False
-        self.cursor.cancel()
+        #No cursor yet: the stop flag ends the execution before its first query
+        if self.cursor is not None:
+            self.cursor.cancel()
         
     #Function to close the cursor after finishing
     def closeCursor(self, *args):
@@ -510,6 +577,8 @@ class AsyncExecute(QThread):
         """
         #Finishing cursor. When LUCK is closed with a query running, the shared
         ##connection may already be closed when this slot runs
+        if self.cursor is None:
+            return None
         try:
             self.cursor.close()
         except pyodbc.Error as e:

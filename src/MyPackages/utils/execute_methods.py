@@ -1105,7 +1105,25 @@ def newAsyncExecute(self, *args):
     worker.recInLog.connect(self.reportLog)
     worker.executionFinished.connect(self.endAsyncExecute)
     worker.toFile.connect(self.toFile)
+    worker.fetchedState.connect(self.setTabFetched)
     return worker
+
+#Function to keep in the data of a tab whether its result is partial
+def setTabFetched(self, tab_name, fetched, *args):
+    """
+    Writes in the data of the tab `tab_name` whether its result is partial (more rows than the
+    fetch limit), as the query executor reports it. A tab closed while its query ran, and the
+    reports of an abandoned query, change nothing.
+
+    Args:
+        tab_name (str): Key of the tab in ``tabInfo``.
+        fetched (bool): Whether the result is partial.
+    """
+    if isAbandonedSender(self):
+        return None
+    tab_data = self.tabInfo.get(tab_name)
+    if tab_data is not None:
+        tab_data['fetched'] = fetched
 
 #Function to tell whether the running slot was called by an abandoned executor
 def isAbandonedSender(self) -> bool:
@@ -1156,7 +1174,8 @@ def abandonQuery(self, *args):
     _wating = self.i18nNes('execution', 'status', 'wating')
     old = self.asyncExecute
     #Detaching the abandoned executor from the window: nothing it sends is shown
-    for signal in (old.status, old.inProcess, old.recInLog, old.executionFinished, old.toFile):
+    for signal in (old.status, old.inProcess, old.recInLog, old.executionFinished, old.toFile,
+                   old.fetchedState):
         try:
             signal.disconnect()
         except TypeError:

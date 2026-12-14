@@ -948,6 +948,7 @@ MainWindow.goToQuery = execute_methods.goToQuery
 MainWindow.statusMenu = execute_methods.statusMenu
 MainWindow.stopExcWorker = execute_methods.stopExcWorker
 MainWindow.newAsyncExecute = execute_methods.newAsyncExecute
+MainWindow.setTabFetched = execute_methods.setTabFetched
 MainWindow.setAbandonEnabled = execute_methods.setAbandonEnabled
 MainWindow.abandonQuery = execute_methods.abandonQuery
 MainWindow.endAbandonedQueries = execute_methods.endAbandonedQueries

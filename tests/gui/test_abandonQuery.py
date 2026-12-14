@@ -48,6 +48,7 @@ class FakeWindow(QObject):
     verifyFilterParams = execute_methods.verifyFilterParams
     verifyConn = execute_methods.verifyConn
     newAsyncExecute = execute_methods.newAsyncExecute
+    setTabFetched = execute_methods.setTabFetched
     setAbandonEnabled = execute_methods.setAbandonEnabled
     abandonQuery = execute_methods.abandonQuery
     endAbandonedQueries = execute_methods.endAbandonedQueries
