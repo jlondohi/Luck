@@ -50,7 +50,7 @@ def testTheEcosystemTabIsNotClosedNorSaved(mainWindow):
 
 import polars as pl
 from PyQt6 import sip
-from PyQt6.QtCore import QEvent
+from PyQt6.QtCore import QEvent, QObject
 from PyQt6.QtWidgets import QApplication
 
 from MyPackages.MyResultTable import MyResultTable
@@ -81,6 +81,21 @@ def testClosedTabsWithResultsAreFreed(mainWindow):
     tables = mainWindow.findChildren(MyResultTable)
     assert all(sip.isdeleted(result) and sip.isdeleted(editor) for result, editor in opened)
     assert not any(table in tables for table, _ in opened if not sip.isdeleted(table))
+
+
+def testTheModelAndDelegateOfAClosedTabAreFreed(mainWindow):
+    """The model and the delegate of a results table had the main window as QObject parent,
+    so they and the frames of the model outlived the closed table."""
+    mainWindow.newScriptTab()
+    result = mainWindow.current_result
+    result.loadData(pl.DataFrame({'n': list(range(1000))}), 'result')
+    model, delegate = result.model, result.delegate
+    assert QObject.parent(model) is result and QObject.parent(delegate) is result
+
+    closeCurrent(mainWindow)
+    deleteClosedWidgets()
+
+    assert sip.isdeleted(model) and sip.isdeleted(delegate)
 
 
 def testClosingATabWithUnlinkedResultsFreesItsTable(mainWindow):

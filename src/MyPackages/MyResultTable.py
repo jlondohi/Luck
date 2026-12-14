@@ -750,6 +750,8 @@ class MyResultTable(QTableView):
 
         #Defining style delegator
         self.delegate = CustomDelegate(self.parent)
+        #The table owns its delegate and its model, so that closing it frees them and the data
+        self.delegate.setParent(self)
         self.profile = self.parent.dict_profiles[profileName]
         _, _, self.tl_3, = self.profile['result-trafficlight']
         self.delegate.updatePaint(profileName)
@@ -757,6 +759,7 @@ class MyResultTable(QTableView):
         
         #Setting the model
         self.model = PolarsModel(pl.DataFrame(), self.parent)
+        self.model.setParent(self)
         self.setModel(self.model)
         #Enabling mouse tracking
         self.setMouseTracking(True)
