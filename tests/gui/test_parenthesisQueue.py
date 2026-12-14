@@ -33,6 +33,7 @@ def makeEditor(qtbot=None, text: str = '') -> QPlainTextEdit:
     if qtbot is not None:
         qtbot.addWidget(editor)
     editor.highlighter = MagicMock(name='MySyntaxHighlighter')
+    editor.parenthesisBlocks = []
     editor.setPlainText(text)
     return editor
 

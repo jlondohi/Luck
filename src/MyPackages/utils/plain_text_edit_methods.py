@@ -486,8 +486,10 @@ def applyParentheses(self, textEditor, results=None, *args):
     Stores the parentheses found by ``AsyncEditor`` in the blocks of `textEditor` and repaints
     them.
 
-    Lines whose parentheses were all deleted get their old data cleared. The visible blocks
-    are highlighted again, and so are the cleared ones outside the view.
+    Only the lines of the results and the ones that had parentheses before are touched
+    (``textEditor.parenthesisBlocks``), not every block of the document. Lines whose
+    parentheses were all deleted get their old data cleared. The visible blocks are highlighted
+    again, and so are the cleared ones outside the view.
 
     Args:
         textEditor (MyPlainTextEdit): The editor of the results.
@@ -500,21 +502,27 @@ def applyParentheses(self, textEditor, results=None, *args):
     ##or the highlighter would keep coloring the old columns
     clearedBlocks = []
     if results is not None:
-        block = textEditor.document().firstBlock()
-        line_index = 0
-        while block.isValid():
-            parens = results.get(line_index)
+        document = textEditor.document()
+        current = []
+        for line_index, parens in results.items():
+            block = document.findBlockByNumber(line_index)
+            if not block.isValid():
+                continue
             userData = block.userData()
-            if parens is not None:
-                if userData is None:
-                    userData = ParenthesisBlockData()
-                    block.setUserData(userData)
-                userData.parens = parens
-            elif userData is not None and userData.parens:
-                userData.parens = []
+            if userData is None:
+                userData = ParenthesisBlockData()
+                block.setUserData(userData)
+            userData.parens = parens
+            current.append((block, userData))
+        kept = {id(userData) for _, userData in current}
+        for block, userData in textEditor.parenthesisBlocks:
+            if id(userData) in kept or not userData.parens:
+                continue
+            userData.parens = []
+            #A deleted line has no block to repaint
+            if block.isValid() and block.userData() is userData:
                 clearedBlocks.append(block)
-            block = block.next()
-            line_index += 1
+        textEditor.parenthesisBlocks = current
 
     #Update the parenthesis index in highlight
     highlighter = textEditor.highlighter

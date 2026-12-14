@@ -22,6 +22,10 @@ from MyPackages.MySyntaxHighlighter import MySyntaxHighlighter
 completerKeys = (Qt.Key.Key_Tab, Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Escape,
                  Qt.Key.Key_Backtab)
 
+#Shortest pause (ms) after which the text is processed (parameters and parentheses): the
+##gaps between the keys of normal typing are shorter
+typingPauseMs = 150
+
 #==================================================
 ### Creating a custom QPlainTextEdit class
 #==================================================
@@ -54,6 +58,8 @@ class MyPlainTextEdit(QPlainTextEdit):
         contextList (list): List of context positions for highlighting.
         highlighter (MySyntaxHighlighter): Syntax highlighter instance.
         typingTimer (QTimer): Timer for detecting typing pauses.
+        parenthesisBlocks (list): The blocks of the lines with parentheses and their data,
+            from the last results applied (applyParentheses).
         reservedShortcuts (set): Set of reserved keyboard shortcuts.
         font (dict): Font configuration.
         internalProfile (str): Name of the internal profile.
@@ -172,8 +178,10 @@ class MyPlainTextEdit(QPlainTextEdit):
         #Adding SQL syntax highlighting
         self.highlighter = MySyntaxHighlighter(  self.document(), syntaxList, self.parent )
         #Establishing a timer to respond to changes in text
+        #The blocks of the lines with parentheses and their data (applyParentheses)
+        self.parenthesisBlocks = []
         self.typingTimer = QTimer(self)
-        self.typingTimer.setInterval(0)
+        self.typingTimer.setInterval(typingPauseMs)
         self.typingTimer.setSingleShot(True)
         self.typingTimer.timeout.connect(self.onTypingStopped)
         self.textChanged.connect(self.onTextChanged)
@@ -255,7 +263,8 @@ class MyPlainTextEdit(QPlainTextEdit):
     def onTypingStopped(self, *args):
         """
         Emits ``textReady`` with the editor and its text when typing stops, and sets the next
-        interval of the typing timer to the time that reading the text took, plus 10 ms.
+        interval of the typing timer to the time that reading the text took, plus 10 ms, and
+        never less than ``typingPauseMs``.
         """
         #Note, a time is calculated to dynamically modify Typingtimer Timer
         start = time.perf_counter()
@@ -264,7 +273,9 @@ class MyPlainTextEdit(QPlainTextEdit):
         #Setting with new value the timer
         end = time.perf_counter()
         lasted = int(round((end - start)*1000, 0)+10)
-        self.typingTimer.setInterval(lasted)
+        #A pause between two keys is not the end of the typing: the parameters and the
+        ##parentheses of the whole text are processed after a real pause
+        self.typingTimer.setInterval(max(lasted, typingPauseMs))
         self.textReady.emit(self, plainText)
     
     #Function to update the general profile presentation
