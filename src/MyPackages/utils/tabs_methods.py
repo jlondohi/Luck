@@ -7,6 +7,7 @@ import logging, os
 #Importing PyQt6 packages
 from PyQt6.QtWidgets import QMessageBox
 from MyPackages import YamlHandler
+from MyPackages.utils.file_methods import writeAtomically
 #=============================================
 #Creating functions related to tabs in general
 #=============================================
@@ -167,9 +168,7 @@ def savingChanges(self, tab_name = '', cls = 'save', *args):
     #Asking the save type
     if cls == 'save' and tab_data['origin'] != '':
         try:
-            file = open(tab_data['origin'], 'w' , encoding = 'utf-8')
-            file.write(tab_data['text_editor'].toPlainText() )
-            file.close()
+            writeScript(tab_data['origin'], tab_data['text_editor'].toPlainText())
         except Exception as exc:
             tab_data['saved'] = False
             #Updating tab icons
@@ -193,9 +192,7 @@ def savingChanges(self, tab_name = '', cls = 'save', *args):
             return False
         else: 
             try:
-                file = open(origin, 'w', encoding = 'utf-8')
-                file.write(tab_data['text_editor'].toPlainText())
-                file.close()
+                writeScript(origin, tab_data['text_editor'].toPlainText())
             except Exception as exc:
                 #The failure is reported to the user instead of leaving the tab silently unsaved
                 showSaveError(self, exc, origin)
@@ -215,6 +212,23 @@ def savingChanges(self, tab_name = '', cls = 'save', *args):
                 #Saving the session with the file of the tab
                 self.autosaveSession()
                 return True
+
+#Writing the text of a script to its file
+def writeScript(path, text: str, *args):
+    """
+    Writes `text` to the script file `path`, in UTF-8, with the line endings of a text file of
+    the system (as a file opened in text mode). The file is written through a temporary file
+    that then replaces it, so a failed or interrupted save keeps the previous script.
+
+    Args:
+        path (str): The script file. Its folder must exist.
+        text (str): The text of the editor.
+
+    Raises:
+        OSError: When the file cannot be written; the previous file is kept.
+    """
+    content = text.replace('\n', os.linesep).encode('utf-8')
+    writeAtomically(path, lambda file: file.write(content))
 
 #Saving parameter changes
 def savingChangesP(self, tab_name = '', cls = 'save', *args):
