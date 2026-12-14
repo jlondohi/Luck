@@ -310,7 +310,7 @@ class MySyntaxHighlighter(QSyntaxHighlighter):
 
         Args:
             text (str): The text of the line.
-            regex (QRegularExpression): ``--#(\d+)``.
+            regex (QRegularExpression): ``--#(\\d+)``.
             lastFormat (QTextCharFormat): The format of numbers without a color of their own.
         """
         #Positions of Qt (UTF-16), as setFormat expects
