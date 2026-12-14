@@ -251,7 +251,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-164 | The schema tree only works with Impala and Hive | Data engineering | Confirmed (code reading) | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-165 | The assistants, templates and default DSN belong to one organization: an optional profile | Data engineering | Improvement | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-166 | The limits of the SQL splitter and of the parameter substitution are not documented | Documentation | Improvement | 🔵 P3 | — | ⬜ PENDING |
-| LUCK-167 | The silent mode and the SQL helpers depend on the Qt widget stack | Architecture | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-167 | The silent mode and the SQL helpers depend on the Qt widget stack | Architecture | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-168 | The test runs measure no coverage and have no protection against hangs | Quality | Improvement | 🟡 P2 | — | 🟨 IMPLEMENTED |
 | LUCK-169 | No test runs against a real ODBC database | Quality | Improvement | 🟡 P2 | — | 🟨 IMPLEMENTED |
 | LUCK-170 | Missing direct tests: parameters, versions and dialect cases of the splitter | Quality | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
@@ -302,8 +302,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
 | 🟡 P2 | 10 | 2 | 45 | 0 | 45/57 |
-| 🔵 P3 | 23 | 5 | 86 | 4 | 86/114 |
-| **Total** | **35** | **7** | **164** | **4** | **164/206** |
+| 🔵 P3 | 22 | 5 | 87 | 4 | 87/114 |
+| **Total** | **34** | **7** | **165** | **4** | **165/206** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -450,7 +450,7 @@ Discarded tasks are not counted in "Verified / total".
   - Packaged build checked when one is available (as in LUCK-067). Pending: no packaged build is available, and its build configuration is not in the repository; it must copy `src/resources` as `resources`.
 
 #### LUCK-167 — The silent mode and the SQL helpers depend on the Qt widget stack
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-14: tests, Sphinx build, full suite on Windows and Linux, silent runs without Qt on Linux and Windows)
 - **Registered (2026-12-13):** audit A3 §3 C10 and §4 H1; phase D, and stage 0 of the integration with other tools (A3 §9).
 - **Problem:** the silent mode says that it uses no Qt objects, but it imports `splitSqlStatements`, `cleanQ` and `defaultCsvSeparator` from `execute_methods`, which imports `QtWidgets`, `MyPlainTextEdit` and `window_methods` (and through it `Crypto`, `Updater` and `AboutWidget`). `MyPackages/__init__.py` also imports every widget. Every run of `--silent` therefore loads the whole widget stack, and the pure SQL functions cannot be used or tested without it. On a minimal Linux server without the Qt system libraries (libGL, xkb), the silent mode may fail at import (to verify).
 - **Evidence:** `src/MyPackages/SilentRun.py:27-28`; `src/MyPackages/utils/execute_methods.py:27-33` (imports), `:50-165` (pure helpers); `src/MyPackages/AsyncExecute.py:16-53` (`applyParams`, `rowsToFrame`, `formatLogEntry`); `src/MyPackages/__init__.py`.
@@ -463,6 +463,11 @@ Discarded tasks are not counted in "Verified / total".
   - Importing `SilentRun` does not load `PyQt6.QtWidgets` (automated test).
   - The full suite passes on Windows and Linux; the Sphinx build passes.
   - The silent mode runs on Linux without a display and without the Qt widget libraries (H1 verified, manual check recorded).
+- **Result (2026-12-14, branch `refactor/LUCK-167-core-without-qt`):**
+  - **Before:** importing `SilentRun` loaded `PyQt6.QtWidgets` (through `MyPackages/__init__.py` and `execute_methods`), and `Luck.py` imported `QtWidgets` and the splash screen at module level, also for `--silent`.
+  - **Change:** new package `src/MyPackages/core` without Qt: `sqlText.py` (the SQL scanning and splitting, `defaultCsvSeparator`, `cleanSql` with the logic of `cleanQ`, `applyParams`, `formatLogEntry`) and `queryRows.py` (`uniqueColumnNames`, `rowsToFrame`). `execute_methods` and `AsyncExecute` import them again, so every former name works (`cleanQ` calls `cleanSql`). `SilentRun` imports only the core. `MyPackages/__init__.py` imports nothing when it loads: the classes are loaded when asked for (PEP 562), and a module subclass keeps the class, not the module, as the attribute of the package after its module is imported, as before (found by `test_autosave.py` in the first full run, fixed in commit `d0be9ec`). The modules of the package import each class from its module. `Luck.py` loads `QApplication`, `QMessageBox` and the splash screen in `loadInterface`, called only on the path of the window. Sphinx pages for the three new modules; wiki "Architecture" (EN/ES).
+  - **Tests:** `tests/unit/test_coreWithoutQt.py` (6 tests, each in a new process): importing `SilentRun` and the core loads no PyQt6 module; the package still gives its classes, also after their modules were imported; an unknown name is an `AttributeError`; `Luck.py --silent` runs with every import of PyQt6 blocked (exit code 3 for an unknown DSN, no PyQt6 error); the window path still needs Qt. `test_startupImports.py`: `Luck.py` imports no PyQt6 at module level. All 47 modules of `src/MyPackages` import alone in a new process. Full suite: Windows 1840 passed, 14 skipped (includes the Sphinx build without warnings); Linux (WSL) 1843 passed, 11 skipped.
+  - **Manual checks:** Linux (WSL), without `DISPLAY`/`WAYLAND_DISPLAY` and with every import of PyQt6 blocked, `Luck.py --silent` of two queries on the SQLite test DSN: exit code 0, CSV files identical (`cmp`) to those of a normal silent run. Windows, PyQt6 blocked: silent run of a `SELECT` of literals on `dsn_impala`, exit code 0 and the expected CSV. The real window still starts, runs a query on `dsn_impala` and closes. Note: the Qt system libraries were not uninstalled; blocking the import of PyQt6 is a stronger condition (no Qt module at all is loaded).
 
 #### LUCK-179 — The window and the silent mode run the statements with two different loops
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
