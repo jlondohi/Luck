@@ -49,7 +49,8 @@ def topValues(series: pl.Series, count: int = topValueCount) -> str:
     """
     Return the most frequent values of `series` with their counts, as 'value (n), ...'.
 
-    Nulls are left out; values with the same count are ordered by their text.
+    Nulls are left out; values with the same count are in their own order (numbers by
+    value, texts alphabetically), or by their text when they have none.
 
     Args:
         series (pl.Series): A column of the result.
@@ -62,7 +63,10 @@ def topValues(series: pl.Series, count: int = topValueCount) -> str:
     counts = series.drop_nulls().rename('value').value_counts(name='count')
     if counts.is_empty():
         return ''
-    rows = sorted(counts.rows(), key=lambda row: (-row[1], formatValue(row[0])))
+    if hasOrder(series.dtype):
+        rows = counts.sort(['count', 'value'], descending=[True, False], nulls_last=True).rows()
+    else:
+        rows = sorted(counts.rows(), key=lambda row: (-row[1], formatValue(row[0])))
     return ', '.join(f'{formatValue(value)} ({n})' for value, n in rows[:count])
 
 

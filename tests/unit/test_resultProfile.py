@@ -87,6 +87,10 @@ def testAPartialResultIsProfiledOnTheRowsItHas():
     assert (row['rows'], row['max']) == ('10', '9')
 
 
+def testTiesOfNumbersFollowTheirValue():
+    assert topValues(pl.Series('n', [10, 2, 1, 2, 10, 1])) == '1 (2), 2 (2), 10 (2)'
+
+
 def testTheMostFrequentValuesAreLimitedAndTiesFollowTheText():
     series = pl.Series('v', ['c', 'a', 'b', 'd', 'e', 'f', 'a'])
 
