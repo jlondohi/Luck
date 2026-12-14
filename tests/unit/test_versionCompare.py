@@ -21,8 +21,8 @@ def testAnEmptyVersionGivesNone(version):
 
 @pytest.mark.parametrize('version', ['1.3.0-beta', 'v1.3.0rc1', '1.3', '1.3.0.1', 'latest'])
 def testAVersionThatIsNotThreeNumbersRaisesValueError(version):
-    """Pre-release tags and other forms are not understood (GitHub's latest release, which
-    the update check reads, is never a pre-release)."""
+    """Pre-release tags and other forms are not understood: the update check only passes
+    on tags that releaseVersion of the updater accepts, and skips the others."""
     with pytest.raises(ValueError):
         decomposeVersion(version)
 

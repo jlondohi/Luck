@@ -218,3 +218,74 @@ def testAnUnexpectedErrorOfTheCheckIsLoggedAndReported(monkeypatch, updateDialog
         messageBox, browser = updateDialogs()
     assert shownTexts(messageBox) == ['update-app.connection-error']
     assert "Unable to check for updates: KeyError: 'tag_name'" in caplog.text
+
+
+#Choosing the release among those of GitHub (ordered by date, with pre-releases)
+#--------------------------------------------------------------------------------
+def release(tag, **flags):
+    return {'tag_name': tag, 'html_url': f'https://github.com/jlondohi/Luck/releases/tag/{tag}', **flags}
+
+
+@pytest.fixture
+def releaseList(monkeypatch):
+    """Make the GitHub API answer with the given list of releases."""
+    def answer(releases):
+        monkeypatch.setattr(requests.Session, 'get', lambda session, url, **kwargs: FakeResponse(releases))
+    return answer
+
+
+def testAFixOfAnOlderVersionDoesNotHideTheNewestOne(releaseList):
+    #GitHub lists the newest by date first: the fix of 1.2 was published after 1.3.0
+    releaseList([release('v1.2.1'), release('v1.3.0'), release('v1.2.0')])
+    updater = makeUpdater()
+    assert updater.checkForUpdate() == 'v1.3.0'
+    assert updater.latest['tag_name'] == 'v1.3.0'
+    assert updater.releasePageUrl().endswith('/tag/v1.3.0')
+
+
+def testPreReleasesAndDraftsAreNotAnnounced(releaseList):
+    releaseList([release('v1.4.0', prerelease=True), release('v1.5.0', draft=True), release('v1.3.0')])
+    assert makeUpdater().checkForUpdate() == 'v1.3.0'
+
+
+def testATagThatIsNotAVersionIsIgnoredWithAWarning(releaseList, caplog):
+    releaseList([release('v1.4.0-rc1'), release('nightly'), release(None), release('v1.3.0')])
+    with caplog.at_level(logging.WARNING):
+        assert makeUpdater().checkForUpdate() == 'v1.3.0'
+    assert "The release tag 'v1.4.0-rc1' is not a version" in caplog.text
+    assert "The release tag 'nightly' is not a version" in caplog.text
+
+
+def testOnlyPreReleasesMeanNoPublishedVersion(releaseList, caplog):
+    releaseList([release('v1.4.0-rc1', prerelease=True), release('v1.4.0-beta')])
+    updater = makeUpdater()
+    with caplog.at_level(logging.INFO):
+        assert updater.checkForUpdate() is None
+    assert updater.latest is None
+    assert 'The repository has no published release' in caplog.text
+
+
+@pytest.mark.parametrize('tag, expected', [
+    ('v1.3.0', (1, 3, 0)), ('1.10.2', (1, 10, 2)), ('V2.0.0', (2, 0, 0)),
+    ('v1.3.0-rc1', None), ('v1.3', None), ('1.3.0.1', None), ('', None), (None, None), (130, None),
+])
+def testOnlyAVersionOfThreeNumbersIsATaggedRelease(tag, expected):
+    assert updaterModule.releaseVersion(tag) == expected
+
+
+def testAPreReleaseTagDoesNotBreakTheManualCheck(releaseList, updateDialogs):
+    #Before, the newest tag by date (a pre-release) reached compareVersion and raised ValueError
+    releaseList([release('v1.4.0-rc1'), release('v1.0.0')])
+    messageBox, browser = updateDialogs()
+    assert shownTexts(messageBox)[-1] == 'update-app.update: 1.1.0'
+    browser.openUrl.assert_not_called()
+
+
+def testTheAutomaticCheckAnnouncesTheHighestVersion(releaseList, monkeypatch):
+    releaseList([release('v1.1.5'), release('v1.2.0'), release('v1.3.0-rc1')])
+    window = makeFakeMain(version=FakeConfig({'version': '1.1.0'}))
+    asked = []
+    monkeypatch.setattr(window_methods, 'askOpenReleasePage', lambda self, updater, version: asked.append(version))
+    updater = updaterModule.Updater(window)
+    window_methods.endAutomaticUpdateCheck(window, updater, updater.checkForUpdate())
+    assert asked == ['v1.2.0']
