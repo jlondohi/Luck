@@ -10,7 +10,7 @@ from functools import partial
 from PyQt6.QtWidgets import QMenu
 from PyQt6.QtGui import (QAction, QActionGroup, QKeySequence)
 
-from MyPackages.utils import font_methods
+from MyPackages.utils import font_methods, window_methods
 
 #===========================================================
 #Creating menus and submenus of the main window
@@ -306,7 +306,9 @@ def createPMenu(self, *args):
     count = 10
     for profile in sorted(list_profiles):
         count += 1
-        accion_profile = QAction(profile, self)
+        accion_profile = QAction(window_methods.profileDisplayName(self.i18nNes, profile), self)
+        #The file name stays in the action: it is the value saved in the session
+        accion_profile.setData(profile)
         accion_profile.setCheckable(True)
         group_profile.addAction(accion_profile)
         accion_profile.triggered.connect(self.captureProfileFormat)
@@ -452,10 +454,8 @@ def createPMenu(self, *args):
     for action in self.menuFontResult.actions():
         action.setChecked(action.text() == font['result-font'])
     internalProfile = self.cfg_session.index.get('internal_profile')
-
-    internalProfile = self.cfg_session.index.get('internal_profile')
     for action in self.menuProfile.actions():
-        action.setChecked(action.text() == internalProfile)
+        action.setChecked(action.data() == internalProfile)
     #Word Wrap
     self.actionWordWrap.setChecked(self.cfg_session.index.get('worldWrap'))
     

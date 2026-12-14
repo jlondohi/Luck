@@ -197,13 +197,30 @@ def captureProfileFormat(self, *args):
         return
 
     #Modifying default profile in cfg
-    profileName = sender.text()
+    profileName = sender.data() or sender.text()
     self.cfg_session.index['internal_profile'] = profileName
     self.cfg_session.save()
     self.applyProfileFormat(profileName)
 
 #Style profiles
 #-------------------------
+def profileDisplayName(i18nNes, fileName: str) -> str:
+    """
+    Returns the name of a style profile in the language of the interface.
+
+    The profiles keep their file names, which are also the value saved in the session;
+    a profile without a translated name (a custom one) is shown by its file name.
+
+    Args:
+        i18nNes: The lookup function of the language texts.
+        fileName (str): The file name of the profile, without its extension.
+
+    Returns:
+        str: The translated name, or the file name when there is none.
+    """
+    name = i18nNes('profiles', fileName)
+    return name if isinstance(name, str) and name else fileName
+
 #Keys that the code reads from every style profile, and the editor colors
 ##(other_colors) that the syntax highlighter and the editor read
 requiredProfileKeys = (

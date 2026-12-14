@@ -10,7 +10,7 @@
 
 | Menu | Shortcut | What it changes |
 |---|---|---|
-| **View** > **Style profile** | | The colors of LUCK: Clasico, Clasico duende verde, Gris duende verde, Gris oscuro or Monokai |
+| **View** > **Style profile** | | The colors of LUCK: Classic, Classic green goblin, Gray green goblin, Dark gray or Monokai. A profile of your own is shown by its file name |
 | **View** > **Font** > **Editor** | | The font of the editor |
 | **View** > **Font** > **Results** | | The font of the results |
 | **View** > **Increase editor font size** | `Ctrl++` | |

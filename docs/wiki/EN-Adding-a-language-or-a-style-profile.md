@@ -17,12 +17,13 @@ The menus open with `Alt` and a letter of their name, so a translation may chang
 
 ## A style profile
 
-A style profile gives the colors of the editor and of the results. Each one is a file of `src/resources/styles/profiles`, and its file name is the name shown in **View** > **Style profile**.
+A style profile gives the colors of the editor and of the results. Each one is a file of `src/resources/styles/profiles`, and its file name is the value LUCK saves in the session. **View** > **Style profile** shows the name of the profile in the language of LUCK, from the `profiles` section of each language file, or its file name when that section has no name for it (a profile of your own).
 
 1. Copy one of the profiles, such as `Monokai.yaml`, to a new file with the name of the new profile.
 2. Change the colors. Keep every key: a profile that lacks one is skipped with a warning in the debug log. The keys are listed in `requiredProfileKeys` and `requiredOtherColors` in `src/MyPackages/utils/window_methods.py`.
-3. Run the tests: `tests/unit/test_styleProfiles.py` checks that every distributed profile has exactly the required keys.
-4. Start LUCK, choose the profile and try it with a script and a result.
+3. For a profile that LUCK distributes, add its name to the `profiles` section of every language file, with the file name as the key.
+4. Run the tests: `tests/unit/test_styleProfiles.py` checks that every distributed profile has exactly the required keys, and `tests/gui/test_profileNames.py` that each one has a name in each language.
+5. Start LUCK, choose the profile and try it with a script and a result.
 
 The rest of the window takes its colors from the theme (`src/resources/styles/themes/dark.css`, a set of CSS variables) and from the style sheets of the widgets (`src/resources/styles/widgets`), which use those variables.
 

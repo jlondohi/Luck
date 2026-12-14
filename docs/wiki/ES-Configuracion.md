@@ -10,7 +10,7 @@
 
 | Menú | Atajo | Qué cambia |
 |---|---|---|
-| **Vista** > **Perfil de estilo** | | Los colores de LUCK: Clasico, Clasico duende verde, Gris duende verde, Gris oscuro o Monokai |
+| **Vista** > **Perfil de estilo** | | Los colores de LUCK: Clásico, Clásico duende verde, Gris duende verde, Gris oscuro o Monokai. Un perfil propio se muestra con el nombre de su archivo |
 | **Vista** > **Fuente** > **Editor** | | La fuente del editor |
 | **Vista** > **Fuente** > **Resultados** | | La fuente de los resultados |
 | **Vista** > **Subir tamaño font editor** | `Ctrl++` | |

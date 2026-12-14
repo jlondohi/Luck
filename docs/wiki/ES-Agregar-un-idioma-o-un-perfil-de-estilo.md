@@ -17,12 +17,13 @@ Los menús se abren con `Alt` y una letra de su nombre, así que una traducción
 
 ## Un perfil de estilo
 
-Un perfil de estilo define los colores del editor y de los resultados. Cada uno es un archivo de `src/resources/styles/profiles`, y su nombre de archivo es el nombre que aparece en **Vista** > **Perfil de estilo**.
+Un perfil de estilo define los colores del editor y de los resultados. Cada uno es un archivo de `src/resources/styles/profiles`, y su nombre de archivo es el valor que LUCK guarda en la sesión. **Vista** > **Perfil de estilo** muestra el nombre del perfil en el idioma de LUCK, tomado de la sección `profiles` de cada archivo de idioma, o su nombre de archivo cuando esa sección no tiene un nombre para él (un perfil propio).
 
 1. Copia uno de los perfiles, como `Monokai.yaml`, a un archivo nuevo con el nombre del perfil nuevo.
 2. Cambia los colores. Conserva todas las claves: un perfil al que le falta una se omite con una advertencia en el log de depuración. Las claves están en `requiredProfileKeys` y `requiredOtherColors` en `src/MyPackages/utils/window_methods.py`.
-3. Ejecuta las pruebas: `tests/unit/test_styleProfiles.py` comprueba que cada perfil distribuido tenga exactamente las claves requeridas.
-4. Inicia LUCK, elige el perfil y pruébalo con un script y un resultado.
+3. Para un perfil que LUCK distribuye, agrega su nombre a la sección `profiles` de cada archivo de idioma, con el nombre de archivo como clave.
+4. Ejecuta las pruebas: `tests/unit/test_styleProfiles.py` comprueba que cada perfil distribuido tenga exactamente las claves requeridas, y `tests/gui/test_profileNames.py` que cada uno tenga un nombre en cada idioma.
+5. Inicia LUCK, elige el perfil y pruébalo con un script y un resultado.
 
 El resto de la ventana toma sus colores del tema (`src/resources/styles/themes/dark.css`, un conjunto de variables CSS) y de las hojas de estilo de los widgets (`src/resources/styles/widgets`), que usan esas variables.
 
