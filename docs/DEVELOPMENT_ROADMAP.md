@@ -252,7 +252,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-165 | The assistants, templates and default DSN belong to one organization: an optional profile | Data engineering | Improvement | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-166 | The limits of the SQL splitter and of the parameter substitution are not documented | Documentation | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-167 | The silent mode and the SQL helpers depend on the Qt widget stack | Architecture | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
-| LUCK-168 | The test runs measure no coverage and have no protection against hangs | Quality | Improvement | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-168 | The test runs measure no coverage and have no protection against hangs | Quality | Improvement | 🟡 P2 | — | 🟨 IMPLEMENTED |
 | LUCK-169 | No test runs against a real ODBC database | Quality | Improvement | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-170 | Missing direct tests: parameters, versions and dialect cases of the splitter | Quality | Improvement | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-171 | No performance baseline before optimizing | Quality | Improvement | 🟡 P2 | — | 🟩 VERIFIED |
@@ -299,9 +299,9 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
-| 🟡 P2 | 16 | 0 | 41 | 0 | 41/57 |
+| 🟡 P2 | 15 | 1 | 41 | 0 | 41/57 |
 | 🔵 P3 | 30 | 4 | 78 | 4 | 78/112 |
-| **Total** | **48** | **4** | **152** | **4** | **152/204** |
+| **Total** | **47** | **5** | **152** | **4** | **152/204** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -684,7 +684,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Implementation (2026-12-11, branch `test/LUCK-146-print-entry-point`):** started at the developer's request ("iniciemos con LUCK-146"). `printCalls` of `tests/unit/test_noDebugPrints.py` reads every `.py` file of `src/` (`Luck.py`, `__init__.py` and `MyPackages`), with `SilentRun.say` still the only allowed call; new test `testTheEntryPointIsChecked`, and `testThePackageHasNoPrintCalls` renamed `testTheApplicationHasNoPrintCalls` (it also checks that `Luck.py` exists). No change to the application code. Check by hand: a `print` appended to `src/Luck.py` made the test fail (`Luck.py:681`), and the file was restored from Git. Full suite: Windows 1612 passed, 5 skipped; Linux (WSL) 1615 passed, 2 skipped.
 
 #### LUCK-168 — The test runs measure no coverage and have no protection against hangs
-- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-14: local checks on Windows and Linux; the CI run on GitHub waits for the next push)
 - **Registered (2026-12-13):** audit A3 §5; phase B.
 - **Problem:** `coverage` is in `requirements-dev.txt`, but the CI runs `python -m pytest -q` without it, there is no threshold, and the code run inside a started `QThread` is not measured (`tests/README.md`). Nobody can see which modules or branches the 872 test functions leave out. In addition, a test that waits for a stuck thread runs until the 30-minute timeout of the CI job.
 - **Evidence:** `.github/workflows/ci.yml:59`; `requirements-dev.txt`; `pytest.ini` (no `faulthandler_timeout`).
@@ -694,6 +694,12 @@ Discarded tasks are not counted in "Verified / total".
   - The CI run on Windows and Linux publishes the coverage report (run recorded).
   - A deliberately hung test (local check, not committed) fails after the timeout with the stacks printed.
   - The full suite passes on Windows and Linux.
+- **Implementation (2026-12-14, branch `test/LUCK-168-coverage-hangs`):**
+  - `.github/workflows/ci.yml`: the job `tests` runs `python -m coverage run -m pytest -q`, then `coverage report` (in the log of the run) and `coverage html`, and uploads `htmlcov` as the artifact `coverage-Windows` or `coverage-Linux`. `tests/unit/test_ciWorkflow.py` checks it.
+  - Hangs: `faulthandler_timeout` only prints the stacks and lets the test go on (checked: a 20 s test with a limit of 3 s printed the stacks and passed). Instead, `pytest.ini` declares `hang_timeout = 120` and `tests/conftest.py` arms `faulthandler.dump_traceback_later(limit, exit=True)` around each test, writing to a copy of the real error output: the stacks of every thread are printed and the run ends with code 1. The slowest test step takes 12.4 s (setup of the Sphinx test). `-o hang_timeout=0` turns it off.
+  - Starting value (no threshold yet): Windows 81 % (8533 statements, 1380 missed; 2336 branches, 277 partial); Linux 81 % (1383 missed, 279 partial). `sys.monitoring` (`core = sysmon`) was tried to measure the code run inside started `QThread`s: it cannot measure branches on Python 3.13, and over the full suite it reached only 1 line more (the tests call `run()` directly), so `.coveragerc` is unchanged.
+  - Checks: a deliberately hung test (not committed) stopped after 3 s with its stack printed and exit code 1, on Windows and Linux. Full suite under coverage: Windows 1687 passed, 5 skipped; Linux (WSL) 1690 passed, 2 skipped.
+  - Pending: the first CI run on GitHub with the coverage artifacts (needs a push of the release branch).
 
 #### LUCK-169 — No test runs against a real ODBC database
 - **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
