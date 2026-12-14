@@ -286,7 +286,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-199 | Open a file in the running LUCK | Integration | Feature | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-200 | A local service for editors (deferred) | Integration | Decision | 🔵 P3 | LUCK-179, LUCK-196 | ⬜ PENDING |
 | LUCK-201 | Review a query with deterministic rules before it runs | AI | Feature | 🔵 P3 | — | ⬜ PENDING |
-| LUCK-202 | The administrator policy only accepts whole numbers | AI | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-202 | The administrator policy only accepts whole numbers | AI | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-203 | Optional AI assistance: explain a query and diagnose an error | AI | Feature | 🔵 P3 | LUCK-202 | ⬜ PENDING |
 | LUCK-204 | AI assistance with the schema as context | AI | Feature | 🔵 P3 | LUCK-164, LUCK-203 | ⬜ PENDING |
 | LUCK-205 | The CI workflow runs for every push to any branch, and twice while a pull request is open | Distribution | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
@@ -305,8 +305,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
 | 🟡 P2 | 3 | 3 | 51 | 0 | 51/57 |
-| 🔵 P3 | 17 | 5 | 95 | 4 | 95/117 |
-| **Total** | **22** | **8** | **179** | **4** | **179/209** |
+| 🔵 P3 | 16 | 5 | 96 | 4 | 96/117 |
+| **Total** | **21** | **8** | **180** | **4** | **180/209** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -3589,13 +3589,14 @@ Optional assistance proposed by the audit A3 (§10). Any feature that sends data
 - **Completion criteria:** tests of each rule; the full suite and `test_wiki.py` pass on Windows and Linux.
 
 #### LUCK-202 — The administrator policy only accepts whole numbers
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-14: policy tests, full suite on Windows and Linux)
 - **Registered (2026-12-13):** audit A3 §10; phase G.
 - **Problem:** `AdminPolicy` only resolves integers (`resolveInt`), so an administrator cannot lock a feature on or off, choose among values or give a list (for example, allowed AI endpoints).
 - **Evidence:** `src/MyPackages/AdminPolicy.py`.
 - **Recommended solution:** `resolveBool`, `resolveChoice` and `resolveList` with the same order of sources and the same handling of invalid values; documented in `docs/DEVELOPMENT.md`.
 - **Dependencies:** none. LUCK-203 depends on it. Related to LUCK-088.
 - **Completion criteria:** tests like the existing ones of `test_adminPolicy.py`; the full suite passes on Windows and Linux.
+- **Result (2026-12-14, branch `feat/LUCK-202-admin-policy-types`):** `AdminPolicy` gains `resolveBool` (YAML `true`/`false` only; texts and numbers refused), `resolveChoice` (one of the given texts, written exactly) and `resolveList` (a list of texts, optionally limited to allowed items; an empty list is valid; a copy is returned), all through a shared `resolveValue` with the order locked → user → defaults → built-in and the warning "Invalid value … is ignored: … is expected". `resolveInt` keeps its behavior and messages (the existing tests pass unchanged). Documented in `docs/DEVELOPMENT.md`. Tests: `tests/unit/test_adminPolicy.py` (+16 cases). Full suite: Windows 2125 passed, 19 skipped; Linux (WSL) 2128 passed, 16 skipped.
 
 #### LUCK-203 — Optional AI assistance: explain a query and diagnose an error
 - **Type:** Feature · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
