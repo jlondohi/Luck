@@ -283,7 +283,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-196 | The silent mode has no machine-readable output, ignores the parameter files and cannot list data sources | Integration | Feature | 🔵 P3 | LUCK-159 | 🟩 VERIFIED |
 | LUCK-197 | The Windows build has no console, so the command line writes nothing | Integration | Feature | 🔵 P3 | LUCK-196 | ⬜ PENDING |
 | LUCK-198 | A Visual Studio Code extension that runs SQL files through LUCK | Integration | Feature | 🔵 P3 | LUCK-196, LUCK-197 | ⬜ PENDING |
-| LUCK-199 | Open a file in the running LUCK | Integration | Feature | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-199 | Open a file in the running LUCK | Integration | Feature | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-200 | A local service for editors (deferred) | Integration | Decision | 🔵 P3 | LUCK-179, LUCK-196 | ⬜ PENDING |
 | LUCK-201 | Review a query with deterministic rules before it runs | AI | Feature | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-202 | The administrator policy only accepts whole numbers | AI | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
@@ -305,8 +305,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
 | 🟡 P2 | 3 | 3 | 51 | 0 | 51/57 |
-| 🔵 P3 | 15 | 5 | 97 | 4 | 97/117 |
-| **Total** | **20** | **8** | **181** | **4** | **181/209** |
+| 🔵 P3 | 14 | 5 | 98 | 4 | 98/117 |
+| **Total** | **19** | **8** | **182** | **4** | **182/209** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -3561,12 +3561,13 @@ Stages of the integration with the command line and with editors such as Visual 
 - **Completion criteria:** defined when the location and the publishing of the extension are decided.
 
 #### LUCK-199 — Open a file in the running LUCK
-- **Type:** Feature · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Feature · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-14: tests of the argument and the handoff, two real starts on Windows and Linux, full suite on Windows and Linux)
 - **Registered (2026-12-13):** audit A3 §9, stage 4; phase F.
 - **Problem:** LUCK accepts no file to open on its command line, and starting it again opens a second window.
 - **Recommended solution:** a positional file argument; a single instance with `QLocalServer`/`QLocalSocket` (Windows and Linux), so that a second start sends the file to the running LUCK and ends. The local socket only accepts the current user.
 - **Dependencies:** none. Related to LUCK-080.
 - **Completion criteria:** tests of the argument and of the handoff; manual check on Windows and Linux (recorded).
+- **Result (2026-12-14, branch `feat/LUCK-199-open-in-running-luck`):** `Luck.py` accepts `.sql` files as positional arguments (a missing file, or files with `--silent`, `--list-dsn` or `--check-dsn`, end with code 2) and opens each in a tab (`openReceivedFiles`, which also brings the window to the front). New module `MyPackages.SingleInstance`: a `QLocalServer` named from a hash of the user and the data folder (so the tests and a temporary user folder never meet the real LUCK), with `UserAccessOption` (current user only); a second start sends one JSON line `{"files": [...]}` (at most 1 MiB, anything else is logged and ignored) and ends with code 0. Setting `single-instance` (true by default, resolved with `AdminPolicy.resolveBool`, so an administrator can lock it). The restart closes the server before the new process starts (otherwise the new process would hand its start to the ending one) and no longer passes the files again (they come back with the session). Decisions for the developer: on by default; `QtNetwork` is now imported, so the builds include `Qt6Network`; files received while the splash screen is up wait until the window exists. Tests: `tests/gui/test_singleInstance.py` (24 cases: name, message format, handoff, size limit, window, arguments, setting) and `tests/gui/test_restartApp.py` (+3). Process check with a temporary `LOCALAPPDATA`/`XDG_DATA_HOME` (script): a first start opened its file, a second start with another file ended with code 0 in under 1 s and the first one opened that file; the same on Linux (WSL, offscreen). Full suite: Windows 2189 passed, 19 skipped; Linux (WSL) 2192 passed, 16 skipped. Wiki Editor and queries and Settings EN/ES and `docs/DEVELOPMENT.md` updated.
 
 #### LUCK-200 — A local service for editors (deferred)
 - **Type:** Decision · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
