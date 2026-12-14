@@ -111,7 +111,7 @@ def ecosystemTab(self, *args):
     #Tree
     self.dataBaseTree = MyTreeView(self)
     self.dataBaseTree.setStyleSheet( self.dict_styledSheets['MyTreeView'] )
-    self.treeSearchBar.textChanged.connect(self.dataBaseTree.filterTree)
+    self.treeSearchBar.textChanged.connect(self.dataBaseTree.scheduleFilter)
     treeLayout.addWidget(self.dataBaseTree)
     groupBoxTree.setLayout(treeLayout)
     #Loading data stored in the system

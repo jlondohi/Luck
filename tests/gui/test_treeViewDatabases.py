@@ -9,7 +9,7 @@ from unittest.mock import MagicMock
 import pytest
 from PyQt6.QtCore import QPoint
 
-from MyPackages.MyTreeView import MyTreeView
+from MyPackages.MyTreeView import MyTreeView, filterPauseMs
 from helpers.fakes import fakeI18n
 
 iconsDir = Path(__file__).resolve().parents[2] / 'src' / 'resources' / 'icons'
@@ -137,6 +137,31 @@ def testClearingTheSearchRestoresTheExpandedDatabases(tree):
     assert tree.isExpanded(proxyIndexOf(tree, 'hr'))
     assert not tree.isExpanded(proxyIndexOf(tree, 'sales'))
     assert tree.expansionState == {}
+
+
+def testTypingAWordFiltersOnceAfterThePause(tree, qtbot, monkeypatch):
+    """Every letter saved the state, filtered the proxy and expanded the matches."""
+    filtered = []
+    filterTree = tree.filterTree
+    monkeypatch.setattr(tree, 'filterTree', lambda text: (filtered.append(text), filterTree(text)))
+
+    for text in ('p', 'pe', 'peo'):
+        tree.scheduleFilter(text)
+    assert filtered == []
+    qtbot.waitUntil(lambda: filtered == ['peo'], timeout=2000)
+    qtbot.wait(filterPauseMs + 50)
+
+    assert filtered == ['peo']
+    assert databaseNames(tree) == ['hr']
+
+
+def testClearingTheSearchShowsEverythingAtOnce(tree, qtbot):
+    tree.scheduleFilter('peo')
+    tree.scheduleFilter('')
+
+    assert databaseNames(tree) == ['sales', 'empty', 'hr']
+    qtbot.wait(filterPauseMs + 50)
+    assert databaseNames(tree) == ['sales', 'empty', 'hr']  #the pending filter was dropped
 
 
 def testTheStateIsSavedByDatabaseName(tree):

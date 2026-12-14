@@ -8,7 +8,7 @@ from functools import partial
 
 #Importing PyQt6 packages
 from PyQt6.QtWidgets import QApplication, QTreeView, QMenu
-from PyQt6.QtCore import (Qt, QSortFilterProxyModel, pyqtSignal)
+from PyQt6.QtCore import (Qt, QSortFilterProxyModel, QTimer, pyqtSignal)
 from PyQt6.QtGui import (QIcon, QAction, QStandardItemModel, QStandardItem)
 #Importing local packages
 from MyPackages.utils import polars_methods as pm
@@ -44,6 +44,9 @@ def ingestionCountQuery(describe, table):
 #Creating database tree and exploratory functions
 #=================================================
 
+#Pause (ms) of the search text after which the tree is filtered
+filterPauseMs = 200
+
 class MyTreeView(QTreeView):
     """
     Custom QTreeView for displaying and interacting with a database tree, including context menus and filtering.
@@ -71,6 +74,7 @@ class MyTreeView(QTreeView):
 
     Methods:
         __init__(self, parent): Initializes the tree view and its models, icons, and menus.
+        scheduleFilter(self, text, *args): Applies the search filter after a typing pause.
         filterTree(self, text, *args): Applies a search filter to the tree.
         expandFilteredItems(self, text, *args): Expands items matching the filter.
         saveState(self, *args): Saves the expansion state of the tree.
@@ -134,6 +138,12 @@ class MyTreeView(QTreeView):
         self.setEditTriggers(QTreeView.EditTrigger.NoEditTriggers)
         self.clicked.connect(self.onItemClicked)
         self.expansionState = {}
+        #The search filters after a pause, not at every key (scheduleFilter)
+        self.pendingFilter = ''
+        self.filterTimer = QTimer(self)
+        self.filterTimer.setSingleShot(True)
+        self.filterTimer.setInterval(filterPauseMs)
+        self.filterTimer.timeout.connect(lambda: self.filterTree(self.pendingFilter))
         
         #Language
         self.i18nNes = parent.i18nNes
@@ -159,6 +169,22 @@ class MyTreeView(QTreeView):
         self.createMenus()
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.customContextMenuRequested.connect(self.showMenu)
+
+    #Function to apply the search filter after a pause while typing
+    def scheduleFilter(self, text, *args):
+        """
+        Applies the search filter when the text has not changed for ``filterPauseMs``, so that
+        typing a word filters once; an empty text shows the whole tree at once.
+
+        Args:
+            text (str): The text of the search bar.
+        """
+        self.pendingFilter = text
+        if not text:
+            self.filterTimer.stop()
+            self.filterTree(text)
+            return
+        self.filterTimer.start()
 
     #Function to apply the search filter to the tree
     def filterTree(self, text, *args):
