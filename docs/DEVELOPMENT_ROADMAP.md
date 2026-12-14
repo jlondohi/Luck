@@ -273,7 +273,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-186 | A richer, searchable query history | Data engineering | Feature | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-187 | Profile a result: nulls, distinct values, ranges and the most frequent values | Data engineering | Feature | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-188 | Export results to Parquet and NDJSON | Data engineering | Feature | 🟡 P2 | — | 🟩 VERIFIED |
-| LUCK-189 | Data-quality assertions in a block of queries | Data engineering | Feature | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-189 | Data-quality assertions in a block of queries | Data engineering | Feature | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-190 | Optional typed parameters with default values | Data engineering | Feature | 🟡 P2 | — | ⬜ PENDING |
 | LUCK-191 | Compare two results | Data engineering | Feature | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-192 | View the execution plan of a query | Data engineering | Feature | 🔵 P3 | LUCK-164 | ⬜ PENDING |
@@ -303,9 +303,9 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
-| 🟡 P2 | 5 | 3 | 49 | 0 | 49/57 |
+| 🟡 P2 | 4 | 3 | 50 | 0 | 50/57 |
 | 🔵 P3 | 18 | 5 | 93 | 4 | 93/116 |
-| **Total** | **25** | **8** | **175** | **4** | **175/208** |
+| **Total** | **24** | **8** | **176** | **4** | **176/208** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -3459,12 +3459,13 @@ Capabilities proposed by the audit A3 (§8) for data engineers. The type **Featu
 - **Result (2026-12-14, branch `feat/LUCK-188-parquet-ndjson-export`):** `ResultExport.writeResult` writes `'parquet'` (`write_parquet`, native to Polars: pyarrow is not needed) and `'ndjson'` (`write_ndjson`). The **Save as** dialog of `toFile` offers "Parquet file (*.parquet)" and "JSON lines file (NDJSON) (*.ndjson)" (keys `save-files.toFile8`, `toFile9`); a typed `.csv`, `.xlsx`, `.parquet` or `.ndjson` decides the type (`savedFileTypes`), otherwise the filter does; a `.csv` saved with another filter uses the comma, as before. NDJSON has no decimal type: decimals are written as text, which keeps every digit; dates are ISO text. The silent mode is left to LUCK-196. Tests (`tests/export/test_exportFiles.py`, 8 new cases): Parquet read back with the same schema and values (integers, floats, decimals, texts with quotes and line breaks, booleans, dates, datetimes, 64-bit integers, nulls); NDJSON one object per row, read back with the same values (decimals read as text and cast); the typed extension or the filter decides (5 cases); a result that Parquet cannot hold (objects) is reported. Real result of `dsn_impala` (24 rows: integers, texts, floats, `DECIMAL(9,2)`, timestamps) written and read back equal in both formats (script, read-only). Full suite: Windows 1951 passed, 15 skipped; Linux (WSL) 1954 passed, 12 skipped; `test_wiki.py` passes. Wiki Results EN/ES updated.
 
 #### LUCK-189 — Data-quality assertions in a block of queries
-- **Type:** Feature · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Feature · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-14: syntax and check tests, window and silent mode on dsn_impala, real SQLite tests, full suite on Windows and Linux)
 - **Registered (2026-12-13):** audit A3 §8 F5; phase E.
 - **Problem:** checking data (no duplicates, no rows out of range, a non-empty load) needs the user to read each result.
 - **Recommended solution:** an assertion written in the heading of a query (for example `--#assert empty`, `--#assert rows >= 1`), checked after the query runs; the result shown in the status table, and in the silent mode a new exit code (for example 4) when an assertion fails. The syntax must not change the block navigation of `--#` headings.
 - **Dependencies:** none. Related to LUCK-187 and LUCK-196.
 - **Completion criteria:** tests of the syntax and of the checks in the window and in silent mode; the full suite and `test_wiki.py` pass on Windows and Linux.
+- **Result (2026-12-14, branch `feat/LUCK-189-row-assertions`):** new module `MyPackages.core.rowAssertions` (without Qt): a line comment `--#assert empty`, `--#assert not empty` or `--#assert rows <op> N` (`=`, `==`, `!=`, `<>`, `<`, `<=`, `>`, `>=`) belongs to the statement it is written in or to the next one; several must all hold. The `--#-` headings and their navigation are not changed (the mark is a different comment). `queryRunner.countRows` counts the rows left on a cursor in batches, without keeping them. Window: `runQueries` reads the assertions from the editor text (aligned with the statements as the "Go to query" anchors; a text that does not match gives none) into a hidden `assert` column of the status table; an invalid assertion shows a message and runs nothing. `AsyncExecute.checkAssertions` counts the rows (a single query: the rows shown, plus the rest past the fetch limit; a block: the cursor; **Query and save**: the saved frame), and a condition not met marks the query as failed with "Assertion not met: <condition> (<n> rows)", stops the block and saves no file; a statement without a result set fails. The query history records the counted rows. Silent mode: `readScriptStatements`, `checkRows`, exit code 4 (`exitAssertion`); rows that fail are not saved; an invalid assertion ends with code 2. Tests: `tests/unit/test_rowAssertions.py` (34 cases), `tests/sql/test_AsyncExecute.py` (+6), `tests/unit/test_executeMethods.py` (+3), `tests/unit/test_silentRun.py` (+7 cases), `tests/realdb/test_realOdbc.py` (+2, SQLite in WSL: 12 passed). Real window on `dsn_impala` with a fetch limit of 5 (script, read-only): `rows = 24` holds with 5 rows shown, `rows > 24` fails with its message, a block stops at its failed `empty` and leaves the third query waiting; the silent mode ends with 4 and with 0 (CSV saved). Full suite: Windows 2002 passed, 17 skipped; Linux (WSL) 2005 passed, 14 skipped; `test_wiki.py` passes. Wiki Block execution and Silent mode EN/ES, `docs/DEVELOPMENT.md` and Sphinx updated.
 
 #### LUCK-190 — Optional typed parameters with default values
 - **Type:** Feature · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
