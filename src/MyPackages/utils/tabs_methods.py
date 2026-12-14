@@ -6,7 +6,7 @@ as ``self``.
 import logging, os
 #Importing PyQt6 packages
 from PyQt6.QtWidgets import QMessageBox
-from MyPackages import YamlHandler
+from MyPackages.YamlHandler import YamlHandler
 from MyPackages.utils.file_methods import readScript, writeAtomically
 #=============================================
 #Creating functions related to tabs in general

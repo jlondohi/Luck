@@ -26,9 +26,15 @@ from MyPackages.ResultCopyWindow import ResultCopyWindow
 from MyPackages.UnlinkedResultsWindow import UnlinkedResultsWindow
 from MyPackages.WindowEdges import WindowEdges
 from MyPackages.ConnectionOptions import resolveLoginTimeout, describeLoginTimeout
-from MyPackages import (YamlHandler, SessionHandler, AsyncExecute
-    , AsyncConnectionManager, MyTitleBar, CssHandler
-    , AsynTree, AsyncEditor, AsyncMetadata)
+from MyPackages.YamlHandler import YamlHandler
+from MyPackages.SessionHandler import SessionHandler
+from MyPackages.AsyncExecute import AsyncExecute
+from MyPackages.AsyncConnectionManager import AsyncConnectionManager
+from MyPackages.MyTitleBar import MyTitleBar
+from MyPackages.CssHandler import CssHandler
+from MyPackages.AsynTree import AsynTree
+from MyPackages.AsyncEditor import AsyncEditor
+from MyPackages.AsyncMetadata import AsyncMetadata
 from MyPackages.utils import (ai_methods, create_menus, set_shortcuts
     , ecosystem_methods, execute_methods, font_methods, plain_text_edit_methods
     , results_table_methods, tabs_methods, window_methods)

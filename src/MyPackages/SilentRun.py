@@ -24,8 +24,8 @@ from pathlib import Path
 
 import pyodbc
 
-from MyPackages.AsyncExecute import applyParams, formatLogEntry, rowsToFrame
-from MyPackages.utils.execute_methods import cleanQ, defaultCsvSeparator, splitSqlStatements
+from MyPackages.core.sqlText import applyParams, cleanSql, defaultCsvSeparator, formatLogEntry, splitSqlStatements
+from MyPackages.core.queryRows import rowsToFrame
 from MyPackages.utils.file_methods import readScript
 from MyPackages.ConnectionOptions import describeLoginTimeout, openConnection, resolveLoginTimeout
 
@@ -85,7 +85,7 @@ def readStatements(path: Path) -> list[str]:
         text = readScript(path)
     except (OSError, UnicodeDecodeError) as exc:
         raise SilentRunError(f'The file {path} cannot be read: {exc}') from exc
-    statements = splitSqlStatements(cleanQ(None, text))
+    statements = splitSqlStatements(cleanSql(text))
     if not statements:
         raise SilentRunError(f'The file {path} has no statement to run')
     return statements

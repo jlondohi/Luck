@@ -74,4 +74,4 @@ When the user chooses a backup folder (`session-backup-folder` of `config_app.ya
 
 ## Silent mode
 
-`SilentRun` (`src/MyPackages/SilentRun.py`) runs a `.sql` file without Qt objects. It shares with the window the preparation of the queries (`cleanQ`, `splitSqlStatements`, `applyParams`), the conversion of rows (`rowsToFrame`) and the format of the log (`formatLogEntry`), so both write the same results and the same log entries.
+`SilentRun` (`src/MyPackages/SilentRun.py`) runs a `.sql` file without Qt: it does not load PyQt6 at all, so it needs no display and no Qt libraries. It shares with the window the preparation of the queries (`cleanSql`, which `cleanQ` uses, `splitSqlStatements`, `applyParams`), the conversion of rows (`rowsToFrame`) and the format of the log (`formatLogEntry`), so both write the same results and the same log entries. These functions are in `src/MyPackages/core`, which never imports Qt. For the same reason, the package `src/MyPackages` imports nothing when it loads (each class is imported from its module), and `Luck.py` loads the interface only when it opens the window.

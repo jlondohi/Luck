@@ -74,4 +74,4 @@ Cuando el usuario elige una carpeta de respaldo (`session-backup-folder` de `con
 
 ## Modo silencioso
 
-`SilentRun` (`src/MyPackages/SilentRun.py`) ejecuta un archivo `.sql` sin objetos de Qt. Comparte con la ventana la preparación de las consultas (`cleanQ`, `splitSqlStatements`, `applyParams`), la conversión de las filas (`rowsToFrame`) y el formato del log (`formatLogEntry`), así que ambos escriben los mismos resultados y las mismas entradas de log.
+`SilentRun` (`src/MyPackages/SilentRun.py`) ejecuta un archivo `.sql` sin Qt: no carga PyQt6 en absoluto, así que no necesita pantalla ni las bibliotecas de Qt. Comparte con la ventana la preparación de las consultas (`cleanSql`, que usa `cleanQ`, `splitSqlStatements`, `applyParams`), la conversión de las filas (`rowsToFrame`) y el formato del log (`formatLogEntry`), así que ambos escriben los mismos resultados y las mismas entradas de log. Estas funciones están en `src/MyPackages/core`, que nunca importa Qt. Por la misma razón, el paquete `src/MyPackages` no importa nada al cargarse (cada clase se importa desde su módulo), y `Luck.py` carga la interfaz solo cuando abre la ventana.

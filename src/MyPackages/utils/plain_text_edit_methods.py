@@ -14,9 +14,11 @@ from PyQt6.QtCore import Qt
 from PyQt6 import sip
 from PyQt6.QtGui import (QFont, QTextDocument, QTextCursor, QFontMetrics)
 #Importing custom classes and methods
-from MyPackages import (MySearchWidget, MyPlainTextEdit
-    , MyResultTable, MyParamsManager, MyFlowLayout
-    , YamlHandler)
+from MyPackages.MySearchWidget import MySearchWidget
+from MyPackages.MyPlainTextEdit import MyPlainTextEdit
+from MyPackages.MyResultTable import MyResultTable
+from MyPackages.MyParamsManager import MyParamsManager, MyFlowLayout
+from MyPackages.YamlHandler import YamlHandler
 from MyPackages.AsyncEditor import ParenthesisBlockData
 from MyPackages.utils.execute_methods import sqlSeparatorPositions
 from MyPackages.utils.file_methods import readScript

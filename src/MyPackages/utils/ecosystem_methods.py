@@ -12,7 +12,8 @@ from PyQt6.QtWidgets import (QWidget, QVBoxLayout
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont
 #Importing custom classes and methods
-from MyPackages import (MyResultTable, MyTreeView)
+from MyPackages.MyResultTable import MyResultTable
+from MyPackages.MyTreeView import MyTreeView
 
 #==================================================================
 #Creating database tree and exploratory functions

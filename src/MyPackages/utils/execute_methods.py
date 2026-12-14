@@ -28,162 +28,20 @@ from PyQt6.QtWidgets import QFileDialog, QMessageBox, QMenu
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QTextCursor, QAction
 #Importing custom classes and methods
-from MyPackages import (MyPlainTextEdit, AsyncExecute)
+from MyPackages.MyPlainTextEdit import MyPlainTextEdit
+from MyPackages.AsyncExecute import AsyncExecute
 from MyPackages.utils.window_methods import askSaveFileName
 from MyPackages.AsyncExport import AsyncExport
 from MyPackages.ResultExport import ExportPlan, excelRowLimit
 from MyPackages.MyTreeView import ingestionCountQuery
 
 #============================================================
-#SQL text scanning (aware of quoted text and comments)
+#SQL text scanning: MyPackages.core.sqlText (without Qt, shared with the silent mode).
+##Imported again here, so their names still work in this module
 #============================================================
-#These helpers are plain functions (not bound to MainWindow). They let the
-#query preparation remove comments and split statements without altering
-#anything written inside quotes:
-#  - '...' and "..." literals, with doubled quotes ('it''s') or backslash
-#    escapes ('it\'s');
-#  - `...` identifiers, with doubled backticks;
-#  - -- line comments and /* */ block comments.
-
-#Line separators that must reach the database as '\n'. QTextCursor.selectedText()
-#returns U+2029 (paragraph separator) instead of '\n'.
-sqlLineBreaks = (('\r\n', '\n'), ('\r', '\n'), ('\u2029', '\n'), ('\u2028', '\n'))
-
-#Invisible mark that some editors write at the start of a UTF-8 file; cleanQ removes it
-##outside quotes
-byteOrderMark = '\ufeff'
-
-def normalizeLineBreaks(text: str) -> str:
-    """Convert every line separator variant into '\\n'."""
-    for old, new in sqlLineBreaks:
-        text = text.replace(old, new)
-    return text
-
-def findQuotedEnd(text: str, start: int) -> int:
-    """Return the index just after the quoted section that starts at `start`.
-
-    An unterminated quote extends to the end of the text.
-    """
-    quote = text[start]
-    index = start + 1
-    length = len(text)
-    while index < length:
-        char = text[index]
-        #Backslash escapes apply to string literals, not to `identifiers`
-        if char == '\\' and quote != '`':
-            index += 2
-            continue
-        if char == quote:
-            #A doubled quote is an escaped quote, not the end
-            if index + 1 < length and text[index + 1] == quote:
-                index += 2
-                continue
-            return index + 1
-        index += 1
-    return length
-
-def iterSqlSegments(text: str):
-    """Yield (kind, chunk) pairs that cover `text` in order.
-
-    kind is 'code', 'quoted', 'lineComment' or 'blockComment'. A line comment
-    does not include its final '\\n'.
-    """
-    length = len(text)
-    index = 0
-    codeStart = 0
-    while index < length:
-        char = text[index]
-        if char in ('\'', '"', '`'):
-            kind = 'quoted'
-            end = findQuotedEnd(text, index)
-        elif text.startswith('--', index):
-            kind = 'lineComment'
-            end = text.find('\n', index)
-            end = length if end == -1 else end
-        elif text.startswith('/*', index):
-            end = text.find('*/', index + 2)
-            #An unclosed /* is left in the SQL as code, so the database
-            #reports the syntax error instead of the text being ignored
-            if end == -1:
-                index += 2
-                continue
-            kind = 'blockComment'
-            end += 2
-        else:
-            index += 1
-            continue
-        if codeStart < index:
-            yield 'code', text[codeStart:index]
-        yield kind, text[index:end]
-        index = codeStart = end
-    if codeStart < length:
-        yield 'code', text[codeStart:]
-
-def isHintComment(kind: str, chunk: str) -> bool:
-    """Return True when the comment `chunk` is an optimizer hint, which must reach the database.
-
-    Impala, Hive and Spark read hints from comments whose text starts with '+', after
-    optional spaces: ``/*+ BROADCAST(t) */``, ``/* +SHUFFLE */``, ``--+NOSHUFFLE``,
-    ``-- +NOSHUFFLE``.
-    """
-    if kind not in ('lineComment', 'blockComment'):
-        return False
-    return chunk[2:].lstrip(' \t').startswith('+')
-
-def sqlSeparatorPositions(text: str) -> list:
-    """Return the positions of the ';' that separate statements in `text`.
-
-    Semicolons inside quotes or comments are ignored.
-    """
-    positions = []
-    offset = 0
-    for kind, chunk in iterSqlSegments(text):
-        if kind == 'code':
-            positions += [offset + i for i, char in enumerate(chunk) if char == ';']
-        offset += len(chunk)
-    return positions
-
-def splitSqlStatements(text: str) -> list:
-    """Split `text` into statements at the ';' outside quotes and comments.
-
-    Each statement is stripped; empty statements are discarded.
-    """
-    bounds = [-1] + sqlSeparatorPositions(text) + [len(text)]
-    statements = (text[start + 1:end].strip() for start, end in zip(bounds, bounds[1:]))
-    return [statement for statement in statements if statement]
-
-def statementStarts(text: str) -> list:
-    """Return the position in `text` where each statement starts.
-
-    The position is the first character of the statement that is not a space or
-    part of a comment. Statements made only of spaces and comments are skipped, so
-    the positions match, one by one, the statements that splitSqlStatements returns
-    for the text without comments (cleanQ).
-    """
-    starts = []
-    current = None
-    offset = 0
-    for kind, chunk in iterSqlSegments(text):
-        if kind == 'code':
-            for index, char in enumerate(chunk):
-                if char == ';':
-                    if current is not None:
-                        starts.append(current)
-                    current = None
-                elif current is None and not char.isspace() and char != byteOrderMark:
-                    current = offset + index
-        elif (kind == 'quoted' or isHintComment(kind, chunk)) and current is None:
-            #Quotes and optimizer hints are kept by cleanQ: they start a statement
-            current = offset
-        offset += len(chunk)
-    if current is not None:
-        starts.append(current)
-    return starts
-
-def defaultCsvSeparator() -> str:
-    """Separator of the CSV files saved without asking: ';' where the decimal point is a comma."""
-    locale.setlocale(locale.LC_ALL, '')
-    return ',' if locale.localeconv()['decimal_point'] == '.' else ';'
+from MyPackages.core.sqlText import (sqlLineBreaks, byteOrderMark, normalizeLineBreaks,  # noqa: F401
+    findQuotedEnd, iterSqlSegments, isHintComment, sqlSeparatorPositions, splitSqlStatements,
+    statementStarts, defaultCsvSeparator, cleanSql)
 
 #============================================================   
 #Functions focused on the execution of one or several queries
@@ -680,24 +538,7 @@ def cleanQ(self, queries, params={}, *args):
     Returns:
         str: The cleaned text.
     """
-    #Line breaks from a selection (U+2029) or from other systems become '\n'
-    queries = normalizeLineBreaks(queries)
-    cleaned = []
-    for kind, chunk in iterSqlSegments(queries):
-        if isHintComment(kind, chunk):
-            #Optimizer hints change the plan of the query: they reach the database
-            cleaned.append(chunk)
-        elif kind == 'blockComment':
-            #A space keeps the surrounding words apart: a/*x*/FROM -> a FROM
-            cleaned.append(' ')
-        elif kind == 'code':
-            #A byte order mark (U+FEFF) is never SQL: one at the start of a file or of a
-            ##text kept in a session would reach the database and break the statement
-            cleaned.append(chunk.replace(byteOrderMark, ''))
-        elif kind != 'lineComment':
-            cleaned.append(chunk)
-    #Generating output
-    return ''.join(cleaned).strip()
+    return cleanSql(queries)
 
 #Function to verify and filter only the parameters of the consultation
 def verifyFilterParams(self, queries, *args):

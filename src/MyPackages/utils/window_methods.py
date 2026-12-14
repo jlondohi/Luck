@@ -20,9 +20,14 @@ from PyQt6.QtGui import (QCursor
     , QDragEnterEvent, QDragMoveEvent, QDropEvent, QIcon, QDesktopServices)
 from PyQt6.QtCore import (Qt, QUrl, QMetaObject, QDateTime, QLocale)
 #Importing custom classes and methods
-from MyPackages import (AboutWidget, Updater, YamlHandler
-    , MyResultTable, MyPlainTextEdit, MyParamsManager
-    , MyTooltip, MySearchWidget)
+from MyPackages.AboutWidget import AboutWidget
+from MyPackages.Updater import Updater
+from MyPackages.YamlHandler import YamlHandler
+from MyPackages.MyResultTable import MyResultTable
+from MyPackages.MyPlainTextEdit import MyPlainTextEdit
+from MyPackages.MyParamsManager import MyParamsManager
+from MyPackages.MyTooltip import MyTooltip
+from MyPackages.MySearchWidget import MySearchWidget
 from MyPackages.MyTooltip import errorPointerKey
 from MyPackages.AdminPolicy import AdminPolicy
 from MyPackages.utils.file_methods import readScript

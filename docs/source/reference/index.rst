@@ -103,12 +103,16 @@ sessions.
    MyPackages.CssHandler
    MyPackages.SessionHandler
 
-Silent mode
------------
+Silent mode and core without Qt
+-------------------------------
 
-Running a SQL file from the command line, without windows.
+Running a SQL file from the command line, without windows, and the SQL text and result rows
+that the silent mode shares with the window, without Qt.
 
 .. toctree::
    :maxdepth: 1
 
    MyPackages.SilentRun
+   MyPackages.core
+   MyPackages.core.sqlText
+   MyPackages.core.queryRows

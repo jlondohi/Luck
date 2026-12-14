@@ -2,8 +2,8 @@
 Worker that runs the queries of a tab, one after another, in its own thread, and reports
 the status and the results of each one with signals.
 
-The functions at module level (``applyParams``, ``rowsToFrame``, ``formatLogEntry``) are
-shared with silent mode, so both write the same results and log entries.
+The query helpers shared with the silent mode (``applyParams``, ``formatLogEntry``,
+``rowsToFrame``) are in ``MyPackages.core``, without Qt; they are imported here again.
 """
 import re, yaml, pyodbc, logging, threading
 import polars as pl
@@ -13,84 +13,8 @@ from MyPackages.utils import polars_methods as pm
 #==============================================================================
 ### Query helpers shared with the silent mode
 #==============================================================================
-def applyParams(query: str, params: dict) -> str:
-    """
-    Return `query` with each parameter of `params` replaced by its value. The keys are
-    the parameters as written in the query ('{year}'); parameters without a value in
-    `params` are left as they are.
-    """
-    if not params:
-        return query
-    #Compile a regular expression that detects all params to replace
-    pattern = re.compile('|'.join(map(re.escape, params.keys())))
-    return pattern.sub(lambda match: str(params[match.group(0)]), query)
-
-def uniqueColumnNames(names) -> list:
-    """
-    Return `names` with each repeated name numbered from its second time on ('id', 'id_2'),
-    since a DataFrame cannot hold two columns with the same name.
-
-    Args:
-        names: The column names, as the cursor gives them.
-
-    Returns:
-        list: The names, all different, in the same order.
-    """
-    seen = set()
-    unique = []
-    for name in names:
-        name = str(name)
-        candidate, number = name, 1
-        while candidate in seen:
-            number += 1
-            candidate = f'{name}_{number}'
-        seen.add(candidate)
-        unique.append(candidate)
-    return unique
-
-def rowsToFrame(description, rows) -> pl.DataFrame:
-    """
-    Return the rows fetched from a cursor as a DataFrame, respecting the type of each column.
-
-    Repeated column names (``SELECT a.id, b.id``) are numbered (``uniqueColumnNames``); before,
-    the later column replaced the earlier one. A column whose values have several types (some
-    drivers give an int and then a float) takes their common type, a float or a text, instead
-    of failing.
-
-    Args:
-        description: The ``cursor.description`` of the query.
-        rows (list): The rows fetched.
-
-    Returns:
-        pl.DataFrame: The result.
-    """
-    columnNames = uniqueColumnNames(desc[0] for desc in description)
-    columns = list(zip(*rows)) if rows else [()] * len(columnNames)
-    series = []
-    for name, values in zip(columnNames, columns):
-        try:
-            series.append(pl.Series(name, values))
-        except (TypeError, OverflowError):
-            series.append(pl.Series(name, values, strict=False))
-    return pl.DataFrame(series)
-
-def formatLogEntry(labels: dict, timestamp: str, query: str, kind: str, status: str,
-                   error: str, delta: str, failed: str) -> str:
-    """
-    Return the entry of the query log for one query (the log recorded from the window,
-    and the one of the silent mode).
-
-    Args:
-        labels (dict): Translated labels: 'query', 'type', 'status', 'error' and 'time'.
-        failed (str): The translated status of a failed query; its entry includes the error.
-    """
-    query = '    ' + query.replace('\n', '\n    ')
-    error = '    ' + str(error).replace('\n', '\n    ')
-    entry = f'\n[{timestamp}]\n  [{labels["query"].upper()}]: \n{query}' + \
-            f'\n  [{labels["type"].upper()}]: {kind}\n  [{labels["status"].upper()}]: {status}'
-    if status == failed:
-        entry = entry + f'\n  [{labels["error"].upper()}]:\n{error}'
-    return entry + f'\n  [{labels["time"].upper()}]: {delta}'
+from MyPackages.core.sqlText import applyParams, formatLogEntry  # noqa: F401,E402
+from MyPackages.core.queryRows import uniqueColumnNames, rowsToFrame  # noqa: F401,E402
 
 #==============================================================================
 ### Creating AsyncExecute (Execution in second thread)

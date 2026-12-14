@@ -31,13 +31,11 @@ from datetime import datetime
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 import yaml
-from PyQt6.QtWidgets import QApplication, QMessageBox
 
 # Importación de paquetes propios
-from MyPackages import YamlHandler
+from MyPackages.YamlHandler import YamlHandler
 from MyPackages.AppPaths import AppPaths
 from MyPackages.AdminPolicy import AdminPolicy
-from MyPackages.MySplashScreen import MySplashScreen
 
 #==============================================================================
 #1. ROUTE AND ENVIRONMENT CONFIGURATION
@@ -549,8 +547,25 @@ uncaughtExceptionMessage = {'title': 'Oops! Something went wrong',
                                     'save your work and restart LUCK.'}
 showingUncaughtException = False
 
+#The interface (PyQt6 widgets and the splash screen) is loaded only when the window starts:
+##the silent mode runs without it, so without a display and without the Qt libraries
+QApplication = None
+QMessageBox = None
+MySplashScreen = None
+
+def loadInterface():
+    """Import the classes of the interface that this module uses, once."""
+    global QApplication, QMessageBox, MySplashScreen
+    if QApplication is None:
+        from PyQt6.QtWidgets import QApplication
+    if QMessageBox is None:
+        from PyQt6.QtWidgets import QMessageBox
+    if MySplashScreen is None:
+        from MyPackages.MySplashScreen import MySplashScreen
+
 def findMainWindow():
     """Return the main window of LUCK if it is already open, otherwise None."""
+    loadInterface()
     app = QApplication.instance()
     if app is None:
         return None
@@ -565,6 +580,7 @@ def showUncaughtExceptionMessage():
     thread, and never while the same message is already shown.
     """
     global showingUncaughtException
+    loadInterface()
     if (QApplication.instance() is None or showingUncaughtException
             or threading.current_thread() is not threading.main_thread()):
         return
@@ -642,6 +658,7 @@ def main():
     logging.info("==================================================")
 
     #3. Initialize PyQt6 lifecycle
+    loadInterface()
     app = QApplication(sys.argv)
     
     #4. Starting SplashScreen

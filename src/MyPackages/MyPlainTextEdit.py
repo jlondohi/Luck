@@ -12,7 +12,7 @@ from PyQt6.QtGui import (QTextCursor, QColor
     , QFont, QPainter, QTextFormat, QPalette, QPen)
 from PyQt6.QtCore import (Qt, pyqtSignal, QRect
     , QRect, QStringListModel, QTimer)
-from MyPackages import MyLineNumberArea
+from MyPackages.MyLineNumberArea import MyLineNumberArea
 
 #Importing SyntaxHighlighter as Class
 from MyPackages.MySyntaxHighlighter import MySyntaxHighlighter
