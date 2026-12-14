@@ -855,6 +855,10 @@ class MyResultTable(QTableView):
         copyTableAction.triggered.connect(self.copyWholeTable)
         self.cellContextMenu.addAction(copyTableAction)
         self.cellContextMenu.addSeparator()
+        #Action to profile the results: nulls, distinct values, ranges, frequent values
+        self.profileAction = QAction(self.i18nNes('tab-result', 'cell-menu', 'profile'), self)
+        self.profileAction.triggered.connect(lambda: self.parent.profileResults(self))
+        self.cellContextMenu.addAction(self.profileAction)
 
     #Function to read the ranges of the current selection
     def selectionBlocks(self, *args) -> list:

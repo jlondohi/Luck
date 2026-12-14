@@ -23,6 +23,8 @@ Haz clic derecho en una celda:
 
 Haz clic derecho en un número de fila para **Copiar fila** y **Copiar fila con encabezado**.
 
+**Perfilar los resultados**, al final del mismo menú, abre una ventana con una fila por cada columna de los resultados tal como se muestran (con sus filtros): su **Tipo**, **Filas**, **Nulos** y **% nulos**, los valores **Distintos**, el **Mínimo** y el **Máximo**, los cinco **Valores más frecuentes** con sus conteos, y un **Histograma** de los números en ocho rangos de igual ancho. Cuando el resultado es parcial (más filas que el límite de descarga), el perfil describe solo las filas descargadas, y su título dice cuántas.
+
 ## Ordenar y filtrar
 
 Haz clic derecho en el nombre de una columna:

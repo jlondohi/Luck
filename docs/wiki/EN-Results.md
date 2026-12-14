@@ -23,6 +23,8 @@ Right-click a cell:
 
 Right-click a row number for **Copy row** and **Copy row with header**.
 
+**Profile the results**, at the end of the same menu, opens a window with one row per column of the results as they are shown (with their filters): its **Type**, **Rows**, **Nulls** and **% nulls**, the **Distinct** values, the **Minimum** and **Maximum**, the five **Most frequent values** with their counts, and a **Histogram** of the numbers in eight ranges of equal width. When the result is partial (more rows than the fetch limit), the profile describes only the rows fetched, and its title says how many.
+
 ## Sorting and filtering
 
 Right-click a column name:

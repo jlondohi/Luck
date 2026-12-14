@@ -119,3 +119,4 @@ that the silent mode shares with the window, without Qt.
    MyPackages.core.queryRows
    MyPackages.core.queryRunner
    MyPackages.core.metadataCatalog
+   MyPackages.core.resultProfile

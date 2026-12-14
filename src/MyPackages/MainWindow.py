@@ -871,6 +871,7 @@ MainWindow.showAbout = window_methods.showAbout
 #Deprecated former name of showAbout, to be removed in a later version
 MainWindow.showAcercaDe = window_methods.showAbout
 MainWindow.copyResultsToWindow = window_methods.copyResultsToWindow
+MainWindow.profileResults = window_methods.profileResults
 MainWindow.resultTables = window_methods.resultTables
 MainWindow.unlinkResults = window_methods.unlinkResults
 MainWindow.syncUnlinkedWindow = window_methods.syncUnlinkedWindow

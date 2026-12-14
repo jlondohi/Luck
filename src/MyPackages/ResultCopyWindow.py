@@ -37,7 +37,7 @@ class ResultCopyWindow(QMainWindow):
         windowEdges (WindowEdges): Resize cursor and resize from the edges and corners.
     """
 
-    def __init__(self, parent, data: pl.DataFrame, rType: str, sourceName: str):
+    def __init__(self, parent, data: pl.DataFrame, rType: str, sourceName: str, titleText: str | None = None):
         """
         Builds the window with a copy of `data`.
 
@@ -46,6 +46,8 @@ class ResultCopyWindow(QMainWindow):
             data (pl.DataFrame): Results shown in the tab, as they are shown.
             rType (str): Type of the results ('result' or 'base').
             sourceName (str): Name of the tab the results come from.
+            titleText (str | None): First words of the title; "Copy of results" when None
+                (the profile of a result uses this window too).
         """
         super().__init__()
         self.parent = parent
@@ -62,7 +64,9 @@ class ResultCopyWindow(QMainWindow):
         self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
         self.setWindowIcon(parent.icon)
         self.data = data.clone()
-        self.baseTitle = (f"{self.i18nNes('tab-result', 'copy-window', 'title')} - {sourceName} "
+        if titleText is None:
+            titleText = self.i18nNes('tab-result', 'copy-window', 'title')
+        self.baseTitle = (f"{titleText} - {sourceName} "
                           f"({datetime.now().strftime('%H:%M')})")
         self.setWindowTitle(self.baseTitle)
 

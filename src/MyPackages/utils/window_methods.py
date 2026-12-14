@@ -34,6 +34,7 @@ from MyPackages.MyTooltip import errorPointerKey
 from MyPackages.AdminPolicy import AdminPolicy
 from MyPackages.utils.file_methods import readScript
 from MyPackages.ResultCopyWindow import ResultCopyWindow
+from MyPackages.core.resultProfile import profileColumns, profileFrame
 from MyPackages.UnlinkedResultsWindow import UnlinkedResultsWindow
 from MyPackages.SessionHandler import backupSetting, backupFileName, checkBackupFolder
 
@@ -1774,6 +1775,56 @@ def copyResultsToWindow(self, *args):
     #Smaller when the results need less space
     copyWindow.fitToResults()
     return copyWindow
+
+#Profiling the results of a table in an independent window
+def profileResults(self, table, *args):
+    """
+    Shows the profile of the results of `table` (as they are shown: filters and order) in an
+    independent window: per column, its type, nulls, distinct values, range, most frequent
+    values and a histogram of the numbers. A partial result (more rows than the fetch
+    limit) is profiled on its fetched rows, and the title says so. Without results (a
+    status table or an empty table), a message says so.
+
+    Args:
+        table (MyResultTable): The table whose results are profiled.
+
+    Returns:
+        ResultCopyWindow or None: The new window.
+    """
+    if table is None or table.rType not in ('result', 'base') or table.model.ResultDF.width == 0:
+        msg = QMessageBox(self)
+        msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
+        msg.setWindowIcon(self.icon)
+        msg.setIcon(QMessageBox.Icon.Information)
+        msg.setWindowTitle(self.i18nNes('tab-result', 'profile', 'title'))
+        msg.setText(self.i18nNes('tab-result', 'profile', 'no-results'))
+        msg.exec()
+        return None
+
+    data = table.model.ResultDF
+    profile = profileFrame(data)
+    headers = {column: self.i18nNes('tab-result', 'profile', 'header', column) for column in profileColumns}
+    profile = profile.rename(headers)
+    #The tab of the table, if it is the result of a tab, tells whether the result is partial
+    tabName, isPartial = '', False
+    for index in range(self.tabWidget.count()):
+        widget = self.tabWidget.widget(index)
+        tabData = self.tabInfo.get(widget.objectName()) if widget is not None else None
+        if tabData and tabData.get('result') is table:
+            tabName = self.tabWidget.tabText(index).strip()
+            isPartial = bool(tabData.get('fetched'))
+            break
+    titleText = self.i18nNes('tab-result', 'profile', 'title')
+    if isPartial:
+        titleText += ' ' + self.i18nNes('tab-result', 'profile', 'partial').format(data.height)
+    profileWindow = ResultCopyWindow(self, profile, 'base', tabName or table.window().windowTitle(), titleText)
+    profileWindow.setStyleSheet( self.dict_themeSheets[self.globalTheme].rendered )
+    #Kept until it is destroyed, and closed with LUCK, like a copy of results
+    self.resultCopyWindows.append(profileWindow)
+    profileWindow.destroyed.connect(partial(forgetResultCopyWindow, self, profileWindow))
+    profileWindow.show()
+    profileWindow.fitToResults()
+    return profileWindow
 
 #Showing the results of the tabs in a second window, and only the code here
 def unlinkResults(self, *args):

@@ -30,7 +30,7 @@ def resultTable(qtbot, srcPath):
     qtbot.addWidget(table)
     table.fakeParent = parent  #keeps the QObject parent alive
     table.texts = {key: i18n('tab-result', 'cell-menu', key)
-                   for key in ('copy-value', 'copy-value-header', 'copy-vale-filter', 'copy-table')}
+                   for key in ('copy-value', 'copy-value-header', 'copy-vale-filter', 'copy-table', 'profile')}
     return table
 
 
@@ -39,7 +39,7 @@ def testTheMethodIsNotReplacedByTheMenu(resultTable):
     assert isinstance(resultTable.cellContextMenu, QMenu)
 
 
-def testTheMenuHasItsFourActions(resultTable):
+def testTheMenuHasItsFiveActions(resultTable):
     texts = [action.text() for action in resultTable.cellContextMenu.actions() if not action.isSeparator()]
 
     assert texts == list(resultTable.texts.values())
@@ -112,3 +112,11 @@ def testATableOfResultsShowsTheCopyMenu(resultTable):
 
     shown.assert_called_once()
     resultTable.fakeParent.statusMenu.assert_not_called()
+
+
+def testTheProfileActionProfilesThisTable(resultTable):
+    resultTable.fakeParent.profileResults = MagicMock(name='profileResults')
+
+    resultTable.profileAction.trigger()
+
+    resultTable.fakeParent.profileResults.assert_called_once_with(resultTable)

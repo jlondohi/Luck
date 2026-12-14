@@ -245,6 +245,21 @@ tab-result:
   unlinked:
     title: Resultados
     no-results: Esta pestaña no tiene resultados para mostrar aquí. Elige una pestaña de script para ver sus resultados.
+  profile:
+    title: Perfil de resultados
+    partial: "(resultado parcial: las primeras {} filas)"
+    no-results: "La tabla no tiene resultados para perfilar. Ejecuta una consulta que devuelva resultados e inténtalo de nuevo."
+    header:
+      column: "Columna"
+      type: "Tipo"
+      rows: "Filas"
+      nulls: "Nulos"
+      null-percent: "% nulos"
+      distinct: "Distintos"
+      min: "Mínimo"
+      max: "Máximo"
+      top-values: "Valores más frecuentes"
+      histogram: "Histograma"
   copy-window:
     title: Copia de resultados
     note: Escribe una nota para recordar qué son estos resultados
@@ -258,6 +273,7 @@ tab-result:
     copy-value-header: Copiar valor con encabezado
     copy-vale-filter: Copiar como filtro
     copy-table: Copiar tabla completa
+    profile: Perfilar los resultados
   status-menu:
     go-to-query: Ir a consulta
     stop: Detener la ejecución

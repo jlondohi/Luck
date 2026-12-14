@@ -245,6 +245,21 @@ tab-result:
   unlinked:
     title: Results
     no-results: This tab has no results to show here. Choose a script tab to see its results.
+  profile:
+    title: Profile of results
+    partial: "(partial result: the first {} rows)"
+    no-results: "The table has no results to profile. Run a query that returns results and try again."
+    header:
+      column: "Column"
+      type: "Type"
+      rows: "Rows"
+      nulls: "Nulls"
+      null-percent: "% nulls"
+      distinct: "Distinct"
+      min: "Minimum"
+      max: "Maximum"
+      top-values: "Most frequent values"
+      histogram: "Histogram"
   copy-window:
     title: Copy of results
     note: Write a note to remember what these results are
@@ -258,6 +273,7 @@ tab-result:
     copy-value-header: Copy value with header
     copy-vale-filter: Copy as filter
     copy-table: Copy full table
+    profile: Profile the results
   status-menu:
     go-to-query: Go to query
     stop: Stop the execution
