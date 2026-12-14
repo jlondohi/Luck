@@ -123,3 +123,25 @@ def makeFakeMain(**attributes) -> SimpleNamespace:
     )
     defaults.update(attributes)
     return SimpleNamespace(**defaults)
+
+exportFunctions = ('toFile', 'toFile_save', 'toFile_excelError', 'toFile_defaultSave', 'finishExport')
+
+
+def bindExportFunctions(fake):
+    """Bind the export functions of ``execute_methods`` to a fake window.
+
+    ``startExport`` writes in a worker thread in LUCK; here it writes at once, in the calling
+    thread, so that a test can read the file right after the call. The worker itself is
+    tested in ``tests/gui/test_asyncExport.py``.
+    """
+    from types import MethodType
+    from MyPackages.ResultExport import exportResult
+    from MyPackages.utils import execute_methods
+    for name in exportFunctions:
+        setattr(fake, name, MethodType(getattr(execute_methods, name), fake))
+
+    def startExport(data, plan):
+        fake.app.setOverrideCursor(None)
+        fake.finishExport(exportResult(data, plan, execute_methods.openExportedFile))
+    fake.startExport = startExport
+    return fake

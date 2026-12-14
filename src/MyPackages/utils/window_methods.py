@@ -1147,6 +1147,22 @@ def autosaveOnStateChange(self, state, *args):
         self.autosaveSession()
 
 #Defining what to do when closing the window
+def waitForExports(self, *args):
+    """
+    Waits, with the wait cursor, for the export threads still writing a file (``startExport``),
+    so that closing LUCK does not leave a file incomplete.
+    """
+    running = [worker for worker in list(self.exportWorkers) if worker.isRunning()]
+    if not running:
+        return
+    logging.info(f'Waiting for {len(running)} export(s) to finish before closing LUCK')
+    QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+    try:
+        for worker in running:
+            worker.wait()
+    finally:
+        QApplication.restoreOverrideCursor()
+
 def closeEvent(self, event, *args):
     """
     Closes LUCK.
@@ -1155,7 +1171,8 @@ def closeEvent(self, event, *args):
     waiting. The unlinked results go back to their tabs and the copies of results
     close. The settings, the session and the recorded log are saved; then the threads are
     stopped with a time limit, the connections closed, and the process ends without waiting for
-    a query that did not stop or for the abandoned queries.
+    a query that did not stop or for the abandoned queries. An export still writing its file is
+    waited for (``waitForExports``).
 
     Args:
         event (QCloseEvent): The close event.
@@ -1187,6 +1204,8 @@ def closeEvent(self, event, *args):
     #Saving log
     if self.recordingLog:
         self.recLog()
+    #An export still writing its file is waited for: the file would be left incomplete
+    waitForExports(self)
     #Closing
     logging.info(f"Luck ended well")
 

@@ -46,6 +46,8 @@ Sorting and filtering change only what you see: the query does not run again. Th
 
 These commands always save every row, whatever the limit of the results table. The CSV of **Query and save** is separated by `;` where the decimal separator of the system is a comma, and by `,` otherwise. Excel holds about one million rows: a larger result is saved as CSV instead, next to the name you chose. If you cancel the dialog, the file is saved in your Downloads folder.
 
+The file is written in the background: the pointer shows that LUCK is busy, but you can keep working, and a message tells you when the file is saved (**Query and save** opens it instead). If you close LUCK before, it waits until the file is complete.
+
 The **Open downloads folder** button of the title bar opens that folder.
 
 ## Buttons of the title bar

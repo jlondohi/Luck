@@ -345,6 +345,8 @@ class MainWindow(QMainWindow):
         self.tabInfo             = {}
         #Independent windows with copies of results
         self.resultCopyWindows   = []
+        #Export threads still writing a file (startExport); closing LUCK waits for them
+        self.exportWorkers       = set()
         #Second window with the results of the tabs, and the splitter of each result
         self.unlinkedWindow      = None
         self.unlinkedResults     = {}
@@ -981,6 +983,8 @@ MainWindow.toFile = execute_methods.toFile
 MainWindow.toFile_save = execute_methods.toFile_save
 MainWindow.toFile_excelError = execute_methods.toFile_excelError
 MainWindow.toFile_defaultSave = execute_methods.toFile_defaultSave
+MainWindow.startExport = execute_methods.startExport
+MainWindow.finishExport = execute_methods.finishExport
 MainWindow.recLog = execute_methods.recLog
 
 #================================================

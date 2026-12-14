@@ -30,6 +30,8 @@ from PyQt6.QtGui import QTextCursor, QAction
 #Importing custom classes and methods
 from MyPackages import (MyPlainTextEdit, AsyncExecute)
 from MyPackages.utils.window_methods import askSaveFileName
+from MyPackages.AsyncExport import AsyncExport
+from MyPackages.ResultExport import ExportPlan, excelRowLimit
 from MyPackages.MyTreeView import ingestionCountQuery
 
 #============================================================
@@ -1639,7 +1641,8 @@ def toFile(self, data:pl.DataFrame, saveAs=False, *args):
     opened). With `saveAs`, the user chooses the name and the type: CSV with comma, semicolon or
     pipe, or Excel; a typed ``.xlsx`` or ``.csv`` decides the type. An Excel file with more rows
     than Excel holds is saved as CSV (``toFile_excelError``), and a cancelled dialog saves to the
-    data folder (``toFile_defaultSave``).
+    data folder (``toFile_defaultSave``). The file is written in a worker thread
+    (``startExport``).
 
     Args:
         data (pl.DataFrame): The result to save.
@@ -1683,31 +1686,94 @@ def toFile(self, data:pl.DataFrame, saveAs=False, *args):
         #(the comma is the separator when a .csv name is saved with the Excel filter)
         suffix = os.path.splitext(fileName)[1].lower()
         if suffix == '.xlsx' or (suffix != '.csv' and cls == f'{_toFile4} (*.xlsx)'):
-            if data.height > 999995: #Excel does not support more than a million rows
+            if data.height > excelRowLimit: #Excel does not support more than a million rows
                 self.toFile_excelError(data, fileName, download_folder)
             else:
                 self.toFile_save(data, fileName, download_folder, file_type='excel')
         else:
             self.toFile_save(data, fileName, download_folder, file_type='csv', sep=dic_clss.get(cls) or ',')
     else:
-        #Obtaining the separate system by system default
-        _sep = defaultCsvSeparator()
-        #Saving to download path
-        data.write_csv(file=download_folder, separator=_sep, include_header=True)
-        try:
-            _system = platform.system()
-            if _system == 'Windows':
-                os.startfile(download_folder)
-            else:
-                #open on macOS (Darwin); xdg-open on Linux and other Unix-like systems
-                opener = 'open' if _system == 'Darwin' else 'xdg-open'
-                code = subprocess.call([opener, download_folder])
-                if code != 0:
-                    raise OSError(f'{opener} ended with code {code}')
-        except Exception as exc:
-            #The file is saved; the user is told where, to open it by hand
-            logging.warning(f'Unable to open the exported file {download_folder}: {type(exc).__name__}: {exc}')
-            showOpenExportError(self, download_folder)
+        #Saving to download path, with the separator of the system, and opening the file
+        self.startExport(data, ExportPlan('quick', download_folder, sep=defaultCsvSeparator()))
+
+#toFile auxiliary function
+def openExportedFile(path, *args):
+    """
+    Opens an exported file with the application of the system. Runs in the export thread.
+
+    Args:
+        path (str): The file.
+
+    Raises:
+        OSError: The system could not open it (for example, ``xdg-open`` ended with an error).
+    """
+    _system = platform.system()
+    if _system == 'Windows':
+        os.startfile(path)
+    else:
+        #open on macOS (Darwin); xdg-open on Linux and other Unix-like systems
+        opener = 'open' if _system == 'Darwin' else 'xdg-open'
+        code = subprocess.call([opener, path])
+        if code != 0:
+            raise OSError(f'{opener} ended with code {code}')
+
+#toFile auxiliary function
+def startExport(self, data, plan, *args):
+    """
+    Writes `data` as `plan` says in a worker thread (``AsyncExport``), with the busy cursor;
+    ``finishExport`` tells the user the outcome. The window stays responsive meanwhile.
+
+    Args:
+        data (pl.DataFrame): The result.
+        plan (ExportPlan): Where and how to write it.
+    """
+    self.app.setOverrideCursor(Qt.CursorShape.BusyCursor)
+    worker = AsyncExport(data, plan, openExportedFile)
+    #The window keeps the worker until it ends; closing LUCK waits for it (closeEvent)
+    self.exportWorkers.add(worker)
+    worker.exported.connect(self.finishExport)
+    worker.finished.connect(lambda: self.exportWorkers.discard(worker))
+    worker.finished.connect(worker.deleteLater)
+    worker.start()
+
+#toFile auxiliary function
+def finishExport(self, outcome, *args):
+    """
+    Restores the cursor and tells the user the outcome of an export (``ExportOutcome``).
+
+    Args:
+        outcome (ExportOutcome): What the export did.
+    """
+    self.app.restoreOverrideCursor()
+    if outcome.kind == 'opened':
+        return
+    if outcome.kind == 'openFailed':
+        logging.warning(f'Unable to open the exported file {outcome.path}: {outcome.error}')
+        showOpenExportError(self, outcome.path)
+        return
+    msg = QMessageBox()
+    msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
+    msg.setWindowIcon(self.icon)
+    if outcome.kind == 'saved':
+        msg.setIcon(QMessageBox.Icon.Information)
+        msg.setWindowTitle(self.i18nNes('save-files', 'save1'))
+        msg.setText(self.i18nNes('save-files', 'saveM4'))
+    elif outcome.kind == 'savedAsCsv':
+        msg.setIcon(QMessageBox.Icon.Warning)
+        msg.setWindowTitle(self.i18nNes('save-files', 'saveM1'))
+        msg.setText(f"{self.i18nNes('save-files', 'error3')}:")
+        msg.setInformativeText(str(outcome.path))
+    elif outcome.kind == 'savedDefault':
+        msg.setIcon(QMessageBox.Icon.Warning)
+        msg.setWindowTitle(outcome.title)
+        msg.setText(f"{self.i18nNes('save-files', 'saveM2')}:")
+        msg.setInformativeText(str(outcome.path))
+    else:
+        msg.setIcon(QMessageBox.Icon.Critical)
+        msg.setWindowTitle(self.i18nNes('save-files', 'error2'))
+        msg.setText(f"{self.i18nNes('save-files', 'error4')}:")
+        msg.setInformativeText(f'{outcome.error}')
+    msg.exec()
 
 #toFile auxiliary function
 def showOpenExportError(self, path, *args):
@@ -1725,8 +1791,8 @@ def showOpenExportError(self, path, *args):
 def toFile_save(self, data, fileName, download_folder, file_type='csv', sep=';', *args):
     """
     Writes `data` to `fileName`, as Excel or as CSV with `sep`, and tells the user. When the file
-    cannot be written for lack of permission, it is saved to `download_folder` instead
-    (``toFile_defaultSave``); other errors are not caught here.
+    cannot be written for lack of permission, it is saved to `download_folder` instead; any
+    other error is shown to the user. Written in a worker thread (``startExport``).
 
     Args:
         data (pl.DataFrame): The result.
@@ -1735,110 +1801,37 @@ def toFile_save(self, data, fileName, download_folder, file_type='csv', sep=';',
         file_type (str): 'excel' or 'csv'.
         sep (str): The separator of the CSV.
     """
-    #Labels
-    _save1 = self.i18nNes('save-files', 'save1')
-    _saveM4 = self.i18nNes('save-files', 'saveM4')
-    _saveM4 = self.i18nNes('save-files', 'saveM4')
-    
-    try:
-        #Changing mouse pointer to standby state
-        self.app.setOverrideCursor(Qt.CursorShape.WaitCursor)
-        if file_type == 'excel':
-            data = data.to_pandas()
-            data.to_excel(fileName, index=False, engine='xlsxwriter')
-        else:
-            data.write_csv(file=fileName, separator=sep, include_header=True)
-        #Restoring mouse cursor image
-        self.app.restoreOverrideCursor()
-        #Showing message
-        msg = QMessageBox()
-        msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
-        msg.setWindowIcon(self.icon)
-        msg.setIcon(QMessageBox.Icon.Information)
-        msg.setWindowTitle(_save1)
-        msg.setText(_saveM4)
-        msg.exec()
-    except PermissionError:
-        #Restoring mouse cursor image
-        self.app.restoreOverrideCursor()
-        self.toFile_defaultSave(data, download_folder, _saveM4)
+    self.startExport(data, ExportPlan('save', fileName, download_folder, file_type, sep,
+                                      self.i18nNes('save-files', 'saveM4')))
 
 #toFile auxiliary function
 def toFile_excelError(self, data, fileName, download_folder, *args):
     """
     Saves `data`, which has more rows than Excel holds, as a CSV with ``;`` and the name of
-    `fileName`, and tells the user. Without permission it goes to `download_folder`.
+    `fileName`, and tells the user. Without permission it goes to `download_folder`. Written
+    in a worker thread (``startExport``).
 
     Args:
         data (pl.DataFrame): The result.
         fileName (str): The ``.xlsx`` file chosen by the user.
         download_folder (str): The file of the data folder used instead.
     """
-    #Labels
-    _saveM1 = self.i18nNes('save-files', 'saveM1')
-    _error1 = self.i18nNes('save-files', 'error1')
-    _error3 = self.i18nNes('save-files', 'error3')
-
-    try:
-        #Changing mouse pointer to standby state
-        self.app.setOverrideCursor(Qt.CursorShape.WaitCursor)
-        data.write_csv(file=fileName[:-5] + '.csv', separator=';', include_header=True)
-        #Restoring mouse cursor image
-        self.app.restoreOverrideCursor()
-        msg = QMessageBox()
-        msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
-        msg.setWindowIcon(self.icon)
-        msg.setIcon(QMessageBox.Icon.Warning)
-        msg.setWindowTitle(_saveM1)
-        msg.setText(f'{_error3}:')
-        msg.setInformativeText(str(fileName[:-5] + '.csv'))
-        msg.exec()
-    except PermissionError:
-        #Restoring mouse cursor image
-        self.app.restoreOverrideCursor()
-        self.toFile_defaultSave(data, download_folder, _error1)
+    self.startExport(data, ExportPlan('excelTooLarge', fileName, download_folder,
+                                      title=self.i18nNes('save-files', 'error1')))
 
 #toFile auxiliary function
 def toFile_defaultSave(self, data, download_folder, msg_text, *args):
     """
     Saves `data` as a CSV with ``;`` to `download_folder` and tells the user where, with
-    `msg_text` as the title; an error is shown to the user.
+    `msg_text` as the title; an error is shown to the user. Written in a worker thread
+    (``startExport``).
 
     Args:
         data (pl.DataFrame): The result.
         download_folder (str): The file of the data folder.
         msg_text (str): Title of the message.
     """
-    #Labels
-    _saveM2 = self.i18nNes('save-files', 'saveM2')
-    _error2 = self.i18nNes('save-files', 'error2')
-    _error4 = self.i18nNes('save-files', 'error4')
-
-    try:
-        #Changing mouse pointer to standby state
-        self.app.setOverrideCursor(Qt.CursorShape.WaitCursor)
-        data.write_csv(file=download_folder, separator=';', include_header=True)
-        #Restoring mouse cursor image
-        self.app.restoreOverrideCursor()
-        msg = QMessageBox()
-        msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
-        msg.setWindowIcon(self.icon)
-        msg.setIcon(QMessageBox.Icon.Warning)
-        msg.setWindowTitle(msg_text)
-        msg.setText(f'{_saveM2}:')
-        msg.setInformativeText(str(download_folder))
-        msg.exec()
-    except Exception as exc:
-        #Restoring mouse cursor image
-        self.app.restoreOverrideCursor()
-        msg = QMessageBox()
-        msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
-        msg.setWindowIcon(self.icon)
-        msg.setIcon(QMessageBox.Icon.Critical)
-        msg.setWindowTitle(_error2)
-        msg.setText(f'{_error4}:')
-        msg.setInformativeText(f'{exc}')
-        msg.exec()
+    self.startExport(data, ExportPlan('default', download_folder, title=msg_text))
 
 #Function to obtain the user's full name
 def getFullUsername(self, *args):

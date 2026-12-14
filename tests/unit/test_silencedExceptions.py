@@ -15,7 +15,7 @@ import pytest
 
 from MyPackages.utils import (execute_methods, plain_text_edit_methods, results_table_methods,
                               tabs_methods, window_methods)
-from helpers.fakes import FakeConfig, makeFakeMain
+from helpers.fakes import FakeConfig, bindExportFunctions, makeFakeMain
 
 #Silent blocks that are correct as they are: (file, function, caught exception) and why
 justifiedSilentBlocks = {
@@ -208,7 +208,7 @@ def testAnUnreadableOriginalScriptIsLogged(monkeypatch, tmp_path, caplog):
 def quickExport(monkeypatch, tmp_path):
     messageBox = MagicMock()
     monkeypatch.setattr(execute_methods, 'QMessageBox', messageBox)
-    window = makeFakeMain(cfg_app=FakeConfig({'dataPath': str(tmp_path)}))
+    window = bindExportFunctions(makeFakeMain(cfg_app=FakeConfig({'dataPath': str(tmp_path)})))
 
     def run(system):
         monkeypatch.setattr(execute_methods.platform, 'system', lambda: system)

@@ -3,7 +3,6 @@
 Files are written to pytest's temporary folder and read back. Dialogs, message
 boxes, the system locale and the "open folder" call are replaced with mocks.
 """
-from types import MethodType
 from unittest.mock import MagicMock
 
 import openpyxl
@@ -12,9 +11,7 @@ import pytest
 
 from MyPackages.AppPaths import AppPaths
 from MyPackages.utils import execute_methods, window_methods
-from helpers.fakes import FakeConfig, fakeI18n, makeFakeMain
-
-exportFunctions = ('toFile', 'toFile_save', 'toFile_excelError', 'toFile_defaultSave')
+from helpers.fakes import FakeConfig, bindExportFunctions, fakeI18n, makeFakeMain
 
 
 @pytest.fixture
@@ -42,10 +39,7 @@ def uiMocks(monkeypatch):
 @pytest.fixture
 def exporter(tmp_path, uiMocks):
     """Fake MainWindow with the export functions bound as methods."""
-    fake = makeFakeMain(cfg_app=FakeConfig({'dataPath': str(tmp_path)}))
-    for name in exportFunctions:
-        setattr(fake, name, MethodType(getattr(execute_methods, name), fake))
-    return fake
+    return bindExportFunctions(makeFakeMain(cfg_app=FakeConfig({'dataPath': str(tmp_path)})))
 
 
 def testSaveCsvWithChosenSeparator(exporter, sampleData, tmp_path):

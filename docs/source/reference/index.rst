@@ -80,6 +80,8 @@ The tasks that run outside the interface thread and report back with signals.
    :maxdepth: 1
 
    MyPackages.AsyncExecute
+   MyPackages.AsyncExport
+   MyPackages.ResultExport
    MyPackages.AsyncConnectionManager
    MyPackages.AsyncMetadata
    MyPackages.AsynTree
