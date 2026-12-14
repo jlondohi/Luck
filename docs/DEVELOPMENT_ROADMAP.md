@@ -260,7 +260,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-173 | Painting the results table does work for roles and rows that do not need it | Performance | Confirmed (code reading) | 🟡 P2 | LUCK-171 | 🟩 VERIFIED |
 | LUCK-174 | The editor processes the whole document on almost every pause while typing | Performance | Confirmed (code reading) | 🟡 P2 | LUCK-171 | 🟩 VERIFIED |
 | LUCK-175 | The tree search filters on every keystroke | Performance | Confirmed (code reading) | 🔵 P3 | — | ⬜ PENDING |
-| LUCK-176 | The conversion of the rows to a DataFrame is done in Python and guesses the column types | Performance | To verify | 🟡 P2 | LUCK-171 | ⬜ PENDING |
+| LUCK-176 | The conversion of the rows to a DataFrame is done in Python and guesses the column types | Performance | Confirmed (test) | 🟡 P2 | LUCK-171 | 🟩 VERIFIED |
 | LUCK-177 | The syntax highlighter runs more regular expressions than needed per line | Performance | Confirmed (code reading) | 🔵 P3 | LUCK-171 | ⬜ PENDING |
 | LUCK-178 | Excel exports go through pandas, which also makes pandas and pyarrow load at start | Dependencies | To verify | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-179 | The window and the silent mode run the statements with two different loops | Architecture | Improvement | 🔵 P3 | LUCK-167 | ⬜ PENDING |
@@ -299,9 +299,9 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
-| 🟡 P2 | 11 | 2 | 44 | 0 | 44/57 |
+| 🟡 P2 | 10 | 2 | 45 | 0 | 45/57 |
 | 🔵 P3 | 27 | 4 | 81 | 4 | 81/112 |
-| **Total** | **40** | **6** | **158** | **4** | **158/204** |
+| **Total** | **39** | **6** | **159** | **4** | **159/204** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -717,7 +717,7 @@ Discarded tasks are not counted in "Verified / total".
   - Pending: the first run of the job on GitHub (needs a push of the release branch).
 
 #### LUCK-170 — Missing direct tests: parameters, versions and dialect cases of the splitter
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ✅ VERIFIED
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED
 - **Registered (2026-12-13):** audit A3 §3 C11, §5; phase B.
 - **Problem:** `AsyncExecute.applyParams`, `decomposeVersion` and `compareVersion` have no direct test. The splitter has no test for the cases it does not handle (backslash in standard strings, `$$` bodies, nested comments, `GO`), so a change of behavior would not be noticed. The parameter pattern `r'\{([^\n{}]*)\}'` is copied in five test files instead of being taken from `MainWindow.re_parameters`, so the copies can drift from the real pattern.
 - **Evidence:** `tests/unit/test_executeMethods.py:17`, `tests/gui/test_abandonQuery.py:23`, `tests/gui/test_paramsManagerTabs.py:18`, `tests/gui/test_statusTableMenu.py:22`, `tests/gui/test_stopExecution.py:21`; `src/MyPackages/MainWindow.py:209`.
@@ -727,7 +727,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Result (2026-12-14, branch `test/LUCK-170-direct-tests`):** `tests/unit/test_applyParams.py` (every occurrence replaced; parameters without a value kept; values with `;`, `--`, quotes, braces and backslashes inserted as plain text; a single pass; a longer parameter that contains a shorter one; non-text values); `tests/unit/test_versionCompare.py` (with and without `v`; empty version; pre-release tags and other forms raise `ValueError`, as today; newer, equal and older versions, including `1.10.0` against `1.9.0`); `tests/unit/test_executeMethods.py` pins the splitter's limits (backslash before a quote, `$$` bodies, nested comments, `#`, `GO`, and separators inside the three kinds of quotes). The five tests that copied the parameter pattern now read `MainWindow.re_parameters`. Full suite: Windows 1729 passed, 12 skipped; Linux (WSL) 1732 passed, 9 skipped.
 
 #### LUCK-171 — No performance baseline before optimizing
-- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** ✅ VERIFIED
+- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED
 - **Registered (2026-12-13):** audit A3 §5 and §6; phase B.
 - **Problem:** the optimizations proposed by the audit (LUCK-160, LUCK-163, LUCK-173 to LUCK-177) are based on reading the code; nothing has been measured. Without a baseline, their gain cannot be shown and a regression would not be noticed.
 - **Evidence:** no timing test in `tests/` (only `tests/unit/test_logRecording.py` uses `perf_counter`).
@@ -737,7 +737,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Result (2026-12-14, branch `test/LUCK-171-performance-baseline`):** `tests/manual/performanceBaseline.py` (described in `tests/README.md`) measures the paths above, plus a block of 200 small queries and the memory left after closing 20 tabs with results; `--quick`, `--only` and `--json` for later comparisons. Full runs on Windows 11 and Linux (WSL), both recorded in the log. Main figures (Windows / Linux): `rowsToFrame` 1M × 20 = 24.7 s / 21.5 s; `PolarsModel.data()` ≈ 2.5 / 1.9 µs per call, the same for every role; loading 10k × 200 = 7.9 / 6.1 s, of which `resizeColumnsToContents` is 7.9 / 6.0 s (one repaint: 0.02 s); `rehighlight()` of 20k lines = 2.3 / 1.8 s; a pause while typing (parameters and parentheses) ≤ 0.04 s; 200 small queries ≈ 31 / 29 ms each; CSV 1M × 20 = 0.13 / 0.20 s; Excel 1M × 20 = 261 / 179 s with ≈ 2.6 GB of extra memory; 20 tabs of 100k × 20 opened and closed leave 191 / 231 MB and 3 result tables alive. The first figures point at `resizeColumnsToContents` (LUCK-173) and the Excel export (LUCK-160, LUCK-178) as the largest costs; the retained memory points at the model of each results table, whose QObject parent is the main window (followed in LUCK-158).
 
 #### LUCK-172 — A metadata test may be flaky on slow machines
-- **Type:** To verify · **Priority:** 🔵 P3 · **Status:** ✅ VERIFIED
+- **Type:** To verify · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED
 - **Registered (2026-12-13):** audit A3 §4 H4; phase B.
 - **Problem:** the test waits 200 ms against an idle timeout of 0.4 s; on a slow CI runner the timer may fire too late or too early.
 - **Evidence:** `tests/gui/test_asyncMetadata.py:155-158`.
@@ -2525,7 +2525,7 @@ Discarded tasks are not counted in "Verified / total".
   - Manual check: the error window of a failed query, the double click on a cell and the pinned window work as before, on Windows and Linux. ✅ (2026-12-10, case 2 (Linux) and case 4 (Windows) of the batch: repeated errors show one window, a pinned window stays when another opens and closes with its second click, and the window of a double-clicked cell opens and closes with Esc; confirmed by the developer)
 
 #### LUCK-158 — Closed tabs are never freed
-- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** ✅ VERIFIED
+- **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED
 - **Registered (2026-12-13):** audit A3 §3 C7; phase A.
 - **Problem:** `closeTab` removes the tab with `removeTab` and its entry of `tabInfo`, but never deletes the page. Qt documents that `removeTab` does not delete the page, which keeps the internal `QStackedWidget` as its parent. The editor, its highlighter, the results table with its `PolarsModel` (`ResultDF` and `df_bkp`) and the parameters manager stay in memory until LUCK exits, so memory grows over a long session. `sendPendingParenthesisText` already checks `sip.isdeleted`, as if the editors were deleted.
 - **Evidence:** `src/MyPackages/utils/tabs_methods.py:41,53,60`; `src/MyPackages/utils/plain_text_edit_methods.py:452`.
@@ -2545,7 +2545,7 @@ Discarded tasks are not counted in "Verified / total".
   - Test: `testTheModelAndDelegateOfAClosedTabAreFreed` in `tests/gui/test_closeTab.py` (fails before the change). Full suite: Windows 1686 passed, 5 skipped; Linux (WSL) 1689 passed, 2 skipped.
 
 #### LUCK-160 — CSV and Excel exports are written on the interface thread
-- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ✅ VERIFIED
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED
 - **Registered (2026-12-13):** audit A3 §3 C6 and §5 (step 4 of the core without Qt); phase C.
 - **Problem:** the query thread emits `toFile`, and the slot `execute_methods.toFile` writes the file on the interface thread: `write_csv`, or for Excel `to_pandas()` plus `to_excel` (a second full copy of the data, up to about 1M rows). The window freezes for the whole write. On Linux, the default save then waits for `xdg-open`.
 - **Evidence:** `src/MyPackages/utils/execute_methods.py:1559-1690` (`toFile`, `toFile_save`, `toFile_defaultSave`), `:1630`, `:1673-1674`.
@@ -2561,7 +2561,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Measurement with the real window (scripted, "save as" with the dialog answered by the script, a timer every 20 ms on the interface thread):** Windows: 1M × 20 CSV, 0.2 s, longest pause of the interface 22 ms; 100k × 20 Excel, 31.9 s, longest pause 160 ms; 990k × 20 Excel (the largest Excel), 265.3 s, 12,242 timer ticks (about 92 % of the expected ones), longest pause 1.25 s, while the conversion to pandas holds the GIL. Linux (WSL): 1M × 20 CSV, 0.2 s, 22 ms; 100k × 20 Excel, 20.3 s, 174 ms. Before, the window was frozen for the whole write (28.5 s for 100k × 20 Excel in the baseline). Files checked: every row present and the success message shown.
 
 #### LUCK-163 — A full garbage collection runs before every query of a block
-- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ✅ VERIFIED
+- **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED
 - **Registered (2026-12-13):** audit A3 §3 C14; phase C.
 - **Problem:** in the loop of `AsyncExecute.run`, `if 'data' in locals(): del data; gc.collect()` is always true, because `data = None` is set before the loop. A full collection runs before every query; it runs in the worker but holds the GIL, so the interface also pauses.
 - **Evidence:** `src/MyPackages/AsyncExecute.py:209`, `:266-268`.
@@ -2571,7 +2571,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Result (2026-12-14, branch `perf/LUCK-163-block-gc`):** `src/MyPackages/AsyncExecute.py` no longer runs `gc.collect()` in the loop; `data = None` before each query releases the previous frame, which holds no reference cycles (the `gc` import was removed). Test: `testABlockOfQueriesRunsNoGarbageCollection` (`tests/sql/test_AsyncExecute.py`, fails before). Measurement (script of LUCK-171, `--only block`, 200 small queries with an in-memory cursor and the window loaded): Windows 14.33 → 0.76 ms per query (2.865 → 0.152 s); Linux (WSL) 15.67 → 0.55 ms (3.134 → 0.110 s). Full suite: Windows 1776 passed, 12 skipped; Linux 1779 passed, 9 skipped.
 
 #### LUCK-173 — Painting the results table does work for roles and rows that do not need it
-- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ✅ VERIFIED
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED
 - **Registered (2026-12-13):** audit A3 §6; phase C. Not measured.
 - **Problem:**
   - `PolarsModel.data()` runs `str(self.ResultDF[row, col])` before it checks the role, and Qt asks for about 8 roles per painted cell; only the display and tooltip roles use the value.
@@ -2590,7 +2590,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Tests:** `tests/gui/test_PolarsModel.py` (the roles without a value do not read the cell; 7 cases, fail before) and `tests/gui/test_resultTablePaint.py` (rows measured, a long value in the measured rows widens its column, the color of each data type and of the traffic light). Full suite: Windows 1748 passed, 12 skipped; Linux (WSL) 1751 passed, 9 skipped.
 
 #### LUCK-174 — The editor processes the whole document on almost every pause while typing
-- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** ✅ VERIFIED
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED
 - **Registered (2026-12-13):** audit A3 §6; phase C. The cost on large files is not measured.
 - **Problem:** the typing timer waits only the time `toPlainText()` took plus 10 ms. After each pause, the interface thread searches the parameters with a regular expression over the whole text, reads the whole text again in `paintParentheses`, and `applyParentheses` walks every block of the document in Python. Scrolling also highlights the visible blocks again.
 - **Evidence:** `src/MyPackages/MyPlainTextEdit.py:206-225`, `:255-268`; `src/MyPackages/utils/plain_text_edit_methods.py:475`, `:501-515`, `:572`.
@@ -2611,13 +2611,19 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** test: several quick changes filter once; the tree tests pass on Windows and Linux.
 
 #### LUCK-176 — The conversion of the rows to a DataFrame is done in Python and guesses the column types
-- **Type:** To verify · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** To verify → Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED
 - **Registered (2026-12-13):** audit A3 §4 H2 and H3, §6; phase C.
 - **Problem:** `rowsToFrame` builds the columns with `dict(zip(names, zip(*rows)))` in pure Python and lets polars guess each type from the Python objects; the types reported by `cursor.description` are not used. To verify: the time and peak memory for 100k–1M rows; whether an all-NULL column becomes `pl.Null`, whether Decimal values with different scales or an int column with a float fail or change; and whether the "file" mode (`pl.read_database`) gives other types than the console mode for the same query.
 - **Evidence:** `src/MyPackages/AsyncExecute.py:28-35`, `:473`; `src/MyPackages/SilentRun.py` (same helper).
 - **Recommended solution:** first the tests of the listed cases and the measurement (LUCK-171); then, if they show a problem, `pl.DataFrame(rows, schema=names, orient='row', infer_schema_length=None)` with a schema built from `description`, the same in both paths.
 - **Dependencies:** LUCK-171. Related to LUCK-169 and LUCK-179.
 - **Completion criteria:** tests of the type cases; measurement recorded; if the conversion changes, the exports and the session files keep the same types (tests), and the full suite passes on Windows and Linux.
+- **Verification (2026-12-14, branch `perf/LUCK-176-rows-to-frame`):**
+  - Confirmed defects: (1) repeated column names (`SELECT a.id, b.id`) lost a column in the console mode, because the dict kept only the last one (seen with the SQLite driver: `SELECT 1 AS id, 2 AS id` showed one column `id` = 2), and made the file mode fail (`DuplicateError` of `pl.read_database`); (2) a column with values of several types (an int and then a float, or a text after ints, at any row) raised `TypeError`. The SQLite driver converts by the declared type, so (2) was not seen with a real driver.
+  - Not defects: an all-NULL column becomes `pl.Null` (shown and exported as empty); Decimals with several scales take the largest scale (`1.5` → `1.50`); integers beyond Int64 become Int128.
+  - Measurement: the baseline of LUCK-171 timed `rowsToFrame` with `tracemalloc` running, which inflated it (24.7 s for 1M rows); timed alone, 1M × 20 takes 3.07 s before and 3.42 s after the change (Windows); building with `orient='row'` and a schema took 3.95 s, so no faster construction was adopted. The script now times without `tracemalloc` and measures the peak in a second run.
+- **Implementation:** `src/MyPackages/AsyncExecute.py`: `uniqueColumnNames` numbers repeated names (`id`, `id_2`, `id_3`); `rowsToFrame` builds one Series per column and, only for a column that fails, builds it again with `strict=False` (common type: float, or text). The file mode (`downloadResult`) now runs on the cursor of the execution and uses `rowsToFrame`, like the console mode: the same columns and types in both, and `killProcess` can cancel it (before, `pl.read_database` used a cursor of its own). The silent mode uses the same helper. Session files keep no results, so only the exports were affected: they now receive every column.
+- **Tests:** `tests/unit/test_rowsToFrame.py` (new, 16), file mode in `tests/sql/test_AsyncExecute.py` (5: every row, repeated names, no result set, error, stop cancels the cursor), `tests/realdb/test_realOdbc.py` (repeated names and the same types in both modes, with the real SQLite driver; 9 passed in WSL). Real check with `dsn_impala`: both modes give the same frame (`id`, `id_2`, decimal, text, timestamp, boolean, null). Full suite: Windows 1794 passed, 14 skipped; Linux (WSL) 1797 passed, 11 skipped.
 
 #### LUCK-177 — The syntax highlighter runs more regular expressions than needed per line
 - **Type:** Confirmed (code reading) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
