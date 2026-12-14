@@ -77,8 +77,8 @@ def testADatabaseWithoutTablesOffersRefresh(tree, monkeypatch):
     assert openMenuAt(tree, proxyIndexOf(tree, 'empty'), monkeypatch) == 'database'
     tree.parent.verifyConn.return_value = True
     tree.actionUpdate.trigger()
-    query = tree.parent.requestMetadata.call_args.args[1]
-    assert query == 'SHOW TABLES IN empty;'
+    call = tree.parent.requestMetadata.call_args
+    assert (call.args[0], call.kwargs) == ('treeTables', {'payload': 'empty'})
 
 
 def testATableStillOpensTheTableMenu(tree, monkeypatch):
