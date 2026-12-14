@@ -9,6 +9,7 @@ from unittest.mock import MagicMock
 import polars as pl
 import pyodbc
 import pytest
+import yaml
 
 from MyPackages.AsyncExecute import AsyncExecute
 from helpers.fakes import FakeConnection, FakeCursor, fakeI18n, makeFakeMain
@@ -79,6 +80,17 @@ def testParametersAreReplacedBeforeExecution(runExecutor):
     runExecutor(cursor, makeTasks('SELECT * FROM t WHERE y = {year}', params="'{year}': '2026'"))
 
     assert cursor.executed == ['SELECT * FROM t WHERE y = 2026']
+
+
+def testTypedParametersAreWrittenAsTheirTypeSays(runExecutor):
+    cursor = FakeCursor(columns=['n'], rows=[(1,)])
+    #The parameters as runQueries stores them: YAML of the values checked by verifyFilterParams
+    params = str(yaml.dump({'{r:str}': "O'Brien", '{d:date=2026-01-31}': '2026-01-31', '{ids:numlist}': '1,2'},
+                           allow_unicode=True)).rstrip('\n')
+
+    runExecutor(cursor, makeTasks('SELECT {r:str}, {d:date=2026-01-31}, ({ids:numlist})', params=params))
+
+    assert cursor.executed == ["SELECT 'O''Brien', '2026-01-31', (1, 2)"]
 
 
 def testDatabaseErrorIsReportedAndStopsExecution(runExecutor):

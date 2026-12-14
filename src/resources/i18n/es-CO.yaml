@@ -123,6 +123,7 @@ execution:
     msgE: Error
     assert-failed: "Aserción no cumplida: {} ({} filas)"
     assert-no-rows: "La aserción necesita una sentencia que devuelva filas: {}"
+    param-invalid: Parámetros con un valor no válido
     assert-syntax: Aserción con un error
     msgI: Ejecución individual
     msgBE: Ejecución en bloque

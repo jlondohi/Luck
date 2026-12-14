@@ -36,6 +36,7 @@ from MyPackages.AdminPolicy import AdminPolicy
 from MyPackages.ResultExport import ExportPlan, excelRowLimit
 from MyPackages.MyTreeView import ingestionCountQuery
 from MyPackages.core.rowAssertions import AssertionSyntaxError, statementAssertions
+from MyPackages.core.typedParameters import hasDefault, invalidParameters, parameterSpec
 
 #============================================================
 #SQL text scanning: MyPackages.core.sqlText (without Qt, shared with the silent mode).
@@ -564,7 +565,9 @@ def cleanQ(self, queries, params={}, *args):
 def verifyFilterParams(self, queries, *args):
     """
     Checks the parameters (``{name}``) that `queries` uses: when some of them have no value, the
-    user is told which ones (a general message for more than five).
+    user is told which ones (a general message for more than five). A typed parameter without
+    a value takes its default (``{d:date=today}``), and a value that does not fit its type
+    (``core.typedParameters``) is reported too.
 
     Args:
         queries (str): The SQL text.
@@ -580,8 +583,13 @@ def verifyFilterParams(self, queries, *args):
     params = self.current_paramsEtl.copy()
     params_query = {f'{{{match}}}' for match in re.findall(self.re_parameters, queries)}
     filtered_params = {key: params[key] for key in params_query if key in params}
+    #A typed parameter without a value takes its default
+    for key, value in filtered_params.items():
+        spec = parameterSpec(key)
+        if value == '' and spec is not None and spec.default is not None:
+            filtered_params[key] = spec.default
     #If some of the parameters are not defined, then the return is false + the missing ones
-    missing = [key for key, value in filtered_params.items() if value == '']
+    missing = [key for key, value in filtered_params.items() if value == '' and not hasDefault(key)]
     if missing:
         message = f"{self.i18nNes('execution', 'msgs', 'msg8')}: {', '.join(missing)}"
         #If there are multiple without specifying, the error message changes
@@ -596,6 +604,17 @@ def verifyFilterParams(self, queries, *args):
         msg.exec()
         #At least a parameter is empty
         return False, missing
+    #Values that do not fit the type of their parameter
+    invalid = invalidParameters(filtered_params)
+    if invalid:
+        msg = QMessageBox()
+        msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
+        msg.setWindowIcon(self.icon)
+        msg.setIcon(QMessageBox.Icon.Critical)
+        msg.setWindowTitle(self.i18nNes('execution', 'msgs', 'param-invalid'))
+        msg.setText('\n'.join(invalid))
+        msg.exec()
+        return False, invalid
     #If everything is fine, return true + the parameters
     return True, filtered_params
 

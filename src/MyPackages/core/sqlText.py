@@ -9,6 +9,8 @@ same way. The modules of the window import them again, so their names still work
 import locale
 import re
 
+from MyPackages.core.typedParameters import renderValue
+
 #============================================================
 #SQL text scanning (aware of quoted text and comments)
 #============================================================
@@ -193,17 +195,24 @@ def cleanSql(queries: str) -> str:
     #Generating output
     return ''.join(cleaned).strip()
 
-def applyParams(query: str, params: dict) -> str:
+def applyParams(query: str, params: dict, today=None) -> str:
     """
     Return `query` with each parameter of `params` replaced by its value. The keys are
     the parameters as written in the query ('{year}'); parameters without a value in
-    `params` are left as they are.
+    `params` are left as they are. A typed parameter ('{region:str}', '{d:date=today}')
+    is written as its type says (``core.typedParameters.renderValue``).
+
+    Args:
+        today (date): The day of the run, for the relative dates (the current day when None).
+
+    Raises:
+        ParameterValueError: When the value of a typed parameter does not fit its type.
     """
     if not params:
         return query
     #Compile a regular expression that detects all params to replace
     pattern = re.compile('|'.join(map(re.escape, params.keys())))
-    return pattern.sub(lambda match: str(params[match.group(0)]), query)
+    return pattern.sub(lambda match: renderValue(match.group(0), params[match.group(0)], today), query)
 
 def formatLogEntry(labels: dict, timestamp: str, query: str, kind: str, status: str,
                    error: str, delta: str, failed: str) -> str:

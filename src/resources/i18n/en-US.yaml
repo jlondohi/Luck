@@ -123,6 +123,7 @@ execution:
     msgE: Error
     assert-failed: "Assertion not met: {} ({} rows)"
     assert-no-rows: "The assertion needs a statement that returns rows: {}"
+    param-invalid: Parameters with an invalid value
     assert-syntax: Assertion with an error
     msgI: Single execution
     msgBE: Block execution

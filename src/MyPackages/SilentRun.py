@@ -28,6 +28,7 @@ import pyodbc
 from MyPackages.core.sqlText import applyParams, cleanSql, defaultCsvSeparator, formatLogEntry, splitSqlStatements
 from MyPackages.core.queryRunner import countRows, driverError, runStatement
 from MyPackages.core.rowAssertions import AssertionSyntaxError, failedAssertions, statementAssertions
+from MyPackages.core.typedParameters import hasDefault, invalidParameters, parameterName, parameterSpec
 from MyPackages.utils.file_methods import readScript
 from MyPackages.ConnectionOptions import describeLoginTimeout, openConnection, resolveLoginTimeout
 
@@ -117,14 +118,36 @@ def readScriptStatements(path: Path) -> tuple[list[str], list[list]]:
     return statements, assertions
 
 
+def bindParams(statements: list[str], params: dict) -> dict:
+    """
+    Return the value of each parameter written in the statements, keyed as written.
+
+    A typed parameter (``{region:str}``) takes the value given for its name (``{region}``)
+    or for the parameter as written; without one, it takes its default
+    (``{d:date=today}``). A parameter without a value gets ``''``.
+    """
+    written = {f'{{{name}}}' for statement in statements for name in re.findall(parameterPattern, statement)}
+    bound = {}
+    for key in written:
+        value = params.get(key, '')
+        spec = parameterSpec(key)
+        if spec is not None:
+            if value == '':
+                value = params.get(f'{{{parameterName(key)}}}', '')
+            if value == '' and spec.default is not None:
+                value = spec.default
+        bound[key] = value
+    return bound
+
+
 def missingParams(statements: list[str], params: dict) -> list[str]:
     """
     Return the parameters written in the statements that have no value, sorted: those that
     ``params`` does not give and those it gives empty (``""`` or ``null``), as the window
-    counts a parameter whose field is empty.
+    counts a parameter whose field is empty. A typed parameter with a default always has one.
     """
-    written = {f'{{{name}}}' for statement in statements for name in re.findall(parameterPattern, statement)}
-    return sorted(key for key in written if params.get(key, '') == '')
+    return sorted(key for key, value in bindParams(statements, params).items()
+                  if value == '' and not hasDefault(key))
 
 
 def readLabels(settingsDir: Path | None, i18nDir: Path | None) -> dict:
@@ -210,6 +233,10 @@ def runSilent(sqlPath, dsn: str, paramsText: str | None = None, outputDir=None, 
         if missing:
             #As in the window, nothing runs while a parameter has no value
             raise SilentRunError(f'Parameters without a value: {", ".join(missing)}; nothing was run')
+        params = bindParams(statements, params)
+        invalid = invalidParameters(params)
+        if invalid:
+            raise SilentRunError(f'Parameters with an invalid value: {"; ".join(invalid)}; nothing was run')
         if outputDir is not None:
             outputDir = Path(outputDir)
             try:

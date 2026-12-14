@@ -231,6 +231,51 @@ def testAnOutputFolderThatCannotBeCreatedIsAnError(sqlFile, database, tmp_path):
     assert run(sqlFile, database[3], outputDir=blocker / 'out') == SilentRun.exitInvalid
 
 
+# --- Typed parameters ---------------------------------------------------------------------
+
+def testATypedParameterTakesTheValueOfItsName(sqlFile, database):
+    conn, cursor, calls, connect = database
+    sqlFile.write_text("SELECT * FROM t WHERE r = {region:str} AND d >= {d:date=2026-01-01} "
+                       "AND n IN ({ids:numlist});", encoding='utf-8')
+
+    assert run(sqlFile, connect, params='{"region": "O\'Brien", "ids": "1,2"}') == SilentRun.exitOk
+
+    assert cursor.executed == ["SELECT * FROM t WHERE r = 'O''Brien' AND d >= '2026-01-01' AND n IN (1, 2)"]
+
+
+def testAValueGivenForTheTypedParameterAsWrittenIsUsed(sqlFile, database):
+    conn, cursor, calls, connect = database
+    sqlFile.write_text('SELECT {n:num=1};', encoding='utf-8')
+
+    assert run(sqlFile, connect, params='{"{n:num=1}": 5}') == SilentRun.exitOk
+    assert cursor.executed == ['SELECT 5']
+
+
+def testATypedParameterWithoutValueNorDefaultRunsNothing(sqlFile, database, capsys):
+    conn, cursor, calls, connect = database
+    sqlFile.write_text('SELECT {region:str};', encoding='utf-8')
+
+    assert run(sqlFile, connect, params=None) == SilentRun.exitInvalid
+    assert calls == [] and '{region:str}' in capsys.readouterr().err
+
+
+def testAValueThatDoesNotFitItsTypeRunsNothing(sqlFile, database, capsys):
+    conn, cursor, calls, connect = database
+    sqlFile.write_text('SELECT {n:num};', encoding='utf-8')
+
+    assert run(sqlFile, connect, params='{"n": "ten"}') == SilentRun.exitInvalid
+    assert calls == []
+    assert "{n:num}: 'ten' is not a number" in capsys.readouterr().err
+
+
+def testTheTypedParametersOfTheStatementsAreBound():
+    statements = ['SELECT {a:str}, {b:date=today}, {c}', 'SELECT {a:str}, {12:30}']
+
+    assert SilentRun.bindParams(statements, {'{a}': 'x', '{12:30}': 'y'}) == {
+        '{a:str}': 'x', '{b:date=today}': 'today', '{c}': '', '{12:30}': 'y'}
+    assert SilentRun.missingParams(statements, {'{a}': 'x'}) == ['{12:30}', '{c}']
+
+
 # --- Assertions (--#assert) ---------------------------------------------------------------
 
 class ConsumingScriptCursor(ScriptCursor):

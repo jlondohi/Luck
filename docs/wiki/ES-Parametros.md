@@ -27,7 +27,33 @@ LUCK escribe cada valor en la consulta tal como está, sin agregar ni escapar co
 - Un valor con una comilla rompe el texto que lo contiene: para `'{name}'`, el valor `O'Brien` da `'O'Brien'`. Escribe la comilla dos veces (`O''Brien`).
 - Un valor con `;` o `--` no divide la consulta, porque LUCK divide el script antes de escribir los valores, pero llega a la base de datos dentro de la consulta, que puede leerlo como el final de una sentencia o el inicio de un comentario.
 
-Revisa los valores que vienen de un archivo de parámetros o del portapapeles antes de ejecutar la consulta.
+Revisa los valores que vienen de un archivo de parámetros o del portapapeles antes de ejecutar la consulta, o usa parámetros con tipo.
+
+## Parámetros con tipo
+
+Un parámetro puede indicar su tipo después de dos puntos: `{region:str}`. LUCK revisa entonces su valor y lo escribe en la forma que el tipo necesita, así que las comillas no se escriben en el script:
+
+```sql
+SELECT *
+FROM sales
+WHERE region = {region:str}
+  AND store_id IN ({stores:numlist})
+  AND sale_date >= {since:date=today-7};
+```
+
+| Tipo | Valor en el campo | Se escribe en la consulta |
+|---|---|---|
+| `str` | `O'Brien` | `'O''Brien'`: entre comillas, con sus comillas escritas dos veces |
+| `num` | `42` o `-3.5` | `42`, `-3.5`; un valor que no es un número es un error |
+| `list` | `North, South` (comas o uno por línea) | `'North', 'South'` |
+| `numlist` | `1, 2, 3` | `1, 2, 3`; cada elemento debe ser un número |
+| `date` | `2026-12-31`, `today`, `today-7` o `today+1` | `'2026-12-31'`; `today` es el día en que se ejecuta la consulta |
+
+Un valor por defecto va después de `=`: `{since:date=today-7}`. Mientras su campo está vacío, el campo muestra el valor por defecto y la consulta lo usa. Un parámetro con tipo sin valor y sin valor por defecto falta, como cualquier otro parámetro.
+
+Si un valor no corresponde a su tipo, LUCK no ejecuta la consulta y nombra el parámetro y su valor.
+
+Solo se leen estos cinco tipos: un texto como `{12:30}` o `{name:other}` es un parámetro normal, y su valor se escribe tal como está. `{region}` y `{region:str}` son dos campos distintos.
 
 ## El panel de parámetros
 
@@ -56,4 +82,4 @@ Los valores de un script se pueden guardar en un archivo de parámetros (`.sqlp`
 
 ## En modo silencioso
 
-El [modo silencioso](ES-Modo-silencioso) recibe los valores como un objeto JSON: `--params "{\"year\": 2026}"` reemplaza `{year}`.
+El [modo silencioso](ES-Modo-silencioso) recibe los valores como un objeto JSON: `--params "{\"year\": 2026}"` reemplaza `{year}`. Un parámetro con tipo toma el valor de su nombre: `{\"region\": \"North\"}` llena `{region:str}`, y sin él toma su valor por defecto. Un valor que no corresponde a su tipo no ejecuta nada y termina con el código 2.

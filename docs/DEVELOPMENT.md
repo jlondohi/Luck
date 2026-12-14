@@ -103,8 +103,11 @@ python src/Luck.py --silent --path load.sql --dsn MY_DSN --params "{\"year\": 20
 The statements of the file run in order, as "Run all" does in the window: comments
 are removed, the statements are split at the `;` outside quotes and comments, and
 the run stops at the first statement that fails. In `--params`, a key `year`
-replaces `{year}` in the queries; a parameter without a value is left as written,
-with a warning. With `--output`, each query that returns rows is saved as
+replaces `{year}` in the queries, and the key `region` also fills a typed
+parameter `{region:str}` (`MyPackages.core.typedParameters`: `str`, `num`, `list`,
+`numlist` and `date`, with an optional default as in `{since:date=today-7}`). As in
+the window, a parameter without a value, or a typed value that does not fit its type,
+runs nothing (exit code 2). With `--output`, each query that returns rows is saved as
 `<file name>-<number>.csv` (the folder is created when missing; the separator is
 `;` where the decimal point is a comma); without it, the rows are discarded. With
 `--log`, the entry of each query is appended to the file, in the format and the

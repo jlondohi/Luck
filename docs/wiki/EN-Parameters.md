@@ -27,7 +27,33 @@ LUCK writes each value in the query as it is, without adding or escaping quotes:
 - A value with a quote breaks the text that contains it: for `'{name}'`, the value `O'Brien` gives `'O'Brien'`. Write the quote twice (`O''Brien`).
 - A value with `;` or `--` does not split the query, since LUCK splits the script before it writes the values, but it reaches the database inside the query, which may read it as the end of a statement or the start of a comment.
 
-Check the values that come from a parameter file or from the clipboard before you run the query.
+Check the values that come from a parameter file or from the clipboard before you run the query, or use typed parameters.
+
+## Typed parameters
+
+A parameter can say its type after a colon: `{region:str}`. LUCK then checks its value and writes it in the form the type needs, so the quotes are not written in the script:
+
+```sql
+SELECT *
+FROM sales
+WHERE region = {region:str}
+  AND store_id IN ({stores:numlist})
+  AND sale_date >= {since:date=today-7};
+```
+
+| Type | Value in the field | Written in the query |
+|---|---|---|
+| `str` | `O'Brien` | `'O''Brien'`: between quotes, with its quotes written twice |
+| `num` | `42` or `-3.5` | `42`, `-3.5`; a value that is not a number is an error |
+| `list` | `North, South` (commas or one per line) | `'North', 'South'` |
+| `numlist` | `1, 2, 3` | `1, 2, 3`; every item must be a number |
+| `date` | `2026-12-31`, `today`, `today-7` or `today+1` | `'2026-12-31'`; `today` is the day the query runs |
+
+A default value goes after `=`: `{since:date=today-7}`. While its field is empty, the field shows the default and the query uses it. A typed parameter without a value and without a default is missing, as any other parameter.
+
+If a value does not fit its type, LUCK does not run the query and names the parameter and its value.
+
+Only these five types are read: a placeholder such as `{12:30}` or `{name:other}` is an ordinary parameter, and its value is written as it is. `{region}` and `{region:str}` are two different fields.
 
 ## The parameter panel
 
@@ -56,4 +82,4 @@ The values of a script can be kept in a parameter file (`.sqlp`), next to the sc
 
 ## In silent mode
 
-[Silent mode](EN-Silent-mode) takes the values as a JSON object: `--params "{\"year\": 2026}"` replaces `{year}`.
+[Silent mode](EN-Silent-mode) takes the values as a JSON object: `--params "{\"year\": 2026}"` replaces `{year}`. A typed parameter takes the value of its name: `{\"region\": \"North\"}` fills `{region:str}`, and without one it takes its default. A value that does not fit its type runs nothing and ends with code 2.

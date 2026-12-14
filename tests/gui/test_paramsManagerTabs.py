@@ -67,6 +67,15 @@ def restoreAllTabs(fake):
         fake.updatePManager((tabData['params_manager'], tabData['dict_paramsEtl']))
 
 
+def testATypedParameterShowsItsDefaultWhileItsFieldIsEmpty(session):
+    manager = session.current_pManager
+    session.updatePManager((manager, {'{d:date=today-1}': '', '{r:str}': ''}))
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
+
+    placeholders = {field.objectName()[4:]: field.placeholderText() for field in manager.findChildren(QLineEdit)}
+    assert placeholders == {'{d:date=today-1}': 'today-1', '{r:str}': 'None'}
+
+
 def testRestoredTabsShowTheirOwnParameters(session):
     restoreAllTabs(session)
 

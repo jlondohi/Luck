@@ -348,6 +348,38 @@ def testVerifyFilterParamsReportsEmptyParameters(monkeypatch):
     messageBox.return_value.exec.assert_called_once()
 
 
+def testVerifyFilterParamsGivesTheDefaultOfAnEmptyTypedParameter(monkeypatch):
+    messageBox = MagicMock(name='QMessageBox')
+    monkeypatch.setattr(execute_methods, 'QMessageBox', messageBox)
+    fake = makeParamsSelf({'{d:date=today-1}': '', '{r:str=}': '', '{n:num=5}': '7'})
+
+    state, params = execute_methods.verifyFilterParams(fake, 'SELECT {d:date=today-1}, {r:str=}, {n:num=5}')
+
+    assert state is True
+    assert params == {'{d:date=today-1}': 'today-1', '{r:str=}': '', '{n:num=5}': '7'}
+    messageBox.assert_not_called()
+
+
+def testVerifyFilterParamsReportsATypedParameterWithoutDefault(monkeypatch):
+    monkeypatch.setattr(execute_methods, 'QMessageBox', MagicMock(name='QMessageBox'))
+    fake = makeParamsSelf({'{r:str}': ''})
+
+    assert execute_methods.verifyFilterParams(fake, 'SELECT {r:str}') == (False, ['{r:str}'])
+
+
+def testVerifyFilterParamsReportsAValueThatDoesNotFitItsType(monkeypatch):
+    messageBox = MagicMock(name='QMessageBox')
+    monkeypatch.setattr(execute_methods, 'QMessageBox', messageBox)
+    fake = makeParamsSelf({'{n:num}': 'ten', '{d:date}': 'today'})
+
+    state, invalid = execute_methods.verifyFilterParams(fake, 'SELECT {n:num}, {d:date}')
+
+    assert state is False
+    assert invalid == ["{n:num}: 'ten' is not a number"]
+    messageBox.return_value.setText.assert_called_once_with("{n:num}: 'ten' is not a number")
+    messageBox.return_value.exec.assert_called_once()
+
+
 def testVerifyFilterParamsWithoutTabsReturnsNone():
     fake = makeFakeMain(tabWidget=None)
 

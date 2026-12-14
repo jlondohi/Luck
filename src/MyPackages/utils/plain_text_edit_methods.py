@@ -22,6 +22,7 @@ from MyPackages.YamlHandler import YamlHandler
 from MyPackages.AsyncEditor import ParenthesisBlockData
 from MyPackages.utils.execute_methods import sqlSeparatorPositions
 from MyPackages.utils.file_methods import readScript
+from MyPackages.core.typedParameters import parameterSpec
 
 #==================================================================
 #Creating functions related to the Scripts tabs (Editor and Param)
@@ -707,7 +708,9 @@ def addParamToManager(self, key, value, params_manager=None, params=None, *args)
     _label.setFont(formated_font)
     
     _input = QLineEdit()
-    _input.setPlaceholderText('None')
+    #A typed parameter with a default shows it while its field is empty
+    spec = parameterSpec(name)
+    _input.setPlaceholderText(spec.default if spec is not None and spec.default else 'None')
     _input.setObjectName(f'qle_{name}')
     _input.setFont(formated_font)
     #Function that adjusts the width to the content
