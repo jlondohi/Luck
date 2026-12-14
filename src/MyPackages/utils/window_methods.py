@@ -12,12 +12,13 @@ import os, sys, platform, subprocess, tempfile \
 from datetime import datetime, date
 from pathlib import Path
 import yaml
+import polars as pl
 from Crypto.Cipher import AES
 from Crypto.Util.Padding import pad, unpad
 from functools import partial
 #Importing PyQt6 packages
 from PyQt6.QtWidgets import (QApplication
-    , QFileDialog, QMessageBox, QTabBar, QToolButton)
+    , QFileDialog, QInputDialog, QMessageBox, QTabBar, QToolButton)
 from PyQt6.QtGui import (QCursor
     , QDragEnterEvent, QDragMoveEvent, QDropEvent, QIcon, QDesktopServices)
 from PyQt6.QtCore import (Qt, QUrl, QMetaObject, QDateTime, QLocale)
@@ -35,6 +36,8 @@ from MyPackages.AdminPolicy import AdminPolicy
 from MyPackages.utils.file_methods import readScript
 from MyPackages.ResultCopyWindow import ResultCopyWindow
 from MyPackages.core.resultProfile import profileColumns, profileFrame
+from MyPackages.core.resultCompare import (CompareError, changeColumn, columnColumn, compareFrames,
+    firstColumn, secondColumn)
 from MyPackages.UnlinkedResultsWindow import UnlinkedResultsWindow
 from MyPackages.SessionHandler import backupSetting, backupFileName, checkBackupFolder
 
@@ -1825,6 +1828,126 @@ def profileResults(self, table, *args):
     profileWindow.show()
     profileWindow.fitToResults()
     return profileWindow
+
+#Telling the user something about a comparison of results
+def informCompare(self, text, icon=QMessageBox.Icon.Information, *args):
+    """Shows `text` in a message box titled as the comparison of results."""
+    msg = QMessageBox(self)
+    msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(icon)
+    msg.setWindowTitle(self.i18nNes('tab-result', 'compare', 'title'))
+    msg.setText(text)
+    msg.exec()
+
+#Listing the results that a table can be compared with
+def comparableResults(self, table, *args) -> list:
+    """
+    Returns the results that `table` can be compared with: those of the tabs and of the
+    copy windows, as they are shown, except `table` itself.
+
+    Args:
+        table (MyResultTable): The table being compared.
+
+    Returns:
+        list[tuple]: (name (str), table (MyResultTable), partial (bool)) of each result.
+    """
+    def hasResults(other):
+        """Returns True when `other` is another table that shows results."""
+        return (other is not None and other is not table and other.rType in ('result', 'base')
+                and other.model.ResultDF.width > 0)
+    found = []
+    for index in range(self.tabWidget.count()):
+        widget = self.tabWidget.widget(index)
+        tabData = self.tabInfo.get(widget.objectName()) if widget is not None else None
+        other = tabData.get('result') if tabData else None
+        if hasResults(other):
+            found.append((self.tabWidget.tabText(index).strip(), other, bool(tabData.get('fetched'))))
+    for copyWindow in self.resultCopyWindows:
+        other = getattr(copyWindow, 'result', None)
+        if hasResults(other):
+            found.append((copyWindow.windowTitle(), other, False))
+    return found
+
+#Comparing the results of a table with another result
+def compareResults(self, table, *args):
+    """
+    Compares the results of `table` with another result chosen by the user (a tab or a copy
+    window), on key columns that the user writes, and shows the differences in an
+    independent window: added, removed and changed rows, one line per changed column. The
+    other result is taken as the earlier one: a row only in `table` is added. Both
+    results are compared as they are shown (filters and order); a partial result is compared
+    on its fetched rows, and the title says so.
+
+    Args:
+        table (MyResultTable): The table whose results are compared.
+
+    Returns:
+        ResultCopyWindow or None: The window with the differences.
+    """
+    if table is None or table.rType not in ('result', 'base') or table.model.ResultDF.width == 0:
+        self.informCompare(self.i18nNes('tab-result', 'compare', 'no-results'))
+        return None
+    others = self.comparableResults(table)
+    if not others:
+        self.informCompare(self.i18nNes('tab-result', 'compare', 'no-other'))
+        return None
+    #The other result
+    names = [name for name, _, _ in others]
+    name, ok = QInputDialog.getItem(self, self.i18nNes('tab-result', 'compare', 'title'),
+                                    self.i18nNes('tab-result', 'compare', 'source'), names, 0, False)
+    if not ok or name not in names:
+        return None
+    otherName, otherTable, otherPartial = others[names.index(name)]
+    #The other result is the earlier one: a row only in `table` is added
+    first, second = otherTable.model.ResultDF, table.model.ResultDF
+    #The key columns: the first common column is proposed
+    common = [column for column in second.columns if column in first.columns]
+    keysText, ok = QInputDialog.getText(self, self.i18nNes('tab-result', 'compare', 'title'),
+                                        self.i18nNes('tab-result', 'compare', 'keys').format(', '.join(common)),
+                                        text=common[0] if common else '')
+    if not ok:
+        return None
+    keys = [key.strip() for key in keysText.split(',') if key.strip()]
+    try:
+        comparison = compareFrames(first, second, keys)
+    except CompareError as exc:
+        self.informCompare(f"{self.i18nNes('tab-result', 'compare', 'failed')}: {exc}", QMessageBox.Icon.Warning)
+        return None
+
+    #The differences, with translated headers and kinds of change
+    kinds = {kind: self.i18nNes('tab-result', 'compare', 'kind', kind) for kind in ('added', 'removed', 'changed')}
+    headers = {column: self.i18nNes('tab-result', 'compare', 'header', key) for column, key in
+               ((changeColumn, 'change'), (columnColumn, 'column'), (firstColumn, 'first'), (secondColumn, 'second'))}
+    differences = comparison.differences.with_columns(pl.col(changeColumn).replace_strict(kinds))
+    differences = differences.rename({column: header for column, header in headers.items()
+                                      if header not in keys})
+    #The title: the summary, whether a result is partial and the columns not compared
+    titleText = (self.i18nNes('tab-result', 'compare', 'title') + ': ' +
+                 self.i18nNes('tab-result', 'compare', 'summary').format(
+                     comparison.added, comparison.removed, comparison.changed, comparison.unchanged))
+    tabName, isPartial = '', False
+    for index in range(self.tabWidget.count()):
+        widget = self.tabWidget.widget(index)
+        tabData = self.tabInfo.get(widget.objectName()) if widget is not None else None
+        if tabData and tabData.get('result') is table:
+            tabName = self.tabWidget.tabText(index).strip()
+            isPartial = bool(tabData.get('fetched'))
+            break
+    if isPartial or otherPartial:
+        titleText += ' ' + self.i18nNes('tab-result', 'compare', 'partial')
+    notCompared = comparison.onlyFirst + comparison.onlySecond
+    if notCompared:
+        titleText += '; ' + self.i18nNes('tab-result', 'compare', 'not-compared').format(', '.join(notCompared))
+    sourceName = f"{tabName or table.window().windowTitle()} / {otherName}"
+    compareWindow = ResultCopyWindow(self, differences, 'base', sourceName, titleText)
+    compareWindow.setStyleSheet( self.dict_themeSheets[self.globalTheme].rendered )
+    #Kept until it is destroyed, and closed with LUCK, like a copy of results
+    self.resultCopyWindows.append(compareWindow)
+    compareWindow.destroyed.connect(partial(forgetResultCopyWindow, self, compareWindow))
+    compareWindow.show()
+    compareWindow.fitToResults()
+    return compareWindow
 
 #Showing the results of the tabs in a second window, and only the code here
 def unlinkResults(self, *args):

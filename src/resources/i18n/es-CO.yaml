@@ -264,6 +264,25 @@ tab-result:
       max: "Máximo"
       top-values: "Valores más frecuentes"
       histogram: "Histograma"
+  compare:
+    title: Comparación de resultados
+    no-results: "La tabla no tiene resultados para comparar. Ejecuta una consulta que devuelva resultados e inténtalo de nuevo."
+    no-other: "No hay otro resultado con el cual comparar: abre una copia de un resultado o ejecuta una consulta en otra pestaña."
+    source: Comparar con
+    keys: "Columnas clave, separadas por comas (columnas comunes: {})"
+    summary: "{} agregadas, {} eliminadas, {} cambiadas, {} sin cambios"
+    partial: "(resultado parcial: solo las filas descargadas)"
+    not-compared: "sin comparar: {}"
+    failed: Los resultados no se pueden comparar
+    header:
+      change: Cambio
+      column: Columna
+      first: Valor en el otro resultado
+      second: Valor en este resultado
+    kind:
+      added: agregada
+      removed: eliminada
+      changed: cambiada
   copy-window:
     title: Copia de resultados
     note: Escribe una nota para recordar qué son estos resultados
@@ -278,6 +297,7 @@ tab-result:
     copy-vale-filter: Copiar como filtro
     copy-table: Copiar tabla completa
     profile: Perfilar los resultados
+    compare: Comparar con otro resultado
   status-menu:
     go-to-query: Ir a consulta
     stop: Detener la ejecución

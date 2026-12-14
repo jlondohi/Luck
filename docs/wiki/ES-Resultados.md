@@ -25,6 +25,8 @@ Haz clic derecho en un número de fila para **Copiar fila** y **Copiar fila con 
 
 **Perfilar los resultados**, al final del mismo menú, abre una ventana con una fila por cada columna de los resultados tal como se muestran (con sus filtros): su **Tipo**, **Filas**, **Nulos** y **% nulos**, los valores **Distintos**, el **Mínimo** y el **Máximo**, los cinco **Valores más frecuentes** con sus conteos, y un **Histograma** de los números en ocho rangos de igual ancho. Cuando el resultado es parcial (más filas que el límite de descarga), el perfil describe solo las filas descargadas, y su título dice cuántas.
 
+**Comparar con otro resultado**, en el mismo menú, compara los resultados con los de otra pestaña o de una ventana de copia, por ejemplo una copia hecha antes de cambiar una consulta. Elige el otro resultado y luego escribe las columnas clave que identifican una fila, separadas por comas (se propone la primera columna común). Una ventana lista las diferencias: las filas marcadas **eliminada** (solo en el otro resultado), las marcadas **agregada** (solo en este) y, por cada fila **cambiada**, una línea por cada columna cambiada con su valor en cada resultado. Dos valores vacíos son iguales. Su título resume las filas agregadas, eliminadas, cambiadas y sin cambios, y nombra las columnas que solo están en uno de los resultados, que no se comparan. Se avisa cuando una clave falta en un resultado o se repite en él. Ambos resultados se comparan tal como se muestran (con sus filtros); cuando uno es parcial, solo se comparan sus filas descargadas, y el título lo dice.
+
 ## Ordenar y filtrar
 
 Haz clic derecho en el nombre de una columna:

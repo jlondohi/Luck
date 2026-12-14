@@ -25,6 +25,8 @@ Right-click a row number for **Copy row** and **Copy row with header**.
 
 **Profile the results**, at the end of the same menu, opens a window with one row per column of the results as they are shown (with their filters): its **Type**, **Rows**, **Nulls** and **% nulls**, the **Distinct** values, the **Minimum** and **Maximum**, the five **Most frequent values** with their counts, and a **Histogram** of the numbers in eight ranges of equal width. When the result is partial (more rows than the fetch limit), the profile describes only the rows fetched, and its title says how many.
 
+**Compare with another result**, in the same menu, compares the results with those of another tab or of a copy window, for example a copy made before you changed a query. Choose the other result, then write the key columns that identify a row, separated by commas (the first common column is proposed). A window lists the differences: the rows **removed** (only in the other result), the rows **added** (only in this one) and, for each **changed** row, one line per changed column with its value in each result. Two empty values are equal. Its title sums up the added, removed, changed and unchanged rows, and names the columns that are only in one of the results, which are not compared. A key that is missing in a result or repeated in it is reported. Both results are compared as they are shown (with their filters); when one is partial, only its fetched rows are compared, and the title says so.
+
 ## Sorting and filtering
 
 Right-click a column name:

@@ -30,7 +30,7 @@ def resultTable(qtbot, srcPath):
     qtbot.addWidget(table)
     table.fakeParent = parent  #keeps the QObject parent alive
     table.texts = {key: i18n('tab-result', 'cell-menu', key)
-                   for key in ('copy-value', 'copy-value-header', 'copy-vale-filter', 'copy-table', 'profile')}
+                   for key in ('copy-value', 'copy-value-header', 'copy-vale-filter', 'copy-table', 'profile', 'compare')}
     return table
 
 
@@ -39,7 +39,7 @@ def testTheMethodIsNotReplacedByTheMenu(resultTable):
     assert isinstance(resultTable.cellContextMenu, QMenu)
 
 
-def testTheMenuHasItsFiveActions(resultTable):
+def testTheMenuHasItsSixActions(resultTable):
     texts = [action.text() for action in resultTable.cellContextMenu.actions() if not action.isSeparator()]
 
     assert texts == list(resultTable.texts.values())

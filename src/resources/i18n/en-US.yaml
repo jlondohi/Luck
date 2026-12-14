@@ -264,6 +264,25 @@ tab-result:
       max: "Maximum"
       top-values: "Most frequent values"
       histogram: "Histogram"
+  compare:
+    title: Comparison of results
+    no-results: "The table has no results to compare. Run a query that returns results and try again."
+    no-other: "There is no other result to compare with: open a copy of a result or run a query in another tab."
+    source: Compare with
+    keys: "Key columns, separated by commas (common columns: {})"
+    summary: "{} added, {} removed, {} changed, {} unchanged"
+    partial: "(partial result: only the fetched rows)"
+    not-compared: "not compared: {}"
+    failed: The results cannot be compared
+    header:
+      change: Change
+      column: Column
+      first: Value in the other result
+      second: Value in this result
+    kind:
+      added: added
+      removed: removed
+      changed: changed
   copy-window:
     title: Copy of results
     note: Write a note to remember what these results are
@@ -278,6 +297,7 @@ tab-result:
     copy-vale-filter: Copy as filter
     copy-table: Copy full table
     profile: Profile the results
+    compare: Compare with another result
   status-menu:
     go-to-query: Go to query
     stop: Stop the execution

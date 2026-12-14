@@ -859,6 +859,10 @@ class MyResultTable(QTableView):
         self.profileAction = QAction(self.i18nNes('tab-result', 'cell-menu', 'profile'), self)
         self.profileAction.triggered.connect(lambda: self.parent.profileResults(self))
         self.cellContextMenu.addAction(self.profileAction)
+        #Action to compare the results with another result: added, removed and changed rows
+        self.compareAction = QAction(self.i18nNes('tab-result', 'cell-menu', 'compare'), self)
+        self.compareAction.triggered.connect(lambda: self.parent.compareResults(self))
+        self.cellContextMenu.addAction(self.compareAction)
 
     #Function to read the ranges of the current selection
     def selectionBlocks(self, *args) -> list:
