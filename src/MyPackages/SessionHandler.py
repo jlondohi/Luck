@@ -733,11 +733,16 @@ class SessionHandler:
             *args: Additional arguments (unused).
 
         Returns:
-            bool: True if compatible, False otherwise.
+            bool: True if compatible, False otherwise. A version that is not three numbers
+            (a session file edited by hand or damaged) is not compatible, with a warning.
         """
         if version is None:
             return False
-        majorS, minorS, _ = map(int, version.split('.'))
+        try:
+            majorS, minorS, _ = map(int, version.split('.'))
+        except (AttributeError, TypeError, ValueError):
+            logging.warning(f'The version {version!r} of the saved session is not valid: the session is not compatible')
+            return False
         majorA, minorA, _ = map(int, self.version.split('.'))
         versionS = majorS*100 + minorS
         versionA = majorA*100 + minorA

@@ -304,6 +304,19 @@ def testAnIncompatibleSessionIsNotRestored(sessionsDir):
     assert handler.sessionExists is False
 
 
+@pytest.mark.parametrize('version', ['abc', '1.2', '1.2.0.1', '1.x.0', 120, ['1', '2', '0']])
+def testASessionWithAMalformedVersionIsNotRestored(sessionsDir, caplog, version):
+    #A session file edited by hand or damaged: LUCK starts with an empty session
+    (sessionsDir / 'session.json').write_text(json.dumps({'version': version, 'tabs': []}), encoding='utf-8')
+
+    with caplog.at_level(logging.WARNING):
+        handler = SessionHandler(makeParent('1.2.0'))
+
+    assert handler.session is None
+    assert handler.sessionExists is False
+    assert f'The version {version!r} of the saved session is not valid' in caplog.text
+
+
 def testPreviousPickleFilesAreNotRead(sessionsDir):
     for name in ('session_ppl.pkl', 'session_tree.pkl', 'session_history.pkl'):
         (sessionsDir / name).write_bytes(b'previous format')
