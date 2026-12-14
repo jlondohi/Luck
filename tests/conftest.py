@@ -8,7 +8,8 @@ This module isolates every test from the developer's machine:
   or written.
 - Real database connections (``pyodbc.connect``, ``pyodbc.dataSources``),
   network requests and ``os.startfile`` are blocked. A test that needs them
-  must replace them with a mock explicitly.
+  must replace them with a mock explicitly. Only the ``realdb`` tests keep
+  pyodbc, to reach the test database named by ``LUCK_REALDB_DSN``.
 """
 import faulthandler
 import os
@@ -25,7 +26,7 @@ repoDir = testsDir.parent
 srcDir = repoDir / 'src'
 
 # Test folders whose name becomes a marker for every test they contain.
-folderMarkers = ('unit', 'sql', 'export', 'gui', 'integration')
+folderMarkers = ('unit', 'sql', 'export', 'gui', 'integration', 'realdb')
 
 # The copy of the error output used by the hang protection.
 hangStreamKey = pytest.StashKey()
@@ -106,12 +107,17 @@ def isolatedUserDirs(tmp_path_factory, monkeypatch) -> Path:
 
 
 @pytest.fixture(autouse=True)
-def blockExternalResources(monkeypatch):
-    """Prevent real database connections, network access and file launches."""
+def blockExternalResources(request, monkeypatch):
+    """Prevent real database connections, network access and file launches.
+
+    The ``realdb`` tests keep pyodbc: they connect to the test database they are given.
+    """
     try:
         import pyodbc
     except ImportError:
         # Without the ODBC driver manager nothing can connect anyway.
+        pyodbc = None
+    if request.node.get_closest_marker('realdb') is not None:
         pyodbc = None
     if pyodbc is not None:
         monkeypatch.setattr(pyodbc, 'connect', blockedCall('pyodbc.connect'))

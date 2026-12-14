@@ -1,0 +1,180 @@
+"""Query execution against a real ODBC driver: an SQLite database through its ODBC driver.
+
+The rest of the suite replaces pyodbc with fakes, so it never sees how a real driver
+reports column types, errors or a cancelled statement. These tests run only when the
+environment variable ``LUCK_REALDB_DSN`` names an ODBC data source of an **SQLite**
+database (driver ``SQLite3``); otherwise they are skipped. They create only temporary
+tables (``CREATE TEMP TABLE``), which SQLite drops when the connection closes, and they
+refuse any other database system.
+
+The CI job ``Real ODBC database`` creates such a DSN on Linux; see tests/README.md to run
+them locally.
+"""
+import datetime as dt
+import os
+import time
+
+import polars as pl
+import pyodbc
+import pytest
+
+from MyPackages import SilentRun
+from MyPackages.AsyncExecute import AsyncExecute
+from MyPackages.ConnectionOptions import openConnection
+from helpers.fakes import fakeI18n, makeFakeMain
+
+dsnVariable = 'LUCK_REALDB_DSN'
+tabName = 'tab_1'
+#A statement that SQLite needs several seconds to finish: only a cancel ends it sooner
+slowQuery = ('WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 300000000) '
+             'SELECT count(*) AS n FROM c')
+countQuery = ('WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 10) '
+              'SELECT x FROM c')
+
+
+@pytest.fixture(scope='module')
+def realDsn() -> str:
+    """The DSN of the tests, or a skip when it is not configured."""
+    dsn = os.environ.get(dsnVariable, '').strip()
+    if not dsn:
+        pytest.skip(f'{dsnVariable} is not set: no real ODBC database for these tests')
+    if dsn not in pyodbc.dataSources():
+        pytest.skip(f'The DSN {dsn} of {dsnVariable} does not exist')
+    connection = pyodbc.connect(f'DSN={dsn}', timeout=10)
+    try:
+        dbms = connection.getinfo(pyodbc.SQL_DBMS_NAME)
+    finally:
+        connection.close()
+    if dbms != 'SQLite':
+        pytest.skip(f'{dsnVariable} must name an SQLite database, not {dbms}')
+    return dsn
+
+
+@pytest.fixture
+def conn(realDsn):
+    """A connection to the SQLite database, opened as LUCK opens it."""
+    connection = openConnection(f'DSN={realDsn}', 10, pyodbc.connect)
+    yield connection
+    connection.close()
+
+
+def makeTasks(*queries) -> pl.DataFrame:
+    """Build the task DataFrame the way execute_methods.runQueries does."""
+    return pl.DataFrame([
+        {'status': '', 'query': query, 'params': '{}', 'shape': '', 'time': '',
+         'resources': '', 'error': '', 'cls': 'console', 'saveAs': False}
+        for query in queries
+    ])
+
+
+def makeExecutor(conn, tasks, fetch=100):
+    """An AsyncExecute on the real connection, with the signals it emits collected."""
+    parent = makeFakeMain(conn=conn, fetch=fetch, tabInfo={tabName: {'fetched': None}})
+    executor = AsyncExecute(tabName, parent)
+    emitted = {'status': [], 'finished': [], 'log': []}
+    executor.status.connect(lambda data, tab, kind: emitted['status'].append((kind, data)))
+    executor.fetchedState.connect(
+        lambda tab, fetched: parent.tabInfo[tab].__setitem__('fetched', fetched))
+    executor.executionFinished.connect(emitted['finished'].append)
+    executor.recInLog.connect(emitted['log'].append)
+    executor.prepareTask(tasks)
+    return executor, parent, emitted
+
+
+def resultFrames(emitted) -> list:
+    return [data for kind, data in emitted['status'] if kind == 'result']
+
+
+def testAQueryReturnsItsRowsAndClosesItsCursor(conn):
+    executor, parent, emitted = makeExecutor(conn, makeTasks(countQuery))
+
+    executor.run()
+
+    [result] = resultFrames(emitted)
+    assert result['x'].to_list() == list(range(1, 11))
+    assert parent.tabInfo[tabName]['fetched'] is False
+    assert emitted['finished'] == [fakeI18n('execution', 'status', 'executed')]
+    with pytest.raises(pyodbc.ProgrammingError):
+        executor.cursor.execute('SELECT 1')
+    assert conn.cursor().execute('SELECT 41 + 1').fetchone()[0] == 42
+
+
+def testTheFetchLimitKeepsTheFirstRowsAndMarksTheResultAsCut(conn):
+    executor, parent, emitted = makeExecutor(conn, makeTasks(countQuery), fetch=3)
+
+    executor.run()
+
+    [result] = resultFrames(emitted)
+    assert result['x'].to_list() == [1, 2, 3]
+    assert parent.tabInfo[tabName]['fetched'] is True
+
+
+def testTheColumnTypesOfTheDriverReachTheFrame(conn):
+    cursor = conn.cursor()
+    cursor.execute('CREATE TEMP TABLE luckTypes (i INTEGER, b BIGINT, r REAL, t TEXT, '
+                   'd DATE, ts TIMESTAMP, bo BOOLEAN)')
+    cursor.execute("INSERT INTO luckTypes VALUES (1, 9000000000, 1.5, 'á', '2026-12-14', "
+                   "'2026-12-14 10:20:30', 1)")
+    cursor.execute('INSERT INTO luckTypes VALUES (NULL, NULL, NULL, NULL, NULL, NULL, NULL)')
+    cursor.close()
+    executor, _, emitted = makeExecutor(conn, makeTasks('SELECT * FROM luckTypes'))
+
+    executor.run()
+
+    [result] = resultFrames(emitted)
+    assert result.schema == pl.Schema({'i': pl.Int64, 'b': pl.Int64, 'r': pl.Float64,
+                                       't': pl.String, 'd': pl.Date, 'ts': pl.Datetime('us'),
+                                       'bo': pl.Boolean})
+    assert result.row(0) == (1, 9000000000, 1.5, 'á', dt.date(2026, 12, 14),
+                             dt.datetime(2026, 12, 14, 10, 20, 30), True)
+    assert result.row(1) == (None,) * 7
+
+
+def testAStatementErrorKeepsTheMessageOfTheDriverAndStopsTheBlock(conn):
+    executor, _, emitted = makeExecutor(conn, makeTasks('SELECT * FROM luckMissingTable',
+                                                        'SELECT 1 AS n'))
+
+    executor.run()
+
+    assert emitted['finished'] == [fakeI18n('execution', 'status', 'failed')]
+    error = emitted['status'][-1][1].row(0, named=True)['error']
+    assert error.startswith('[HY000]') and 'no such table: luckMissingTable' in error
+    assert resultFrames(emitted) == []
+
+
+def testStoppingARunningQueryCancelsItInTheDatabase(conn, qtbot):
+    executor, _, emitted = makeExecutor(conn, makeTasks(slowQuery))
+
+    with qtbot.waitSignal(executor.executionFinished, timeout=20000):
+        executor.start()
+        qtbot.waitUntil(lambda: executor.cursor is not None, timeout=5000)
+        time.sleep(0.3)
+        started = time.monotonic()
+        executor.killProcess()
+    executor.wait(5000)
+
+    assert time.monotonic() - started < 5
+    assert resultFrames(emitted) == []
+    assert conn.cursor().execute('SELECT 41 + 1').fetchone()[0] == 42
+
+
+def testTheSilentModeRunsAScriptAndSavesItsRows(realDsn, tmp_path):
+    sqlPath = tmp_path / 'real load.sql'
+    sqlPath.write_text('CREATE TEMP TABLE luckSilent (n INTEGER, name TEXT);\n'
+                       "INSERT INTO luckSilent VALUES (1, 'a'), (2, 'b');\n"
+                       'SELECT n, name FROM luckSilent WHERE n >= {minimum} ORDER BY n;\n',
+                       encoding='utf-8')
+    output = tmp_path / 'out'
+
+    code = SilentRun.runSilent(sqlPath, realDsn, '{"minimum": 2}', outputDir=output)
+
+    assert code == SilentRun.exitOk
+    [saved] = output.glob('*.csv')
+    assert pl.read_csv(saved).to_dicts() == [{'n': 2, 'name': 'b'}]
+
+
+def testTheSilentModeReportsAStatementError(realDsn, tmp_path):
+    sqlPath = tmp_path / 'broken.sql'
+    sqlPath.write_text('SELECT 1;\nSELECT * FROM luckMissingTable;\n', encoding='utf-8')
+
+    assert SilentRun.runSilent(sqlPath, realDsn) == SilentRun.exitSqlError
