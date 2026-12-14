@@ -292,6 +292,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-205 | The CI workflow runs for every push to any branch, and twice while a pull request is open | Distribution | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-206 | Opening a connection has no time limit, and an administrator cannot set one | SQL | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-207 | A script saved with a UTF-8 BOM sends the BOM to the database | SQL | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
+| LUCK-208 | No test detects invalid escape sequences in the code | Quality | Improvement | 🔵 P3 | — | ⬜ PENDING |
 
 **Totals**
 
@@ -300,8 +301,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
 | 🟡 P2 | 10 | 2 | 45 | 0 | 45/57 |
-| 🔵 P3 | 24 | 4 | 84 | 4 | 84/112 |
-| **Total** | **36** | **6** | **162** | **4** | **162/204** |
+| 🔵 P3 | 25 | 4 | 84 | 4 | 84/113 |
+| **Total** | **37** | **6** | **162** | **4** | **162/205** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -725,6 +726,15 @@ Discarded tasks are not counted in "Verified / total".
 - **Dependencies:** none. Related to LUCK-161 and LUCK-166.
 - **Completion criteria:** the new tests pass on Windows and Linux; no copy of the pattern is left in the tests.
 - **Result (2026-12-14, branch `test/LUCK-170-direct-tests`):** `tests/unit/test_applyParams.py` (every occurrence replaced; parameters without a value kept; values with `;`, `--`, quotes, braces and backslashes inserted as plain text; a single pass; a longer parameter that contains a shorter one; non-text values); `tests/unit/test_versionCompare.py` (with and without `v`; empty version; pre-release tags and other forms raise `ValueError`, as today; newer, equal and older versions, including `1.10.0` against `1.9.0`); `tests/unit/test_executeMethods.py` pins the splitter's limits (backslash before a quote, `$$` bodies, nested comments, `#`, `GO`, and separators inside the three kinds of quotes). The five tests that copied the parameter pattern now read `MainWindow.re_parameters`. Full suite: Windows 1729 passed, 12 skipped; Linux (WSL) 1732 passed, 9 skipped.
+
+#### LUCK-208 — No test detects invalid escape sequences in the code
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-14):** found during LUCK-161 in the autonomous phase of 1.3.0.
+- **Problem:** a backslash in a normal string or docstring (`"\d"`) gives `SyntaxWarning: invalid escape sequence` when Python compiles the module, and a future version of Python will make it an error. The suite only shows the warning in its summary when the module is compiled during the run (not when a cached `.pyc` exists), and does not fail, so one such docstring of the highlighter was merged unnoticed and fixed later.
+- **Evidence:** commit `39a9295` (the docstring of `highlightNumberedBlocks`).
+- **Recommended solution:** a unit test that compiles every `.py` of `src/` (and `tests/`) with `SyntaxWarning` turned into an error, without using the cached files.
+- **Dependencies:** none. Related to LUCK-168.
+- **Completion criteria:** the test fails with a module that contains `"\d"` in a normal string and passes on the repository; the full suite passes on Windows and Linux.
 
 #### LUCK-171 — No performance baseline before optimizing
 - **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED
