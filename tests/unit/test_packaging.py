@@ -95,6 +95,14 @@ def testTheSpecPassesTheInterpreterOptionsToTheExecutable(luckBuild):
     assert 'optimize=specArgs.optimize' in spec
 
 
+def testTheLibrariesThatLuckDoesNotUseAreLeftOutOfTheBuild(luckBuild):
+    #polars can use them, so their hooks would bring them when they are installed
+    spec = luckBuild.specFile.read_text(encoding='utf-8')
+
+    assert "unusedLibraries = ['pandas', 'pyarrow', 'numpy']" in spec
+    assert 'excludes=developmentPackages + unusedLibraries' in spec
+
+
 @pytest.mark.parametrize('version, expected', [
     ('1.1.0', (1, 1, 0, 0)),
     ('1.2.0', (1, 2, 0, 0)),

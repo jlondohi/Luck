@@ -31,6 +31,9 @@ isWindows = sys.platform == 'win32'
 
 developmentPackages = ['sphinx', 'alabaster', 'babel', 'docutils', 'pytest', '_pytest', 'pytestqt',
                        'Cython', 'pyximport', 'IPython', 'matplotlib', 'tkinter']
+#Libraries that polars can use but LUCK does not (the Excel files are written with
+##xlsxwriter): left out even when they are installed where LUCK is built
+unusedLibraries = ['pandas', 'pyarrow', 'numpy']
 
 #MyPackages must be importable to list its modules
 sys.path.insert(0, str(srcDir))
@@ -48,8 +51,8 @@ a = Analysis(
     hooksconfig={},
     runtime_hooks=[],
     #Development tools of the environment (documentation, tests, compilers, notebooks)
-    ##that library hooks would otherwise bring in; LUCK never imports them
-    excludes=developmentPackages,
+    ##and unused libraries that library hooks would otherwise bring in; LUCK never imports them
+    excludes=developmentPackages + unusedLibraries,
     noarchive=False,
     optimize=specArgs.optimize,
 )
