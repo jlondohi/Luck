@@ -1,6 +1,7 @@
 """
 Worker that reads the databases and tables of the data source for the tree of the
-Ecosystem tab, in its own thread.
+Ecosystem tab, in its own thread: with SHOW statements in Impala and Hive, with the
+ODBC catalog in any other database (``core.metadataCatalog``).
 """
 #Importing native packages
 import logging
@@ -8,6 +9,7 @@ from datetime import datetime
 import pyodbc
 from PyQt6.QtCore import QThread, pyqtSignal
 from MyPackages.ConnectionOptions import openConnection
+from MyPackages.core.metadataCatalog import readTree
 
 #=============================================================
 ### Creating an update for Ecosystem Tree Tree
@@ -36,7 +38,7 @@ class AsyncTree(QThread):
     Methods:
         __init__(self, parent): Initializes the AsyncTree worker.
         run(self, *args): Opens the connection, retrieves the tree structure and emits the result.
-        downloadTree(self, cursor): Retrieves the tree structure with the given cursor and emits it.
+        downloadTree(self, conn): Retrieves the tree structure with the given connection and emits it.
     """
     #object, not dict: None reports a failure
     asynTreeFinished = pyqtSignal(object)
@@ -69,7 +71,7 @@ class AsyncTree(QThread):
         try:
             #Own connection of this thread, never the shared parent.conn
             conn = openConnection(f'DSN={dsn}', getattr(self.parent, 'loginTimeout', 0))
-            self.downloadTree(conn.cursor())
+            self.downloadTree(conn)
         except Exception as e:
             logging.warning(f'Unable to download the database tree: {type(e).__name__}: {e}')
             self.asynTreeFinished.emit(None)
@@ -80,12 +82,12 @@ class AsyncTree(QThread):
                 except Exception as e:
                     logging.warning(f'Unable to close the tree connection: {type(e).__name__}: {e}')
 
-    def downloadTree(self, cursor, *args):
+    def downloadTree(self, conn, *args):
         """
-        Retrieves the databases, their tables and their statistics with `cursor`.
+        Retrieves the databases (or schemas) and their tables with `conn`.
 
         Args:
-            cursor: Cursor of the connection of this thread.
+            conn: Connection of this thread.
             *args: Additional arguments (unused).
 
         Raises:
@@ -94,44 +96,10 @@ class AsyncTree(QThread):
         Emits:
             asynTreeFinished (object): The local tree when the retrieval is complete.
         """
-        #Downloading the databases
-        cursor.execute('SHOW DATABASES;')
-        databases = [row[0] for row in cursor.fetchall()]
-
-        #Creating objects to save locally
-        tree = {}
-        expanded_tree = {}
-
-        #Downloading tables per database
-        for database in databases:
-            try:
-                cursor.execute(f'SHOW TABLES IN {database};')
-                tables = [row[0] for row in cursor.fetchall()]
-            except Exception as e:
-                #The database is left out of the tree; the reason is logged
-                logging.warning(f'Unable to list the tables of the database {database}: {type(e).__name__}: {e}')
-                tables = []
-            else:
-                tree[database] = tables
-
-        #Downloading statistics by table
-        for database, tables in tree.items():
-            if not tables:
-                continue
-            for table in tables:
-                try:
-                    result = None
-                    if result:
-                        rows = result[0][1]  #Rows
-                        size = result[0][2]  #Size
-                    else:
-                        rows, size = None, None
-                except Exception as e:
-                    rows, size = None, None
-                finally:
-                    if database not in expanded_tree:
-                        expanded_tree[database] = {}
-                    expanded_tree[database][table] = [rows, size]
+        tree = readTree(conn)
+        #The statistics of each table (rows, size) are not read
+        expanded_tree = {database: {table: [None, None] for table in tables}
+                         for database, tables in tree.items() if tables}
 
         #Save the tree locally
         now = datetime.now().date()
@@ -141,4 +109,3 @@ class AsyncTree(QThread):
         }
         #Emitting
         self.asynTreeFinished.emit(localTree)
-

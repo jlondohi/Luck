@@ -313,7 +313,7 @@ class MyTreeView(QTreeView):
             parent_item = item.parent()
             if parent_item is not None:
                 table = f'{parent_item.text()}.{item.text()}'
-                self.describeOfTree(table)
+                self.describeOfTree(table, (parent_item.text(), item.text()))
     
     #Function to change the icon when expanding from the arrow
     def onItemExpanded(self, index, *args):
@@ -344,12 +344,14 @@ class MyTreeView(QTreeView):
             item.setIcon(self.icon1)
 
     #Requesting the describe
-    def describeOfTree(self, table, *args):
+    def describeOfTree(self, table, parts=None, *args):
         """
         Emits a description DataFrame for the specified table.
 
         Args:
             table (str): The table name in 'database.table' format.
+            parts (tuple): The database (or schema) and the table name, when they are
+                known apart; otherwise `table` is split at its first dot.
             *args: Additional arguments (unused).
 
         Emits:
@@ -376,10 +378,12 @@ class MyTreeView(QTreeView):
                 return None
             
             #Taking the board
-            query = f'describe {table};'
+            #DESCRIBE in Impala and Hive, the ODBC catalog in other databases (worker)
+            if parts is None:
+                parts = tuple(table.split('.', 1)) if '.' in table else ('', table)
             self.parent.tableDescribed.setText(f'{self._table}: {table}')
             self.describeRequestId = self.parent.requestMetadata(
-                'describe', query, partial(self.endDescribe, temp))
+                'treeColumns', '', partial(self.endDescribe, temp), payload=tuple(parts))
 
     #Receiving the describe from the metadata worker
     def endDescribe(self, temp, requestId, result, error, *args):
@@ -617,8 +621,9 @@ class MyTreeView(QTreeView):
         self.parent.lbl_status.setText(self.i18nNes('status-bar', 'update-db'))
         #Downloading tables of database
         self.updating = True
-        self.parent.requestMetadata('tables', f'SHOW TABLES IN {databaseName};'
-            , partial(self.endUpdateTables, databaseName))
+        #SHOW TABLES IN in Impala and Hive, the ODBC catalog in other databases (worker)
+        self.parent.requestMetadata('treeTables', '', partial(self.endUpdateTables, databaseName)
+            , payload=databaseName)
 
     #Receiving the tables of a database from the metadata worker
     def endUpdateTables(self, databaseName, requestId, result, error, *args):

@@ -94,6 +94,20 @@ def testShowTablesReturnsTheNames(server):
     assert (kind, result, error) == ('tables', ['luck_dogs', 'luck_owners'], '')
 
 
+def testTheTreeRequestsOfImpalaGiveTheTablesAndTheDescription(server):
+    worker = AsyncMetadata()
+    answers = []
+    worker.finished.connect(lambda *answer: answers.append(answer))
+
+    worker.runRequest(1, 'treeTables', 'DSN_A', '', 'default')
+    worker.runRequest(2, 'treeColumns', 'DSN_A', '', ('default', 'luck_dogs'))
+
+    (_, kind1, payload1, tables, error1), (_, kind2, payload2, described, error2) = answers
+    assert (kind1, payload1, tables, error1) == ('treeTables', 'default', ['luck_dogs', 'luck_owners'], '')
+    assert (kind2, payload2, error2) == ('treeColumns', ('default', 'luck_dogs'), '')
+    assert described.equals(describeResult)
+
+
 def testTheConnectionIsReused(server):
     runWorker(AsyncMetadata(), (1, 'describe', 'DSN_A', 'q'), (2, 'tables', 'DSN_A', 'q'), (3, 'describe', 'DSN_A', 'q'))
 
@@ -252,7 +266,7 @@ def testDescribeWorksWhileAQueryIsRunning():
     view.describeOfTree('default.luck_dogs')
 
     kind, query, callback = view.parent.requestMetadata.call_args.args
-    assert (kind, query) == ('describe', 'describe default.luck_dogs;')
+    assert (kind, view.parent.requestMetadata.call_args.kwargs) == ('treeColumns', {'payload': ('default', 'luck_dogs')})
     callback(view.describeRequestId, describeResult, '')
     running, described = emittedFrames(view)
     assert running['status'].to_list() == ['running']
@@ -292,7 +306,7 @@ def testUpdateTablesWorksWhileAQueryIsRunning():
     kind, query, callback = view.parent.requestMetadata.call_args.args
     callback(1, ['luck_dogs', 'luck_owners'], '')
 
-    assert (kind, query) == ('tables', 'SHOW TABLES IN default;')
+    assert (kind, view.parent.requestMetadata.call_args.kwargs) == ('treeTables', {'payload': 'default'})
     assert view.sessionTree['tree']['default'] == {'luck_dogs': [None, None], 'luck_owners': [None, None]}
     view.parent.actualSession.saveSessionTree.assert_called_once()
     view.loadData.assert_called_once()

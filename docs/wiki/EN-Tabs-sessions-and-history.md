@@ -29,7 +29,7 @@ The **Ecosystem** tab is always open. It has:
 - **Databases**: the databases and tables of the connected DSN. Click a database to open it, and click a table to see its columns in **Table structure**. **Search table** finds a table by name.
 - **History**: the last 100 runs, newest first, with their **Type** (**Single** or **Block**), **Time**, **Query** and **Parameters**. Copy a query from it with the menu of its cells.
 
-Right-click the tree for **Copy table**, **Update DB** (reads the tables of one database again), **Update all**, **Expand**, **Expand all**, **Collapse** and **Collapse all**. The tree is built for Impala: with other databases it may stay empty.
+Right-click the tree for **Copy table**, **Update DB** (reads the tables of one database again), **Update all**, **Expand**, **Expand all**, **Collapse** and **Collapse all**. With Impala and Hive, the tree shows the databases and reads them with `SHOW DATABASES`, `SHOW TABLES` and `DESCRIBE`. With any other database it shows the schemas, read from the catalog of the ODBC driver: tables and views, without the system tables. A database without schemas, such as SQLite, shows its tables under `main`.
 
 ## Recording a log
 

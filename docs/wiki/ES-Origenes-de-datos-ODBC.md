@@ -4,7 +4,7 @@
 
 LUCK se conecta solo mediante orígenes de datos ODBC (DSN) que ya existen en el equipo. No instala controladores ni crea, modifica o guarda DSN ni sus credenciales: el servidor, el puerto, la base de datos y la autenticación vienen del DSN.
 
-LUCK está hecho para Impala/Hive (resaltado de sintaxis, árbol de bases de datos y plantillas). El controlador recomendado es el Cloudera ODBC Driver for Impala, de 64 bits, versión 2.6 o posterior. Otros controladores ODBC pueden conectarse, pero las funciones de bases de datos suponen Impala.
+LUCK está hecho para Impala/Hive (resaltado de sintaxis y plantillas). El árbol de bases de datos también lee otras bases de datos, a través del catálogo de su controlador ODBC. El controlador recomendado es el Cloudera ODBC Driver for Impala, de 64 bits, versión 2.6 o posterior. Otros controladores ODBC pueden conectarse, pero las funciones de bases de datos suponen Impala.
 
 Los pasos completos están en [ODBC requirements](https://github.com/jlondohi/Luck/blob/main/docs/ODBC_REQUIREMENTS.md) (en inglés).
 

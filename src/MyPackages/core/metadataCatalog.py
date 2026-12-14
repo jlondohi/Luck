@@ -1,0 +1,204 @@
+"""
+The databases, tables and columns of a data source, for the schema tree, without Qt.
+
+Impala and Hive are read with their own statements (``SHOW DATABASES``, ``SHOW TABLES IN``,
+``DESCRIBE``), as LUCK always did. Any other database is read with the catalog functions of
+ODBC (``SQLTables`` and ``SQLColumns``, through pyodbc), which every driver offers: the
+first level of the tree is then the schema of each table, or its catalog when the driver
+has no schemas, or ``defaultContainer`` when it has neither (SQLite).
+"""
+import logging
+
+import polars as pl
+import pyodbc
+
+#Words of the DBMS names that understand SHOW DATABASES, SHOW TABLES IN and DESCRIBE
+showStatementDbms = ('impala', 'hive')
+#Table types listed in the tree: the system tables are left out
+listedTableTypes = ('TABLE', 'VIEW')
+#First level of the tree for a driver without schemas or catalogs (SQLite calls it main)
+defaultContainer = 'main'
+#Columns of a table description, the same as those of DESCRIBE in Impala
+describeColumns = ('name', 'type', 'comment')
+
+
+def dbmsName(conn) -> str:
+    """
+    Returns the name of the database product of `conn`, as its driver reports it.
+
+    Args:
+        conn: An open pyodbc connection.
+
+    Returns:
+        str: The name, such as 'Impala' or 'SQLite', or '' when the driver does not say.
+    """
+    try:
+        name = conn.getinfo(pyodbc.SQL_DBMS_NAME)
+    except pyodbc.Error as e:
+        logging.warning(f'The driver does not report the DBMS name: {type(e).__name__}: {e}')
+        return ''
+    return name if isinstance(name, str) else ''
+
+
+def usesShowStatements(name: str) -> bool:
+    """
+    Returns True when the DBMS `name` is read with SHOW and DESCRIBE statements.
+
+    Args:
+        name (str): The DBMS name of the connection (dbmsName).
+
+    Returns:
+        bool: True for Impala and Hive.
+    """
+    name = (name or '').lower()
+    return any(word in name for word in showStatementDbms)
+
+
+def containerOf(schema, catalog) -> str:
+    """
+    Returns the first level of the tree for a table of the ODBC catalog.
+
+    Args:
+        schema: The schema of the table (TABLE_SCHEM), or None.
+        catalog: The catalog of the table (TABLE_CAT), or None.
+
+    Returns:
+        str: The schema, else the catalog, else defaultContainer.
+    """
+    return schema or catalog or defaultContainer
+
+
+def catalogTree(conn) -> dict[str, list[str]]:
+    """
+    Reads the tables and views of the ODBC catalog of `conn`, by schema.
+
+    Args:
+        conn: An open pyodbc connection.
+
+    Returns:
+        dict[str, list[str]]: The table names of each schema, sorted.
+    """
+    tree = {}
+    for row in conn.cursor().tables().fetchall():
+        tableType = (row.table_type or '').upper()
+        if tableType not in listedTableTypes:
+            continue
+        tree.setdefault(containerOf(row.table_schem, row.table_cat), []).append(row.table_name)
+    return {container: sorted(tables) for container, tables in sorted(tree.items())}
+
+
+def showStatementTree(cursor) -> dict[str, list[str]]:
+    """
+    Reads the databases and their tables with SHOW DATABASES and SHOW TABLES IN.
+
+    A database whose tables cannot be listed is left out, and the reason is logged.
+
+    Args:
+        cursor: A cursor of an Impala or Hive connection.
+
+    Returns:
+        dict[str, list[str]]: The table names of each database.
+
+    Raises:
+        Exception: When the databases cannot be listed.
+    """
+    cursor.execute('SHOW DATABASES;')
+    databases = [row[0] for row in cursor.fetchall()]
+    tree = {}
+    for database in databases:
+        try:
+            cursor.execute(f'SHOW TABLES IN {database};')
+            tree[database] = [row[0] for row in cursor.fetchall()]
+        except Exception as e:
+            logging.warning(f'Unable to list the tables of the database {database}: {type(e).__name__}: {e}')
+    return tree
+
+
+def readTree(conn) -> dict[str, list[str]]:
+    """
+    Reads the databases (or schemas) of `conn` and their tables.
+
+    Args:
+        conn: An open pyodbc connection.
+
+    Returns:
+        dict[str, list[str]]: The table names of each database or schema.
+
+    Raises:
+        Exception: When nothing can be listed.
+    """
+    if usesShowStatements(dbmsName(conn)):
+        return showStatementTree(conn.cursor())
+    return catalogTree(conn)
+
+
+def readTables(conn, container: str) -> list[str]:
+    """
+    Reads the tables of one database or schema of `conn`.
+
+    Args:
+        conn: An open pyodbc connection.
+        container (str): The name of the database or schema, as the tree shows it.
+
+    Returns:
+        list[str]: The table names.
+
+    Raises:
+        Exception: When the tables cannot be listed.
+    """
+    if usesShowStatements(dbmsName(conn)):
+        cursor = conn.cursor()
+        cursor.execute(f'SHOW TABLES IN {container};')
+        return [row[0] for row in cursor.fetchall()]
+    return catalogTree(conn).get(container, [])
+
+
+def catalogColumns(conn, container: str, table: str) -> pl.DataFrame:
+    """
+    Reads the columns of a table from the ODBC catalog of `conn`.
+
+    Args:
+        conn: An open pyodbc connection.
+        container (str): The schema, catalog or defaultContainer of the table.
+        table (str): The name of the table.
+
+    Returns:
+        pl.DataFrame: One row per column, with describeColumns.
+    """
+    cursor = conn.cursor()
+    rows = []
+    #The container is a schema, a catalog, or defaultContainer (neither); the arguments
+    ##are search patterns ('_' matches any character), so the rows are checked by name
+    for filters in ({'schema': container}, {'catalog': container}, {}):
+        try:
+            found = cursor.columns(table=table, **filters).fetchall()
+        except pyodbc.Error as e:
+            #A driver may reject a schema or a catalog argument: the next search follows
+            logging.info(f'Column search {filters} rejected by the driver: {type(e).__name__}: {e}')
+            continue
+        rows = [row for row in found
+                if row.table_name == table and containerOf(row.table_schem, row.table_cat) == container]
+        if rows:
+            break
+    rows = sorted(rows, key=lambda row: row.ordinal_position or 0)
+    return pl.DataFrame({'name': [row.column_name for row in rows],
+                         'type': [row.type_name for row in rows],
+                         'comment': [row.remarks for row in rows]},
+                        schema={column: pl.String for column in describeColumns})
+
+
+def describeTable(conn, container: str, table: str) -> pl.DataFrame:
+    """
+    Describes a table of the tree: DESCRIBE in Impala and Hive, the ODBC catalog otherwise.
+
+    Args:
+        conn: An open pyodbc connection.
+        container (str): The database or schema of the table, as the tree shows it.
+        table (str): The name of the table.
+
+    Returns:
+        pl.DataFrame: The description of the table.
+    """
+    if usesShowStatements(dbmsName(conn)):
+        return pl.read_database(f'describe {container}.{table};', conn)
+    return catalogColumns(conn, container, table)

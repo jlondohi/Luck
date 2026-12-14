@@ -4,7 +4,7 @@
 
 LUCK connects only through ODBC data sources (DSNs) that already exist on the computer. It does not install drivers and does not create, change or store DSNs or their credentials: the server, the port, the database and the authentication all come from the DSN.
 
-LUCK is written for Impala/Hive (syntax highlighting, the database tree and the templates). The recommended driver is the Cloudera ODBC Driver for Impala, 64-bit, version 2.6 or later. Other ODBC drivers may connect, but the database features assume Impala.
+LUCK is written for Impala/Hive (syntax highlighting and the templates). The database tree also reads other databases, through the catalog of their ODBC driver. The recommended driver is the Cloudera ODBC Driver for Impala, 64-bit, version 2.6 or later. Other ODBC drivers may connect, but the database features assume Impala.
 
 The complete steps are in [ODBC requirements](https://github.com/jlondohi/Luck/blob/main/docs/ODBC_REQUIREMENTS.md).
 

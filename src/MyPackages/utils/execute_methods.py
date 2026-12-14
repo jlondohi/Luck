@@ -1250,14 +1250,17 @@ def finishAssist(self, actionText, table, query, requestId, describe, error, *ar
     return None
 
 #Function to send a metadata query to the metadata worker
-def requestMetadata(self, kind, query, callback, *args):
-    """Send a DESCRIBE or SHOW TABLES to AsyncMetadata without blocking the interface.
+def requestMetadata(self, kind, query, callback, *args, payload=None):
+    """Send a metadata request to AsyncMetadata without blocking the interface.
 
     Args:
-        kind (str): 'describe' (the result is a DataFrame) or 'tables' (a list of names).
-        query (str): Query to run.
+        kind (str): 'describe' or 'treeColumns' (the result is a DataFrame), 'tables' or
+            'treeTables' (a list of names); see AsyncMetadata.
+        query (str): Query to run ('describe' and 'tables').
         callback (callable): Called on the interface thread as
             callback(requestId, result, error) when the worker answers.
+        payload (object): The database or schema for 'treeTables', and (database or
+            schema, table) for 'treeColumns'.
 
     Returns:
         int: Identifier of the request.
@@ -1266,7 +1269,7 @@ def requestMetadata(self, kind, query, callback, *args):
     requestId = self.metadataRequestId
     self.metadataCallbacks[requestId] = callback
     dsn = self.cfg_session.index.get('prede_dsn')
-    self.sendMetadataRequest.emit(requestId, kind, dsn, query, None)
+    self.sendMetadataRequest.emit(requestId, kind, dsn, query, payload)
     return requestId
 
 #Function to receive the answer of the metadata worker

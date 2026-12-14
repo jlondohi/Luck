@@ -22,6 +22,7 @@ import pytest
 from MyPackages import SilentRun
 from MyPackages.AsyncExecute import AsyncExecute
 from MyPackages.ConnectionOptions import openConnection
+from MyPackages.core import metadataCatalog
 from helpers.fakes import fakeI18n, makeFakeMain
 
 dsnVariable = 'LUCK_REALDB_DSN'
@@ -219,3 +220,17 @@ def testTheSilentModeReportsAStatementError(realDsn, tmp_path):
     sqlPath.write_text('SELECT 1;\nSELECT * FROM luckMissingTable;\n', encoding='utf-8')
 
     assert SilentRun.runSilent(sqlPath, realDsn) == SilentRun.exitSqlError
+
+
+def testTheSchemaTreeOfSqliteComesFromTheOdbcCatalog(conn):
+    tree = metadataCatalog.readTree(conn)
+
+    assert not metadataCatalog.usesShowStatements(metadataCatalog.dbmsName(conn))
+    assert set(tree) <= {metadataCatalog.defaultContainer}
+    names = [row[0] for row in conn.cursor().execute(
+        "SELECT name FROM sqlite_master WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite%' ORDER BY name")]
+    assert tree.get(metadataCatalog.defaultContainer, []) == sorted(names)
+    for table in names:
+        described = metadataCatalog.describeTable(conn, metadataCatalog.defaultContainer, table)
+        columns = [row[1] for row in conn.cursor().execute(f'PRAGMA table_info("{table}")')]
+        assert described['name'].to_list() == columns

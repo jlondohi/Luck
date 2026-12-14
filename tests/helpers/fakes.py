@@ -10,6 +10,8 @@ All data here is synthetic. No real credentials, DSNs or databases are used.
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+import pyodbc
+
 
 def fakeI18n(*keys) -> str:
     """Stand-in for ``YamlHandler.getNested`` on the language file.
@@ -74,11 +76,21 @@ class FakeCursor:
 
 
 class FakeConnection:
-    """In-memory replacement for a ``pyodbc`` connection."""
+    """In-memory replacement for a ``pyodbc`` connection.
 
-    def __init__(self, cursor: FakeCursor | None = None):
+    ``getinfo`` reports `dbmsName` as the database product (Impala by default, the
+    database LUCK reads with SHOW and DESCRIBE statements).
+    """
+
+    def __init__(self, cursor: FakeCursor | None = None, dbmsName: str = 'Impala'):
         self.fakeCursor = cursor or FakeCursor()
         self.closed = False
+        self.dbmsName = dbmsName
+
+    def getinfo(self, infoType):
+        if infoType == pyodbc.SQL_DBMS_NAME:
+            return self.dbmsName
+        raise pyodbc.Error('HYC00', f'[HYC00] getinfo {infoType} not faked')
 
     def cursor(self):
         return self.fakeCursor
