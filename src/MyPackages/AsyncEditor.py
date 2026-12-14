@@ -129,7 +129,7 @@ class AsyncEditor(QObject):
         for match in self.paren_pattern.finditer(text):
             char = match.group()
             abs_pos = match.start()
-            # avanzar hasta línea correcta
+            #Move to the right line
             while abs_pos >= next_offset and line_idx < len(lines) - 1:
                 line_idx += 1
                 next_offset = line_offsets[line_idx+1] if line_idx+1 < len(line_offsets) else len(text)

@@ -673,7 +673,7 @@ class MainWindow(QMainWindow):
         #Setting up my status bar
         #==================================================
         #Setting the various tooltips of the status bar
-        #Conectar reconectar
+        #Connect and reconnect
         self.bt_connect.setToolTip(self.i18nNes('tooltips', 'sb1'))
         self.bt_working.setToolTip(self.i18nNes('tooltips', 'sb2'))
         self.bt_log.setToolTip(self.i18nNes('tooltips', 'sb3'))

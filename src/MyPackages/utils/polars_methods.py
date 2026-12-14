@@ -1,7 +1,7 @@
 """Helpers for Polars DataFrames."""
 import polars as pl
 
-#A function to replace a row in a dataframe de Polars
+#A function to replace a row in a Polars dataframe
 def replace_row(df: pl.DataFrame, row_idx: int, values: dict, *args) -> pl.DataFrame:
     """
     Returns a new Poler Dataframe with the `Row_idx` row replaced by the` Values` values.

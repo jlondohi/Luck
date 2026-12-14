@@ -158,7 +158,7 @@ class MyParamsManager(QWidget):
         menu.addAction(actionSaveAss)
         return menu
             
-    #Function to detect request of context menú
+    #Function to detect request of context menu
     def showMenu(self, position, *args):
         """
         Shows the context menu at the specified position.

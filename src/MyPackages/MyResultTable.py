@@ -1638,7 +1638,7 @@ class MyResultTable(QTableView):
         self.numFilterMenu.clear()
         self.textFilterMenu.clear()
 
-        # Desconectar acciones previas para evitar múltiples conexiones
+        #Disconnecting the previous actions to avoid multiple connections
         try:
             self.copyColumnAction.triggered.disconnect()
             self.sortAscAction.triggered.disconnect()
@@ -1647,7 +1647,7 @@ class MyResultTable(QTableView):
         except TypeError:
             pass
 
-        # Conectar acciones con el logical_index actual
+        #Connecting the actions with the current logical_index
         self.copyColumnAction.triggered.connect(partial(self.copyWholeColumn, logical_index))
         self.sortAscAction.triggered.connect(partial(self.sortByColumn, logical_index, Qt.SortOrder.AscendingOrder))
         self.sortDescAction.triggered.connect(partial(self.sortByColumn, logical_index, Qt.SortOrder.DescendingOrder))

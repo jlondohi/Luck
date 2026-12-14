@@ -184,7 +184,7 @@ class MyTitleBar(QFrame):
             self.dragPosition = event.globalPosition().toPoint() - self.parent.frameGeometry().topLeft()
             event.accept()
         elif event.button() == Qt.MouseButton.RightButton:
-            # Mostrar el menú del sistema de Windows
+            #Showing the Windows system menu
             self.showSystemMenu(event.globalPosition().toPoint())
             event.accept()
         else:

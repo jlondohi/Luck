@@ -32,7 +32,7 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 import yaml
 
-# Importación de paquetes propios
+#Own packages
 from MyPackages.YamlHandler import YamlHandler
 from MyPackages.AppPaths import AppPaths
 from MyPackages.AdminPolicy import AdminPolicy

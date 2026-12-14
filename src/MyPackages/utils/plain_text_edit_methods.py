@@ -672,7 +672,7 @@ def updatePManager(self, params_tuple:tuple=(), *args):
         self.addParamToManager(str(key), str(value), params_manager, params)
         
     #PENDING: drop if no error
-    # #Adding the parameter to de parameter bag
+    # #Adding the parameter to the parameter bag
     # params_manager = self.current_pManager
 
 #Function to add a parameter to a tab (the active one by default)
@@ -725,7 +725,7 @@ def addParamToManager(self, key, value, params_manager=None, params=None, *args)
     
     #Creating a horizontal layout for the label and input
     pair_layout = QHBoxLayout()
-    pair_layout.setContentsMargins(0, 0, 0, 0) #(Iz,Ar,De,Ab)
+    pair_layout.setContentsMargins(0, 0, 0, 0) #(left, top, right, bottom)
     pair_layout.setSpacing(0)
     pair_layout.addWidget(_label)
     pair_layout.addWidget(_input)
