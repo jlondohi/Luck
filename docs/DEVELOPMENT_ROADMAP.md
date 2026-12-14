@@ -290,7 +290,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-203 | Optional AI assistance: explain a query and diagnose an error | AI | Feature | 🔵 P3 | LUCK-202 | ⬜ PENDING |
 | LUCK-204 | AI assistance with the schema as context | AI | Feature | 🔵 P3 | LUCK-164, LUCK-203 | ⬜ PENDING |
 | LUCK-205 | The CI workflow runs for every push to any branch, and twice while a pull request is open | Distribution | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
-| LUCK-206 | Opening a connection has no time limit, and an administrator cannot set one | SQL | Improvement | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-206 | Opening a connection has no time limit, and an administrator cannot set one | SQL | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-207 | A script saved with a UTF-8 BOM sends the BOM to the database | SQL | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 
 **Totals**
@@ -300,8 +300,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
 | 🟡 P2 | 17 | 1 | 39 | 0 | 39/57 |
-| 🔵 P3 | 31 | 3 | 78 | 4 | 78/112 |
-| **Total** | **50** | **4** | **150** | **4** | **150/204** |
+| 🔵 P3 | 30 | 4 | 78 | 4 | 78/112 |
+| **Total** | **49** | **5** | **150** | **4** | **150/204** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -1726,7 +1726,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Implementation (2026-12-14, branch `fix/LUCK-159-silent-missing-params`):** `src/MyPackages/SilentRun.py`: `missingParams` also counts the parameters given empty (`""` or `null`), as the window counts an empty field; when any is missing, `runSilent` raises `SilentRunError` before connecting: the message "Parameters without a value: {year}; nothing was run" is printed and logged, and the exit code is `exitInvalid` (2). Wiki: `EN-Silent-mode.md` and `ES-Modo-silencioso.md`. Tests: `tests/unit/test_silentRun.py` (no parameters, an empty value, another parameter: code 2, no connection, nothing run; empty values listed). Full suite on Windows: 1657 passed, 5 skipped. A run of `src/Luck.py --silent` on `dsn_impala` with a temporary `LOCALAPPDATA` ended with code 2 and the message; the same run with `--params` reached the database and revealed LUCK-207 (a UTF-8 BOM sent to the database).
 
 #### LUCK-206 — Opening a connection has no time limit, and an administrator cannot set one
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟨 IMPLEMENTED (2026-12-14: tests and full suite on Windows and Linux; the manual check with a policy file is left to the developer)
 - **Registered (2026-12-13):** at the developer's request, while LUCK-153 was being planned ("apruebo agregar un tiempo límite de login, que sea parte de la politica del administrador. Por defecto ilimitado como esta ahora"); phase A.
 - **Problem:** every connection is opened with `pyodbc.connect` and no login timeout, so an unreachable source keeps the attempt waiting as long as the driver decides. Nobody can set a limit, neither the user nor an administrator for a team.
 - **Observed (2026-12-13, manual checks of LUCK-153, Impala VM off):** an attempt that never answers waited about 21 s on Windows and 67 s on Linux before failing; a DSN chosen meanwhile waits for it, and closing LUCK during it waits 10 s for the connection thread.
@@ -1740,7 +1740,14 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:**
   - Tests: the default (no `timeout` argument), a user value, an administrator value locked and as default, invalid values; the four places pass the value.
   - The full suite passes on Windows and Linux (tiers of `CLAUDE.md`, section 12).
-  - Manual check: with a policy that sets a short limit and an unreachable source, the attempt ends after about that time (Windows and Linux, recorded).
+  - Manual check: with a policy that sets a short limit and an unreachable source, the attempt ends after about that time (Windows and Linux, recorded). Partly: done with the user setting instead of a policy file (see below); the policy file needs administrator rights (`%ProgramData%\Luck`, `/etc/luck`) and is left to the developer.
+- **Implementation (2026-12-14, branch `feat/LUCK-206-login-timeout`):**
+  - Found first: the Cloudera ODBC driver for Impala ignores the login timeout of ODBC. With `pyodbc.connect(..., timeout=5)` and an unreachable host, the attempt still failed after 21.1 s on Windows, the same as without it. The recommended `timeout` argument alone would not have limited anything with the main driver of the project, so LUCK also waits for the attempt itself (decision taken within the task, to meet its objective).
+  - `src/MyPackages/ConnectionOptions.py` (new, without Qt): `login-timeout` (`loginTimeoutRange` 0–3600, default 0) resolved with `AdminPolicy.resolveInt` (`resolveLoginTimeout`); `describeLoginTimeout` for the log; `connectArgs` adds `timeout` only when the limit is not 0, so that without a limit the call is the one of before; `openConnection` calls the driver directly without a limit, and with one runs the attempt in a daemon helper thread, waits at most the limit and raises `LoginTimeoutError` (a `pyodbc.OperationalError`, SQLSTATE `HYT00`), closing a connection that answers late.
+  - The four places use `openConnection`: `AsyncConnectionManager.run`, `AsynTree.run`, `AsyncMetadata.ensureConnection` (its `loginTimeout` set by the window) and `SilentRun.runSilent` (new argument `policy`, and `readAppSettings` for the user's `config_app.yaml`). `MainWindow` resolves the value once after reading `config_app.yaml`, logs its problems and the value with its source.
+  - `src/resources/settings/config_app.yaml`: `login-timeout: 0`. Documented in `docs/DEVELOPMENT.md` and the settings pages of the wiki (both languages); `docs/source/reference/MyPackages.ConnectionOptions.rst` added to the Sphinx reference.
+  - Tests: `tests/unit/test_loginTimeout.py` (default without `timeout`, user value, administrator locked and default, invalid values, the distributed value, the four places, LUCK's own wait: an attempt that does not answer ends after the limit and its late connection is closed, an attempt within the limit, no limit calls the driver directly); `tests/gui/test_loginTimeoutWindow.py` (the real window: the user value reaches the connection, the metadata worker and the log); `test_silencedExceptions.py` lists the missing settings file of the silent mode. Full suite: Windows 1685 passed, 5 skipped; Linux (WSL) 1688 passed, 2 skipped.
+  - Checks with the real driver: Windows, `openConnection` with the Impala driver and an unreachable host (`10.255.255.1`) and a limit of 5 s ended after 5.0 s with `HYT00`; `dsn_impala` connected normally with the same limit. Linux (WSL), `src/Luck.py --silent` with a temporary `odbc.ini` (`ODBCINI`) whose DSN points to the unreachable host and a temporary user folder: `login-timeout: 5` ended after 5.8 s with exit code 3 and the `HYT00` message; `login-timeout: 0` after 33.7 s, as before; the debug log recorded "Login timeout of the connections: 5 s (user)".
 
 #### LUCK-207 — A script saved with a UTF-8 BOM sends the BOM to the database
 - **Type:** Confirmed (test) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-14, Windows and Linux)
