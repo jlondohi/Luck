@@ -249,7 +249,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-162 | A session file with a malformed version stops LUCK at start | Files and paths | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-163 | A full garbage collection runs before every query of a block | Performance | Confirmed (code reading) | 🔵 P3 | LUCK-171 | 🟩 VERIFIED |
 | LUCK-164 | The schema tree only works with Impala and Hive | Data engineering | Confirmed (code reading) | 🟡 P2 | — | 🟨 IMPLEMENTED |
-| LUCK-165 | The assistants, templates and default DSN belong to one organization: an optional profile | Data engineering | Improvement | 🟡 P2 | — | ⬜ PENDING |
+| LUCK-165 | The assistants, templates and default DSN belong to one organization: an optional profile | Data engineering | Improvement | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-166 | The limits of the SQL splitter and of the parameter substitution are not documented | Documentation | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-167 | The silent mode and the SQL helpers depend on the Qt widget stack | Architecture | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-168 | The test runs measure no coverage and have no protection against hangs | Quality | Improvement | 🟡 P2 | — | 🟨 IMPLEMENTED |
@@ -303,9 +303,9 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
-| 🟡 P2 | 9 | 3 | 45 | 0 | 45/57 |
+| 🟡 P2 | 8 | 3 | 46 | 0 | 46/57 |
 | 🔵 P3 | 18 | 5 | 93 | 4 | 93/116 |
-| **Total** | **29** | **8** | **171** | **4** | **171/208** |
+| **Total** | **28** | **8** | **172** | **4** | **172/208** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -3395,7 +3395,7 @@ Capabilities proposed by the audit A3 (§8) for data engineers. The type **Featu
   - **Pending for VERIFIED:** a check with SQL Server or PostgreSQL on Windows (no such DSN on the development machine).
 
 #### LUCK-165 — The assistants, templates and default DSN belong to one organization: an optional profile
-- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-14: pack and default tests, real first start, full suite on Windows and Linux)
 - **Registered (2026-12-13):** audit A3 §3 C13 and §8 F7; phase E.
 - **Problem:** the defaults shipped with LUCK follow one organization's Impala conventions: the default DSN `dsn_impala`; the assistants "Count by f_analisis", "Count by ingestion", "Show zones LZ"; templates on the schema `proceso`, the zones `{STARTING_ZONE}`/`{END_ZONE}` and the columns `ingestion_*`, including `DROP TABLE … PURGE`; the query of `ingestionCountQuery`. Other users and other databases get assistants that do not apply to them.
 - **Evidence:** `src/resources/settings/config_session.yaml:4`; `src/resources/settings/config_assistant.yaml`; `src/resources/settings/config_templates.yaml`; `src/MyPackages/MyTreeView.py:21-33`.
@@ -3403,6 +3403,12 @@ Capabilities proposed by the audit A3 (§8) for data engineers. The type **Featu
 - **Recommended solution:** generic defaults (no default DSN, assistants and templates valid for standard SQL); the current ones moved to an optional profile (for example "Impala — ingestion zones") that the user can choose, with the dialect as part of the profile. Users who already have the current settings keep them (the merge of LUCK-037 does not overwrite their files). Update the wiki pages in both languages.
 - **Dependencies:** none. Related to LUCK-164 and LUCK-192.
 - **Completion criteria:** a new installation shows the generic assistants; choosing the optional profile gives the current ones; existing user settings are not changed (tests); the full suite and `test_wiki.py` pass on Windows and Linux.
+- **Result (2026-12-14, branch `feat/LUCK-165-optional-assistant-pack`):**
+  - **Defaults:** `config_session.yaml` has no default DSN (`prede_dsn: ''`); the status bar then says "No DSN chosen: choose one in SQL > Select DSN" (key `status-bar.no-dsn`). `config_assistant.yaml` and `config_templates.yaml` keep the general items; the organization's items moved, unchanged, to the optional pack `src/resources/packs/impala-ingestion` (assistants "Count by ingestion", "Count by f_analisis", "Show zones LZ", "Show tables of zone"; templates "Copy table", "Create table", "Duplicates validation", "Group by ingestions", "Ingestions", "Ingestions bigint", "Order by ingestions", "Row number", "Select from"). Two general assistants replace the zone ones: "Show databases", "Show tables of database". The general files plus the pack give exactly the previous items (checked by script).
+  - **Choosing the pack:** **SQL** > **Add assistants and templates** lists the folders of `AppPaths.settingPacksDir`, by the name of the `setting-packs` section of the language file ("Impala — ingestion zones" / "Impala — zonas de ingesta"). `window_methods.addSettingPack` adds only the items the user does not have (an item with the same name keeps the user's value; nothing is removed) and the window offers to restart, since the menus are built at the start. A pack that cannot be read is reported and changes nothing.
+  - **Existing users:** unchanged: the version merge keeps the user's `prede_dsn` and does not complete the assistant and template files (`test_prepareEnvironment.py`); a user with the previous items gets "nothing was added" from the pack.
+  - **Decisions to review:** the general items keep the Impala statements that are not specific to the organization (`COMPUTE STATS`, `DESCRIBE`, `SHOW CREATE TABLE`, `LIMIT`): LUCK is written for Impala and Hive, and the dialect of the items is left to LUCK-192. The wiki page on settings files said that a new template reaches existing users; it was corrected (templates and assistants are not merged).
+  - **Tests:** new `tests/gui/test_settingPacks.py` (9: the general files have no item of the organization and no DSN, the pack holds its items, no pack folder, adding only the missing items, adding twice, a pack that is not a dictionary, the menu of the real window adds the pack and offers the restart, a pack that cannot be read, the status bar without a DSN); `test_treeAssistants.py` uses the general files plus the pack, and checks the tree menu of a new installation. Real first start without DSN (script): the status bar asks for a DSN, no warning logged. Full suite: Windows 1903 passed, 15 skipped; Linux (WSL) 1906 passed, 12 skipped; `test_wiki.py` passes.
 
 #### LUCK-185 — Autocompletion with the names of the tables and columns
 - **Type:** Feature · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
