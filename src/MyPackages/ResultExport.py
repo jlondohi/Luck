@@ -72,6 +72,10 @@ class ExportOutcome:
     error: str = ''
 
 
+class ResultWriteError(Exception):
+    """A result could not be written because polars failed inside its own code."""
+
+
 def describeError(exc: BaseException) -> str:
     """Return the type and the message of an error, as LUCK writes them in its log."""
     return f'{type(exc).__name__}: {exc}'
@@ -87,15 +91,23 @@ def writeResult(data: pl.DataFrame, path: str, fileType: str = 'csv', sep: str =
         path (str): The file.
         fileType (str): ``'excel'``, ``'parquet'``, ``'ndjson'`` or ``'csv'``.
         sep (str): The separator of a CSV.
+
+    Raises:
+        ResultWriteError: When polars fails inside its own code (a panic, such as a date
+            whose time zone is not known). Its ``PanicException`` is not an ``Exception``,
+            so without this the callers could not catch it and it would end their thread.
     """
-    if fileType == 'excel':
-        writeExcel(data, path)
-    elif fileType == 'parquet':
-        data.write_parquet(path)
-    elif fileType == 'ndjson':
-        data.write_ndjson(path)
-    else:
-        data.write_csv(file=path, separator=sep, include_header=True)
+    try:
+        if fileType == 'excel':
+            writeExcel(data, path)
+        elif fileType == 'parquet':
+            data.write_parquet(path)
+        elif fileType == 'ndjson':
+            data.write_ndjson(path)
+        else:
+            data.write_csv(file=path, separator=sep, include_header=True)
+    except pl.exceptions.PanicException as exc:
+        raise ResultWriteError(f'polars could not write the result: {exc}') from exc
 
 
 def writeExcel(data: pl.DataFrame, path: str):

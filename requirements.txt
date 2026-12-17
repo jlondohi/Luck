@@ -14,6 +14,9 @@ PyQt6==6.7.1
 #Query results and exports
 polars==1.41.1
 xlsxwriter==3.2.9
+#Time zone data: Windows has none of its own, and polars needs it to read dates with
+##a time zone (the results table and the Excel files); Linux uses the system data
+tzdata==2026.2
 
 #Database connections (an ODBC driver manager is needed too, see docs/ODBC_REQUIREMENTS.md)
 pyodbc==5.3.0

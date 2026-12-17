@@ -213,6 +213,40 @@ def testATimeZoneIsRemovedFromTheDatesOfAnExcel(tmp_path):
     assert rows[1][0].value == dt.datetime(2026, 1, 1, 12)
 
 
+@pytest.mark.parametrize('zone', ['UTC', 'America/Bogota', 'Europe/Madrid'])
+def testTheTimeZoneDataIsInstalled(zone):
+    """Windows has no time zone data of its own: it comes from the tzdata package."""
+    import zoneinfo
+    try:
+        zoneinfo.ZoneInfo(zone)
+    except zoneinfo.ZoneInfoNotFoundError:
+        pytest.fail(f'No time zone data for {zone}: install the requirements (tzdata)')
+
+
+@pytest.mark.parametrize('fileType', ['excel', 'parquet', 'ndjson', 'csv'])
+def testAPanicOfPolarsBecomesAnError(tmp_path, monkeypatch, fileType):
+    """The panic of polars is not an Exception: the export must still be able to catch it."""
+    def panic(*args, **kwargs):
+        raise pl.exceptions.PanicException('a panic of polars')
+    monkeypatch.setattr(ResultExport, 'writeExcel', panic)
+    for method in ('write_parquet', 'write_ndjson', 'write_csv'):
+        monkeypatch.setattr(pl.DataFrame, method, panic)
+
+    with pytest.raises(ResultExport.ResultWriteError, match='a panic of polars'):
+        ResultExport.writeResult(pl.DataFrame({'id': [1]}), str(tmp_path / 'file'), fileType)
+
+
+def testAnExportWithAPanicOfPolarsFails(tmp_path, monkeypatch):
+    def panic(*args, **kwargs):
+        raise pl.exceptions.PanicException('a panic of polars')
+    monkeypatch.setattr(ResultExport, 'writeExcel', panic)
+    path = str(tmp_path / 'chosen.xlsx')
+
+    outcome = exportResult(pl.DataFrame({'id': [1]}), ExportPlan('save', path, str(tmp_path / 'fallback.csv'), 'excel'))
+
+    assert outcome.kind == 'failed' and 'a panic of polars' in outcome.error
+
+
 def testTheExcelIsWrittenWithoutPandas(tmp_path, monkeypatch):
     def noPandas(*args, **kwargs):
         raise AssertionError('to_pandas was called')

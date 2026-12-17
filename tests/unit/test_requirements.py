@@ -28,9 +28,10 @@ toolPackages = {'pytest', 'pytest-qt', 'coverage', 'qt6-applications', 'sphinx',
 disabledFeatureModules = set()
 #Packages removed because nothing imports them
 unusedPackages = {'regex', 'datetime', 'tqdm', 'pyjwt', 'cryptography'}
-#Runtime dependencies that src does not import, with the reason they are needed.
-##None since the Excel files are written with xlsxwriter itself, without pandas
-indirectDependencies = {}
+#Runtime dependencies that src does not import, with the reason they are needed
+indirectDependencies = {
+    'tzdata': 'zoneinfo reads the time zones from it on Windows, which has no data of its own',
+}
 #Packages that LUCK no longer needs: polars writes the results and xlsxwriter the Excel files
 removedPackages = {'pandas', 'pyarrow', 'numpy'}
 
