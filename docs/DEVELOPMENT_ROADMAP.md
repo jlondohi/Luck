@@ -297,16 +297,17 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-210 | Remove the deprecated aliases of the renamed names | Quality | Improvement | 🔵 P3 | LUCK-183 | ⬜ PENDING |
 | LUCK-211 | The schema tree of file data sources (Access, Excel) | Data engineering | Improvement | 🔵 P3 | LUCK-164 | ⬜ PENDING |
 | LUCK-212 | The test that the documentation build does not write to the user folder failed once | Quality | To verify | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-213 | Without pandas, Windows has no time zone data: dates with a time zone break the Excel export and the results table | Dependencies | Confirmed (test) | 🟠 P1 | — | ⬜ PENDING |
 
 **Totals**
 
 | Priority | ⬜ Pending | 🟨 Implemented | 🟩 Verified | ⬛ Discarded | Verified / total |
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
-| 🟠 P1 | 2 | 0 | 25 | 0 | 25/27 |
+| 🟠 P1 | 3 | 0 | 25 | 0 | 25/28 |
 | 🟡 P2 | 3 | 3 | 51 | 0 | 51/57 |
 | 🔵 P3 | 14 | 5 | 98 | 4 | 98/117 |
-| **Total** | **19** | **8** | **182** | **4** | **182/209** |
+| **Total** | **20** | **8** | **182** | **4** | **182/210** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -783,6 +784,15 @@ Discarded tasks are not counted in "Verified / total".
 - **Recommended solution:** make the assertion name the files found, and if it fails again, find the module that writes them at import time.
 - **Dependencies:** none.
 - **Completion criteria:** the assertion lists the files; the cause found and fixed, or the test stable over several full runs on Windows and Linux.
+
+#### LUCK-213 — Without pandas, Windows has no time zone data: dates with a time zone break the Excel export and the results table
+- **Type:** Confirmed (test) · **Priority:** 🟠 P1 · **Status:** ⬜ PENDING
+- **Registered (2026-12-17):** found by the first CI run of `release/1.3.0_c` on GitHub (manual run 50183787671): the Windows job failed in `tests/unit/test_resultExport.py::testATimeZoneIsRemovedFromTheDatesOfAnExcel` (1 failed, 2184 passed, 23 skipped); the Linux job and the real ODBC job passed.
+- **Problem:** Windows has no IANA time zone database, so Python's `zoneinfo` needs the `tzdata` package. It came only as a dependency of pandas; since LUCK-178 removed pandas, a clean install has no `tzdata` (the development environment still has it, so the local runs passed). Without it, turning a value of a date column with a time zone into a Python object fails: `writeExcel` (`iter_rows`) raises a `PanicException` of polars, which derives from `BaseException`, so the `except Exception` of the export does not catch it; the results table (`self.ResultDF[row, column]`) raises `ZoneInfoNotFoundError` for each cell. CSV, Parquet and NDJSON are not affected. Linux uses the system database. Such columns are uncommon from ODBC (most drivers return dates without a time zone), but the Windows package of 1.3.0 would fail with them, and the CI of the version fails.
+- **Evidence:** CI run 50183787671; reproduced locally with `tzdata` hidden from imports: the test fails, `writeResult(..., 'excel')` raises `PanicException` (its classes: `PanicException`, `BaseException`), `frame['stamp'][0]` raises `ZoneInfoNotFoundError`, `cast(pl.String)` works. `requirements.txt` and `constraints.txt` do not name `tzdata`; PyInstaller has hooks for `tzdata` and `zoneinfo` (`_pyinstaller_hooks_contrib`), so the package includes it once it is installed.
+- **Recommended solution:** declare `tzdata==2026.2` (the tested version of the development environment) in `requirements.txt`, under the results and exports; add a test that a time zone can be loaded (`zoneinfo.ZoneInfo('UTC')`), so a missing package fails on every system with a clear message. Optional, to decide: catch `BaseException` subclasses of polars in the export, so that a panic becomes an export error instead of escaping the worker thread.
+- **Dependencies:** none. Related to LUCK-178.
+- **Completion criteria:** the test of the time zone and `test_resultExport.py` pass in an environment installed from the requirement files only; full suite on Windows and Linux; the CI run of the branch passes on Windows; a Windows package built from the requirements contains `tzdata`.
 
 #### LUCK-171 — No performance baseline before optimizing
 - **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED
