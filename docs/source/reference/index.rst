@@ -124,6 +124,7 @@ that the silent mode shares with the window, without Qt.
    MyPackages.core.resultCompare
    MyPackages.core.localSql
    MyPackages.core.completionNames
+   MyPackages.core.queryPlan
    MyPackages.core.queryReview
    MyPackages.core.rowAssertions
    MyPackages.core.typedParameters

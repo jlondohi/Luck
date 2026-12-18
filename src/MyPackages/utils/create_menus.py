@@ -111,6 +111,7 @@ def createPMenu(self, *args):
     self.actionSaveResult   = QAction(self.i18nNes('sql', 'save-result'), self)
     self.actionSaveResultAs = QAction(self.i18nNes('sql', 'save-result-as'), self)
     self.actionQueryResults = QAction(self.i18nNes('sql', 'query-results'), self)
+    self.actionQueryPlan    = QAction(self.i18nNes('sql', 'query-plan'), self)
     self.actionRecLog       = QAction(self.i18nNes('sql', 'start-log'), self)
 
     #AI Menu Actions
@@ -226,6 +227,7 @@ def createPMenu(self, *args):
     self.menuSQL.addAction(self.actionSaveResult)
     self.menuSQL.addAction(self.actionSaveResultAs)
     self.menuSQL.addAction(self.actionQueryResults)
+    self.menuSQL.addAction(self.actionQueryPlan)
     self.menuSQL.addSeparator()
     self.menuSQL.addMenu(self.menuTemplates)
     self.menuSQL.addMenu(self.menuAssistant)
@@ -436,6 +438,7 @@ def createPMenu(self, *args):
     self.actionSaveResult.triggered.connect(self.saveResult)
     self.actionSaveResultAs.triggered.connect(self.saveResultAs)
     self.actionQueryResults.triggered.connect(self.queryResultsLocally)
+    self.actionQueryPlan.triggered.connect(self.showQueryPlan)
     self.actionStopRun.triggered.connect(self.stopExcWorker)
     #Abandon the running query: enabled only while a query runs
     self.actionAbandonRun.triggered.connect(self.abandonQuery)

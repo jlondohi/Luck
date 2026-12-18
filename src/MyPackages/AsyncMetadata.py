@@ -9,6 +9,7 @@ import polars as pl
 from PyQt6.QtCore import QObject, QTimer, pyqtSignal, pyqtSlot
 from MyPackages.ConnectionOptions import openConnection
 from MyPackages.core.metadataCatalog import describeTable, readTables
+from MyPackages.core.queryPlan import readPlan
 
 #=============================================================
 ### Metadata queries in a second thread
@@ -31,14 +32,17 @@ class AsyncMetadata(QObject):
     Signals:
         finished (int, str, object, object, str): Emitted for every request with the
             request id, the kind, the payload, the result (a DataFrame for 'describe' and
-            'treeColumns', a list of names for 'tables' and 'treeTables', None on failure)
-            and the error ('' if none).
+            'treeColumns', a list of names for 'tables' and 'treeTables', a
+            ``core.queryPlan.QueryPlan`` for 'plan', None on failure) and the error ('' if
+            none).
 
     Kinds:
         'describe' and 'tables' run `query` as it is. 'treeTables' (payload: a database or
         schema) and 'treeColumns' (payload: (database or schema, table)) are the requests of
         the schema tree: SHOW TABLES IN and DESCRIBE in Impala and Hive, the ODBC catalog in
-        any other database (core.metadataCatalog); their `query` is not used.
+        any other database (core.metadataCatalog); their `query` is not used. 'plan'
+        (payload: the query) reads the execution plan of the query with the EXPLAIN of the
+        database (core.queryPlan), which does not run it.
 
     Methods:
         openConnection(self, dsn): Opens the connection to `dsn` if it is not open.
@@ -87,11 +91,12 @@ class AsyncMetadata(QObject):
         Args:
             requestId (int): Identifier given by the interface.
             kind (str): 'describe' or 'treeColumns' (return a DataFrame), 'tables' or
-                'treeTables' (return the names).
+                'treeTables' (return the names), 'plan' (returns a QueryPlan).
             dsn (str): Data Source Name of the session.
             query (str): Query to run ('describe' and 'tables').
             payload (object): Data of the interface, returned unchanged; the database or
-                schema for 'treeTables', and (database or schema, table) for 'treeColumns'.
+                schema for 'treeTables', (database or schema, table) for 'treeColumns', and
+                the query for 'plan'.
 
         Emits:
             finished (int, str, object, object, str): The result or the error.
@@ -109,6 +114,8 @@ class AsyncMetadata(QObject):
                 result = readTables(conn, payload)
             elif kind == 'treeColumns':
                 result = describeTable(conn, *payload)
+            elif kind == 'plan':
+                result = readPlan(conn, payload)
             else:
                 raise ValueError(f'Unknown metadata request: {kind}')
         except Exception as e:

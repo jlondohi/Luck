@@ -24,7 +24,7 @@ def testTheSilentModeAndTheCoreLoadNoQtModule(srcPath):
             "MyPackages.core.queryRunner, MyPackages.core.metadataCatalog, MyPackages.core.resultProfile, "
             "MyPackages.core.rowAssertions, MyPackages.core.typedParameters, "
             "MyPackages.core.resultCompare, MyPackages.core.queryReview, MyPackages.core.localSql, "
-            "MyPackages.core.completionNames; "
+            "MyPackages.core.completionNames, MyPackages.core.queryPlan; "
             "print(sorted(name for name in sys.modules if name.startswith('PyQt6')))")
     result = runPython(code, srcPath)
 

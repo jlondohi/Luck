@@ -63,6 +63,14 @@ Before a query runs, LUCK checks its text for common mistakes. When it finds one
 
 Quotes and comments are not read, so `'where'` in a text does not count as a `WHERE`. The rules and the question are chosen in the [settings](EN-Settings#other-settings) (`query-review-rules` and `query-review-confirm`), and an administrator can fix them for every user. [Silent mode](EN-Silent-mode) does not review its file.
 
+## Execution plan
+
+**SQL** > **View the execution plan** shows how the database would run the selected text, or the query at the cursor, without running it: LUCK asks it with the `EXPLAIN` of the database (`EXPLAIN QUERY PLAN` in SQLite) on its own connection, so it also works while another query runs. The assistant `Explain` does the same. The plan opens in a window of its own, one line per row, in letters of one width so that its tree keeps its shape; it can be copied, filtered and saved like any result.
+
+Only one query is explained at a time, and not one that already starts with `EXPLAIN`: `EXPLAIN ANALYZE` would run it. Impala and Hive, PostgreSQL, MySQL and MariaDB, and SQLite are supported; the plan of SQL Server and Oracle needs more than one statement, and the file drivers (Access, Excel) have none.
+
+With Impala, the first lines warn of the usual causes of a slow query: a table without statistics (`COMPUTE STATS` computes them), a scan that reads every partition of a partitioned table, and a join that sends one side to every node (`BROADCAST`).
+
 ## Editing
 
 | Menu | Shortcut |

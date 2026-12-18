@@ -63,6 +63,14 @@ Antes de ejecutar una consulta, LUCK revisa su texto en busca de errores comunes
 
 Las comillas y los comentarios no se leen, así que `'where'` dentro de un texto no cuenta como `WHERE`. Las reglas y la pregunta se eligen en la [configuración](ES-Configuracion#otras-opciones) (`query-review-rules` y `query-review-confirm`), y un administrador puede fijarlas para todos los usuarios. El [modo silencioso](ES-Modo-silencioso) no revisa su archivo.
 
+## Plan de ejecución
+
+**SQL** > **Ver el plan de ejecución** muestra cómo ejecutaría la base de datos el texto seleccionado, o la consulta del cursor, sin ejecutarla: LUCK lo pide con el `EXPLAIN` de la base de datos (`EXPLAIN QUERY PLAN` en SQLite) por su propia conexión, así que también funciona mientras corre otra consulta. El asistente `Explain` hace lo mismo. El plan se abre en una ventana propia, una línea por fila, con letras de un mismo ancho para que su árbol conserve la forma; se puede copiar, filtrar y guardar como cualquier resultado.
+
+Se explica una sola consulta a la vez, y no una que ya empiece por `EXPLAIN`: `EXPLAIN ANALYZE` la ejecutaría. Funciona con Impala y Hive, PostgreSQL, MySQL y MariaDB, y SQLite; el plan de SQL Server y Oracle necesita más de una sentencia, y los drivers de archivos (Access, Excel) no tienen uno.
+
+Con Impala, las primeras líneas advierten de las causas habituales de una consulta lenta: una tabla sin estadísticas (`COMPUTE STATS` las calcula), un escaneo que lee todas las particiones de una tabla particionada, y un join que envía un lado a todos los nodos (`BROADCAST`).
+
 ## Edición
 
 | Menú | Atajo |

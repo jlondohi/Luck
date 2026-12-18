@@ -20,7 +20,7 @@ from functools import partial
 from PyQt6.QtWidgets import (QApplication
     , QFileDialog, QInputDialog, QMessageBox, QTabBar, QToolButton)
 from PyQt6.QtGui import (QCursor
-    , QDragEnterEvent, QDragMoveEvent, QDropEvent, QIcon, QDesktopServices)
+    , QDragEnterEvent, QDragMoveEvent, QDropEvent, QIcon, QDesktopServices, QFontDatabase)
 from PyQt6.QtCore import (Qt, QUrl, QMetaObject, QDateTime, QLocale)
 #Importing custom classes and methods
 from MyPackages.AboutWidget import AboutWidget
@@ -39,6 +39,7 @@ from MyPackages.core.resultProfile import profileColumns, profileFrame
 from MyPackages.core.resultCompare import (CompareError, changeColumn, columnColumn, compareFrames,
     firstColumn, secondColumn)
 from MyPackages.core.localSql import LocalSqlError, localTables, runLocalSql
+from MyPackages.core.queryPlan import PlanError, planQuery, planWarnings
 from MyPackages.UnlinkedResultsWindow import UnlinkedResultsWindow
 from MyPackages.SessionHandler import backupSetting, backupFileName, checkBackupFolder
 
@@ -2029,6 +2030,84 @@ def queryResultsLocally(self, *args):
     localWindow.show()
     localWindow.fitToResults()
     return localWindow
+
+#Execution plan of a query
+#-------------------------
+def informQueryPlan(self, text, icon=QMessageBox.Icon.Warning, *args):
+    """Shows `text` in a message box titled as the execution plan."""
+    msg = QMessageBox(self)
+    msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(icon)
+    msg.setWindowTitle(self.i18nNes('tab-result', 'plan', 'title'))
+    msg.setText(text)
+    msg.exec()
+
+def showQueryPlan(self, *args):
+    """
+    Asks the execution plan of the selected text, or of the query of the cursor, to the
+    metadata worker, which reads it with the EXPLAIN of the database without running the
+    query (``core.queryPlan``); ``endQueryPlan`` shows it. Only one statement is explained, and
+    not one that is already an EXPLAIN. A connection is needed.
+
+    Returns:
+        int or None: The identifier of the request; None when the plan is not asked.
+    """
+    editor = getattr(self, 'current_etlEditor', None)
+    if editor is None:
+        return None
+    selected = editor.textCursor().selectedText().replace('\u2029', '\n')
+    found = self.identifyQuery() if not selected.strip() else None
+    text = selected if selected.strip() else (found[0] if found else '')
+    try:
+        statement = planQuery(text)
+    except PlanError as exc:
+        logging.info(f'Execution plan not asked: {exc}')
+        self.informQueryPlan(self.i18nNes('tab-result', 'plan', 'error', exc.reason).format(exc.detail))
+        return None
+    if not self.verifyConn():
+        return None
+    self.lbl_status.setText(self.i18nNes('tab-result', 'plan', 'reading'))
+    return self.requestMetadata('plan', '', partial(self.endQueryPlan, statement), payload=statement)
+
+def endQueryPlan(self, statement, requestId, plan, error, *args):
+    """
+    Shows the execution plan read by the metadata worker in an independent window, with
+    letters of one width so that its tree keeps its shape, and its warnings first (Impala).
+
+    Args:
+        statement (str): The query explained.
+        requestId (int): Identifier of the request.
+        plan (QueryPlan): The plan, or None on failure.
+        error (str): Error message ('' if none).
+
+    Returns:
+        ResultCopyWindow or None: The window with the plan.
+    """
+    self.lbl_status.setText('')
+    if error or plan is None:
+        self.informQueryPlan(self.i18nNes('tab-result', 'plan', 'error', 'failed').format(error))
+        return None
+    if plan.lines is None:
+        self.informQueryPlan(self.i18nNes('tab-result', 'plan', 'error', 'unsupported').format(plan.dbms))
+        return None
+    warnings = [self.i18nNes('tab-result', 'plan', 'warning', kind).format(*values)
+                for kind, values in planWarnings(plan.dbms, plan.lines)]
+    lines = warnings + ([''] if warnings else []) + plan.lines
+    rows = pl.DataFrame({self.i18nNes('tab-result', 'plan', 'column'): lines}).cast(pl.String)
+    planWindow = ResultCopyWindow(self, rows, 'base', plan.dbms, self.i18nNes('tab-result', 'plan', 'title'))
+    planWindow.setStyleSheet( self.dict_themeSheets[self.globalTheme].rendered )
+    #Letters of one width: the indentation draws the tree of the plan
+    font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
+    font.setPointSize(self.cfg_session.index.get('prede_font')['result-size'])
+    planWindow.result.setFont(font)
+    planWindow.result.setToolTip(statement[:500])
+    #Kept until it is destroyed, and closed with LUCK, like a copy of results
+    self.resultCopyWindows.append(planWindow)
+    planWindow.destroyed.connect(partial(forgetResultCopyWindow, self, planWindow))
+    planWindow.show()
+    planWindow.fitToResults()
+    return planWindow
 
 #Showing the results of the tabs in a second window, and only the code here
 def unlinkResults(self, *args):

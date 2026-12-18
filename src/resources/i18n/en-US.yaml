@@ -79,6 +79,7 @@ sql:
   end-log: Stop recording
   packs: Add assistants and templates
   query-results: Query the results
+  query-plan: View the execution plan
 ai:
   analyze-query1: Analyze query with AI
   analyze-query2: Analyze query with
@@ -303,6 +304,20 @@ tab-result:
       several: "Only one query is run at a time, and there are {}."
       not-reading: "Only a query that reads (SELECT or WITH) runs on the results, not {}."
       failed: "The query cannot be run: {}"
+  plan:
+    title: "Execution plan"
+    column: "Plan"
+    reading: "Reading the execution plan..."
+    warning:
+      missing-stats: "Warning: the table {0} has no statistics, so the plan cannot estimate its rows (COMPUTE STATS {0} computes them)."
+      all-partitions: "Warning: the scan {0} reads all {2} partitions of {1}; a filter on its partition columns would read fewer."
+      broadcast: "Warning: the exchange {0} sends one side of a join to every node (BROADCAST); with a large table, a partitioned join (the SHUFFLE hint) may be faster."
+    error:
+      no-query: "There is no query to explain: write one or select it."
+      several: "The plan of one query is read at a time: select only one."
+      explain: "The query is already an {0}: write it without it (EXPLAIN ANALYZE would run the query)."
+      unsupported: "LUCK cannot read the plan of {0}: its plan needs more than one statement, or its driver has none."
+      failed: "The plan cannot be read: {0}"
   copy-window:
     title: Copy of results
     note: Write a note to remember what these results are

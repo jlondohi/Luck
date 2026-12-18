@@ -1212,8 +1212,8 @@ def showQueryCancelFailed(self, error, *args):
 def runAssist(self, *args):
     """
     Runs the assistant of the Assistants menu whose action sent the signal: its query
-    (``list_assist``) with ``{table}`` replaced by the word of the cursor. 'Explain' runs
-    ``explain`` with the query of the cursor; 'Count by ingestion' and 'Copy columns' first ask
+    (``list_assist``) with ``{table}`` replaced by the word of the cursor. 'Explain' shows the
+    execution plan of the query of the cursor (``showQueryPlan``); 'Count by ingestion' and 'Copy columns' first ask
     the metadata worker for the columns of the table and continue in ``finishAssist``. A
     connection is needed.
     """
@@ -1244,11 +1244,10 @@ def runAssist(self, *args):
     #Taking the query corresponding to the actionMenu
     query = self.list_assist.index[action.text()]
     
-    #Identifying if it is the explainand and modifying query
+    #'Explain' shows the execution plan of the query of the cursor in its own window
     if action.text() == 'Explain':
-        query, _, _ = self.identifyQuery()
-        query = 'explain '+ query
-        table = ' '
+        self.showQueryPlan()
+        return None
 
     #Other exit conditions -- Checking table name
     if table == False:

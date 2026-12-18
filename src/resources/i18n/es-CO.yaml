@@ -79,6 +79,7 @@ sql:
   end-log: Detener grabación
   packs: Agregar asistentes y plantillas
   query-results: Consultar los resultados
+  query-plan: Ver el plan de ejecución
 ai:
   analyze-query1: Analizar consulta con AI
   analyze-query2: Analizar consulta con
@@ -303,6 +304,20 @@ tab-result:
       several: "Se ejecuta una sola consulta a la vez, y hay {}."
       not-reading: "Sobre los resultados solo se ejecuta una consulta que lee (SELECT o WITH), no {}."
       failed: "La consulta no se puede ejecutar: {}"
+  plan:
+    title: "Plan de ejecución"
+    column: "Plan"
+    reading: "Leyendo el plan de ejecución..."
+    warning:
+      missing-stats: "Advertencia: la tabla {0} no tiene estadísticas, así que el plan no puede estimar sus filas (COMPUTE STATS {0} las calcula)."
+      all-partitions: "Advertencia: el escaneo {0} lee las {2} particiones de {1}; un filtro sobre sus columnas de partición leería menos."
+      broadcast: "Advertencia: el intercambio {0} envía un lado de un join a todos los nodos (BROADCAST); con una tabla grande, un join particionado (la sugerencia SHUFFLE) puede ser más rápido."
+    error:
+      no-query: "No hay consulta para explicar: escribe una o selecciónala."
+      several: "Se lee el plan de una consulta a la vez: selecciona solo una."
+      explain: "La consulta ya es un {0}: escríbela sin él (EXPLAIN ANALYZE ejecutaría la consulta)."
+      unsupported: "LUCK no puede leer el plan de {0}: su plan necesita más de una sentencia, o su driver no tiene uno."
+      failed: "El plan no se puede leer: {0}"
   copy-window:
     title: Copia de resultados
     note: Escribe una nota para recordar qué son estos resultados

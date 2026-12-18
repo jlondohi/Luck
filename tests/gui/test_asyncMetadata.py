@@ -108,6 +108,21 @@ def testTheTreeRequestsOfImpalaGiveTheTablesAndTheDescription(server):
     assert described.equals(describeResult)
 
 
+def testThePlanIsReadInTheWorker(server, monkeypatch):
+    from MyPackages.core.queryPlan import QueryPlan
+    readings = []
+    monkeypatch.setattr(metadataModule, 'readPlan',
+                        lambda conn, text: readings.append((conn.connectionString, text)) or QueryPlan('Impala', ['PLAN-ROOT SINK']))
+    worker = AsyncMetadata()
+    answers = []
+    worker.finished.connect(lambda *answer: answers.append(answer))
+
+    worker.runRequest(1, 'plan', 'DSN_A', '', 'select 1')
+
+    assert readings == [('DSN=DSN_A', 'select 1')]
+    assert answers == [(1, 'plan', 'select 1', QueryPlan('Impala', ['PLAN-ROOT SINK']), '')]
+
+
 def testTheConnectionIsReused(server):
     runWorker(AsyncMetadata(), (1, 'describe', 'DSN_A', 'q'), (2, 'tables', 'DSN_A', 'q'), (3, 'describe', 'DSN_A', 'q'))
 
