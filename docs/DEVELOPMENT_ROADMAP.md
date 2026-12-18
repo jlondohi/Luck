@@ -277,7 +277,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-190 | Optional typed parameters with default values | Data engineering | Feature | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-191 | Compare two results | Data engineering | Feature | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-192 | View the execution plan of a query | Data engineering | Feature | 🔵 P3 | LUCK-164 | ⬜ PENDING |
-| LUCK-193 | SQL over the results and local files | Data engineering | Feature | 🔵 P3 | LUCK-179 | ⬜ PENDING |
+| LUCK-193 | SQL over the results and local files | Data engineering | Feature | 🔵 P3 | LUCK-179 | 🟩 VERIFIED |
 | LUCK-194 | One data source per tab | Data engineering | Feature | 🔵 P3 | LUCK-153, LUCK-179 | ⬜ PENDING |
 | LUCK-195 | Copy data from one database to another | Data engineering | Feature | 🔵 P3 | LUCK-179, LUCK-194 | ⬜ PENDING |
 | LUCK-196 | The silent mode has no machine-readable output, ignores the parameter files and cannot list data sources | Integration | Feature | 🔵 P3 | LUCK-159 | 🟩 VERIFIED |
@@ -306,8 +306,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 26 | 0 | 26/28 |
 | 🟡 P2 | 3 | 1 | 53 | 0 | 53/57 |
-| 🔵 P3 | 13 | 5 | 99 | 4 | 99/117 |
-| **Total** | **18** | **6** | **186** | **4** | **186/210** |
+| 🔵 P3 | 12 | 5 | 100 | 4 | 100/117 |
+| **Total** | **17** | **6** | **187** | **4** | **187/210** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -3517,12 +3517,13 @@ Capabilities proposed by the audit A3 (§8) for data engineers. The type **Featu
 - **Completion criteria:** tests of the parsing of sample plans; manual check on `dsn_impala` (recorded); the full suite passes on Windows and Linux.
 
 #### LUCK-193 — SQL over the results and local files
-- **Type:** Feature · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Feature · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-17: tests of the queries over registered results, real window on dsn_impala, full suite on Windows and Linux)
 - **Registered (2026-12-13):** audit A3 §8 F10; phase E.
 - **Problem:** to join or filter results already fetched, or a CSV or Parquet file, the user must load them into a database.
 - **Recommended solution:** a "Local" pseudo-connection that registers the results of the tabs (and later files) in `pl.SQLContext`; clearly labeled, because its SQL dialect is not the database's. DuckDB would be a later option (larger package; evaluation needed).
 - **Dependencies:** depends on LUCK-179.
 - **Completion criteria:** tests of queries over registered results; the full suite and `test_wiki.py` pass on Windows and Linux.
+- **Result (2026-12-17, branch `feat/LUCK-193-local-sql`):** new module `MyPackages.core.localSql` (without Qt): `tableName` makes a table name of each title (lowercase ASCII letters, digits and `_`; `t_` before a leading digit or an SQL word; a number for a repeated name), `localTables` registers the results, `localQuery` accepts only one query that reads (`SELECT` or `WITH`, comments removed) and `runLocalSql` runs it in a new `pl.SQLContext` each time, so no statement can change what the next query sees (polars itself accepts `DELETE` and `CREATE TABLE` over its context). Errors are a `LocalSqlError` with a reason (`no-query`, `several`, `not-reading`, `failed`) that the window translates; a panic of polars is caught too. The table functions of polars (`read_csv`, `read_parquet`, ...) read local files in the same query, which covers the files of the title. Instead of a pseudo-connection in the DSN menu, which would change the connection flow, the window has **SQL** > **Query the results** (`queryResultsLocally`): the selection or the query at the cursor runs over the results of the tabs and copy windows (`comparableResults`), and the rows open in a `ResultCopyWindow` titled "Local SQL (polars) - Tables: ..."; a partial result is named in the title; a refused query is explained with the table names. Parameters are not replaced. i18n `sql.query-results` and `tab-result.local-sql.*`; wiki Results EN/ES (SQL over the results); Sphinx page. Tests: `tests/unit/test_localSql.py` (22 cases) and `tests/gui/test_localSqlWindow.py` (7). Real window on `dsn_impala` (script, read-only queries): a copy of `SELECT DISTINCT * FROM default.luck_dogs` joined locally with a tab of the counts per breed gave the same 12 rows as the same join run on Impala; `DELETE FROM <tab>` was refused locally (it never uses the connection). Full suite: Windows 2228 passed, 19 skipped (on `90897fe`); Linux (WSL) 2231 passed, 16 skipped (on `d117c60`; the later commit only changes the window title). `test_wiki.py` passes.
 
 #### LUCK-194 — One data source per tab
 - **Type:** Feature · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
