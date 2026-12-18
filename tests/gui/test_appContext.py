@@ -1,4 +1,4 @@
-"""The About window and the syntax highlighting are built from an AppContext, without the main window.
+"""The About window, the syntax highlighting and the search window are built from an AppContext.
 
 The context of the first test is made by hand from the distributed settings: no
 ``MainWindow`` exists, which is the point of giving widgets a context.
@@ -83,3 +83,70 @@ def testChangingTheProfileRecolorsThroughTheContext(mainWindow):
 
     for editor in mainWindow.centralWidget().findChildren(MyPlainTextEdit):
         assert editor.highlighter.profiles is mainWindow.appContext.dict_profiles[other]
+
+
+#The search window of the editor takes the context too
+#-----------------------------------------------------
+@pytest.fixture
+def searchWindow(qtbot, context):
+    from PyQt6.QtWidgets import QPlainTextEdit
+    from MyPackages.MySearchWidget import MySearchWidget
+    editor = QPlainTextEdit()
+    editor.searchedWord = None
+    qtbot.addWidget(editor)
+    search = MySearchWidget(context, editor)
+    qtbot.addWidget(search)
+    return search, editor
+
+
+def testTheSearchWindowNeedsOnlyAContextAndAnEditor(searchWindow, context):
+    search, editor = searchWindow
+
+    assert search.context is context
+    assert search.textWidget is editor
+    #parent() is the method of Qt again: no Qt parent until the window anchors it to its editor
+    assert search.parent() is None
+
+    search.qle_textSearch.setText('luck')
+
+    assert editor.searchedWord == 'luck'
+
+
+def testTheButtonsOfTheSearchWindowEmitItsSignals(searchWindow):
+    search, _ = searchWindow
+    emitted = []
+    for name in ('upBoton', 'downBoton', 'reemOne', 'reemAll'):
+        getattr(search, name).connect(lambda name=name: emitted.append(name))
+
+    for button in (search.bt_up, search.bt_down, search.bt_replaceO, search.bt_replaceA):
+        button.click()
+
+    assert emitted == ['upBoton', 'downBoton', 'reemOne', 'reemAll']
+
+
+def testReplaceShowsItsFieldAndClosingForgetsTheWord(searchWindow):
+    search, editor = searchWindow
+    ended = []
+    search.endSearching.connect(lambda: ended.append(True))
+    search.show()
+    search.qle_textSearch.setText('luck')
+
+    search.bt_showReplace.click()
+    assert search.fm_replace.isVisible()
+    assert not search.bt_showReplace.isEnabled()
+
+    search.close()
+    assert editor.searchedWord is None
+    assert ended == [True]
+
+
+def testTheSearchWindowOfTheMainWindowTakesItsContext(mainWindow):
+    mainWindow.tabWidget.setCurrentIndex(1)
+    mainWindow.searchText()
+    editor = mainWindow.current_etlEditor
+    search = mainWindow.dict_MySearchWidget[editor.objectName()]
+
+    assert search.context is mainWindow.appContext
+    #Its Qt parent is the editor it is anchored to, no longer hidden by an attribute
+    assert search.parent() is editor
+    search.close()

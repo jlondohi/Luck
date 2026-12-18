@@ -10,6 +10,10 @@ class MySearchWidget(QMainWindow):
     """
     Find and replace widget for text editors, supporting search, replace, and navigation.
 
+    It takes the folders of the application from an ``AppContext``, not from the main window,
+    so it can be built without one; the searches themselves are done by whoever connects to
+    its signals. Its Qt parent (``parent()``) is the editor it is anchored to.
+
     Signals:
         endSearching (): Emitted when the search widget is closed.
         textSearch (str): Emitted when the search text changes.
@@ -20,12 +24,13 @@ class MySearchWidget(QMainWindow):
         reemAll (): Emitted when the replace-all button is pressed.
 
     Attributes:
+        context (AppContext): The services of the application (paths).
         textWidget (QWidget): Reference to the associated text editor widget.
         _width (int): Width of the search widget.
         _high (int): Height of the search widget.
 
     Methods:
-        __init__(self, textEditor): Initializes the search widget.
+        __init__(self, context, textEditor): Initializes the search widget.
         initWindow(self, *args): Sets up the widget geometry and initial state.
         showReem(self, *args): Shows the replace UI.
         setEditor(self, textWidget, *args): Sets the associated text editor.
@@ -44,17 +49,19 @@ class MySearchWidget(QMainWindow):
     reemOne      = pyqtSignal()
     reemAll      = pyqtSignal()
     
-    def __init__(self, parent, textEditor):
+    def __init__(self, context, textEditor):
         """
         Initializes the search widget and connects signals.
 
         Args:
+            context (AppContext): The services of the application; its ``paths`` give the
+                interface file of the widget.
             textEditor (QWidget): The text editor to associate with this search widget.
         """
         super().__init__()
-        self.parent = parent
+        self.context = context
         self.textWidget = textEditor
-        uic.loadUi(str(self.parent.paths.uiDir / 'Search.ui'), self)
+        uic.loadUi(str(self.context.paths.uiDir / 'Search.ui'), self)
         self.setWindowFlags(Qt.WindowType.Tool)
         self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
         self.setWindowOpacity(0.7)
