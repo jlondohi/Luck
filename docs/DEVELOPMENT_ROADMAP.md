@@ -293,7 +293,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-206 | Opening a connection has no time limit, and an administrator cannot set one | SQL | Improvement | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-207 | A script saved with a UTF-8 BOM sends the BOM to the database | SQL | Confirmed (test) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-208 | No test detects invalid escape sequences in the code | Quality | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-209 | A CSV opened in Excel runs the texts that start with `=` as formulas | Security | Recommendation | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-209 | A CSV opened in Excel runs the texts that start with `=` as formulas | Security | Recommendation | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-210 | Remove the deprecated aliases of the renamed names | Quality | Improvement | 🔵 P3 | LUCK-183 | ⬜ PENDING |
 | LUCK-211 | The schema tree of file data sources (Access, Excel) | Data engineering | Improvement | 🔵 P3 | LUCK-164 | ⬜ PENDING |
 | LUCK-212 | The test that the documentation build does not write to the user folder failed once | Quality | To verify | 🔵 P3 | — | 🟩 VERIFIED |
@@ -306,8 +306,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 26 | 0 | 26/28 |
 | 🟡 P2 | 3 | 1 | 53 | 0 | 53/57 |
-| 🔵 P3 | 12 | 5 | 100 | 4 | 100/117 |
-| **Total** | **17** | **6** | **187** | **4** | **187/210** |
+| 🔵 P3 | 11 | 5 | 101 | 4 | 101/117 |
+| **Total** | **16** | **6** | **188** | **4** | **188/210** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -751,13 +751,15 @@ Discarded tasks are not counted in "Verified / total".
 - **Result (2026-12-14, branch `test/LUCK-208-escape-sequences`):** `tests/unit/test_escapeSequences.py` compiles every `.py` of `src/` and `tests/` from its text with `SyntaxWarning` as an error. Its self-test finds the warning in a temporary module and not in raw strings or escaped backslashes; run on the highlighter of commit `e2e5a0a` it reports `MySyntaxHighlighter.py:313: invalid escape sequence '\d'`; the repository passes. Full suite: Windows 1824 passed, 14 skipped; Linux (WSL) 1827 passed, 11 skipped.
 
 #### LUCK-209 — A CSV opened in Excel runs the texts that start with `=` as formulas
-- **Type:** Recommendation · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Recommendation · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-17: decision recorded, tests of the texts that change and of those that do not, full suite on Windows and Linux)
 - **Registered (2026-12-14):** found during LUCK-178 in the autonomous phase of 1.3.0.
 - **Problem:** the CSV files of LUCK keep each text as it comes from the database. When a CSV is opened in Excel (the quick export opens it with the default program), a text that starts with `=`, `+`, `-` or `@` is read as a formula, so a value such as `=HYPERLINK(...)` becomes active (CSV or formula injection). The Excel files no longer have this problem since LUCK-178.
 - **Evidence:** `src/MyPackages/ResultExport.py` (`writeResult`, CSV branch: `write_csv`).
 - **Recommended solution:** decide with the developer, since every option changes the data of the file: an option (off by default, or on for the quick export only) that writes such texts with a leading `'`; or a warning in the wiki. Numbers with a sign are numbers, not texts, and must not change.
 - **Dependencies:** none. Related to LUCK-178.
 - **Completion criteria:** the decision recorded; if an option is added, tests of the texts that change and of the numbers that do not; the full suite passes on Windows and Linux.
+- **Decision (2026-12-17, developer):** only the quick export (**SQL** > **Query and save**, which opens its CSV at once) protects the texts; the files saved with **Query and save as**, the data-folder fallback and the silent mode keep the texts as they are; no setting.
+- **Result (2026-12-17, branch `fix/LUCK-209-csv-formulas`):** `ResultExport.protectFormulas` puts `'` before each text that starts with `=`, `+`, `-`, `@`, a tab or a carriage return, unless the text is a number (`-5`, `+1.5e3`, `-0,5`); columns that are not texts are untouched. `exportResult` applies it only for the `quick` plan. Tests in `tests/unit/test_resultExport.py`: 12 texts (which change, which do not, a null), the quick export writes the protected CSV, and a saved CSV and Excel keep `=1+1` (2). Wiki Results EN/ES (Saving results) explains it. Full suite: Windows 2243 passed, 19 skipped; Linux (WSL) 2246 passed, 16 skipped.
 
 #### LUCK-210 — Remove the deprecated aliases of the renamed names
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
