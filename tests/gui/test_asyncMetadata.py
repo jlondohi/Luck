@@ -257,14 +257,16 @@ def testCallbacksAreMatchedToTheirRequests(qtbot, server, wiredWindow):
 # Tree: DESCRIBE and SHOW TABLES
 #------------------------------------------------------------
 def makeTreeView(cursorIsWorking=True):
-    """MyTreeView methods bound to a light fake; a query is running by default."""
-    parent = SimpleNamespace(
-        cursorIsWorking=cursorIsWorking, verifyConn=lambda: True, conn=SharedConnection(),
-        requestMetadata=MagicMock(side_effect=range(1, 100)), tableDescribed=MagicMock(),
-        lbl_status=MagicMock(), actualSession=MagicMock(), refreshCompletionWords=MagicMock(),
-        rememberCompletionColumns=MagicMock())
+    """MyTreeView methods bound to a light fake; a query is running by default.
+
+    The tree only knows the two functions of the metadata worker; its signals are mocks."""
+    #The window: a query is running on its connection, which the tree never uses
+    window = SimpleNamespace(cursorIsWorking=cursorIsWorking, conn=SharedConnection())
     view = SimpleNamespace(
-        parent=parent, describeReady=MagicMock(), describeRequestId=None, describeParts=(), updating=False,
+        window=window, verifyConn=lambda: True, requestMetadata=MagicMock(side_effect=range(1, 100)),
+        describeReady=MagicMock(), describedTableChanged=MagicMock(), columnsDescribed=MagicMock(),
+        statusMessage=MagicMock(), tablesUpdated=MagicMock(),
+        describeRequestId=None, describeParts=(), updating=False,
         _status='status', _table='table', _error='error', _running='running', _failed='failed', _msg6='msg6',
         sessionTree={'tree': {'default': {}}}, loadData=MagicMock(), i18nNes=lambda *keys: '.'.join(keys))
     for name in ('describeOfTree', 'endDescribe', 'updateTables', 'endUpdateTables'):
@@ -281,8 +283,8 @@ def testDescribeWorksWhileAQueryIsRunning():
 
     view.describeOfTree('default.luck_dogs')
 
-    kind, query, callback = view.parent.requestMetadata.call_args.args
-    assert (kind, view.parent.requestMetadata.call_args.kwargs) == ('treeColumns', {'payload': ('default', 'luck_dogs')})
+    kind, query, callback = view.requestMetadata.call_args.args
+    assert (kind, view.requestMetadata.call_args.kwargs) == ('treeColumns', {'payload': ('default', 'luck_dogs')})
     callback(view.describeRequestId, describeResult, '')
     running, described = emittedFrames(view)
     assert running['status'].to_list() == ['running']
@@ -292,9 +294,9 @@ def testDescribeWorksWhileAQueryIsRunning():
 def testOnlyTheLastDescribeIsShown():
     view = makeTreeView()
     view.describeOfTree('default.first')
-    firstCallback = view.parent.requestMetadata.call_args.args[2]
+    firstCallback = view.requestMetadata.call_args.args[2]
     view.describeOfTree('default.second')
-    secondCallback = view.parent.requestMetadata.call_args.args[2]
+    secondCallback = view.requestMetadata.call_args.args[2]
 
     firstCallback(1, describeResult, '')   #older answer arrives late
     secondCallback(2, describeResult, '')
@@ -306,7 +308,7 @@ def testOnlyTheLastDescribeIsShown():
 def testFailedDescribeShowsTheError():
     view = makeTreeView()
     view.describeOfTree('default.missing')
-    callback = view.parent.requestMetadata.call_args.args[2]
+    callback = view.requestMetadata.call_args.args[2]
 
     callback(view.describeRequestId, None, 'Table not found')
 
@@ -319,21 +321,21 @@ def testUpdateTablesWorksWhileAQueryIsRunning():
 
     view.updateTables('default')
     assert view.updating
-    kind, query, callback = view.parent.requestMetadata.call_args.args
+    kind, query, callback = view.requestMetadata.call_args.args
     callback(1, ['luck_dogs', 'luck_owners'], '')
 
-    assert (kind, view.parent.requestMetadata.call_args.kwargs) == ('treeTables', {'payload': 'default'})
+    assert (kind, view.requestMetadata.call_args.kwargs) == ('treeTables', {'payload': 'default'})
     assert view.sessionTree['tree']['default'] == {'luck_dogs': [None, None], 'luck_owners': [None, None]}
-    view.parent.actualSession.saveSessionTree.assert_called_once()
+    view.tablesUpdated.emit.assert_called_once_with(view.sessionTree)
     view.loadData.assert_called_once()
     assert not view.updating
-    view.parent.lbl_status.setText.assert_called_with('status-bar.updated-db')
+    view.statusMessage.emit.assert_called_with('status-bar.updated-db')
 
 
 def testFailedUpdateTablesAddsNothing():
     view = makeTreeView()
     view.updateTables('default')
-    view.parent.requestMetadata.call_args.args[2](1, None, 'denied')
+    view.requestMetadata.call_args.args[2](1, None, 'denied')
 
     assert view.sessionTree['tree']['default'] == {}
     assert not view.updating

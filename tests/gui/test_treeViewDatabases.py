@@ -1,27 +1,35 @@
 """Databases without tables, refreshed table lists and the tree search.
 
-A real ``MyTreeView`` is used with a fake MainWindow: the metadata worker is not run,
-its answer is given to ``endUpdateTables`` by hand.
+A real ``MyTreeView`` is built from a context and two mock functions of the metadata
+worker, without a window: the worker is not run, its answer is given to
+``endUpdateTables`` by hand, and its signals go to a mock window.
 """
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
 from PyQt6.QtCore import QPoint
 
 from MyPackages.MyTreeView import MyTreeView, filterPauseMs
-from helpers.fakes import fakeI18n
+from helpers.fakes import FakeConfig, fakeI18n
 
 iconsDir = Path(__file__).resolve().parents[2] / 'src' / 'resources' / 'icons'
 
 
 @pytest.fixture
 def tree(qtbot):
-    parent = MagicMock(name='MainWindow')
-    parent.paths.iconsDir = iconsDir
-    parent.i18nNes = fakeI18n
-    view = MyTreeView(parent)
+    context = SimpleNamespace(paths=SimpleNamespace(iconsDir=iconsDir), i18nNes=fakeI18n, list_assist=FakeConfig({}))
+    view = MyTreeView(context, MagicMock(name='requestMetadata'), MagicMock(name='verifyConn'))
     qtbot.addWidget(view)
+    #The window that shows the tree, which receives its signals
+    window = MagicMock(name='window')
+    view.window = window
+    view.columnsDescribed.connect(window.rememberCompletionColumns)
+    view.tablesUpdated.connect(window.saveUpdatedTree)
+    view.statusMessage.connect(window.lbl_status.setText)
+    view.describedTableChanged.connect(window.tableDescribed.setText)
+    view.updateAllRequested.connect(window.downloadTree)
     view.loadData({'tree': {'sales': {'orders': [None, None], 'old_orders': [None, None]},
                             'empty': {},
                             'hr': {'people': [None, None]}}})
@@ -75,9 +83,9 @@ def testADatabaseWithoutTablesIsADatabase(tree):
 
 def testADatabaseWithoutTablesOffersRefresh(tree, monkeypatch):
     assert openMenuAt(tree, proxyIndexOf(tree, 'empty'), monkeypatch) == 'database'
-    tree.parent.verifyConn.return_value = True
+    tree.verifyConn.return_value = True
     tree.actionUpdate.trigger()
-    call = tree.parent.requestMetadata.call_args
+    call = tree.requestMetadata.call_args
     assert (call.args[0], call.kwargs) == ('treeTables', {'payload': 'empty'})
 
 
@@ -102,39 +110,41 @@ def testRefreshingRemovesTheDeletedTablesAndAddsTheNewOnes(tree):
     refresh(tree, 'sales', ['orders', 'invoices'])
     assert tablesOf(tree, 'sales') == ['invoices', 'orders']
     assert tree.sessionTree['tree']['sales'] == {'orders': [None, None], 'invoices': [None, None]}
-    tree.parent.actualSession.saveSessionTree.assert_called_with(tree.sessionTree)
+    tree.window.saveUpdatedTree.assert_called_with(tree.sessionTree)
     #The other databases are not touched
     assert tablesOf(tree, 'hr') == ['people']
 
 
 def testRefreshingGivesTheNewTablesToTheAutocompletion(tree):
     refresh(tree, 'sales', ['orders', 'invoices'])
-    tree.parent.refreshCompletionWords.assert_called_once_with()
+    #The window saves the tree and refreshes the autocompletion (saveUpdatedTree)
+    tree.window.saveUpdatedTree.assert_called_once_with(tree.sessionTree)
+    tree.window.lbl_status.setText.assert_called_once_with('status-bar.updated-db')
 
 
 def testADescribedTableGivesItsColumnsToTheAutocompletion(tree):
     import polars as pl
-    tree.parent.verifyConn.return_value = True
-    tree.parent.requestMetadata.return_value = 7
+    tree.verifyConn.return_value = True
+    tree.requestMetadata.return_value = 7
     tree.describeOfTree('sales.orders', ('sales', 'orders'))
     describe = pl.DataFrame({'name': ['order_id'], 'type': ['int'], 'comment': ['']})
 
     tree.endDescribe(None, 7, describe, '')
 
-    tree.parent.rememberCompletionColumns.assert_called_once_with('sales', 'orders', describe)
+    tree.window.rememberCompletionColumns.assert_called_once_with('sales', 'orders', describe)
 
 
 def testAFailedOrOlderDescriptionGivesNoColumns(tree):
     import polars as pl
-    tree.parent.verifyConn.return_value = True
-    tree.parent.requestMetadata.return_value = 7
+    tree.verifyConn.return_value = True
+    tree.requestMetadata.return_value = 7
     tree.describeOfTree('sales.orders', ('sales', 'orders'))
     temp = pl.DataFrame({'status': ['running'], 'table': ['sales.orders'], 'error': ['']})
 
     tree.endDescribe(temp, 7, None, 'connection lost')
     tree.endDescribe(temp, 6, pl.DataFrame({'name': ['x']}), '')
 
-    tree.parent.rememberCompletionColumns.assert_not_called()
+    tree.window.rememberCompletionColumns.assert_not_called()
 
 
 def testADatabaseWhoseTablesWereAllDeletedBecomesEmpty(tree):

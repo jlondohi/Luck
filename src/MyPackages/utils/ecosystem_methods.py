@@ -98,6 +98,18 @@ def endAsynTree(self, localTree:dict, *args):
     self.asynTree.quit()
     # self.asynTree.deleteLater()
 
+#Function linked to the tables of a database updated in the tree
+def saveUpdatedTree(self, sessionTree:dict, *args):
+    """
+    Slot of ``MyTreeView.tablesUpdated``: saves the session tree after the tables of a
+    database were updated, and gives the new tables to the autocompletion.
+
+    Args:
+        sessionTree (dict): The session tree of the database tree.
+    """
+    self.actualSession.saveSessionTree(sessionTree)
+    self.refreshCompletionWords()
+
 #Function that creates a new tab in the window
 def ecosystemTab(self, *args):
     """
@@ -130,8 +142,12 @@ def ecosystemTab(self, *args):
     self.treeSearchBar.setPlaceholderText(self.i18nNes('tab-eco', 'searh-table'))
     treeLayout.addWidget(self.treeSearchBar)
     #Tree
-    self.dataBaseTree = MyTreeView(self)
+    self.dataBaseTree = MyTreeView(self.appContext, self.requestMetadata, self.verifyConn)
     self.dataBaseTree.setStyleSheet( self.dict_styledSheets['MyTreeView'] )
+    self.dataBaseTree.columnsDescribed.connect(self.rememberCompletionColumns)
+    self.dataBaseTree.statusMessage.connect(self.lbl_status.setText)
+    self.dataBaseTree.tablesUpdated.connect(self.saveUpdatedTree)
+    self.dataBaseTree.updateAllRequested.connect(lambda: self.downloadTree(force=True))
     self.treeSearchBar.textChanged.connect(self.dataBaseTree.scheduleFilter)
     treeLayout.addWidget(self.dataBaseTree)
     groupBoxTree.setLayout(treeLayout)
@@ -158,6 +174,7 @@ def ecosystemTab(self, *args):
     self.dbtResult.sizeChanged.connect(lambda font: self.applyFontSize(font, 'result'))
     
     self.dataBaseTree.describeReady.connect(self.dbtResult.loadData)
+    self.dataBaseTree.describedTableChanged.connect(self.tableDescribed.setText)
     resultLayout.addWidget(self.dbtResult)
     groupBoxResult.setLayout(resultLayout)
 

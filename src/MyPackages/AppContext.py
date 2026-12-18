@@ -32,6 +32,7 @@ class AppContext:
         cfg_session (YamlHandler): The settings of the session (``config_session.yaml``),
             such as its style profile.
         dict_profiles (dict): The style profiles, by name.
+        list_assist (YamlHandler): The assistants of the user (``config_assistant.yaml``).
     """
     i18nNes: Callable[..., str]
     paths: Any
@@ -40,3 +41,4 @@ class AppContext:
     cfg_app: Any
     cfg_session: Any
     dict_profiles: dict
+    list_assist: Any

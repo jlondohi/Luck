@@ -452,7 +452,7 @@ class MainWindow(QMainWindow):
         self.appContext = AppContext(i18nNes=self.i18nNes, paths=self.paths,
                                      cfg_shortcut=self.cfg_shortcut, version=self.version,
                                      cfg_app=self.cfg_app, cfg_session=self.cfg_session,
-                                     dict_profiles=self.dict_profiles)
+                                     dict_profiles=self.dict_profiles, list_assist=self.list_assist)
 
         #Checking the profile of the session before anything is styled with it
         sessionProfile = self.cfg_session.index.get('internal_profile')
@@ -944,6 +944,7 @@ MainWindow.setShortcuts = set_shortcuts.setShortcuts
 MainWindow.downloadTree = ecosystem_methods.downloadTree
 MainWindow.ecosystemTab = ecosystem_methods.ecosystemTab
 MainWindow.endAsynTree = ecosystem_methods.endAsynTree
+MainWindow.saveUpdatedTree = ecosystem_methods.saveUpdatedTree
 
 #==================================================================
 #Binding functions related to tabs in general

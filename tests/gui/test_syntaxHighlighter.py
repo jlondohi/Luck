@@ -39,7 +39,7 @@ def makeHighlighter(qapp, profile: dict, syntaxIndex: dict, text: str = ''):
     context = AppContext(i18nNes=None, paths=None, cfg_shortcut=None, version=None,
                          cfg_session=SimpleNamespace(index={'internal_profile': 'Test'}),
                          cfg_app=SimpleNamespace(index={}),
-                         dict_profiles={'Test': profile})
+                         dict_profiles={'Test': profile}, list_assist=None)
     document = QTextDocument()
     #As in the editor; without a layout the document does not report its changes
     document.setDocumentLayout(QPlainTextDocumentLayout(document))

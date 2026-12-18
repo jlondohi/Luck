@@ -22,7 +22,7 @@ def context(srcPath):
     version.index['version'] = '9.8.7'
     return AppContext(i18nNes=fakeI18n, paths=paths,
                       cfg_shortcut=YamlHandler(str(paths.settingsDir / 'config_shortcut.yaml')), version=version,
-                      cfg_app=None, cfg_session=None, dict_profiles={})
+                      cfg_app=None, cfg_session=None, dict_profiles={}, list_assist=None)
 
 
 def testTheAboutWindowNeedsOnlyAContext(qtbot, context):
@@ -51,6 +51,7 @@ def testTheMainWindowGivesItsServicesToTheContext(mainWindow):
     assert context.cfg_app is mainWindow.cfg_app
     assert context.cfg_session is mainWindow.cfg_session
     assert context.dict_profiles is mainWindow.dict_profiles
+    assert context.list_assist is mainWindow.list_assist
 
 
 def testShowAboutOpensItFromTheMainWindow(mainWindow):
@@ -282,3 +283,108 @@ def testTheMenuOfTheBarOpensAndSavesThroughTheWindow(mainWindow, monkeypatch):
     newBar.openRequested.emit()
 
     assert calls == [('save', '', 'saveAs'), ('open', True)]
+
+
+#The database tree takes the context and two functions of the metadata worker
+#----------------------------------------------------------------------------
+@pytest.fixture
+def treeAlone(qtbot, context):
+    """A tree built from a context and plain functions, without a window, with its signals recorded."""
+    import polars as pl
+    from helpers.fakes import FakeConfig
+    from MyPackages.MyTreeView import MyTreeView
+    context = dataclasses.replace(context, cfg_session=FakeConfig({'fetch-limit': 2}),
+                                  list_assist=FakeConfig({'Describe': 'DESCRIBE {table}'}))
+    requests = []
+
+    def requestMetadata(kind, query, callback, payload=None):
+        requests.append((kind, query, callback, payload))
+        return len(requests)
+
+    tree = MyTreeView(context, requestMetadata, lambda: True)
+    qtbot.addWidget(tree)
+    tree.requests = requests
+    tree.emitted = []
+    for name in ('describedTableChanged', 'columnsDescribed', 'statusMessage', 'tablesUpdated', 'updateAllRequested'):
+        getattr(tree, name).connect(lambda *args, name=name: tree.emitted.append((name,) + args))
+    tree.shown = []
+    tree.describeReady.connect(tree.shown.append)
+    tree.loadData({'tree': {'sales': {'orders': [None, None]}}})
+    tree.frame = pl.DataFrame({'name': ['id', 'total', 'day'], 'type': ['int', 'double', 'date']})
+    return tree
+
+
+def testTheTreeNeedsOnlyAContextAndTheFunctionsOfTheWorker(treeAlone, context):
+    assert treeAlone.context.i18nNes is context.i18nNes
+    assert treeAlone.parent() is None
+    assert treeAlone.proxyModel.index(0, 0).data() == 'sales'
+
+
+def testADescriptionTellsItsTitleAndItsColumns(treeAlone):
+    treeAlone.describeOfTree('sales.orders', ('sales', 'orders'))
+    kind, _, callback, payload = treeAlone.requests[-1]
+    callback(1, treeAlone.frame, '')
+
+    assert (kind, payload) == ('treeColumns', ('sales', 'orders'))
+    assert treeAlone.emitted == [('describedTableChanged', 'execution.header.table: sales.orders'),
+                                 ('columnsDescribed', 'sales', 'orders', treeAlone.frame)]
+    assert treeAlone.shown[-1] is treeAlone.frame
+
+
+def testUpdatingADatabaseTellsTheStatusAndGivesTheTreeToSave(treeAlone):
+    treeAlone.updateTables('sales')
+    kind, _, callback, payload = treeAlone.requests[-1]
+    callback(1, ['orders', 'invoices'], '')
+
+    assert (kind, payload) == ('treeTables', 'sales')
+    assert treeAlone.emitted == [('statusMessage', 'status-bar.update-db'),
+                                 ('tablesUpdated', treeAlone.sessionTree),
+                                 ('statusMessage', 'status-bar.updated-db')]
+    assert set(treeAlone.sessionTree['tree']['sales']) == {'orders', 'invoices'}
+
+
+def testUpdatingEveryDatabaseIsAskedToTheWindow(treeAlone):
+    treeAlone.updateAllTree()
+    assert treeAlone.emitted == [('updateAllRequested',)]
+
+
+def testTheAssistantsShowTheFetchLimitOfTheSession(treeAlone):
+    treeAlone.runAssistOnTable('Describe', 'sales.orders')
+    treeAlone.requests[-1][2](1, treeAlone.frame, '')
+    assert treeAlone.shown[-1].height == 2
+
+    #The window changes the limit of the session when the user changes it
+    treeAlone.context.cfg_session.index['fetch-limit'] = 3
+    treeAlone.runAssistOnTable('Describe', 'sales.orders')
+    treeAlone.requests[-1][2](2, treeAlone.frame, '')
+    assert treeAlone.shown[-1].height == 3
+
+
+def testTheMainWindowAnswersEverySignalOfItsTree(mainWindow):
+    tree = mainWindow.dataBaseTree
+
+    assert tree.context is mainWindow.appContext
+    assert (tree.requestMetadata, tree.verifyConn) == (mainWindow.requestMetadata, mainWindow.verifyConn)
+    for signal in ('describeReady', 'describedTableChanged', 'columnsDescribed', 'statusMessage',
+                   'tablesUpdated', 'updateAllRequested'):
+        assert tree.receivers(getattr(tree, signal)) == 1, signal
+
+
+def testTheSignalsOfTheTreeReachTheWindow(mainWindow, monkeypatch):
+    from unittest.mock import MagicMock
+    tree = mainWindow.dataBaseTree
+    monkeypatch.setattr(mainWindow.actualSession, 'saveSessionTree', MagicMock(name='saveSessionTree'))
+    monkeypatch.setattr(mainWindow, 'refreshCompletionWords', MagicMock(name='refreshCompletionWords'))
+    monkeypatch.setattr(mainWindow, 'downloadTree', MagicMock(name='downloadTree'))
+    sessionTree = {'tree': {'sales': {'orders': [None, None]}}}
+
+    tree.describedTableChanged.emit('table: sales.orders')
+    tree.statusMessage.emit('updated')
+    tree.tablesUpdated.emit(sessionTree)
+    tree.updateAllRequested.emit()
+
+    assert mainWindow.tableDescribed.text() == 'table: sales.orders'
+    assert mainWindow.lbl_status.text() == 'updated'
+    mainWindow.actualSession.saveSessionTree.assert_called_once_with(sessionTree)
+    mainWindow.refreshCompletionWords.assert_called_once_with()
+    mainWindow.downloadTree.assert_called_once_with(force=True)

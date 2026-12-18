@@ -52,12 +52,26 @@ class MyTreeView(QTreeView):
     """
     Custom QTreeView for displaying and interacting with a database tree, including context menus and filtering.
 
-    Signals:
-        describeReady (pl.DataFrame): Emitted when a table description DataFrame is ready.
+    It takes its texts, icons, assistants and fetch limit from an ``AppContext``, and asks
+    the metadata worker through the two functions it is given (``requestMetadata`` and
+    ``verifyConn``). It changes nothing of a window: it tells what happened through its
+    signals, which the window that shows it connects.
+
+    Its signals: ``describeReady`` (pl.DataFrame) when a table description or the answer of
+    an assistant is ready; ``describedTableChanged`` (str) with the title of what is being
+    described; ``columnsDescribed`` (str, str, pl.DataFrame) with the database, the table and
+    the columns of a description, for the autocompletion; ``statusMessage`` (str) with a text
+    for the status bar; ``tablesUpdated`` (dict) with the session tree after the tables of a
+    database were updated, to be saved; ``updateAllRequested`` when every database must be
+    downloaded again.
 
     Attributes:
         app (QApplication): Reference to the QApplication instance.
-        parent (QWidget): Parent widget.
+        context (AppContext): The services of the application (i18nNes, paths, list_assist,
+            cfg_session).
+        requestMetadata (Callable): Sends a request to the metadata worker and returns its id;
+            ``requestMetadata(kind, query, callback, payload=...)``.
+        verifyConn (Callable[[], bool]): Tells whether there is a usable connection.
         updating (bool): Indicates if the tree is currently updating.
         describeParts (tuple): Database (or schema) and table of the latest description asked from the tree; its columns go to the autocompletion.
         tree (object): Data model for the tree (unused in this code).
@@ -75,7 +89,7 @@ class MyTreeView(QTreeView):
         actionUpdate, actionExpColl, actionCopy, actionCollapse (QAction): Actions for context menus.
 
     Methods:
-        __init__(self, parent): Initializes the tree view and its models, icons, and menus.
+        __init__(self, context, requestMetadata, verifyConn, parent=None): Initializes the tree view and its models, icons, and menus.
         scheduleFilter(self, text, *args): Applies the search filter after a typing pause.
         filterTree(self, text, *args): Applies a search filter to the tree.
         expandFilteredItems(self, text, *args): Expands items matching the filter.
@@ -99,19 +113,30 @@ class MyTreeView(QTreeView):
     """
 
     #Defining signals
-    describeReady = pyqtSignal(pl.DataFrame)
+    describeReady         = pyqtSignal(pl.DataFrame)
+    describedTableChanged = pyqtSignal(str)
+    columnsDescribed      = pyqtSignal(str, str, pl.DataFrame)
+    statusMessage         = pyqtSignal(str)
+    tablesUpdated         = pyqtSignal(dict)
+    updateAllRequested    = pyqtSignal()
 
-    def __init__(self, parent):
+    def __init__(self, context, requestMetadata, verifyConn, parent=None):
         """
         Initializes the MyTreeView, setting up models, icons, context menus, and signals.
 
         Args:
-            parent (QWidget): The parent widget.
+            context (AppContext): The services of the application.
+            requestMetadata (Callable): Sends a request to the metadata worker and returns
+                its id.
+            verifyConn (Callable[[], bool]): Tells whether there is a usable connection.
+            parent (QWidget, optional): Parent widget. Defaults to None.
         """
-        super().__init__()
+        super().__init__(parent)
         self.app = QApplication.instance()
 
-        self.parent = parent
+        self.context = context
+        self.requestMetadata = requestMetadata
+        self.verifyConn = verifyConn
         self.updating = False
         #Last DESCRIBE requested: older answers are ignored
         self.describeRequestId = None
@@ -131,10 +156,10 @@ class MyTreeView(QTreeView):
         #Setting the model
         self.setModel(self.proxyModel)
         #Loading Icon
-        self.icon0 = QIcon(str(self.parent.paths.iconsDir / 'database0.png'))
-        self.icon1 = QIcon(str(self.parent.paths.iconsDir / 'database1.png'))
-        self.icon2 = QIcon(str(self.parent.paths.iconsDir / 'database2.png'))
-        self.icon3 = QIcon(str(self.parent.paths.iconsDir / 'database3.png'))
+        self.icon0 = QIcon(str(self.context.paths.iconsDir / 'database0.png'))
+        self.icon1 = QIcon(str(self.context.paths.iconsDir / 'database1.png'))
+        self.icon2 = QIcon(str(self.context.paths.iconsDir / 'database2.png'))
+        self.icon3 = QIcon(str(self.context.paths.iconsDir / 'database3.png'))
         #Connecting the signals
         self.expanded.connect(self.onItemExpanded)
         self.collapsed.connect(self.onItemCollapsed)
@@ -150,7 +175,7 @@ class MyTreeView(QTreeView):
         self.filterTimer.timeout.connect(lambda: self.filterTree(self.pendingFilter))
         
         #Language
-        self.i18nNes = parent.i18nNes
+        self.i18nNes = context.i18nNes
         #Headers
         self._status    = self.i18nNes('execution', 'header', 'status')
         self._error     = self.i18nNes('execution', 'header', 'error')
@@ -375,7 +400,7 @@ class MyTreeView(QTreeView):
             self.describeReady.emit(temp)
             
             #Verifying connection
-            msg = self.parent.verifyConn()
+            msg = self.verifyConn()
             if not msg:
                 temp = pm.replace_row(temp, 0, {self._status:self._failed, self._error:self._msg6})
                 self.describeReady.emit(temp)
@@ -385,10 +410,10 @@ class MyTreeView(QTreeView):
             #DESCRIBE in Impala and Hive, the ODBC catalog in other databases (worker)
             if parts is None:
                 parts = tuple(table.split('.', 1)) if '.' in table else ('', table)
-            self.parent.tableDescribed.setText(f'{self._table}: {table}')
+            self.describedTableChanged.emit(f'{self._table}: {table}')
             #The columns described are also given to the autocompletion (endDescribe)
             self.describeParts = tuple(parts)
-            self.describeRequestId = self.parent.requestMetadata(
+            self.describeRequestId = self.requestMetadata(
                 'treeColumns', '', partial(self.endDescribe, temp), payload=tuple(parts))
 
     #Receiving the describe from the metadata worker
@@ -411,7 +436,7 @@ class MyTreeView(QTreeView):
         else:
             self.describeReady.emit(result)
             if len(self.describeParts) == 2:
-                self.parent.rememberCompletionColumns(*self.describeParts, result)
+                self.columnsDescribed.emit(*self.describeParts, result)
     
     #Function to create contextual menus
     def createMenus(self, *args):
@@ -514,7 +539,7 @@ class MyTreeView(QTreeView):
             *args: Additional arguments (unused).
         """
         self.menuAssist.clear()
-        available = self.parent.list_assist.index
+        available = self.context.list_assist.index
         for name in treeAssistants:
             if name in available:
                 action = self.menuAssist.addAction(name)
@@ -533,7 +558,7 @@ class MyTreeView(QTreeView):
             table (str): Target table ('database.table').
             *args: Additional arguments (unused).
         """
-        query = self.parent.list_assist.index.get(name)
+        query = self.context.list_assist.index.get(name)
         if name not in treeAssistants or query is None:
             return None
         temp = pl.DataFrame({
@@ -543,17 +568,17 @@ class MyTreeView(QTreeView):
         })
         self.describeReady.emit(temp)
         #Verifying connection
-        if not self.parent.verifyConn():
+        if not self.verifyConn():
             temp = pm.replace_row(temp, 0, {self._status:self._failed, self._error:self._msg6})
             self.describeReady.emit(temp)
             return None
-        self.parent.tableDescribed.setText(f'{name} | {self._table}: {table}')
+        self.describedTableChanged.emit(f'{name} | {self._table}: {table}')
         #The assistants that need the columns start with the DESCRIBE of the table
         if name in ('Count by ingestion', 'Copy columns'):
             query = f'DESCRIBE {table};'
         else:
             query = query.replace('{table}', table)
-        self.describeRequestId = self.parent.requestMetadata(
+        self.describeRequestId = self.requestMetadata(
             'describe', query, partial(self.endAssistOnTable, name, table, temp))
 
     #Receiving the answer of a table assistant
@@ -585,12 +610,13 @@ class MyTreeView(QTreeView):
                 self.describeReady.emit(temp)
                 return None
             #Second step: the count itself
-            self.describeRequestId = self.parent.requestMetadata(
+            self.describeRequestId = self.requestMetadata(
                 'describe', query, partial(self.endAssistOnTable, 'Count', table, temp))
             return None
         if name == 'Copy columns':
             QApplication.clipboard().setText('\n, '.join(result['name'].to_list()))
-        self.describeReady.emit(result.head(int(self.parent.fetch)))
+        #The fetch limit of the session, which the window keeps up to date
+        self.describeReady.emit(result.head(int(self.context.cfg_session.index.get('fetch-limit', 1000))))
 
     #Function to tell databases from tables
     @staticmethod
@@ -621,16 +647,16 @@ class MyTreeView(QTreeView):
             return
         
         #Veryfying connection
-        msg = self.parent.verifyConn()
+        msg = self.verifyConn()
         if not msg:
             return None
 
         #Requesting information from the DB
-        self.parent.lbl_status.setText(self.i18nNes('status-bar', 'update-db'))
+        self.statusMessage.emit(self.i18nNes('status-bar', 'update-db'))
         #Downloading tables of database
         self.updating = True
         #SHOW TABLES IN in Impala and Hive, the ODBC catalog in other databases (worker)
-        self.parent.requestMetadata('treeTables', '', partial(self.endUpdateTables, databaseName)
+        self.requestMetadata('treeTables', '', partial(self.endUpdateTables, databaseName)
             , payload=databaseName)
 
     #Receiving the tables of a database from the metadata worker
@@ -650,13 +676,11 @@ class MyTreeView(QTreeView):
         if not error and result is not None:
             self.sessionTree['tree'][databaseName] = {table: [None, None] for table in result}
         
-        #Save the tree locally
-        self.parent.actualSession.saveSessionTree(self.sessionTree)
         #Send the data to the visual tree
         self.loadData(self.sessionTree)
-        #The autocompletion knows the new tables
-        self.parent.refreshCompletionWords()
-        self.parent.lbl_status.setText(self.i18nNes('status-bar', 'updated-db'))
+        #The window saves the tree locally and gives the new tables to the autocompletion
+        self.tablesUpdated.emit(self.sessionTree)
+        self.statusMessage.emit(self.i18nNes('status-bar', 'updated-db'))
         self.updating = False
     
     #Function to update tree (All DB)
@@ -667,7 +691,7 @@ class MyTreeView(QTreeView):
         Args:
             *args: Additional arguments (unused).
         """
-        self.parent.downloadTree(force=True)
+        self.updateAllRequested.emit()
 
     #Function to copy table with DB
     def copyTableName(self, item, *args):
