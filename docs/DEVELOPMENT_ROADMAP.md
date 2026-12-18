@@ -489,13 +489,19 @@ Discarded tasks are not counted in "Verified / total".
   - **Manual check (scratchpad `check179.py`):** the block `SELECT 1 AS a; SELECT 'two' AS b; SELEC 3; SELECT 4 AS d;` on `dsn_impala`, in the real window and as a file in silent mode: both give Executed, Executed, Failed with the same message of Impala, and the fourth statement does not run (Waiting in the window; "The 1 following statements did not run" and exit code 1 in silent mode).
 
 #### LUCK-180 — Widgets can only be built with a full `MainWindow`
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING (2026-12-18: step 1 of several done and verified, `AboutWidget`; the other widgets need their own authorization)
 - **Registered (2026-12-13):** audit A3 §1 and §5; phase D, long term.
 - **Problem:** 20 classes store `self.parent = parent` (which hides `QObject.parent()`), and widgets read 159 attributes of `MainWindow` in 17 files: `MyResultTable` (25), `MyTreeView` (21), `MyTitleBar` (18), `MyParamsManager` (17), `UnlinkedResultsWindow` (16). Some call `MainWindow` methods directly (`MyTreeView.py:346,355`; `MyParamsManager.py:204-231`). No widget can be built or tested without a full window or a fake of it, and every new feature adds to the coupling. The method injection itself is the established architecture (section 4, observation 1) and is not changed by this task.
 - **Evidence:** the files above; `src/Luck.py:563` (`findMainWindow` by duck typing).
 - **Recommended solution:** a small application context (settings, i18n, paths, style sheets) passed to widgets instead of the window, introduced one widget at a time, starting with the ones that only read settings and texts. Calls to window methods become signals. No rewrite; each widget is a separate change with its tests.
 - **Dependencies:** depends on LUCK-179. Each step needs the developer's authorization (architectural change).
 - **Completion criteria:** defined per widget when the first step is authorized; at least, the widget can be built in a test with the context and without `MainWindow`, and the full suite passes on Windows and Linux.
+- **Step 1 (2026-12-18, authorized by the developer, branch `refactor/LUCK-180-app-context`):**
+  - **Scope:** `AboutWidget`, chosen because it only read four things of the window (`i18nNes`, `paths`, `cfg_shortcut`, `version`) and had no tests.
+  - **Implementation:** new `src/MyPackages/AppContext.py`: a frozen dataclass `AppContext` with those four fields (the objects are those of the window). `MainWindow` builds `appContext` right after loading the language. `AboutWidget(context, parent=None)` takes the context; it keeps its attributes `i18nNes`, `paths` and `cfg_shortcut`, which its title bar (`MyTitleBar`) reads. `showAbout` passes `self.appContext`. Sphinx page; wiki EN/ES Architecture (the context and how widgets move to it).
+  - **Criteria of the step:** `AboutWidget` is built in a test from a context made by hand, without `MainWindow` (version shown, title, description, title bar); the context cannot be rebound; the window gives its services to the context; `showAbout` still opens it. New `tests/gui/test_aboutWidget.py` (4). Full suite: Windows 2366 passed, 19 skipped; Linux (WSL) 2369 passed, 16 skipped.
+  - **Compatibility:** the constructor signature of `AboutWidget` changed (its only caller is `showAbout`).
+  - **Next steps (each needs authorization):** `MySyntaxHighlighter` (reads `cfg_app`, `cfg_session`, `dict_profiles`), then `MySearchWidget`; the widgets that call window methods move later, with signals.
 
 ### 3.2 Code quality and maintainability
 
