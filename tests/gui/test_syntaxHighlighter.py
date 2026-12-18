@@ -1,7 +1,7 @@
 """Defects of the SQL syntax highlighting.
 
 The highlighter runs on a real ``QTextDocument`` with the bundled "Clasico" profile and
-syntax list. The colors of the text are read from the formats the highlighter leaves
+syntax list, built from an ``AppContext`` without the main window. The colors of the text are read from the formats the highlighter leaves
 in each line.
 """
 import copy
@@ -14,6 +14,7 @@ from PyQt6.QtCore import QRegularExpression
 from PyQt6.QtGui import QFont, QTextCursor, QTextDocument
 from PyQt6.QtWidgets import QPlainTextDocumentLayout
 
+from MyPackages.AppContext import AppContext
 from MyPackages.MySyntaxHighlighter import MySyntaxHighlighter
 
 resourcesDir = Path(__file__).resolve().parents[2] / 'src' / 'resources'
@@ -35,13 +36,14 @@ def syntaxIndex() -> dict:
 
 
 def makeHighlighter(qapp, profile: dict, syntaxIndex: dict, text: str = ''):
-    parent = SimpleNamespace(cfg_session=SimpleNamespace(index={'internal_profile': 'Test'}),
-                             cfg_app=SimpleNamespace(index={}),
-                             dict_profiles={'Test': profile})
+    context = AppContext(i18nNes=None, paths=None, cfg_shortcut=None, version=None,
+                         cfg_session=SimpleNamespace(index={'internal_profile': 'Test'}),
+                         cfg_app=SimpleNamespace(index={}),
+                         dict_profiles={'Test': profile})
     document = QTextDocument()
     #As in the editor; without a layout the document does not report its changes
     document.setDocumentLayout(QPlainTextDocumentLayout(document))
-    highlighter = MySyntaxHighlighter(document, SimpleNamespace(index=syntaxIndex), parent)
+    highlighter = MySyntaxHighlighter(document, SimpleNamespace(index=syntaxIndex), context)
     document.setPlainText(text)
     #Qt colors a new document on its next event loop pass; the test does it at once
     highlighter.rehighlight()

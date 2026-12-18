@@ -16,8 +16,11 @@ class MySyntaxHighlighter(QSyntaxHighlighter):
     """
     Custom QSyntaxHighlighter for SQL syntax highlighting with support for color profiles and parenthesis coloring.
 
+    It reads the profile of the session, the color profiles and the limits of the coloring from
+    an ``AppContext``, not from the main window, so it can be built without one.
+
     Attributes:
-        parent (QWidget): Parent widget.
+        context (AppContext): The services of the application (cfg_session, dict_profiles, cfg_app).
         syntaxList (object): Syntax list for highlighting.
         profiles (dict): Color and style profiles for highlighting.
         rules (dict): Dictionary of syntax highlighting rules.
@@ -28,7 +31,7 @@ class MySyntaxHighlighter(QSyntaxHighlighter):
         parenthesisPalette (list): List of colors for parenthesis highlighting.
 
     Methods:
-        __init__(self, document, syntaxList, parent=None): Initializes the syntax highlighter.
+        __init__(self, document, syntaxList, context): Initializes the syntax highlighter.
         generateAnalogousColors(hexColor: str, count: int = 5, hueStep: int = 15) -> list: Generates a palette of analogous colors.
         myFormat(self, elemnt:str, upper=False, *args): Returns a QTextCharFormat for a given element.
         myFormatB(self, elemnt:int, *args): Returns a QTextCharFormat for a block element.
@@ -38,21 +41,22 @@ class MySyntaxHighlighter(QSyntaxHighlighter):
         highlightBlock(self, text, *args): Applies syntax highlighting to a block of text.
         getParenFormat(self, colorIndex: int, *args) -> QTextCharFormat: Returns a QTextCharFormat for parenthesis coloring.
     """
-    def __init__(self, document, syntaxList, parent=None):
+    def __init__(self, document, syntaxList, context):
         """
-        Initializes the syntax highlighter with the given document, syntax list, and parent.
+        Initializes the syntax highlighter with the given document, syntax list, and context.
 
         Args:
             document (QTextDocument): The document to highlight.
             syntaxList (object): Syntax list for highlighting.
-            parent (QWidget, optional): Parent widget. Defaults to None.
+            context (AppContext): The session settings (profile of the session), the color
+                profiles and the application settings (limits of the coloring).
         """
         super().__init__(document)
-        self.parent = parent
+        self.context = context
         self.syntaxList = syntaxList
         #Loading profiles
-        profileName = self.parent.cfg_session.index.get('internal_profile')
-        self.profiles = self.parent.dict_profiles[profileName]
+        profileName = self.context.cfg_session.index.get('internal_profile')
+        self.profiles = self.context.dict_profiles[profileName]
         #Running the rule generator with its formats
         self.rules = []
         self.updateSettings(profileName)
@@ -203,12 +207,12 @@ class MySyntaxHighlighter(QSyntaxHighlighter):
             *args: Additional arguments (unused).
         """
         #Getting the default profile
-        self.profiles = self.parent.dict_profiles[profileName]
+        self.profiles = self.context.dict_profiles[profileName]
         ##Getting colors for the Highlighter
         self.otherColors = self.profiles['other_colors']
         #Number of Numbered Blocks
-        self._blocks = self.parent.cfg_app.index.get('max-colored-blocks', 11)
-        self._parenthesis = self.parent.cfg_app.index.get('max-colored-parenthesis', 11)
+        self._blocks = self.context.cfg_app.index.get('max-colored-blocks', 11)
+        self._parenthesis = self.context.cfg_app.index.get('max-colored-parenthesis', 11)
         base_color = self.otherColors['block_format'][0]
         self.blocksPalette = self.generateAnalogousColors(base_color, count=self._blocks)
         base_color = self.otherColors['parenthesis'][0]

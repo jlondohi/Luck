@@ -185,7 +185,7 @@ class MyPlainTextEdit(QPlainTextEdit):
         #Definitions for syntax
         self.contextList = []
         #Adding SQL syntax highlighting
-        self.highlighter = MySyntaxHighlighter(  self.document(), syntaxList, self.parent )
+        self.highlighter = MySyntaxHighlighter(self.document(), syntaxList, self.parent.appContext)
         #Establishing a timer to respond to changes in text
         #The blocks of the lines with parentheses and their data (applyParentheses)
         self.parenthesisBlocks = []

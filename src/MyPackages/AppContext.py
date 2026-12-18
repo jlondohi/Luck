@@ -28,8 +28,15 @@ class AppContext:
         paths (AppPaths): The folders of the application (icons, interface files, i18n).
         cfg_shortcut (YamlHandler): The keyboard shortcuts (``config_shortcut.yaml``).
         version (YamlHandler): The version of LUCK (``version.yaml``).
+        cfg_app (YamlHandler): The settings of the application (``config_app.yaml``).
+        cfg_session (YamlHandler): The settings of the session (``config_session.yaml``),
+            such as its style profile.
+        dict_profiles (dict): The style profiles, by name.
     """
     i18nNes: Callable[..., str]
     paths: Any
     cfg_shortcut: Any
     version: Any
+    cfg_app: Any
+    cfg_session: Any
+    dict_profiles: dict

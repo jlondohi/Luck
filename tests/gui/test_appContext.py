@@ -1,4 +1,4 @@
-"""The About window is built from an AppContext, without the main window.
+"""The About window and the syntax highlighting are built from an AppContext, without the main window.
 
 The context of the first test is made by hand from the distributed settings: no
 ``MainWindow`` exists, which is the point of giving widgets a context.
@@ -21,7 +21,8 @@ def context(srcPath):
     version = YamlHandler(str(paths.settingsDir / 'version.yaml'))
     version.index['version'] = '9.8.7'
     return AppContext(i18nNes=fakeI18n, paths=paths,
-                      cfg_shortcut=YamlHandler(str(paths.settingsDir / 'config_shortcut.yaml')), version=version)
+                      cfg_shortcut=YamlHandler(str(paths.settingsDir / 'config_shortcut.yaml')), version=version,
+                      cfg_app=None, cfg_session=None, dict_profiles={})
 
 
 def testTheAboutWindowNeedsOnlyAContext(qtbot, context):
@@ -47,6 +48,9 @@ def testTheMainWindowGivesItsServicesToTheContext(mainWindow):
 
     assert (context.i18nNes, context.paths, context.cfg_shortcut, context.version) == (
         mainWindow.i18nNes, mainWindow.paths, mainWindow.cfg_shortcut, mainWindow.version)
+    assert context.cfg_app is mainWindow.cfg_app
+    assert context.cfg_session is mainWindow.cfg_session
+    assert context.dict_profiles is mainWindow.dict_profiles
 
 
 def testShowAboutOpensItFromTheMainWindow(mainWindow):
@@ -58,3 +62,24 @@ def testShowAboutOpensItFromTheMainWindow(mainWindow):
     assert about.parent is mainWindow
     assert mainWindow.version.index.get('version') in about.lbl_status.text()
     about.close()
+
+
+#The syntax highlighting of the editors takes the context too
+#------------------------------------------------------------
+def testTheEditorsColorWithTheContextOfTheWindow(mainWindow):
+    from MyPackages.MyPlainTextEdit import MyPlainTextEdit
+    editors = mainWindow.centralWidget().findChildren(MyPlainTextEdit)
+
+    assert editors
+    assert all(editor.highlighter.context is mainWindow.appContext for editor in editors)
+
+
+def testChangingTheProfileRecolorsThroughTheContext(mainWindow):
+    from MyPackages.MyPlainTextEdit import MyPlainTextEdit
+    current = mainWindow.cfg_session.index.get('internal_profile')
+    other = next(name for name in mainWindow.dict_profiles if name != current)
+
+    mainWindow.applyProfileFormat(other)
+
+    for editor in mainWindow.centralWidget().findChildren(MyPlainTextEdit):
+        assert editor.highlighter.profiles is mainWindow.appContext.dict_profiles[other]
