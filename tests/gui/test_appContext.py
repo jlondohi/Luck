@@ -150,3 +150,76 @@ def testTheSearchWindowOfTheMainWindowTakesItsContext(mainWindow):
     #Its Qt parent is the editor it is anchored to, no longer hidden by an attribute
     assert search.parent() is editor
     search.close()
+
+
+#The title bar takes the context, and its buttons emit signals
+#-------------------------------------------------------------
+titleButtonSignals = {'bt_downloads': 'downloadsRequested', 'bt_baseSetter': 'baseSetterRequested',
+                      'bt_light': 'lighterRequested', 'bt_dark': 'darkerRequested', 'bt_export': 'exportRequested',
+                      'bt_panelize': 'panelizeRequested', 'bt_expand': 'expandRequested', 'bt_unlink': 'unlinkRequested'}
+
+
+@pytest.fixture
+def titleBar(qtbot, context):
+    from PyQt6.QtWidgets import QMainWindow
+    from MyPackages.MyTitleBar import MyTitleBar
+    window = QMainWindow()
+    qtbot.addWidget(window)
+    bar = MyTitleBar(context, window, menus=False, buttons=True)
+    window.setMenuWidget(bar)
+    return bar, window
+
+
+def testTheTitleBarNeedsOnlyAContextAndAWindow(titleBar, context):
+    bar, window = titleBar
+
+    assert bar.context is context
+    assert bar.parentWindow is window
+    assert bar.parent() is window
+    assert bar.bt_downloads.toolTip() == 'tooltips.tb9'
+
+
+def testTheTooltipsOfTheTitleBarShowTheShortcutsOfTheContext(qtbot, context):
+    from PyQt6.QtWidgets import QMainWindow
+    from MyPackages.MyTitleBar import MyTitleBar
+    context.cfg_shortcut.index.setdefault('buttons', {})['downloads'] = 'Ctrl+Alt+J'
+    window = QMainWindow()
+    qtbot.addWidget(window)
+
+    bar = MyTitleBar(context, window, menus=False, buttons=True)
+
+    assert bar.bt_downloads.toolTip() == 'tooltips.tb9 (Ctrl+Alt+J)'
+
+
+def testEachButtonOfTheTitleBarEmitsItsSignal(titleBar):
+    bar, _ = titleBar
+    emitted = []
+    for signal in titleButtonSignals.values():
+        getattr(bar, signal).connect(lambda checked, signal=signal: emitted.append((signal, checked)))
+
+    for button in titleButtonSignals:
+        getattr(bar, button).click()
+
+    assert emitted == [(signal, getattr(bar, button).isChecked()) for button, signal in titleButtonSignals.items()]
+
+
+def testTheWindowButtonsActOnTheWindowOfTheBar(titleBar, qtbot):
+    bar, window = titleBar
+    window.show()
+    qtbot.waitExposed(window)
+
+    bar.maximizeWindow()
+    assert window.isMaximized()
+    bar.restoreWindow()
+    assert not window.isMaximized()
+
+    bar.bt_close.click()
+    assert not window.isVisible()
+
+
+def testTheMainWindowAnswersEverySignalOfItsTitleBar(mainWindow):
+    bar = mainWindow.fm_title
+
+    assert bar.context is mainWindow.appContext
+    for signal in titleButtonSignals.values():
+        assert bar.receivers(getattr(bar, signal)) == 1, signal

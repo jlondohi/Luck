@@ -702,8 +702,17 @@ class MainWindow(QMainWindow):
         #==================================================
         #Replacing title bar
         original_fm = self.findChild(QFrame, 'fm_title')
-        self.fm_title = MyTitleBar(self, menus=True)
+        self.fm_title = MyTitleBar(self.appContext, self, menus=True)
         self.fm_title.setObjectName('fm_title')
+        #The buttons of the bar ask; the window answers with its functions
+        self.fm_title.downloadsRequested.connect(self.openDownloadsFolder)
+        self.fm_title.baseSetterRequested.connect(self.baseSetter)
+        self.fm_title.lighterRequested.connect(self.lightenFrame)
+        self.fm_title.darkerRequested.connect(self.darkenFrame)
+        self.fm_title.exportRequested.connect(self.copyResultsToWindow)
+        self.fm_title.panelizeRequested.connect(self.panelizeFrame)
+        self.fm_title.expandRequested.connect(self.expandFrame)
+        self.fm_title.unlinkRequested.connect(self.unlinkResults)
         layout = original_fm.parentWidget().layout()
         layout.replaceWidget(original_fm, self.fm_title)      
         original_fm.deleteLater()

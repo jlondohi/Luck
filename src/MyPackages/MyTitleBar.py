@@ -7,7 +7,7 @@ from functools import partial
 from pathlib import Path
 from PyQt6.QtWidgets import (QFrame, QHBoxLayout
     , QPushButton, QSpacerItem, QSizePolicy, QLabel)
-from PyQt6.QtCore import Qt, QSize
+from PyQt6.QtCore import Qt, QSize, pyqtSignal
 from PyQt6.QtGui import (QGuiApplication, QIcon
     , QPixmap)
 
@@ -116,15 +116,26 @@ class Bar(QLabel):
         super().__init__(parent)
         self.setMaximumSize(20, 30)
         self.setScaledContents(True)
-        self.setPixmap(QPixmap(str(parent.parent.paths.iconsDir / 'divider.png')))
+        self.setPixmap(QPixmap(str(parent.context.paths.iconsDir / 'divider.png')))
 
 #Directed class to create the title bar
 class MyTitleBar(QFrame):
     """
     Custom QFrame that serves as a window title bar with custom buttons and menu actions.
 
+    It takes the texts, the shortcuts and the folders of the application from an
+    ``AppContext``, and acts only on its own window (``parentWindow``): moving, minimizing,
+    maximizing and closing it. The buttons of the main window emit signals, which the window
+    that has them connects to its functions; the bar calls no function of a window by name.
+
+    Signals:
+        The signals downloadsRequested, baseSetterRequested, lighterRequested, darkerRequested,
+        exportRequested, panelizeRequested, expandRequested and unlinkRequested (bool) are
+        emitted when the button of the same name (bt_downloads, bt_baseSetter, bt_light,
+        bt_dark, bt_export, bt_panelize, bt_expand, bt_unlink) is clicked, with its checked state.
+
     Attributes:
-        parent (QWidget): Parent widget.
+        context (AppContext): The services of the application (i18nNes, cfg_shortcut, paths).
         i18nNes (callable): Internationalization function.
         shc (callable): Shortcut configuration getter.
         parentWindow (QWidget): Reference to the parent window.
@@ -136,7 +147,7 @@ class MyTitleBar(QFrame):
         bt_downloads, bt_baseSetter, bt_light, bt_dark, bt_panelize, bt_expand, bt_minimize, bt_normalize, bt_maximize, bt_close (TitleWindowButton): Window control buttons.
 
     Methods:
-        __init__(self, parent=None, menus=True): Initializes the title bar and its buttons.
+        __init__(self, context, parent=None, menus=True, buttons=None): Initializes the title bar and its buttons.
         mousePressEvent(self, event): Handles mouse press events for dragging or showing the system menu.
         showSystemMenu(self, pos): Shows the Windows system menu at the given position.
         mouseDoubleClickEvent(self, event): Handles double-click events for maximizing/restoring the window.
@@ -147,21 +158,32 @@ class MyTitleBar(QFrame):
         maximizeWindow(self, *args): Maximizes the window.
         creatingBottons(self, menus, *args): Creates and arranges the title bar buttons and menus.
     """
-    def __init__(self, parent=None, menus=True, buttons=None):
+    #Signals of the buttons of the main window, with the checked state of the click
+    downloadsRequested  = pyqtSignal(bool)
+    baseSetterRequested = pyqtSignal(bool)
+    lighterRequested    = pyqtSignal(bool)
+    darkerRequested     = pyqtSignal(bool)
+    exportRequested     = pyqtSignal(bool)
+    panelizeRequested   = pyqtSignal(bool)
+    expandRequested     = pyqtSignal(bool)
+    unlinkRequested     = pyqtSignal(bool)
+
+    def __init__(self, context, parent=None, menus=True, buttons=None):
         """
         Initializes the custom title bar, sets up buttons, menus, and window flags.
 
         Args:
-            parent (QWidget, optional): Parent widget. Defaults to None.
+            context (AppContext): The texts, shortcuts and folders of the application.
+            parent (QWidget, optional): The window of the bar. Defaults to None.
             menus (bool, optional): Whether to include menu buttons. Defaults to True.
             buttons (bool, optional): Whether to include the buttons of the main window (downloads,
                 base setter, light and dark, export, collapse and expand, unlink). Defaults to
                 `menus`; the window of the unlinked results has them without the menus.
         """
         super().__init__(parent)
-        self.parent = parent
-        self.i18nNes = self.parent.i18nNes
-        self.shc = self.parent.cfg_shortcut.getNested
+        self.context = context
+        self.i18nNes = context.i18nNes
+        self.shc = context.cfg_shortcut.getNested
         self.parentWindow = self.window()
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint)
         self.setMouseTracking(True)
@@ -181,7 +203,7 @@ class MyTitleBar(QFrame):
             event (QMouseEvent): The mouse press event.
         """
         if event.button() == Qt.MouseButton.LeftButton:
-            self.dragPosition = event.globalPosition().toPoint() - self.parent.frameGeometry().topLeft()
+            self.dragPosition = event.globalPosition().toPoint() - self.parentWindow.frameGeometry().topLeft()
             event.accept()
         elif event.button() == Qt.MouseButton.RightButton:
             #Showing the Windows system menu
@@ -199,7 +221,7 @@ class MyTitleBar(QFrame):
         """
         #It only works in Windows
         if hasattr(ctypes, 'windll'):
-            hwnd = int(self.parent.winId())
+            hwnd = int(self.parentWindow.winId())
             # 0x313 is the command to show the system menu
             ctypes.windll.user32.PostMessageW(hwnd, 0x313, 0, (pos.y() << 16) | pos.x())
 
@@ -239,7 +261,7 @@ class MyTitleBar(QFrame):
                 if startSystemMove(self):
                     self.dragPosition = None
                 else:
-                    self.parent.move(event.globalPosition().toPoint() - self.dragPosition)
+                    self.parentWindow.move(event.globalPosition().toPoint() - self.dragPosition)
                 event.accept()
 
     #Size of the LUCK icon of the title bar
@@ -292,7 +314,7 @@ class MyTitleBar(QFrame):
         Args:
             *args: Additional arguments (unused).
         """
-        self.parent.showMinimized()
+        self.parentWindow.showMinimized()
     
     #Function to restore the window (from maximized to normal size)
     def restoreWindow(self, *args):
@@ -326,7 +348,7 @@ class MyTitleBar(QFrame):
             buttons (bool, optional): Whether to include the buttons of the main window. Defaults to `menus`.
             *args: Additional arguments (unused).
         """
-        _ResourcesPath = self.parent.paths.iconsDir
+        _ResourcesPath = self.context.paths.iconsDir
         if buttons is None:
             buttons = menus
         
@@ -345,7 +367,7 @@ class MyTitleBar(QFrame):
         self.lbl_title = QLabel(self)
         self.lbl_title.setFixedSize(self.titleIconSize, self.titleIconSize)
         self.lbl_title.setScaledContents(True)
-        self.lbl_title.setPixmap(QPixmap(str(self.parent.paths.appIconsDir / 'icon.png')))
+        self.lbl_title.setPixmap(QPixmap(str(self.context.paths.appIconsDir / 'icon.png')))
         self.lbl_title.setToolTip(self.i18nNes('tooltips', 'tb10'))
 
         #Creating bottons
@@ -380,7 +402,7 @@ class MyTitleBar(QFrame):
             self.layout.addWidget(Bar(self))
             self.bt_downloads = TitleWindowButton('', str(_ResourcesPath / 'folder.png'))
             self.bt_downloads.setObjectName('bt_downloads')
-            self.bt_downloads.clicked.connect(self.parent.openDownloadsFolder)
+            self.bt_downloads.clicked.connect(self.downloadsRequested)
             self.layout.addWidget(self.bt_downloads)
             #Tooltip
             tootip = self.i18nNes('tooltips', 'tb9')
@@ -394,7 +416,7 @@ class MyTitleBar(QFrame):
             self.bt_baseSetter = TitleWindowButton('', str(_ResourcesPath / 'baseSetter.png'))
             self.bt_baseSetter.setObjectName('bt_baseSetter')
             self.bt_baseSetter.setProperty('baseSetter', False)
-            self.bt_baseSetter.clicked.connect(self.parent.baseSetter)
+            self.bt_baseSetter.clicked.connect(self.baseSetterRequested)
             self.layout.addWidget(self.bt_baseSetter)
             #Tooltip
             tootip = self.i18nNes('tooltips', 'tb7')
@@ -405,7 +427,7 @@ class MyTitleBar(QFrame):
             #Button
             self.bt_light = TitleWindowButton('', str(_ResourcesPath / 'light.png'))
             self.bt_light.setObjectName('bt_light')
-            self.bt_light.clicked.connect(self.parent.lightenFrame)
+            self.bt_light.clicked.connect(self.lighterRequested)
             self.layout.addWidget(self.bt_light)
             #Tooltip
             tootip = self.i18nNes('tooltips', 'tb5')
@@ -417,7 +439,7 @@ class MyTitleBar(QFrame):
             self.bt_dark = TitleWindowButton('', str(_ResourcesPath / 'dark.png'))
             self.bt_dark.setObjectName('bt_dark')
             self.bt_dark.hide()
-            self.bt_dark.clicked.connect(self.parent.darkenFrame)
+            self.bt_dark.clicked.connect(self.darkerRequested)
             self.layout.addWidget(self.bt_dark)
             #Tooltip
             tootip = self.i18nNes('tooltips', 'tb6')
@@ -431,7 +453,7 @@ class MyTitleBar(QFrame):
             self.bt_export.setObjectName('bt_export')
             self.layout.addWidget(self.bt_export)
             #Copies the results of the current tab to an independent window
-            self.bt_export.clicked.connect(self.parent.copyResultsToWindow)
+            self.bt_export.clicked.connect(self.exportRequested)
             #Tooltip
             tootip = self.i18nNes('tooltips', 'tb11')
             sc = self.shc('buttons', 'export')
@@ -441,7 +463,7 @@ class MyTitleBar(QFrame):
             #Button
             self.bt_panelize = TitleWindowButton('', str(_ResourcesPath / 'panelize.png'))
             self.bt_panelize.setObjectName('bt_panelize')
-            self.bt_panelize.clicked.connect(self.parent.panelizeFrame)
+            self.bt_panelize.clicked.connect(self.panelizeRequested)
             self.layout.addWidget(self.bt_panelize)
             self.bt_panelize.hide()
             #Tooltip
@@ -452,7 +474,7 @@ class MyTitleBar(QFrame):
             
             #Button
             self.bt_expand = TitleWindowButton('', str(_ResourcesPath / 'expand.png'))
-            self.bt_expand.clicked.connect(self.parent.expandFrame)
+            self.bt_expand.clicked.connect(self.expandRequested)
             self.layout.addWidget(self.bt_expand)
             #Tooltip
             tootip = self.i18nNes('tooltips', 'tb4')
@@ -465,7 +487,7 @@ class MyTitleBar(QFrame):
             self.bt_unlink.setObjectName('bt_unlink')
             self.layout.addWidget(self.bt_unlink)
             #Shows the results of the tabs in a second window
-            self.bt_unlink.clicked.connect(self.parent.unlinkResults)
+            self.bt_unlink.clicked.connect(self.unlinkRequested)
             #Tooltip
             tootip = self.i18nNes('tooltips', 'tb12')
             sc = self.shc('buttons', 'unlink')
@@ -493,7 +515,7 @@ class MyTitleBar(QFrame):
         self.bt_close = TitleWindowButton('', str(_ResourcesPath / 'close.png'))
         self.bt_close.setObjectName('bt_close')
         self.bt_close.setToolTip(self.i18nNes('tooltips', 'tb1'))
-        self.bt_close.clicked.connect(partial(self.parent.close))
+        self.bt_close.clicked.connect(partial(self.parentWindow.close))
         self.layout.addWidget(self.bt_close)
 
         if not menus:

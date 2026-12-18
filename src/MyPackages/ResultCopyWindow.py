@@ -51,7 +51,7 @@ class ResultCopyWindow(QMainWindow):
         """
         super().__init__()
         self.parent = parent
-        #Attributes that MyTitleBar reads from its window
+        #Texts, shortcuts and folders of the application, used by this window
         self.i18nNes = parent.i18nNes
         self.cfg_shortcut = parent.cfg_shortcut
         self.paths = parent.paths
@@ -71,7 +71,7 @@ class ResultCopyWindow(QMainWindow):
         self.setWindowTitle(self.baseTitle)
 
         #Title bar of LUCK, without menus; the copy can be maximized
-        self.fm_title = MyTitleBar(self, menus=False)
+        self.fm_title = MyTitleBar(parent.appContext, self, menus=False)
         self.fm_title.bt_file.hide()
         self.fm_title.bt_maximize.setEnabled(True)
         #Pin button, before the window buttons

@@ -65,7 +65,7 @@ class UnlinkedResultsWindow(QMainWindow):
         #A window of its own, although it is a child of the central widget
         self.setWindowFlags(Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        #Attributes that MyTitleBar reads from its window
+        #Texts, shortcuts and folders of the application, used by this window
         self.i18nNes = mainWindow.i18nNes
         self.cfg_shortcut = mainWindow.cfg_shortcut
         self.paths = mainWindow.paths
@@ -77,8 +77,17 @@ class UnlinkedResultsWindow(QMainWindow):
 
         #Title bar of LUCK with the buttons of the main window, without menus;
         ##the window can be maximized
-        self.fm_title = MyTitleBar(self, menus=False, buttons=True)
+        self.fm_title = MyTitleBar(mainWindow.appContext, self, menus=False, buttons=True)
         self.fm_title.bt_file.hide()
+        #Its buttons answer with the functions of this window, which use the main one
+        self.fm_title.downloadsRequested.connect(self.openDownloadsFolder)
+        self.fm_title.baseSetterRequested.connect(self.baseSetter)
+        self.fm_title.lighterRequested.connect(self.lightenFrame)
+        self.fm_title.darkerRequested.connect(self.darkenFrame)
+        self.fm_title.exportRequested.connect(self.copyResultsToWindow)
+        self.fm_title.panelizeRequested.connect(self.panelizeFrame)
+        self.fm_title.expandRequested.connect(self.expandFrame)
+        self.fm_title.unlinkRequested.connect(self.unlinkResults)
         self.fm_title.bt_maximize.setEnabled(True)
         #Collapse, expand and unlink link the results again: the three are shown
         self.bt_collapse = self.fm_title.bt_panelize

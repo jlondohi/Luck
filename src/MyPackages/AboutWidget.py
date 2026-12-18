@@ -20,9 +20,9 @@ class AboutWidget(QMainWindow):
     Attributes:
         context (AppContext): The services of the application.
         parent (QWidget): The window that opened it, or None.
-        i18nNes (Callable): Texts of the interface, from the context (read by MyTitleBar).
-        paths (AppPaths): Folders of the application, from the context (read by MyTitleBar).
-        cfg_shortcut (YamlHandler): Shortcut configuration, from the context (read by MyTitleBar).
+        i18nNes (Callable): Texts of the interface, from the context.
+        paths (AppPaths): Folders of the application, from the context.
+        cfg_shortcut (YamlHandler): Shortcut configuration, from the context.
         parentWindow (QWidget): Reference to the parent window.
         fm_title (MyTitleBar): Custom title bar widget.
     
@@ -55,7 +55,7 @@ class AboutWidget(QMainWindow):
         super().__init__()
         self.context = context
         self.parent = parent
-        #Attributes that MyTitleBar reads from its window
+        #Texts, shortcuts and folders of the application, used by this window
         self.i18nNes = context.i18nNes
         self.paths = context.paths
         self.cfg_shortcut = context.cfg_shortcut
@@ -70,7 +70,7 @@ class AboutWidget(QMainWindow):
 
         #Replacing title bar
         original_fm = self.findChild(QFrame, 'fm_title')
-        self.fm_title = MyTitleBar(self, menus=False)
+        self.fm_title = MyTitleBar(context, self, menus=False)
         self.fm_title.setObjectName('fm_title')
         layout = original_fm.parentWidget().layout()
         layout.replaceWidget(original_fm, self.fm_title)      

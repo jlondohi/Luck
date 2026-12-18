@@ -75,8 +75,9 @@ def testAWindowWithoutAHandleIsMovedByLuck(monkeypatch):
 #Dragging the title bar
 #----------------------
 def titleBar(dragPosition=QPoint(10, 10)):
-    return SimpleNamespace(parentWindow=MagicMock(**{'isMaximized.return_value': False}),
-                           parent=MagicMock(name='window'), dragPosition=dragPosition)
+    #The bar moves only its own window
+    return SimpleNamespace(parentWindow=MagicMock(name='window', **{'isMaximized.return_value': False}),
+                           dragPosition=dragPosition)
 
 
 def testOnWaylandDraggingTheTitleBarIsLeftToTheSystem(monkeypatch):
@@ -85,7 +86,7 @@ def testOnWaylandDraggingTheTitleBarIsLeftToTheSystem(monkeypatch):
     bar = titleBar()
     titleBarModule.MyTitleBar.mouseMoveEvent(bar, mouseEvent(QEvent.Type.MouseMove))
     system.assert_called_once_with(bar)
-    bar.parent.move.assert_not_called()
+    bar.parentWindow.move.assert_not_called()
     assert bar.dragPosition is None
 
 
@@ -94,7 +95,7 @@ def testOtherwiseDraggingTheTitleBarMovesTheWindowAsBefore(monkeypatch):
     bar = titleBar()
     event = mouseEvent(QEvent.Type.MouseMove)
     titleBarModule.MyTitleBar.mouseMoveEvent(bar, event)
-    bar.parent.move.assert_called_once_with(event.globalPosition().toPoint() - QPoint(10, 10))
+    bar.parentWindow.move.assert_called_once_with(event.globalPosition().toPoint() - QPoint(10, 10))
 
 
 #Dragging the cell tooltip

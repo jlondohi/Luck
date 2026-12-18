@@ -22,8 +22,9 @@ def mouseEvent(kind, button=Qt.MouseButton.LeftButton, pos=QPoint(40, 10)):
 
 
 def fakeBar(maximized=False):
-    return SimpleNamespace(parentWindow=MagicMock(**{'isMaximized.return_value': maximized}),
-                           parent=MagicMock(**{'frameGeometry.return_value.topLeft.return_value': QPoint(300, 200)}),
+    #The bar acts only on its own window
+    return SimpleNamespace(parentWindow=MagicMock(**{'isMaximized.return_value': maximized,
+                                                     'frameGeometry.return_value.topLeft.return_value': QPoint(300, 200)}),
                            dragPosition=None, showSystemMenu=MagicMock(name='showSystemMenu'),
                            restoreWindow=MagicMock(name='restoreWindow'),
                            maximizeWindow=MagicMock(name='maximizeWindow'))
