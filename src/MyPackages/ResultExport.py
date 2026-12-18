@@ -24,6 +24,10 @@ excelHeaderFormat = {'bold': True, 'border': 1, 'align': 'center', 'valign': 'to
 #Number formats of the columns of dates and times
 excelDateFormats = {pl.Date: 'yyyy-mm-dd', pl.Datetime: 'yyyy-mm-dd hh:mm:ss',
                     pl.Time: 'hh:mm:ss', pl.Duration: '[h]:mm:ss'}
+#A text that Excel would read as a formula when it opens a CSV, and a text that is a number,
+##which Excel reads as a number and is left as it is
+formulaStart = r'^[=+\-@\t\r]'
+numberText = r'^[+-]?(\d+([.,]\d*)?|[.,]\d+)([eE][+-]?\d+)?$'
 
 
 @dataclass(frozen=True)
@@ -165,6 +169,20 @@ def excelColumnWriter(sheet, workbook, dataType):
     return lambda row, column, value: sheet.write_string(row, column, str(value))
 
 
+def protectFormulas(data: pl.DataFrame) -> pl.DataFrame:
+    """
+    Return `data` with a ``'`` before each text that Excel would run as a formula when it
+    opens the CSV: one that starts with ``=``, ``+``, ``-``, ``@``, a tab or a carriage return.
+    A text that is a number (``-5``, ``+1.5e3``) and the columns that are not texts do not
+    change. Used by the quick export, which opens its CSV with the program of the system.
+    """
+    texts = [name for name, dataType in data.schema.items() if dataType == pl.String]
+    return data.with_columns(
+        pl.when(pl.col(name).str.contains(formulaStart) & ~pl.col(name).str.contains(numberText))
+        .then(pl.lit("'") + pl.col(name)).otherwise(pl.col(name)).alias(name)
+        for name in texts)
+
+
 def saveToDataFolder(data: pl.DataFrame, path: str, title: str) -> ExportOutcome:
     """
     Write `data` as a CSV with ``;`` to `path`, a file of the data folder.
@@ -200,7 +218,8 @@ def exportResult(data: pl.DataFrame, plan: ExportPlan, opener=None) -> ExportOut
         return saveToDataFolder(data, plan.path, plan.title)
     if plan.kind == 'quick':
         try:
-            writeResult(data, plan.path, 'csv', plan.sep)
+            #The file is opened at once, usually in Excel: its texts must not run as formulas
+            writeResult(protectFormulas(data), plan.path, 'csv', plan.sep)
         except Exception as exc:
             logging.error(f'Unable to save the result to {plan.path}: {describeError(exc)}')
             return ExportOutcome('failed', plan.path, error=str(exc))

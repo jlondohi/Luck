@@ -62,6 +62,48 @@ def testAQuickExportThatCannotBeWrittenFails(data, tmp_path):
     assert opened == []
 
 
+@pytest.mark.parametrize('text, written', [
+    ('=1+1', "'=1+1"),
+    ('=HYPERLINK("http://x")', '\'=HYPERLINK("http://x")'),
+    ('+57 300 1234567', "'+57 300 1234567"),
+    ('@SUM(A1)', "'@SUM(A1)"),
+    ('-x', "'-x"),
+    ('\tdata', "'\tdata"),
+    ('-5', '-5'),
+    ('+1.5e3', '+1.5e3'),
+    ('-0,5', '-0,5'),
+    ('Luck', 'Luck'),
+    ('a=b', 'a=b'),
+    (None, None),
+])
+def testATextThatExcelWouldRunAsAFormulaIsProtected(text, written):
+    data = pl.DataFrame({'text': [text], 'number': [-1]}, schema={'text': pl.String, 'number': pl.Int64})
+
+    assert ResultExport.protectFormulas(data).rows() == [(written, -1)]
+
+
+def testTheQuickExportProtectsTheFormulas(tmp_path):
+    path = str(tmp_path / 'quick.csv')
+    data = pl.DataFrame({'id': [-1, 2], 'text': ['=1+1', 'Luck']})
+
+    exportResult(data, ExportPlan('quick', path, sep=';'))
+
+    assert pl.read_csv(path, separator=';').rows() == [(-1, "'=1+1"), (2, 'Luck')]
+
+
+@pytest.mark.parametrize('fileType', ['csv', 'excel'])
+def testASavedFileKeepsTheTextsAsTheyAre(tmp_path, fileType):
+    path = str(tmp_path / f'chosen.{"xlsx" if fileType == "excel" else "csv"}')
+    data = pl.DataFrame({'text': ['=1+1']})
+
+    exportResult(data, ExportPlan('save', path, str(tmp_path / 'fallback.csv'), fileType, ','))
+
+    if fileType == 'csv':
+        assert pl.read_csv(path).rows() == [('=1+1',)]
+    else:
+        assert list(openpyxl.load_workbook(path).active.values) == [('text',), ('=1+1',)]
+
+
 @pytest.mark.parametrize('sep', [',', ';', '|'])
 def testASavedCsvUsesTheChosenSeparator(data, tmp_path, sep):
     path = str(tmp_path / 'chosen.csv')
