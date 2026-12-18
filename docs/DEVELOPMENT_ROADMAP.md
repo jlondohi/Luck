@@ -489,7 +489,7 @@ Discarded tasks are not counted in "Verified / total".
   - **Manual check (scratchpad `check179.py`):** the block `SELECT 1 AS a; SELECT 'two' AS b; SELEC 3; SELECT 4 AS d;` on `dsn_impala`, in the real window and as a file in silent mode: both give Executed, Executed, Failed with the same message of Impala, and the fourth statement does not run (Waiting in the window; "The 1 following statements did not run" and exit code 1 in silent mode).
 
 #### LUCK-180 — Widgets can only be built with a full `MainWindow`
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING (2026-12-18: step 1 of several done and verified, `AboutWidget`; the other widgets need their own authorization)
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING (2026-12-18: steps 1 and 2 of several done and verified, `AboutWidget` and `MySyntaxHighlighter`; the other widgets need their own authorization)
 - **Registered (2026-12-13):** audit A3 §1 and §5; phase D, long term.
 - **Problem:** 20 classes store `self.parent = parent` (which hides `QObject.parent()`), and widgets read 159 attributes of `MainWindow` in 17 files: `MyResultTable` (25), `MyTreeView` (21), `MyTitleBar` (18), `MyParamsManager` (17), `UnlinkedResultsWindow` (16). Some call `MainWindow` methods directly (`MyTreeView.py:346,355`; `MyParamsManager.py:204-231`). No widget can be built or tested without a full window or a fake of it, and every new feature adds to the coupling. The method injection itself is the established architecture (section 4, observation 1) and is not changed by this task.
 - **Evidence:** the files above; `src/Luck.py:563` (`findMainWindow` by duck typing).
@@ -502,6 +502,11 @@ Discarded tasks are not counted in "Verified / total".
   - **Criteria of the step:** `AboutWidget` is built in a test from a context made by hand, without `MainWindow` (version shown, title, description, title bar); the context cannot be rebound; the window gives its services to the context; `showAbout` still opens it. New `tests/gui/test_aboutWidget.py` (4). Full suite: Windows 2366 passed, 19 skipped; Linux (WSL) 2369 passed, 16 skipped.
   - **Compatibility:** the constructor signature of `AboutWidget` changed (its only caller is `showAbout`).
   - **Next steps (each needs authorization):** `MySyntaxHighlighter` (reads `cfg_app`, `cfg_session`, `dict_profiles`), then `MySearchWidget`; the widgets that call window methods move later, with signals.
+- **Step 2 (2026-12-18, authorized by the developer, branch `refactor/LUCK-180-highlighter-context`):**
+  - **Scope:** `MySyntaxHighlighter`, which read the profile of the session (`cfg_session`), the color profiles (`dict_profiles`) and the limits of the coloring (`cfg_app`) from the window.
+  - **Implementation:** `AppContext` gains `cfg_app`, `cfg_session` and `dict_profiles` (the objects of the window, never rebound after the start). `MySyntaxHighlighter(document, syntaxList, context)` keeps the context as `context`; its `parent` attribute, which hid `QObject.parent()` and had no other reader, is gone. The editor passes `self.parent.appContext`; the editor itself still takes the window. Wiki EN/ES Architecture.
+  - **Criteria of the step:** `tests/gui/test_syntaxHighlighter.py` builds the highlighter from an `AppContext` instead of a fake window (its tests unchanged and passing); `tests/gui/test_aboutWidget.py` became `tests/gui/test_appContext.py` (+2: the editors of the real window color with its context; a change of profile recolors through it; the window gives its settings and profiles to the context). Full suite: Windows 2368 passed, 19 skipped; Linux (WSL) 2371 passed, 16 skipped.
+  - **Next steps (each needs authorization):** `MySearchWidget` (reads `paths` and works on its editor), then the widgets that call window methods, with signals.
 
 ### 3.2 Code quality and maintainability
 
