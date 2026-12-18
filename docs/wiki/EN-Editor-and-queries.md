@@ -83,6 +83,8 @@ Quotes and comments are not read, so `'where'` in a text does not count as a `WH
 
 With several cursors, what you type is written at every cursor. The usual editing keys also work: `Ctrl+Z` undoes, `Ctrl+Y` redoes, `Ctrl+A` selects everything, and `Ctrl+C`, `Ctrl+X` and `Ctrl+V` copy, cut and paste.
 
+From the third letter of a word, the editor offers a list of words that start with it: `Tab` or `Enter` writes the chosen one, and `Esc` closes the list. The list has the words of `config_autocomplete_list.yaml`, the databases or schemas and the tables of the database tree, and the columns of the tables you described in the tree. A moment after you stop typing, LUCK also reads in the background the columns of the tables of the tree that the query of the cursor reads after `FROM` or `JOIN`, a few at a time and once per data source, so typing never waits for the database.
+
 The style profile may show some keywords in uppercase without changing what you typed. **Edit** > **Convert keywords to uppercase** writes them in uppercase in the text, so that a saved or copied script has them as you see them: in the selection, or in the whole script without one. Strings, comments and parameters are not changed, and `Ctrl+Z` undoes the whole conversion.
 
 ## Moving around

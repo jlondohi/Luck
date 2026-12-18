@@ -92,6 +92,8 @@ def endAsynTree(self, localTree:dict, *args):
     self.actualSession.saveSessionTree(localTree)
     #Send the data to the visual tree
     self.dataBaseTree.loadData(localTree)
+    #The autocompletion knows the databases and tables read
+    self.refreshCompletionWords()
     self.lbl_status.setText(self.i18nNes('status-bar', 'updated-tree'))
     self.asynTree.quit()
     # self.asynTree.deleteLater()

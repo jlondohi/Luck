@@ -83,6 +83,8 @@ Las comillas y los comentarios no se leen, así que `'where'` dentro de un texto
 
 Con varios cursores, lo que escribes se escribe en cada cursor. Las teclas habituales de edición también funcionan: `Ctrl+Z` deshace, `Ctrl+Y` rehace, `Ctrl+A` selecciona todo, y `Ctrl+C`, `Ctrl+X` y `Ctrl+V` copian, cortan y pegan.
 
+Desde la tercera letra de una palabra, el editor ofrece una lista de palabras que empiezan por ella: `Tab` o `Enter` escribe la elegida, y `Esc` cierra la lista. La lista tiene las palabras de `config_autocomplete_list.yaml`, las bases de datos o esquemas y las tablas del árbol de bases de datos, y las columnas de las tablas que describiste en el árbol. Un momento después de que dejas de escribir, LUCK también lee en segundo plano las columnas de las tablas del árbol que la consulta del cursor lee después de `FROM` o `JOIN`, unas pocas a la vez y una vez por origen de datos, así que escribir nunca espera a la base de datos.
+
 El perfil de estilo puede mostrar algunas palabras clave en mayúsculas sin cambiar lo que escribiste. **Editar** > **Convertir palabras clave a mayúsculas** las escribe en mayúsculas en el texto, para que un script guardado o copiado las tenga como las ves: en la selección, o en todo el script si no hay una. Las cadenas, los comentarios y los parámetros no cambian, y `Ctrl+Z` deshace toda la conversión.
 
 ## Desplazarse

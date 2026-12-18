@@ -58,6 +58,7 @@ class MyTreeView(QTreeView):
         app (QApplication): Reference to the QApplication instance.
         parent (QWidget): Parent widget.
         updating (bool): Indicates if the tree is currently updating.
+        describeParts (tuple): Database (or schema) and table of the latest description asked from the tree; its columns go to the autocompletion.
         tree (object): Data model for the tree (unused in this code).
         treeModel (QStandardItemModel): Model for the tree structure.
         proxyModel (QSortFilterProxyModel): Proxy model for filtering and sorting.
@@ -113,6 +114,8 @@ class MyTreeView(QTreeView):
         self.updating = False
         #Last DESCRIBE requested: older answers are ignored
         self.describeRequestId = None
+        #(database or schema, table) of the latest description requested from the tree
+        self.describeParts = ()
         #Creating the data model
         self.tree = None
         self.treeModel = QStandardItemModel()
@@ -382,6 +385,8 @@ class MyTreeView(QTreeView):
             if parts is None:
                 parts = tuple(table.split('.', 1)) if '.' in table else ('', table)
             self.parent.tableDescribed.setText(f'{self._table}: {table}')
+            #The columns described are also given to the autocompletion (endDescribe)
+            self.describeParts = tuple(parts)
             self.describeRequestId = self.parent.requestMetadata(
                 'treeColumns', '', partial(self.endDescribe, temp), payload=tuple(parts))
 
@@ -404,6 +409,8 @@ class MyTreeView(QTreeView):
             self.describeReady.emit(temp)
         else:
             self.describeReady.emit(result)
+            if len(self.describeParts) == 2:
+                self.parent.rememberCompletionColumns(*self.describeParts, result)
     
     #Function to create contextual menus
     def createMenus(self, *args):
@@ -646,6 +653,8 @@ class MyTreeView(QTreeView):
         self.parent.actualSession.saveSessionTree(self.sessionTree)
         #Send the data to the visual tree
         self.loadData(self.sessionTree)
+        #The autocompletion knows the new tables
+        self.parent.refreshCompletionWords()
         self.parent.lbl_status.setText(self.i18nNes('status-bar', 'updated-db'))
         self.updating = False
     

@@ -246,9 +246,10 @@ def makeTreeView(cursorIsWorking=True):
     parent = SimpleNamespace(
         cursorIsWorking=cursorIsWorking, verifyConn=lambda: True, conn=SharedConnection(),
         requestMetadata=MagicMock(side_effect=range(1, 100)), tableDescribed=MagicMock(),
-        lbl_status=MagicMock(), actualSession=MagicMock())
+        lbl_status=MagicMock(), actualSession=MagicMock(), refreshCompletionWords=MagicMock(),
+        rememberCompletionColumns=MagicMock())
     view = SimpleNamespace(
-        parent=parent, describeReady=MagicMock(), describeRequestId=None, updating=False,
+        parent=parent, describeReady=MagicMock(), describeRequestId=None, describeParts=(), updating=False,
         _status='status', _table='table', _error='error', _running='running', _failed='failed', _msg6='msg6',
         sessionTree={'tree': {'default': {}}}, loadData=MagicMock(), i18nNes=lambda *keys: '.'.join(keys))
     for name in ('describeOfTree', 'endDescribe', 'updateTables', 'endUpdateTables'):

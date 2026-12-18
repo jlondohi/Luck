@@ -23,6 +23,8 @@ from MyPackages.AsyncEditor import ParenthesisBlockData
 from MyPackages.utils.execute_methods import sqlSeparatorPositions
 from MyPackages.utils.file_methods import readScript
 from MyPackages.core.typedParameters import parameterSpec
+from MyPackages.core.completionNames import (completionWords, treeNames, columnNames,
+    referencedTables, sortKey)
 
 #==================================================================
 #Creating functions related to the Scripts tabs (Editor and Param)
@@ -101,6 +103,12 @@ def newScriptTab(self, origin = '', *args):
     textEditor.textReady.connect(self.findSpecialEntries)
     #Saving the session a few seconds after typing stops
     textEditor.textChanged.connect(self.autosaveTimer.start)
+    #The autocompletion knows the names of the source; the columns of the tables of the
+    ##query are asked when typing stops
+    if self.completionWords is None:
+        self.refreshCompletionWords()
+    textEditor.setCompletionModel(self.completionModel)
+    textEditor.textChanged.connect(self.completionTimer.start)
 
     #Creating a QWidget to manage the parameters
     #All parameters are sorted here
@@ -232,6 +240,96 @@ def addParmScriptTab(self, origin, *args):
     tab_data['dict_paramsEtl'] = params.index
     self.current_paramsEtl     = params.index
     self.updatePManager()
+
+#Names of the data source in the autocompletion
+#-----------------------------------------------
+#Tables whose columns are asked at most each time typing stops
+completionColumnRequests = 3
+
+def completionKey(dsn, container, table) -> tuple:
+    """Return the key of the columns of a table of a DSN in ``completionColumns``."""
+    return (dsn, sortKey(container), sortKey(table))
+
+def buildCompletionWords(self, *args) -> list:
+    """
+    Returns the words of the autocompletion: the list of the user (``levelOne``), the
+    databases or schemas and the tables of the schema tree, and the columns known of the
+    tables of the current DSN, sorted without regard to case.
+    """
+    dsn = self.cfg_session.index.get('prede_dsn')
+    session = self.actualSession
+    tree = session.tree if session.sessionTreeExists else None
+    columns = [names for key, names in self.completionColumns.items() if key[0] == dsn]
+    return completionWords(self.autoCompleteList.index.get('levelOne'), treeNames(tree), *columns)
+
+def refreshCompletionWords(self, *args):
+    """
+    Builds the words of the autocompletion again, in the model that every editor shares:
+    called when the schema tree changes, when the columns of a table are known and when the
+    DSN changes.
+    """
+    self.completionWords = self.buildCompletionWords()
+    self.completionModel.setStringList(self.completionWords)
+
+def rememberCompletionColumns(self, container, table, describe, dsn=None, *args):
+    """
+    Keeps the column names of a table for the autocompletion and gives them to the editors.
+
+    Args:
+        container (str): The database or schema of the table.
+        table (str): The table.
+        describe (pl.DataFrame): Its description (the column ``name``).
+        dsn (str): The DSN the description was read from; the current one when None.
+    """
+    names = columnNames(describe)
+    if not names:
+        return
+    if dsn is None:
+        dsn = self.cfg_session.index.get('prede_dsn')
+    key = completionKey(dsn, container, table)
+    if self.completionColumns.get(key) == names:
+        return
+    self.completionColumns[key] = names
+    self.refreshCompletionWords()
+
+def loadQueryColumns(self, *args):
+    """
+    Slot of ``completionTimer`` (typing stopped): asks the metadata worker for the columns of
+    the tables of the schema tree that the query of the cursor reads and that are not known
+    yet, a few at a time. Nothing is asked without a connection, and a table is asked once
+    per DSN, also when its answer fails. The editor never waits for the answer.
+    """
+    session = self.actualSession
+    if not getattr(self, 'conn', None) or not session.sessionTreeExists:
+        return
+    found = self.identifyQuery()
+    if not found or not found[0].strip():
+        return
+    dsn = self.cfg_session.index.get('prede_dsn')
+    pending = [(container, table) for container, table in referencedTables(found[0], session.tree)
+               if completionKey(dsn, container, table) not in self.completionColumns
+               and completionKey(dsn, container, table) not in self.completionAsked]
+    for container, table in pending[:completionColumnRequests]:
+        self.completionAsked.add(completionKey(dsn, container, table))
+        self.requestMetadata('treeColumns', '', partial(self.endQueryColumns, container, table, dsn),
+                             payload=(container, table))
+
+def endQueryColumns(self, container, table, dsn, requestId, result, error, *args):
+    """
+    Receives the columns asked by ``loadQueryColumns`` from the metadata worker.
+
+    Args:
+        container (str): The database or schema of the table.
+        table (str): The table.
+        dsn (str): The DSN of the request.
+        requestId (int): Identifier of the request.
+        result (pl.DataFrame): The description, or None on failure.
+        error (str): Error message ('' if none).
+    """
+    if error or result is None:
+        logging.info(f'The columns of {container}.{table} for the autocompletion were not read: {error}')
+        return
+    self.rememberCompletionColumns(container, table, result, dsn)
 
 #Function to apply the new font to all text boxes connected to the signal  
 def applyFontSize(self, new_font, cls, *args):

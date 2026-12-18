@@ -19,7 +19,7 @@ from PyQt6.QtWidgets import (QMainWindow, QApplication
     , QMenu, QSystemTrayIcon, QFrame)
 from PyQt6.QtGui import (QAction, QIcon, QGuiApplication)
 from PyQt6.QtCore import (Qt , QTimer, pyqtSignal
-                          , QEvent, QThread)
+                          , QEvent, QThread, QStringListModel)
 #Importing custom classes and methods
 from MyPackages.AppPaths import AppPaths
 from MyPackages.ResultCopyWindow import ResultCopyWindow
@@ -42,6 +42,8 @@ from MyPackages.utils import (ai_methods, create_menus, set_shortcuts
 #Session autosave: milliseconds after typing stops, and between periodic saves
 autosaveDelay    = 3 * 1000
 autosaveInterval = 2 * 60 * 1000
+#Pause in the typing before the columns of the tables of the query are asked
+completionDelay  = 1000
 
 def restartCommand() -> list[str]:
     """
@@ -133,6 +135,11 @@ class MainWindow(QMainWindow):
         autosaveEnabled (bool): Whether the session autosave runs (after the session is restored).
         autosaveTimer (QTimer): Saves the session a few seconds after typing stops.
         autosavePeriodicTimer (QTimer): Saves the session every few minutes.
+        completionWords (list): Words of the autocompletion (None before the first editor).
+        completionModel (QStringListModel): The words of the autocompletion, shared by the editors.
+        completionColumns (dict): Column names known for the autocompletion, per (DSN, database, table).
+        completionAsked (set): Tables whose columns were already asked for the autocompletion.
+        completionTimer (QTimer): Asks the columns of the tables of the query when typing stops.
         sessionBackupWarned (bool): Whether the user was told that a backup copy of the session failed.
         animationR_state (bool): State for recording animation.
         recordingLog (bool): Flag for recording log.
@@ -545,6 +552,18 @@ class MainWindow(QMainWindow):
         self.autosavePeriodicTimer = QTimer(self)
         self.autosavePeriodicTimer.setInterval(autosaveInterval)
         self.autosavePeriodicTimer.timeout.connect(self.autosaveSession)
+        #Names of the source in the autocompletion: the words of the model that the editors
+        ##share (built with the first editor), the columns known per (DSN, database, table)
+        ##and the tables already asked; the columns of the query are asked a moment after
+        ##typing stops
+        self.completionWords = None
+        self.completionModel = QStringListModel(self)
+        self.completionColumns = {}
+        self.completionAsked = set()
+        self.completionTimer = QTimer(self)
+        self.completionTimer.setSingleShot(True)
+        self.completionTimer.setInterval(completionDelay)
+        self.completionTimer.timeout.connect(self.loadQueryColumns)
 
         #==================================================================
         #Settings to create menu and system tray icon
@@ -952,6 +971,11 @@ MainWindow.goToEndOfDocument = plain_text_edit_methods.goToEndOfDocument
 MainWindow.addNextOccurrence = plain_text_edit_methods.addNextOccurrence
 MainWindow.addCursorsToLineBorders = plain_text_edit_methods.addCursorsToLineBorders
 MainWindow.addCursorToAboveBelow = plain_text_edit_methods.addCursorToAboveBelow
+MainWindow.buildCompletionWords = plain_text_edit_methods.buildCompletionWords
+MainWindow.refreshCompletionWords = plain_text_edit_methods.refreshCompletionWords
+MainWindow.rememberCompletionColumns = plain_text_edit_methods.rememberCompletionColumns
+MainWindow.loadQueryColumns = plain_text_edit_methods.loadQueryColumns
+MainWindow.endQueryColumns = plain_text_edit_methods.endQueryColumns
 
 #==================================================================
 #Binding related functions to results tabs

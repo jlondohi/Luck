@@ -66,6 +66,8 @@ def applySelectedDSN(self, *args):
     self.cfg_session.index['prede_dsn'] = self.dsn
     #Saving the session
     self.cfg_session.save()
+    #The autocompletion keeps only the columns read from this DSN
+    self.refreshCompletionWords()
     #Requesting new connection; the previous one is closed
     self.retireConnection(self.conn)
     self.conn = None

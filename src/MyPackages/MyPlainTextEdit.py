@@ -13,10 +13,13 @@ from PyQt6.QtGui import (QTextCursor, QColor
 from PyQt6.QtCore import (Qt, pyqtSignal, QRect
     , QRect, QStringListModel, QTimer)
 from MyPackages.MyLineNumberArea import MyLineNumberArea
+from MyPackages.core.completionNames import completionWords
 
 #Importing SyntaxHighlighter as Class
 from MyPackages.MySyntaxHighlighter import MySyntaxHighlighter
 
+#Words of the autocompletion list measured for its width (the first ones, as it shows them)
+completionWidthRows = 50
 #Keys that the completer handles while its list is open: Tab and Enter insert the
 ##selected word, Escape and Shift+Tab close the list
 completerKeys = (Qt.Key.Key_Tab, Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Escape,
@@ -99,6 +102,8 @@ class MyPlainTextEdit(QPlainTextEdit):
         commentSelection(self, plus='', *args): Comments selected lines.
         uncommentSelection(self, *args): Uncomments selected lines.
         insertCompletion(self, completion, *args): Inserts an autocomplete completion.
+        setCompletionModel(self, model, *args): Takes the words of the autocompletion from a shared model.
+        completionListWidth(self, *args): Returns the width of the first words of the autocompletion list.
         textUnderCursor(self, *args): Returns the text under the cursor for autocomplete.
         changeWrapMode(self, status, *args): Changes the line wrap mode.
         startMultiCursor(self, *args): Starts multicursor mode.
@@ -164,10 +169,14 @@ class MyPlainTextEdit(QPlainTextEdit):
 
         #Loading lists
         self.levelOne = autoCompleteList.index['levelOne']
-        #Defining the first list for testing
+        #The words are kept sorted without case, so the completer searches them by halves
+        ##(the names of a large source would make a full reading slow on each key)
         self.completerModel = QStringListModel()
-        self.completerModel.setStringList(self.levelOne)
+        self.completerModel.setStringList(completionWords(self.levelOne))
         self.completer.setModel(self.completerModel)
+        self.completer.setModelSorting(QCompleter.ModelSorting.CaseInsensitivelySortedModel)
+        #Rows of one height: the list lays out thousands of matches without measuring each one
+        self.completer.popup().setUniformItemSizes(True)
         #Functions associated with the flashing cursor in multicursor mode
         self.blinkTimer = QTimer(self)
         self.blinkTimer.setInterval(500)
@@ -552,9 +561,23 @@ class MyPlainTextEdit(QPlainTextEdit):
             popup = self.completer.popup()
             popup.setCurrentIndex(self.completer.completionModel().index(0, 0))
             cr = self.cursorRect()
-            cr.setWidth(self.completer.popup().sizeHintForColumn(0) + self.completer.popup().verticalScrollBar().sizeHint().width())
+            cr.setWidth(self.completionListWidth() + popup.verticalScrollBar().sizeHint().width())
             self.completer.complete(cr)
     
+    #Width of the autocompletion list
+    def completionListWidth(self, *args) -> int:
+        """
+        Returns the width of the widest of the first words of the autocompletion list.
+
+        Only the first words are measured (``completionWidthRows``): with the names of a large
+        source, a short prefix can match thousands of words, and measuring them all would make
+        each key wait.
+        """
+        popup = self.completer.popup()
+        model = self.completer.completionModel()
+        rows = min(model.rowCount(), completionWidthRows)
+        return max((popup.sizeHintForIndex(model.index(row, 0)).width() for row in range(rows)), default=0)
+
     #Defining event for when special keys are pressed
     def keyPressEvent(self, event, *args):
         """
@@ -1110,6 +1133,19 @@ class MyPlainTextEdit(QPlainTextEdit):
         cursor.setPosition(cursor_pos)
         cursor.insertText(extra)
         self.setTextCursor(cursor)
+
+    #Replacing the words of the autocompletion
+    def setCompletionModel(self, model, *args):
+        """
+        Takes the words of the autocompletion from `model`: the window gives one model to all
+        its editors, so that the names of the source are kept and replaced once.
+
+        Args:
+            model (QStringListModel): Words sorted without regard to case
+                (``completionNames.completionWords``).
+        """
+        self.completerModel = model
+        self.completer.setModel(model)
 
     #Identifying text under the cursor for autocomplete
     def textUnderCursor(self, *args):

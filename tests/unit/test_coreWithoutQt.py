@@ -23,7 +23,8 @@ def testTheSilentModeAndTheCoreLoadNoQtModule(srcPath):
             "import MyPackages.SilentRun, MyPackages.core.sqlText, MyPackages.core.queryRows, "
             "MyPackages.core.queryRunner, MyPackages.core.metadataCatalog, MyPackages.core.resultProfile, "
             "MyPackages.core.rowAssertions, MyPackages.core.typedParameters, "
-            "MyPackages.core.resultCompare, MyPackages.core.queryReview, MyPackages.core.localSql; "
+            "MyPackages.core.resultCompare, MyPackages.core.queryReview, MyPackages.core.localSql, "
+            "MyPackages.core.completionNames; "
             "print(sorted(name for name in sys.modules if name.startswith('PyQt6')))")
     result = runPython(code, srcPath)
 

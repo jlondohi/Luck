@@ -46,7 +46,7 @@ def makeWindow(dsn='DSN_A', **attributes):
         firstConnectionSignal=MagicMock(), recordingLog=False, metadataDsn=None,
         openMetadataConnection=MagicMock(), cursorIsWorking=False, retiredConnections=[], abandonedExecutions=[], resultCopyWindows=[], relinkResults=MagicMock(),
         timerDsn=MagicMock(), animationTimer=MagicMock(), updateTrayIcon=MagicMock(),
-        tabChanged=MagicMock(), setAbandonEnabled=MagicMock(), **attributes)
+        tabChanged=MagicMock(), setAbandonEnabled=MagicMock(), refreshCompletionWords=MagicMock(), **attributes)
     for name in ('retireConnection', 'closeRetiredConnections', 'endAbandonedQueries', 'connectingDSN'):
         if hasattr(execute_methods, name):
             setattr(window, name, partial(getattr(execute_methods, name), window))
@@ -101,6 +101,8 @@ def testDsnChangeClosesTheConnectionBeforeTheNewOneArrives():
     assert previous.closed
     assert window.conn is None
     window.asyncConnMan.start.assert_called_once()
+    #The autocompletion keeps only the columns read from the new DSN
+    window.refreshCompletionWords.assert_called_once_with()
 
 
 def chooseDsn(window, dsn):

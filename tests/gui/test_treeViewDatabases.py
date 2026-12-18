@@ -107,6 +107,36 @@ def testRefreshingRemovesTheDeletedTablesAndAddsTheNewOnes(tree):
     assert tablesOf(tree, 'hr') == ['people']
 
 
+def testRefreshingGivesTheNewTablesToTheAutocompletion(tree):
+    refresh(tree, 'sales', ['orders', 'invoices'])
+    tree.parent.refreshCompletionWords.assert_called_once_with()
+
+
+def testADescribedTableGivesItsColumnsToTheAutocompletion(tree):
+    import polars as pl
+    tree.parent.verifyConn.return_value = True
+    tree.parent.requestMetadata.return_value = 7
+    tree.describeOfTree('sales.orders', ('sales', 'orders'))
+    describe = pl.DataFrame({'name': ['order_id'], 'type': ['int'], 'comment': ['']})
+
+    tree.endDescribe(None, 7, describe, '')
+
+    tree.parent.rememberCompletionColumns.assert_called_once_with('sales', 'orders', describe)
+
+
+def testAFailedOrOlderDescriptionGivesNoColumns(tree):
+    import polars as pl
+    tree.parent.verifyConn.return_value = True
+    tree.parent.requestMetadata.return_value = 7
+    tree.describeOfTree('sales.orders', ('sales', 'orders'))
+    temp = pl.DataFrame({'status': ['running'], 'table': ['sales.orders'], 'error': ['']})
+
+    tree.endDescribe(temp, 7, None, 'connection lost')
+    tree.endDescribe(temp, 6, pl.DataFrame({'name': ['x']}), '')
+
+    tree.parent.rememberCompletionColumns.assert_not_called()
+
+
 def testADatabaseWhoseTablesWereAllDeletedBecomesEmpty(tree):
     refresh(tree, 'hr', [])
     assert tablesOf(tree, 'hr') == []
