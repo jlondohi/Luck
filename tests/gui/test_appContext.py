@@ -223,3 +223,62 @@ def testTheMainWindowAnswersEverySignalOfItsTitleBar(mainWindow):
     assert bar.context is mainWindow.appContext
     for signal in titleButtonSignals.values():
         assert bar.receivers(getattr(bar, signal)) == 1, signal
+
+
+#The parameter bar takes the context, and the window applies what it emits
+#--------------------------------------------------------------------------
+@pytest.fixture
+def parameterTab(mainWindow):
+    """The current tab of the real window, with the parameters {year} and {city} drawn."""
+    tabData = mainWindow.tabInfo[mainWindow.tabWidget.currentWidget().objectName()]
+    mainWindow.paramSearcher('select {year}, {city}', tabData)
+    tabData['dict_paramsEtl']['{year}'] = '2024'
+    mainWindow.updatePManager((tabData['params_manager'], tabData['dict_paramsEtl']))
+    return tabData
+
+
+def testTheParameterBarOfTheWindowIsBuiltFromItsContext(mainWindow, parameterTab):
+    bar = parameterTab['params_manager']
+
+    assert bar.context is mainWindow.appContext
+    assert bar.params is parameterTab['dict_paramsEtl']
+    for signal in ('openRequested', 'saveRequested', 'paramsChanged'):
+        assert bar.receivers(getattr(bar, signal)) == 1, signal
+
+
+def testPastingInTheBarChangesItsTabAndItsFields(mainWindow, parameterTab):
+    from PyQt6.QtWidgets import QApplication, QLineEdit
+    bar = parameterTab['params_manager']
+    QApplication.clipboard().setText('{"{city}": "Cali"}')
+
+    bar.actionPaste()
+
+    assert parameterTab['dict_paramsEtl'] == {'{year}': '2024', '{city}': 'Cali'}
+    assert mainWindow.current_paramsEtl is parameterTab['dict_paramsEtl']
+    assert bar.params is parameterTab['dict_paramsEtl']
+    assert 'Cali' in [field.text() for field in bar.findChildren(QLineEdit)]
+
+
+def testDeletingAllInTheBarEmptiesItsTab(mainWindow, parameterTab):
+    bar = parameterTab['params_manager']
+
+    bar.actionDelAll()
+
+    assert parameterTab['dict_paramsEtl'] == {'{year}': '', '{city}': ''}
+    assert mainWindow.current_paramsEtl is parameterTab['dict_paramsEtl']
+    assert not bar.parameterBag.get('{year}')
+
+
+def testTheMenuOfTheBarOpensAndSavesThroughTheWindow(mainWindow, monkeypatch):
+    from MyPackages.MainWindow import MainWindow
+    calls = []
+    #The connections hold the functions of the window as they were when the tab was built
+    monkeypatch.setattr(MainWindow, 'savingChangesP', lambda self, *args: calls.append(('save',) + args))
+    monkeypatch.setattr(MainWindow, 'openFileP', lambda self, *args: calls.append(('open',) + args))
+    mainWindow.newScriptTab()
+    newBar = mainWindow.current_pManager
+
+    newBar.saveRequested.emit('saveAs')
+    newBar.openRequested.emit()
+
+    assert calls == [('save', '', 'saveAs'), ('open', True)]

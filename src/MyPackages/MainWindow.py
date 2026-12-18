@@ -972,6 +972,7 @@ MainWindow.paintParentheses = plain_text_edit_methods.paintParentheses
 MainWindow.paramSearcher = plain_text_edit_methods.paramSearcher
 MainWindow.paramDefiner = plain_text_edit_methods.paramDefiner
 MainWindow.updatePManager = plain_text_edit_methods.updatePManager
+MainWindow.applyManagerParams = plain_text_edit_methods.applyManagerParams
 MainWindow.findSearched = plain_text_edit_methods.findSearched
 MainWindow.replaceOne = plain_text_edit_methods.replaceOne
 MainWindow.replaceAll = plain_text_edit_methods.replaceAll

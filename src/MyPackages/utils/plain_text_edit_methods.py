@@ -112,7 +112,10 @@ def newScriptTab(self, origin = '', *args):
 
     #Creating a QWidget to manage the parameters
     #All parameters are sorted here
-    params_manager = MyParamsManager(self)
+    params_manager = MyParamsManager(self.appContext, self)
+    params_manager.openRequested.connect(partial(self.openFileP, True))
+    params_manager.saveRequested.connect(partial(self.savingChangesP, ''))
+    params_manager.paramsChanged.connect(partial(self.applyManagerParams, params_manager))
     params_manager.setAcceptDrops(True)
     params_manager.dragEnterEvent = self.dragEnterEvent
     params_manager.dropEvent = self.dropEventParam
@@ -754,6 +757,8 @@ def updatePManager(self, params_tuple:tuple=(), *args):
         #Each parameter must have its corresponding label and entry into the manager
         params_manager = self.current_pManager
         params = self.current_paramsEtl
+    #The bar copies and pastes over the parameters it shows
+    params_manager.params = params
     #Cleaning the parameter manager
     for i in reversed(range(params_manager.layout().count())):
         widget = params_manager.layout().itemAt(i).widget()
@@ -775,6 +780,26 @@ def updatePManager(self, params_tuple:tuple=(), *args):
     # params_manager = self.current_pManager
 
 #Function to add a parameter to a tab (the active one by default)
+#Function linked to the parameters pasted or cleared in a parameter bar
+def applyManagerParams(self, params_manager, params, *args):
+    """
+    Stores the parameters that a parameter bar pasted or cleared in the tab of that bar,
+    and draws them again.
+
+    Args:
+        params_manager (MyParamsManager): The bar that emitted the parameters.
+        params (dict): The new parameters of its tab.
+    """
+    for tab_data in self.tabInfo.values():
+        if tab_data.get('params_manager') is params_manager:
+            tab_data['dict_paramsEtl'] = params
+            break
+    else:
+        return
+    if params_manager is self.current_pManager:
+        self.current_paramsEtl = params
+    self.updatePManager((params_manager, params))
+
 def addParamToManager(self, key, value, params_manager=None, params=None, *args):
     """Create the label and input field of a parameter.
 

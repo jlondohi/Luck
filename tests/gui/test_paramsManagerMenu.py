@@ -1,12 +1,12 @@
 """Context menu of the parameter manager.
 
-``MyParamsManager`` is built on a real widget that stands in for MainWindow, with the
-texts of the bundled languages. Pasting JSON that is not an object is ignored like text
-that is not JSON, and the menu shows "Save" next to "Save as".
+``MyParamsManager`` is built from a context with the texts of the bundled languages,
+without a window: it emits what the window must do. Pasting JSON that is not an object is
+ignored like text that is not JSON, and the menu shows "Save" next to "Save as".
 """
 import json
 from pathlib import Path
-from unittest.mock import MagicMock
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -24,28 +24,22 @@ def loadTexts(language: str) -> dict:
 
 
 @pytest.fixture
-def window(qtbot):
-    """Widget standing in for MainWindow, with one tab and its parameters."""
+def manager(qtbot):
+    """A parameter bar built from a context, in a plain widget, showing one parameter."""
     texts = loadTexts('en-US')
-    window = QWidget()
-    qtbot.addWidget(window)
-    window.i18nNes = lambda *keys: texts[keys[0]] if len(keys) == 1 else texts[keys[0]][keys[1]]
-    window.cfg_app = FakeConfig({})
-    window.openFileP = MagicMock(name='openFileP')
-    window.savingChangesP = MagicMock(name='savingChangesP')
-    window.updatePManager = MagicMock(name='updatePManager')
-    window.current_paramsEtl = {'{year}': '2024'}
-    tab = MagicMock(name='tab')
-    tab.objectName.return_value = 'tab1'
-    window.tabWidget = MagicMock(name='tabWidget')
-    window.tabWidget.currentWidget.return_value = tab
-    window.tabInfo = {'tab1': {'dict_paramsEtl': window.current_paramsEtl}}
-    return window
-
-
-@pytest.fixture
-def manager(window):
-    return MyParamsManager(window)
+    context = SimpleNamespace(
+        i18nNes=lambda *keys: texts[keys[0]] if len(keys) == 1 else texts[keys[0]][keys[1]],
+        cfg_app=FakeConfig({}))
+    holder = QWidget()
+    qtbot.addWidget(holder)
+    manager = MyParamsManager(context, holder)
+    manager.params = {'{year}': '2024'}
+    manager.emitted = []
+    manager.paramsChanged.connect(lambda params: manager.emitted.append(('paramsChanged', params)))
+    manager.saveRequested.connect(lambda mode: manager.emitted.append(('saveRequested', mode)))
+    manager.openRequested.connect(lambda: manager.emitted.append(('openRequested',)))
+    yield manager
+    holder.deleteLater()
 
 
 def paste(text: str, manager):
@@ -54,32 +48,41 @@ def paste(text: str, manager):
 
 
 @pytest.mark.parametrize('text', ['[1, 2]', '5', '"text"', 'null', 'true', 'not json'])
-def testPastingSomethingOtherThanAJsonObjectChangesNothing(text, window, manager):
+def testPastingSomethingOtherThanAJsonObjectChangesNothing(text, manager):
     paste(text, manager)
-    assert window.current_paramsEtl == {'{year}': '2024'}
-    assert window.tabInfo['tab1']['dict_paramsEtl'] == {'{year}': '2024'}
-    window.updatePManager.assert_not_called()
+    assert manager.params == {'{year}': '2024'}
+    assert manager.emitted == []
 
 
-def testPastingAJsonObjectAddsItsParameters(window, manager):
+def testPastingAJsonObjectAddsItsParameters(manager):
     paste(json.dumps({'{month}': '05', '{year}': '2025'}), manager)
-    expected = {'{year}': '2025', '{month}': '05'}
-    assert window.current_paramsEtl == expected
-    assert window.tabInfo['tab1']['dict_paramsEtl'] == expected
-    window.updatePManager.assert_called_once()
+    assert manager.emitted == [('paramsChanged', {'{year}': '2025', '{month}': '05'})]
+    #The bar changes nothing by itself: the window stores and draws the new parameters
+    assert manager.params == {'{year}': '2024'}
 
 
-def testTheMenuShowsSaveAndSaveAs(window, manager):
+def testCopyingPutsTheParametersOfTheBarInTheClipboard(manager):
+    manager.actionCopy()
+    assert json.loads(QApplication.clipboard().text()) == {'{year}': '2024'}
+
+
+def testDeletingAllEmptiesTheValuesAndTheMemory(manager):
+    manager.parameterBag['{year}'] = '2024'
+    manager.actionDelAll()
+    assert manager.emitted == [('paramsChanged', {'{year}': ''})]
+    assert not manager.parameterBag
+
+
+def testTheMenuShowsSaveAndSaveAs(manager):
     names = loadTexts('en-US')['tab-paramsManager']
     actions = [action for action in manager.contextMenu.actions() if not action.isSeparator()]
     texts = [action.text() for action in actions]
     assert texts == [names[key] for key in ('copy', 'paste', 'del-all', 'del-bag', 'open', 'save', 'save-ass')]
 
     actions[texts.index(names['save'])].trigger()
-    window.savingChangesP.assert_called_once_with('', 'save', False)
-    window.savingChangesP.reset_mock()
     actions[texts.index(names['save-ass'])].trigger()
-    window.savingChangesP.assert_called_once_with('', 'saveAs', False)
+    actions[texts.index(names['open'])].trigger()
+    assert manager.emitted == [('saveRequested', 'save'), ('saveRequested', 'saveAs'), ('openRequested',)]
 
 
 @pytest.mark.parametrize('language', ['en-US', 'es-CO'])
