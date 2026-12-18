@@ -61,8 +61,9 @@ class MyTooltip(QMainWindow):
         iconCerrar (QIcon): Icon for the close button.
         stateClose (bool): Indicates if the tooltip is pinned.
         fixedFamily (str): Monospaced font family of the system, used for the text.
-        mainWindow (QMainWindow): The main window, whose current style profile gives the color
-            of the pointer of the SQL errors.
+        context (AppContext): The services of the application, taken from the owner (its
+            folders, and the style profile of the session, which gives the color of the
+            pointer of the SQL errors).
         text (str): The current text displayed in the tooltip.
         clickPosition (QPoint): Last mouse click position for moving the window.
 
@@ -90,7 +91,8 @@ class MyTooltip(QMainWindow):
         Initializes the tooltip window, loads the UI, and sets up signals, timers, and styles.
 
         Args:
-            parent (QWidget): The parent widget.
+            parent (QWidget): The owner of the tooltip (a results table), which gives its
+                texts (``i18nNes``), its context (``context``) and its blinking color (``tl_3``).
         """
         super().__init__()
         self.app = QApplication.instance()
@@ -98,8 +100,8 @@ class MyTooltip(QMainWindow):
         #Language
         self.i18nNes = parent.i18nNes
         
-        self.mainWindow = parent.parent
-        uic.loadUi(str(parent.parent.paths.uiDir / 'Tooltip.ui'), self)
+        self.context = parent.context
+        uic.loadUi(str(self.context.paths.uiDir / 'Tooltip.ui'), self)
         self.setWindowFlags(Qt.WindowType.Tool)
         self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
         #Destroyed when it is closed: it has the tab widget as parent, so a closed window
@@ -126,7 +128,7 @@ class MyTooltip(QMainWindow):
         self.blinkerColor = parent.tl_3
         self.originalStyle = self.bt_copiar.styleSheet()
         #Loading second icon
-        self.iconCerrar = QIcon(str(parent.parent.paths.iconsDir / 'close.png'))
+        self.iconCerrar = QIcon(str(self.context.paths.iconsDir / 'close.png'))
         self.stateClose = False
         #Monospaced font of the system: text aligned with spaces, such as the ^ of SQL
         ##errors, keeps its columns. Quotes are removed to use it in the HTML
@@ -210,14 +212,15 @@ class MyTooltip(QMainWindow):
     #Function to read the color of the pointer of the SQL errors
     def errorPointerColor(self, *args) -> str:
         """
-        Color of the pointer of the SQL errors in the current style profile of the main window
+        Color of the pointer of the SQL errors in the style profile of the session
         (``result-error-pointer``); the default color when the profile does not have it or its
         value is not a color.
 
         Returns:
             str: The color.
         """
-        profile = getattr(self.mainWindow, 'profile', None) or {}
+        profileName = self.context.cfg_session.index.get('internal_profile')
+        profile = self.context.dict_profiles.get(profileName) or {}
         color = profile.get(errorPointerKey)
         if isinstance(color, str) and QColor.isValidColorName(color):
             return color

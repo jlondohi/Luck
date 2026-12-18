@@ -12,7 +12,6 @@ from PyQt6.QtWidgets import (QWidget, QVBoxLayout
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont
 #Importing custom classes and methods
-from MyPackages.MyResultTable import MyResultTable
 from MyPackages.MyTreeView import MyTreeView
 
 #==================================================================
@@ -168,7 +167,7 @@ def ecosystemTab(self, *args):
     self.tableDescribed.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse | Qt.TextInteractionFlag.TextSelectableByKeyboard)
     resultLayout.addWidget(self.tableDescribed)
     #Tabla
-    self.dbtResult = MyResultTable(self)
+    self.dbtResult = self.createResultTable()
     self.dbtResult.setStyleSheet( self.dict_styledSheets['MyResultTable'] )
     self.dbtResult.setFont( QFont(font['result-font'], font['result-size']) )
     self.dbtResult.sizeChanged.connect(lambda font: self.applyFontSize(font, 'result'))
@@ -183,7 +182,7 @@ def ecosystemTab(self, *args):
     groupBoxHistory = QGroupBox(self.i18nNes('tab-eco', 'history', 'header'))
     historyLayout = QVBoxLayout()
     historyLayout.setContentsMargins(0, 0, 0, 0)
-    self.hitoricResult = MyResultTable(self)
+    self.hitoricResult = self.createResultTable()
     self.hitoricResult.setStyleSheet( self.dict_styledSheets['MyResultTable'] )
     self.hitoricResult.setFont( QFont(font['result-font'], font['result-size']) )
     self.hitoricResult.sizeChanged.connect(lambda font: self.applyFontSize(font, 'result'))

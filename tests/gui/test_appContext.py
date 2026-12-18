@@ -22,7 +22,8 @@ def context(srcPath):
     version.index['version'] = '9.8.7'
     return AppContext(i18nNes=fakeI18n, paths=paths,
                       cfg_shortcut=YamlHandler(str(paths.settingsDir / 'config_shortcut.yaml')), version=version,
-                      cfg_app=None, cfg_session=None, dict_profiles={}, list_assist=None)
+                      cfg_app=None, cfg_session=None, dict_profiles={}, list_assist=None,
+                      dict_styledSheets={})
 
 
 def testTheAboutWindowNeedsOnlyAContext(qtbot, context):
@@ -52,6 +53,7 @@ def testTheMainWindowGivesItsServicesToTheContext(mainWindow):
     assert context.cfg_session is mainWindow.cfg_session
     assert context.dict_profiles is mainWindow.dict_profiles
     assert context.list_assist is mainWindow.list_assist
+    assert context.dict_styledSheets is mainWindow.dict_styledSheets
 
 
 def testShowAboutOpensItFromTheMainWindow(mainWindow):
@@ -433,3 +435,132 @@ def testTheResultTablesOfTheWindowGiveItsContextToTheirModelAndDelegate(mainWind
         assert table.delegate.context is mainWindow.appContext
         #The table owns them, so closing it frees them
         assert (table.model.parent(), table.delegate.parent()) == (table, table)
+
+
+#The result table takes the context, and the window connects its signals
+#-----------------------------------------------------------------------
+@pytest.fixture
+def tableAlone(qtbot, tableContext):
+    """A result table built from a context, without a window, with its signals recorded."""
+    import polars as pl
+    from helpers.fakes import FakeConfig
+    from MyPackages.MyResultTable import MyResultTable
+    profileName = list(tableContext.dict_profiles)[0]
+    context = dataclasses.replace(tableContext, cfg_session=FakeConfig({'internal_profile': profileName}),
+                                  dict_styledSheets={'MyTooltip': '', 'QMessageBox': ''})
+    table = MyResultTable(context)
+    qtbot.addWidget(table)
+    table.emitted = []
+    table.selectionCounted.connect(lambda *args: table.emitted.append(('selectionCounted',) + args))
+    table.statusMenuRequested.connect(lambda *args: table.emitted.append(('statusMenuRequested',) + args))
+    table.profileRequested.connect(lambda source: table.emitted.append(('profileRequested', source)))
+    table.compareRequested.connect(lambda source: table.emitted.append(('compareRequested', source)))
+    table.loadData(pl.DataFrame({'id': [1, 2, 3], 'name': ['a', 'b', 'c']}), 'result')
+    table.resize(400, 300)
+    table.show()
+    qtbot.waitExposed(table)
+    return table
+
+
+def testTheResultTableNeedsOnlyAContext(tableAlone):
+    assert tableAlone.context.dict_styledSheets == {'MyTooltip': '', 'QMessageBox': ''}
+    assert tableAlone.tooltipHost is None
+    assert tableAlone.model.ResultDF.shape == (3, 2)
+
+
+def testTheSelectionOfTheTableEmitsItsCounts(tableAlone):
+    tableAlone.emitted.clear()
+    tableAlone.selectAll()
+
+    assert tableAlone.emitted[-1] == ('selectionCounted', 3, 2, 6)
+
+
+def testTheProfileAndCompareActionsEmitTheirTable(tableAlone):
+    tableAlone.emitted.clear()
+    tableAlone.profileAction.trigger()
+    tableAlone.compareAction.trigger()
+
+    assert tableAlone.emitted == [('profileRequested', tableAlone), ('compareRequested', tableAlone)]
+
+
+def testAStatusTableAsksTheWindowForItsMenu(tableAlone):
+    from PyQt6.QtCore import QPoint
+    tableAlone.emitted.clear()
+    tableAlone.rType = 'status'
+    position = QPoint(5, 5)
+
+    tableAlone.cellMenu(position)
+
+    assert tableAlone.emitted == [('statusMenuRequested', tableAlone, tableAlone.indexAt(position).row(),
+                                   tableAlone.mapToGlobal(position))]
+
+
+def testWithoutAHostTheWindowOfACellIsAWindowOfItsOwn(tableAlone):
+    tableAlone.showCellInfo(0, 1)
+
+    assert tableAlone.tooltip.parent() is None
+    assert tableAlone.tooltip.context is tableAlone.context
+    assert tableAlone.tooltip.text == 'a'
+    tableAlone.tooltip.close()
+
+
+resultTableSignals = ('selectionCounted', 'statusMenuRequested', 'profileRequested', 'compareRequested')
+
+
+def testTheWindowConnectsEveryResultTableItCreates(mainWindow):
+    tables = [mainWindow.current_result, mainWindow.dbtResult, mainWindow.hitoricResult]
+
+    for table in tables:
+        assert table.context is mainWindow.appContext
+        assert table.tooltipHost is mainWindow.tabWidget
+        for signal in resultTableSignals:
+            assert table.receivers(getattr(table, signal)) == 1, signal
+
+
+def testTheRowsAndColumnsOfATableReachTheStatusBar(mainWindow):
+    shown = []
+    mainWindow.rowsColsChanged.connect(shown.append)
+    _rows, _cols = mainWindow.i18nNes('status-bar', 'rows-cols')
+
+    mainWindow.current_fetched = False
+    mainWindow.current_result.selectionCounted.emit(1500, 3, 1)
+    assert mainWindow.bt_rowsCols.text() == f'{_rows}: 1,500, {_cols}: 3'
+    mainWindow.current_fetched = True
+    mainWindow.current_result.selectionCounted.emit(1500, 3, 0)
+    assert mainWindow.bt_rowsCols.text() == f'{_rows}: >1,500, {_cols}: 3'
+    mainWindow.current_result.selectionCounted.emit(1500, 3, 12)
+    assert mainWindow.bt_rowsCols.text() == f"{mainWindow.i18nNes('status-bar', 'cells')}: 12"
+    assert shown == [f'{_rows}: 1,500, {_cols}: 3', f'{_rows}: >1,500, {_cols}: 3',
+                     f"{mainWindow.i18nNes('status-bar', 'cells')}: 12"]
+
+
+def testTheStatusMenuOfATabIsShownByTheWindow(mainWindow, monkeypatch):
+    from unittest.mock import MagicMock
+    from PyQt6.QtCore import QPoint
+    menu = MagicMock(name='menu')
+    monkeypatch.setattr(mainWindow, 'statusMenu', MagicMock(return_value=menu))
+    table = mainWindow.current_result
+
+    table.statusMenuRequested.emit(table, 2, QPoint(30, 40))
+
+    mainWindow.statusMenu.assert_called_once_with(table, 2)
+    menu.exec.assert_called_once_with(QPoint(30, 40))
+
+
+def testACopyOfResultsProfilesAndComparesThroughTheWindow(mainWindow, monkeypatch):
+    import polars as pl
+    from unittest.mock import MagicMock
+    from MyPackages.ResultCopyWindow import ResultCopyWindow
+    calls = []
+    #The connections hold the functions of the window as they were when the table was built
+    from MyPackages.MainWindow import MainWindow
+    monkeypatch.setattr(MainWindow, 'profileResults', lambda self, table: calls.append(('profile', table)))
+    monkeypatch.setattr(MainWindow, 'compareResults', lambda self, table: calls.append(('compare', table)))
+    copy = ResultCopyWindow(mainWindow, pl.DataFrame({'n': [1]}), 'result', 'source')
+
+    copy.result.profileAction.trigger()
+    copy.result.compareAction.trigger()
+
+    assert calls == [('profile', copy.result), ('compare', copy.result)]
+    assert copy.result.tooltipHost is mainWindow.tabWidget
+    copy.close()

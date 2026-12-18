@@ -16,7 +16,6 @@ from PyQt6.QtGui import (QFont, QTextDocument, QTextCursor, QFontMetrics)
 #Importing custom classes and methods
 from MyPackages.MySearchWidget import MySearchWidget
 from MyPackages.MyPlainTextEdit import MyPlainTextEdit
-from MyPackages.MyResultTable import MyResultTable
 from MyPackages.MyParamsManager import MyParamsManager, MyFlowLayout
 from MyPackages.YamlHandler import YamlHandler
 from MyPackages.AsyncEditor import ParenthesisBlockData
@@ -129,7 +128,7 @@ def newScriptTab(self, origin = '', *args):
     self.current_pManager = params_manager
 
     #RESULTS table widget
-    result = MyResultTable(self)
+    result = self.createResultTable()
     result.setStyleSheet( self.dict_styledSheets['MyResultTable'] )
     result.setFont( QFont(font['result-font'], font['result-size']) )
     result.sizeChanged.connect(lambda font: self.applyFontSize(font, 'result'))

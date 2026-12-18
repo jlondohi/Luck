@@ -6,7 +6,6 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import QLineEdit, QMainWindow
 
-from MyPackages.MyResultTable import MyResultTable
 from MyPackages.MyTitleBar import MyTitleBar, TitleWindowButton
 from MyPackages.WindowEdges import WindowEdges
 from MyPackages.utils.window_frames import buildWindowFrames
@@ -94,7 +93,7 @@ class ResultCopyWindow(QMainWindow):
         layout.addWidget(self.qle_note)
 
         #Result table, with the features of the tabs
-        self.result = MyResultTable(parent)
+        self.result = parent.createResultTable()
         self.result.setStyleSheet(parent.dict_styledSheets['MyResultTable'])
         font = parent.cfg_session.index.get('prede_font')
         self.result.setFont(QFont(font['result-font'], font['result-size']))

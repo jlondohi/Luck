@@ -318,12 +318,8 @@ class MainWindow(QMainWindow):
             self.bt_fetch.setText(self.i18nNes('status-bar', 'no-fetched'))
         #Result info
         result = self.current_result
-        _rows, _cols = self.i18nNes('status-bar', 'rows-cols')
         rows, cols = result.model.ResultDF.shape if result else (0, 0)
-        rows = f'>{rows:,}' if self.current_fetched else f'{rows:,}'
-        rowsCols = f'{_rows}: {rows}, {_cols}: {cols:,}'
-        self.bt_rowsCols.setText(rowsCols)
-        self.rowsColsChanged.emit(rowsCols)
+        self.showRowsCols(rows, cols)
         #Spaces
         label = f"{self.i18nNes('status-bar', 'spaces')}: {int(self.cfg_session.index.get('tab-spaces')):,}"
         self.bt_spaces.setText(label)
@@ -452,7 +448,8 @@ class MainWindow(QMainWindow):
         self.appContext = AppContext(i18nNes=self.i18nNes, paths=self.paths,
                                      cfg_shortcut=self.cfg_shortcut, version=self.version,
                                      cfg_app=self.cfg_app, cfg_session=self.cfg_session,
-                                     dict_profiles=self.dict_profiles, list_assist=self.list_assist)
+                                     dict_profiles=self.dict_profiles, list_assist=self.list_assist,
+                                     dict_styledSheets=self.dict_styledSheets)
 
         #Checking the profile of the session before anything is styled with it
         sessionProfile = self.cfg_session.index.get('internal_profile')
@@ -1004,6 +1001,9 @@ MainWindow.endQueryColumns = plain_text_edit_methods.endQueryColumns
 MainWindow.applyFontResult = results_table_methods.applyFontResult
 MainWindow.changeFontSizeResult = results_table_methods.changeFontSizeResult
 MainWindow.changeFetch = results_table_methods.changeFetch
+MainWindow.createResultTable = results_table_methods.createResultTable
+MainWindow.showRowsCols = results_table_methods.showRowsCols
+MainWindow.showStatusMenu = results_table_methods.showStatusMenu
 
 #==================================================================   
 #Linking functions focused on the execution of one or several queries

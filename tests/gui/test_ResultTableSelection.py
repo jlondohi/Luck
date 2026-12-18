@@ -7,6 +7,7 @@ per-cell Qt queries the methods used before reading by ranges (``selectedIndexes
 the copied cells and the cell count shown in the status bar did not change.
 """
 from functools import partial
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import polars as pl
@@ -15,6 +16,7 @@ from PyQt6.QtCore import QAbstractTableModel, QItemSelection, QItemSelectionMode
 from PyQt6.QtWidgets import QTableView
 
 from MyPackages.MyResultTable import MyResultTable
+from MyPackages.utils import results_table_methods
 
 rowTotal = 6
 columnTotal = 4
@@ -104,7 +106,11 @@ def table(view):
     fake.selectedCellMask = partial(MyResultTable.selectedCellMask, fake)
     fake.copySelected = partial(MyResultTable.copySelected, fake)
     fake.i18nNes = lambda *keys: ('rows', 'cols') if keys[-1] == 'rows-cols' else '.'.join(keys)
-    fake.parent.current_fetched = False
+    #The window that shows the table writes its status bar from the counts the table emits
+    fake.window = SimpleNamespace(i18nNes=fake.i18nNes, current_fetched=False,
+                                  bt_rowsCols=MagicMock(name='bt_rowsCols'),
+                                  rowsColsChanged=MagicMock(name='rowsColsChanged'))
+    fake.selectionCounted.emit.side_effect = partial(results_table_methods.showRowsCols, fake.window)
     return fake
 
 
@@ -173,7 +179,7 @@ def testStatusBarCountDoesNotChange(view, table, scenario):
 
     MyResultTable.onSelectionChanged(table, None, None)
 
-    table.parent.bt_rowsCols.setText.assert_called_once_with(previousStatusText(view))
+    table.window.bt_rowsCols.setText.assert_called_once_with(previousStatusText(view))
 
 
 @pytest.mark.parametrize('scenario', scenarios)
@@ -230,7 +236,7 @@ def testSelectionIsNotReadCellByCell(view, table):
 
     table.copyWholeTable.assert_called_once()
     assert data.equals(frame)
-    table.parent.bt_rowsCols.setText.assert_called_once_with(
+    table.window.bt_rowsCols.setText.assert_called_once_with(
         f'status-bar.cells: {rowTotal * columnTotal:,}')
 
 

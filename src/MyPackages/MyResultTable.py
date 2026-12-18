@@ -17,7 +17,7 @@ from PyQt6.QtWidgets import (QApplication, QTableView
 from PyQt6.QtGui import (QAction, QFont, QColor, QBrush, QPen
     , QPalette)
 from PyQt6.QtCore import (Qt, pyqtSignal, QAbstractTableModel
-    , QModelIndex)
+    , QModelIndex, QPoint)
 from MyPackages.MyTooltip import MyTooltip
 from PyQt6 import sip
 
@@ -601,15 +601,25 @@ class MyResultTable(QTableView):
     """
     Custom QTableView for displaying query results with advanced features like filtering, copying, and custom menus.
 
+    It takes its texts, settings, profiles and style sheets from an ``AppContext``, and changes
+    nothing of a window: the window that creates it (``createResultTable``) connects its
+    signals and gives it the widget over which the window of a cell is shown
+    (``tooltipHost``).
+
     Signals:
         columnSorted (int, Qt.SortOrder): Emitted when a column is sorted.
         columnSizeChanged (tuple): Emitted when a column size changes.
         sizeChanged (QFont): Emitted when the font size changes.
+        selectionCounted (int, int, int): Emitted with the rows, the columns and the selected cells when the selection changes.
+        statusMenuRequested (MyResultTable, int, QPoint): Emitted with the table, the row and the global position of a right click on a status table.
+        profileRequested (MyResultTable): Emitted with the table by the Profile action of the cell menu.
+        compareRequested (MyResultTable): Emitted with the table by the Compare action of the cell menu.
 
     Attributes:
         rType (str): Type of result ('base', 'status', 'result').
         app (QApplication): Application instance.
-        parent (QWidget): Parent widget.
+        context (AppContext): The services of the application (i18nNes, cfg_app, cfg_session, dict_profiles, dict_styledSheets).
+        tooltipHost (QWidget or None): The widget over which the window of a cell is shown.
         i18nNes (callable): Internationalization function.
         df_bkp (pl.DataFrame or None): Backup DataFrame for restoring.
         _status, _error (str): Localized header strings.
@@ -631,7 +641,7 @@ class MyResultTable(QTableView):
         copyAction (QAction): Action for copying with Ctrl+C.
 
     Methods:
-        __init__(self, parent): Initializes the results table and its menus.
+        __init__(self, context, parent=None): Initializes the results table and its menus.
         selectionSummary(self, *args) -> SelectionSummary: Rows, columns and cells of the selection, read by ranges.
         onSelectionChanged(self, selected, deselected, *args): Updates status bar on selection change.
         showCellInfo(self, row, column, *args): Shows a tooltip with cell information.
@@ -667,24 +677,31 @@ class MyResultTable(QTableView):
     columnSorted = pyqtSignal(int, Qt.SortOrder)
     columnSizeChanged = pyqtSignal(tuple)
     sizeChanged  = pyqtSignal(QFont)
+    selectionCounted    = pyqtSignal(int, int, int)
+    statusMenuRequested = pyqtSignal(object, int, QPoint)
+    profileRequested    = pyqtSignal(object)
+    compareRequested    = pyqtSignal(object)
     
-    def __init__(self, parent):
+    def __init__(self, context, parent=None):
         """
         Initializes the table: translated texts of the menus and filters, column width limits from
         the application settings (70 px when not valid), the delegate with the session's internal
         profile, the model, the header menus, the cell menu and the Ctrl+C action.
 
         Args:
-            parent (QWidget): The main window, which gives the translations, settings, profiles and
-                status bar.
+            context (AppContext): The services of the application: translations, settings,
+                profiles and style sheets.
+            parent (QWidget, optional): Parent widget. Defaults to None.
         """
-        super().__init__()
+        super().__init__(parent)
         #Slots
         self.rType = 'base'
 
         self.app = QApplication.instance()
-        self.parent = parent
-        self.i18nNes = self.parent.i18nNes
+        self.context = context
+        self.i18nNes = context.i18nNes
+        #The widget over which the window of a cell is shown (given by the window)
+        self.tooltipHost = None
         self.df_bkp = None
         #Last window opened with the content of a cell
         self.tooltip = None
@@ -759,27 +776,27 @@ class MyResultTable(QTableView):
         ]
 
         #Defining internal profile
-        profileName = self.parent.cfg_session.index.get('internal_profile')
-        _max = self.parent.cfg_app.index.get('max-width-result-column')
+        profileName = self.context.cfg_session.index.get('internal_profile')
+        _max = self.context.cfg_app.index.get('max-width-result-column')
         _max = str(_max).replace('px','')
         _max = int(_max) if _max.isdigit() else 70
         self.maxColumnWidth = _max
 
-        _min = self.parent.cfg_app.index.get('min-width-result-column')
+        _min = self.context.cfg_app.index.get('min-width-result-column')
         _min = str(_min).replace('px','')
         _min = int(_min) if _min.isdigit() else 70
         self.minColumnWidth = _min
 
         #Defining style delegator
         #The table owns its delegate and its model, so that closing it frees them and the data
-        self.delegate = CustomDelegate(self.parent.appContext, self)
-        self.profile = self.parent.dict_profiles[profileName]
+        self.delegate = CustomDelegate(self.context, self)
+        self.profile = self.context.dict_profiles[profileName]
         _, _, self.tl_3, = self.profile['result-trafficlight']
         self.delegate.updatePaint(profileName)
         self.setItemDelegate(self.delegate)
         
         #Setting the model
-        self.model = PolarsModel(pl.DataFrame(), self.parent.appContext, self)
+        self.model = PolarsModel(pl.DataFrame(), self.context, self)
         self.setModel(self.model)
         #Enabling mouse tracking
         self.setMouseTracking(True)
@@ -865,11 +882,11 @@ class MyResultTable(QTableView):
         self.cellContextMenu.addSeparator()
         #Action to profile the results: nulls, distinct values, ranges, frequent values
         self.profileAction = QAction(self.i18nNes('tab-result', 'cell-menu', 'profile'), self)
-        self.profileAction.triggered.connect(lambda: self.parent.profileResults(self))
+        self.profileAction.triggered.connect(lambda *args: self.profileRequested.emit(self))
         self.cellContextMenu.addAction(self.profileAction)
         #Action to compare the results with another result: added, removed and changed rows
         self.compareAction = QAction(self.i18nNes('tab-result', 'cell-menu', 'compare'), self)
-        self.compareAction.triggered.connect(lambda: self.parent.compareResults(self))
+        self.compareAction.triggered.connect(lambda *args: self.compareRequested.emit(self))
         self.cellContextMenu.addAction(self.compareAction)
 
     #Function to read the ranges of the current selection
@@ -910,10 +927,8 @@ class MyResultTable(QTableView):
     #Function to show in status bar information of the selection
     def onSelectionChanged(self, selected, deselected, *args):
         """
-        Updates the rows and columns of the status bar, and of the window of the unlinked results.
-
-        With one cell or none selected it shows the size of the table (the rows with a leading
-        ``>`` when not every row has been fetched); with more, the number of selected cells.
+        Emits the rows and columns of the table and the number of selected cells
+        (selectionCounted), which the window shows in its status bar (showRowsCols).
 
         Args:
             selected (QItemSelection): The newly selected ranges.
@@ -921,17 +936,8 @@ class MyResultTable(QTableView):
         """
         #Current total of selected, read by ranges
         count = self.selectionSummary().cellCount
-        if count<=1:
-            _rows, _cols = self.i18nNes('status-bar', 'rows-cols')
-            rows, cols = self.model.ResultDF.shape
-            rows = f'>{rows:,}' if self.parent.current_fetched else f'{rows:,}'
-            rowsCols = f'{_rows}: {rows}, {_cols}: {cols:,}'
-        else:
-            _cells = self.i18nNes('status-bar', 'cells')
-            rowsCols = f'{_cells}: {count:,}'
-        self.parent.bt_rowsCols.setText(rowsCols)
-        #Also shown in the window of the unlinked results
-        self.parent.rowsColsChanged.emit(rowsCols)
+        rows, cols = self.model.ResultDF.shape
+        self.selectionCounted.emit(rows, cols, count)
     
     #Function to show a window with the cell information
     def showCellInfo(self, row, column, *args):
@@ -961,8 +967,10 @@ class MyResultTable(QTableView):
             previous.close()
         #Showing tooltip with information
         self.tooltip = MyTooltip(self)
-        self.tooltip.setStyleSheet( self.parent.dict_styledSheets['MyTooltip'] )
-        self.tooltip.setParent(self.parent.tabWidget)
+        self.tooltip.setStyleSheet( self.context.dict_styledSheets['MyTooltip'] )
+        #Shown over the widget that the window gives; without one it is a window of its own
+        if self.tooltipHost is not None:
+            self.tooltip.setParent(self.tooltipHost)
         self.tooltip.setText(cell_text)
         self.tooltip.myShow(cell_rect)
         self.tooltip.textContent.setFocus()
@@ -973,7 +981,7 @@ class MyResultTable(QTableView):
         Gives the columns of a status table the widths saved for its visible columns in the
         session settings (``status_frame``).
         """
-        frame = self.parent.cfg_session.index.get('status_frame')
+        frame = self.context.cfg_session.index.get('status_frame')
         #Taking the size only of the active columns
         sizes = [val[1] for key, val in frame.items() if val[0] is True]
         header = self.horizontalHeader()
@@ -996,7 +1004,7 @@ class MyResultTable(QTableView):
         """
         if self.updateTableSizes and self.rType == 'status':
             #Editing the size only of the active columns
-            frame = self.parent.cfg_session.index.get('status_frame')
+            frame = self.context.cfg_session.index.get('status_frame')
             #Taking the current columns sizes
             header = self.horizontalHeader()
             current_sizes = []
@@ -1009,7 +1017,7 @@ class MyResultTable(QTableView):
                     frame[key][1] = current_sizes[count]
                     count += 1
             #Saving the new frame dictionary
-            self.parent.cfg_session.index['status_frame'] = frame
+            self.context.cfg_session.index['status_frame'] = frame
         elif self.updateTableSizes and self.rType != 'status':
             _tuple = (logicalIndex, newSize)
             self.columnSizeChanged.emit(_tuple)
@@ -1074,7 +1082,7 @@ class MyResultTable(QTableView):
         #Differentiating between status and results
         if rType == 'status':
             #Modifying DF according to what the user wants to visualize
-            frame = self.parent.cfg_session.index.get('status_frame')
+            frame = self.context.cfg_session.index.get('status_frame')
             #Taking translated values
             headers = self.i18nNes('execution', 'header')
             columns = []
@@ -1177,7 +1185,7 @@ class MyResultTable(QTableView):
         new_font.setPointSizeF(font_size)
         self.setFont(new_font)
         #Saving the new size in the config file
-        self.parent.cfg_session.index.get('prede_font')['result-size'] = int(font_size)
+        self.context.cfg_session.index.get('prede_font')['result-size'] = int(font_size)
         self.sizeChanged.emit(new_font)
     
     #-------------------------------------------
@@ -1516,8 +1524,9 @@ class MyResultTable(QTableView):
             value: The value typed.
         """
         msg = QMessageBox(self)
-        msg.setStyleSheet( self.parent.dict_styledSheets['QMessageBox'] )
-        msg.setWindowIcon(self.parent.icon)
+        msg.setStyleSheet( self.context.dict_styledSheets['QMessageBox'] )
+        #The icon of the window that shows the table (the same in every window of LUCK)
+        msg.setWindowIcon(self.window().windowIcon())
         msg.setIcon(QMessageBox.Icon.Warning)
         msg.setWindowTitle(self.i18nNes('tab-result', 'filter-value-num', 'title'))
         msg.setText(self.i18nNes('tab-result', 'filter-value-num', 'invalid'))
@@ -1609,22 +1618,17 @@ class MyResultTable(QTableView):
     #Showing contextual menu
     def cellMenu(self, pos, *args):
         """
-        Shows the menu of the cells. A status table of a tab shows its own menu; a status
-        table that is not of a tab has none.
+        Shows the menu of the cells. A status table asks the window for its own menu
+        (statusMenuRequested); a status table that is not of a tab has none.
 
         Args:
             pos (QPoint): The position of the click in the table.
         """
         #The copy actions are only for tables of results. A status table of a tab has
-        ##its own menu: go to the query, stop, abandon and run again; a
-        ##status table that is not of a tab (a copy of results) has no menu
+        ##its own menu, shown by the window: go to the query, stop, abandon and run again;
+        ##a status table that is not of a tab (a copy of results) has no menu
         if self.rType == 'status':
-            statusMenu = None
-            if hasattr(self.parent, 'statusMenu'):
-                statusMenu = self.parent.statusMenu(self, self.indexAt(pos).row())
-            if statusMenu is not None:
-                statusMenu.exec(self.mapToGlobal(pos))
-                statusMenu.deleteLater()
+            self.statusMenuRequested.emit(self, self.indexAt(pos).row(), self.mapToGlobal(pos))
             return
         #Show menu at right click position
         self.cellContextMenu.exec(self.mapToGlobal(pos))

@@ -1,11 +1,12 @@
 """
-The font and the fetch limit of the results tables; the table itself is
-``MyPackages.MyResultTable``. Its functions are bound to ``MainWindow`` as methods, so
+The creation, the font, the status bar and the fetch limit of the results tables; the
+table itself is ``MyPackages.MyResultTable``. Its functions are bound to ``MainWindow`` as methods, so
 they take the window as ``self``.
 """
 #Importing native packages
 from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import QInputDialog, QLineEdit
+from MyPackages.MyResultTable import MyResultTable
 from MyPackages.utils.plain_text_edit_methods import warnInvalidNumber
 #==================================================================
 #Creating Functions related to results tabs
@@ -65,3 +66,62 @@ def changeFetch(self, *args):
         self.cfg_session.save()
         self.fetch = value
         
+
+
+#Function that creates a results table connected to this window
+def createResultTable(self, *args):
+    """
+    Return a new results table built from the context of the window, with its signals
+    connected: the rows and columns go to the status bar, a status table asks for its menu,
+    and the Profile and Compare actions open their windows. The window of a cell is shown
+    over the tabs.
+
+    Returns:
+        MyResultTable: The new table.
+    """
+    table = MyResultTable(self.appContext)
+    table.tooltipHost = self.tabWidget
+    table.selectionCounted.connect(self.showRowsCols)
+    table.statusMenuRequested.connect(self.showStatusMenu)
+    table.profileRequested.connect(self.profileResults)
+    table.compareRequested.connect(self.compareResults)
+    return table
+
+#Function to show the rows and columns of a table in the status bar
+def showRowsCols(self, rows, cols, cells=0, *args):
+    """
+    Shows in the status bar, and in the window of the unlinked results, the size of a table
+    (the rows with a leading ``>`` when not every row of the current tab has been fetched)
+    or, with more than one cell selected, the number of selected cells.
+
+    Args:
+        rows (int): The rows of the table.
+        cols (int): The columns of the table.
+        cells (int): The selected cells.
+    """
+    if cells <= 1:
+        _rows, _cols = self.i18nNes('status-bar', 'rows-cols')
+        rows = f'>{rows:,}' if self.current_fetched else f'{rows:,}'
+        rowsCols = f'{_rows}: {rows}, {_cols}: {cols:,}'
+    else:
+        _cells = self.i18nNes('status-bar', 'cells')
+        rowsCols = f'{_cells}: {cells:,}'
+    self.bt_rowsCols.setText(rowsCols)
+    #Also shown in the window of the unlinked results
+    self.rowsColsChanged.emit(rowsCols)
+
+#Function to show the menu of a status table
+def showStatusMenu(self, table, row, globalPos, *args):
+    """
+    Shows the menu of the status table `table` for its row `row` at `globalPos`; a table
+    that is not the status table of a tab (a copy of results) has none.
+
+    Args:
+        table (MyResultTable): The status table.
+        row (int): The row clicked (-1 when the click is not on a row).
+        globalPos (QPoint): The global position of the click.
+    """
+    statusMenu = self.statusMenu(table, row)
+    if statusMenu is not None:
+        statusMenu.exec(globalPos)
+        statusMenu.deleteLater()

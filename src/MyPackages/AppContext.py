@@ -33,6 +33,7 @@ class AppContext:
             such as its style profile.
         dict_profiles (dict): The style profiles, by name.
         list_assist (YamlHandler): The assistants of the user (``config_assistant.yaml``).
+        dict_styledSheets (dict): The style sheets of the widgets, by class name.
     """
     i18nNes: Callable[..., str]
     paths: Any
@@ -42,3 +43,4 @@ class AppContext:
     cfg_session: Any
     dict_profiles: dict
     list_assist: Any
+    dict_styledSheets: dict
