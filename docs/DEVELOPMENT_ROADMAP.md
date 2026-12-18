@@ -264,7 +264,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-177 | The syntax highlighter runs more regular expressions than needed per line | Performance | Confirmed (code reading) | 🔵 P3 | LUCK-171 | 🟩 VERIFIED |
 | LUCK-178 | Excel exports go through pandas, which also makes pandas and pyarrow load at start | Dependencies | Confirmed (test) | 🔵 P3 | — | 🟨 IMPLEMENTED |
 | LUCK-179 | The window and the silent mode run the statements with two different loops | Architecture | Improvement | 🔵 P3 | LUCK-167 | 🟩 VERIFIED |
-| LUCK-180 | Widgets can only be built with a full `MainWindow` | Architecture | Improvement | 🔵 P3 | LUCK-179 | ⬜ PENDING |
+| LUCK-180 | Widgets can only be built with a full `MainWindow` | Architecture | Improvement | 🔵 P3 | LUCK-179 | 🟩 VERIFIED |
 | LUCK-181 | Five comments in Spanish in the source code | Quality | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-182 | Internal identifiers with typos: `manuTemplates`, `actionAnalize`, `actionFluffAnalize` | Quality | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-183 | Identifiers in Spanish or with typos used outside their module, renamed with compatibility aliases | Quality | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
@@ -299,6 +299,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-212 | The test that the documentation build does not write to the user folder failed once | Quality | To verify | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-213 | Without pandas, Windows has no time zone data: dates with a time zone break the Excel export and the results table | Dependencies | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-214 | A test of the profile window fails during any minute :25 | Quality | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-215 | The SQL editor can only be built with a full `MainWindow` | Architecture | Improvement | 🔵 P3 | LUCK-180 | ⬜ PENDING |
 
 **Totals**
 
@@ -307,8 +308,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 26 | 0 | 26/28 |
 | 🟡 P2 | 2 | 0 | 55 | 0 | 55/57 |
-| 🔵 P3 | 10 | 5 | 103 | 4 | 103/118 |
-| **Total** | **14** | **5** | **192** | **4** | **192/211** |
+| 🔵 P3 | 10 | 5 | 104 | 4 | 104/119 |
+| **Total** | **14** | **5** | **193** | **4** | **193/212** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -490,7 +491,7 @@ Discarded tasks are not counted in "Verified / total".
   - **Manual check (scratchpad `check179.py`):** the block `SELECT 1 AS a; SELECT 'two' AS b; SELEC 3; SELECT 4 AS d;` on `dsn_impala`, in the real window and as a file in silent mode: both give Executed, Executed, Failed with the same message of Impala, and the fourth statement does not run (Waiting in the window; "The 1 following statements did not run" and exit code 1 in silent mode).
 
 #### LUCK-180 — Widgets can only be built with a full `MainWindow`
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING (2026-12-18: steps 1 to 8 done and verified, `AboutWidget`, `MySyntaxHighlighter`, `MySearchWidget`, `MyTitleBar`, `MyParamsManager`, `MyTreeView` and `MyResultTable` with its model, cell painter and cell window; still receiving the window: `UnlinkedResultsWindow`, the editor `MyPlainTextEdit` and the workers; how to close the task is for the developer to decide)
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-18: closed by the developer after steps 1 to 8, each verified with the full suite on Windows and Linux: `AboutWidget`, `MySyntaxHighlighter`, `MySearchWidget`, `MyTitleBar`, `MyParamsManager`, `MyTreeView` and `MyResultTable` with its model, cell painter and cell window are built from `AppContext`; the editor continues in LUCK-215)
 - **Registered (2026-12-13):** audit A3 §1 and §5; phase D, long term.
 - **Problem:** 20 classes store `self.parent = parent` (which hides `QObject.parent()`), and widgets read 159 attributes of `MainWindow` in 17 files: `MyResultTable` (25), `MyTreeView` (21), `MyTitleBar` (18), `MyParamsManager` (17), `UnlinkedResultsWindow` (16). Some call `MainWindow` methods directly (`MyTreeView.py:346,355`; `MyParamsManager.py:204-231`). No widget can be built or tested without a full window or a fake of it, and every new feature adds to the coupling. The method injection itself is the established architecture (section 4, observation 1) and is not changed by this task.
 - **Evidence:** the files above; `src/Luck.py:563` (`findMainWindow` by duck typing).
@@ -543,6 +544,7 @@ Discarded tasks are not counted in "Verified / total".
   - **Criteria of the step:** `tests/gui/test_appContext.py` (+10): the table built from a context without a window; its selection emits the counts; Profile and Compare emit the table; a status table asks for its menu; without a host the window of a cell is a window of its own with the context of the table; in the real window, every table it creates has the context, the tab widget as host and a receiver for each signal; the rows and columns (with and without `>`, and the selected cells) reach the status bar and `rowsColsChanged`; the status menu is shown by the window; a copy of results profiles and compares through the window. Adapted with the same assertions: `test_ResultTableSelection.py` (the status text through `showRowsCols`), `test_ResultTableCellMenu.py` (the signals connected as `createResultTable` does), `test_statusTableSort.py`, `test_ResultTableNumFilters.py`, `test_MyTooltip.py` (the profile of the context). Full suite: Windows 2402 passed, 19 skipped; Linux (WSL) 2405 passed, 16 skipped.
   - **Compatibility:** the constructor signatures of `MyResultTable` (callers replaced by `createResultTable`) and `AppContext` (new required field) changed; `MyTooltip` needs an owner with `context`. Kept as it was: the window of a cell of a table in the unlinked or copy window is shown over the tabs of the main window.
   - **Status of the task:** the five widgets of the problem statement were `MyResultTable`, `MyTreeView`, `MyTitleBar`, `MyParamsManager` and `UnlinkedResultsWindow`; the first four no longer receive the window. `UnlinkedResultsWindow` (a second window that mirrors the main one), the editor `MyPlainTextEdit`, and the workers (`AsyncExecute`, `AsyncEditor`, `AsyncTree`, `AsyncConnectionManager`, `SessionHandler`, `Updater`) still receive it. Whether the task is closed here or continues with them is for the developer to decide.
+- **Closed (2026-12-18):** the developer closed the task as VERIFIED with steps 1 to 8 and asked to register the editor as a new task (LUCK-215). Its completion criteria were met for each widget moved: it is built in a test from the context without `MainWindow`, and the full suite passed on Windows and Linux after every step (last: Windows 2402 passed, 19 skipped; Linux 2405 passed, 16 skipped). `UnlinkedResultsWindow` and the workers keep the window; they were not registered as a task.
 
 ### 3.2 Code quality and maintainability
 
@@ -858,6 +860,15 @@ Discarded tasks are not counted in "Verified / total".
 - **Recommended solution:** assert on the part of the title that names the result (the text before the time), or fix the time of the window in the test; keep the second assertion (the partial text is not in the title).
 - **Dependencies:** none.
 - **Completion criteria:** the test passes with the time of the window fixed at a minute :25 and at another minute; full suite on Windows and Linux.
+
+#### LUCK-215 — The SQL editor can only be built with a full `MainWindow`
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-18):** at the request of the developer when LUCK-180 was closed, which moved seven widgets to the application context (`AppContext`) but not the editor.
+- **Problem:** `MyPlainTextEdit` (the SQL editor of a script tab, 1284 lines) still receives the main window and stores it in `self.parent` (which hides `QObject.parent()`). It reads `i18nNes`, `cfg_session` (3 places), `dict_profiles`, `tabInfo` and `appContext` from it, writes the status bar buttons `bt_totalLines` and `bt_lineBlock`, and calls `updateTabTooltips` and `updateTabIcons`. It cannot be built or tested without a full window or a fake of it.
+- **Evidence:** `src/MyPackages/MyPlainTextEdit.py` (constructor at line 120; `self.i18nNes = parent.i18nNes` at line 142); its only caller is `newScriptTab` (`utils/plain_text_edit_methods.py:75`).
+- **Recommended solution:** as in LUCK-180: the editor takes the context (`MyPlainTextEdit(syntaxList, autoCompleteList, context, parent=None)`) for its reads, and its writes and calls to the window become signals that `newScriptTab` connects (for example the totals of lines and of the selected block, and the change of its text for the tooltips and icons of the tabs). The reading of `tabInfo` needs its own analysis. No rewrite; the existing tests of the editor keep their assertions.
+- **Dependencies:** LUCK-180 (the application context).
+- **Completion criteria:** the editor is built in a test from the context without `MainWindow`; the signals reach the window; the existing editor tests pass unchanged or with the same assertions; full suite on Windows and Linux.
 
 #### LUCK-171 — No performance baseline before optimizing
 - **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED
