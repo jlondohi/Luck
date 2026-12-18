@@ -2017,10 +2017,11 @@ def queryResultsLocally(self, *args):
         message = self.i18nNes('tab-result', 'local-sql', 'error', exc.reason).format(exc.detail)
         self.informLocalSql(f'{message}\n\n{tablesText}', QMessageBox.Icon.Warning)
         return None
-    titleText = f"{self.i18nNes('tab-result', 'local-sql', 'title')}: {tablesText}"
+    #The window shows "title - tables (time)"
+    titleText = self.i18nNes('tab-result', 'local-sql', 'title')
     if any(partialResult for _, _, partialResult in results):
         titleText += ' ' + self.i18nNes('tab-result', 'local-sql', 'partial')
-    localWindow = ResultCopyWindow(self, rows, 'base', self.i18nNes('tab-result', 'local-sql', 'title'), titleText)
+    localWindow = ResultCopyWindow(self, rows, 'base', tablesText, titleText)
     localWindow.setStyleSheet( self.dict_themeSheets[self.globalTheme].rendered )
     #Kept until it is destroyed, and closed with LUCK, like a copy of results
     self.resultCopyWindows.append(localWindow)
