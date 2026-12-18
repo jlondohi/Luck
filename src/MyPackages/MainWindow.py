@@ -968,6 +968,7 @@ MainWindow.goToLineBlock = plain_text_edit_methods.goToLineBlock
 MainWindow.findSpecialEntries = plain_text_edit_methods.findSpecialEntries
 MainWindow.paintParentheses = plain_text_edit_methods.paintParentheses
 MainWindow.paramSearcher = plain_text_edit_methods.paramSearcher
+MainWindow.markEditorUnsaved = plain_text_edit_methods.markEditorUnsaved
 MainWindow.paramDefiner = plain_text_edit_methods.paramDefiner
 MainWindow.updatePManager = plain_text_edit_methods.updatePManager
 MainWindow.applyManagerParams = plain_text_edit_methods.applyManagerParams

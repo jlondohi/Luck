@@ -564,3 +564,76 @@ def testACopyOfResultsProfilesAndComparesThroughTheWindow(mainWindow, monkeypatc
     assert calls == [('profile', copy.result), ('compare', copy.result)]
     assert copy.result.tooltipHost is mainWindow.tabWidget
     copy.close()
+
+
+#The editor takes the context, and the window connects its signals
+#-----------------------------------------------------------------
+@pytest.fixture
+def editorAlone(qtbot, context):
+    """An editor built from a context with the bundled settings, without a window, with its signals recorded."""
+    from helpers.fakes import FakeConfig
+    from MyPackages.MyPlainTextEdit import MyPlainTextEdit
+    from MyPackages.utils.window_methods import loadProfiles
+    settingsDir = context.paths.settingsDir
+    #The real texts: the editor reads pairs of them (line and column)
+    texts = YamlHandler(str(context.paths.i18nDir / 'en-US.yaml')).getNested
+    context = dataclasses.replace(context, i18nNes=texts,
+                                  dict_profiles=loadProfiles(str(context.paths.profilesDir)),
+                                  cfg_app=FakeConfig({}),
+                                  cfg_session=YamlHandler(str(settingsDir / 'config_session.yaml')))
+    editor = MyPlainTextEdit(YamlHandler(str(settingsDir / 'config_syntax_list.yaml')),
+                             YamlHandler(str(settingsDir / 'config_autocomplete_list.yaml')), context)
+    qtbot.addWidget(editor)
+    editor.emitted = []
+    editor.textModified.connect(lambda source: editor.emitted.append(('textModified', source)))
+    editor.totalLinesText.connect(lambda text: editor.emitted.append(('totalLinesText', text)))
+    editor.lineBlockText.connect(lambda text: editor.emitted.append(('lineBlockText', text)))
+    return editor
+
+
+def testTheEditorNeedsOnlyAContext(editorAlone):
+    assert editorAlone.parent() is None
+    assert editorAlone.highlighter.context is editorAlone.context
+    assert editorAlone.tabSpaces == editorAlone.context.cfg_session.index.get('tab-spaces')
+
+
+def testTheEditorTellsItsChangesAndItsLines(editorAlone):
+    editorAlone.setPlainText('select 1\nfrom dual\nwhere 1 = 1')
+
+    names = [event[0] for event in editorAlone.emitted]
+    assert ('textModified', editorAlone) in editorAlone.emitted
+    lines = editorAlone.i18nNes('status-bar', 'lines')
+    assert ('totalLinesText', f'{lines} 3') in editorAlone.emitted
+    assert 'lineBlockText' in names
+
+
+def testASuppressedChangeIsNotTold(editorAlone):
+    editorAlone.suppressTextChanged = True
+    editorAlone.setPlainText('select 1')
+
+    assert ('textModified', editorAlone) not in editorAlone.emitted
+
+
+def testTheWindowConnectsTheSignalsOfItsEditors(mainWindow):
+    tabData = mainWindow.tabInfo[mainWindow.tabWidget.currentWidget().objectName()]
+    editor = tabData['text_editor']
+
+    assert editor.context is mainWindow.appContext
+    for signal in ('textModified', 'totalLinesText', 'lineBlockText'):
+        assert editor.receivers(getattr(editor, signal)) == 1, signal
+
+
+def testWritingInAnEditorMarksItsTabAndShowsItsLines(mainWindow):
+    tabData = mainWindow.tabInfo[mainWindow.tabWidget.currentWidget().objectName()]
+    editor = tabData['text_editor']
+    tabData['saved'] = True
+
+    editor.setPlainText('select 1\nfrom dual\nwhere 1 = 1\nlimit 5')
+
+    assert tabData['saved'] is False
+    assert mainWindow.bt_totalLines.text().endswith(' 4')
+    cursor = editor.textCursor()
+    cursor.movePosition(cursor.MoveOperation.End)
+    editor.setTextCursor(cursor)
+    line, column = mainWindow.i18nNes('status-bar', 'line-block')
+    assert mainWindow.bt_lineBlock.text() == f'{line}: 4, {column}: 8'

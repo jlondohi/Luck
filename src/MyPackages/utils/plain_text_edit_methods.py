@@ -72,7 +72,12 @@ def newScriptTab(self, origin = '', *args):
     tab_new.splitSlots = ((self.splitHChanged, splitter_h_slot), (self.splitVChanged, splitter_v_slot))
 
     #Text Widget Editor
-    textEditor = MyPlainTextEdit(self.syntaxList, self.autoCompleteList, self)
+    textEditor = MyPlainTextEdit(self.syntaxList, self.autoCompleteList, self.appContext)
+    #Every editor writes the shared status bar, as the visible one; a change of text marks
+    ##the tab that owns the editor as not saved
+    textEditor.totalLinesText.connect(self.bt_totalLines.setText)
+    textEditor.lineBlockText.connect(self.bt_lineBlock.setText)
+    textEditor.textModified.connect(self.markEditorUnsaved)
     #Stable key of the editor in dict_MySearchWidget
     textEditor.setObjectName(f'scriptEditor{self.num_Stab}')
     textEditor.changeWrapMode( self.cfg_session.index.get('worldWrap') )
@@ -661,6 +666,28 @@ def findTabDataByEditor(tabInfo, textEditor, *args):
         if tab_data.get('text_editor') is textEditor:
             return tab_data
     return None
+
+#Function linked to a change of text in an editor
+def markEditorUnsaved(self, textEditor, *args):
+    """
+    Marks the tab that owns `textEditor` as not saved (not the current tab, which may be
+    another one: a background editor changes during the session restore), and updates the
+    tooltips and icons of the tabs when that changes.
+
+    Args:
+        textEditor (MyPlainTextEdit): The editor whose text changed.
+    """
+    tab_data = findTabDataByEditor(self.tabInfo, textEditor)
+    if tab_data:
+        past = tab_data['saved']
+        present = False
+        tab_data['saved'] = present
+        #Updating only if there was a change
+        if past != present:
+            #Updating tab toolTips
+            self.updateTabTooltips()
+            #Updating tab icons
+            self.updateTabIcons()
 
 #Optimized function to look for ETL parameters
 def paramSearcher(self, text, tabData=None, *args):

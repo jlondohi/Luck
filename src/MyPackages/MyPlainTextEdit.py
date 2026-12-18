@@ -41,6 +41,9 @@ class MyPlainTextEdit(QPlainTextEdit):
         focusIn (): Emitted when the editor gains focus.
         focusOut (): Emitted when the editor loses focus.
         textReady (object, str): Emitted when typing stops, passing the editor and its text.
+        textModified (object): Emitted with the editor when its text changes (not while suppressTextChanged is set).
+        totalLinesText (str): Emitted with the text of the total of lines when it changes.
+        lineBlockText (str): Emitted with the text of the line and column of the cursor, or of the selection.
 
     Attributes:
         multiCursorList (list): List of QTextCursor objects for multicursor mode.
@@ -48,7 +51,7 @@ class MyPlainTextEdit(QPlainTextEdit):
         searchedWord (str or None): The current searched word for highlighting.
         suppressTextChanged (bool): Flag to suppress textChanged events.
         app (QApplication): Reference to the QApplication instance.
-        parent (QWidget): Parent widget.
+        context (AppContext): The services of the application (i18nNes, cfg_session, dict_profiles).
         i18nNes (callable): Internationalization function.
         tabSpaces (int): Number of spaces per tab.
         lineNumberArea (QWidget): Widget for displaying line numbers.
@@ -73,7 +76,7 @@ class MyPlainTextEdit(QPlainTextEdit):
         colorNumer (QColor): Color for line numbers.
 
     Methods:
-        __init__(self, syntaxList, autoCompleteList, parent=None): Initializes the editor.
+        __init__(self, syntaxList, autoCompleteList, context, parent=None): Initializes the editor.
         scrollContentsBy(self, dx, dy, *args): Handles scrolling and re-highlighting.
         onTextChanged(self, *args): Handles textChanged events.
         onTypingStopped(self, *args): Handles typing pause and emits textReady.
@@ -116,19 +119,26 @@ class MyPlainTextEdit(QPlainTextEdit):
     focusIn     = pyqtSignal()
     focusOut    = pyqtSignal()
     textReady = pyqtSignal(object, str)
+    textModified   = pyqtSignal(object)
+    totalLinesText = pyqtSignal(str)
+    lineBlockText  = pyqtSignal(str)
 
-    def __init__(self, syntaxList, autoCompleteList, parent=None):
+    def __init__(self, syntaxList, autoCompleteList, context, parent=None):
         """
         Creates the editor of a script tab: line numbers, highlighting of the current line,
         SQL syntax highlighting, the autocompletion list and the timer of several cursors.
 
+        It takes its texts, settings and profiles from an ``AppContext`` and changes nothing
+        of a window: the window that creates it (``newScriptTab``) connects its signals.
+
         Args:
             syntaxList: Syntax lists of the highlighter (``MySyntaxHighlighter``).
             autoCompleteList: Settings with the words of the autocompletion (``levelOne``).
-            parent (MainWindow): The main window; its settings, profiles, texts and status bar
-                are used.
+            context (AppContext): The services of the application: texts, session settings
+                and style profiles.
+            parent (QWidget, optional): Parent widget. Defaults to None.
         """
-        super().__init__()
+        super().__init__(parent)
         #Slots
         self.multiCursorList     = []
         self.multiCursorEnabled  = False
@@ -136,14 +146,14 @@ class MyPlainTextEdit(QPlainTextEdit):
         self.suppressTextChanged = False
         
         self.app = QApplication.instance()
-        self.parent = parent
+        self.context = context
         
         #Language
-        self.i18nNes = parent.i18nNes
+        self.i18nNes = context.i18nNes
         _lines = self.i18nNes('status-bar', 'lines')
         
         #Tab spaces
-        self.tabSpaces = self.parent.cfg_session.index.get('tab-spaces')
+        self.tabSpaces = self.context.cfg_session.index.get('tab-spaces')
 
         #Area for line numbering
         self.lineNumberArea = MyLineNumberArea(self)
@@ -151,7 +161,7 @@ class MyPlainTextEdit(QPlainTextEdit):
         #Configuring and connecting signals for line numbering
         self.blockCountChanged.connect(self.updateLineNumberAreaWidth)
         self.blockCountChanged.connect(
-            lambda count: self.parent.bt_totalLines.setText(f'{_lines} {count:,}')
+            lambda count: self.totalLinesText.emit(f'{_lines} {count:,}')
         )
         self.updateRequest.connect(self.updateLineNumberArea)
         self.cursorPositionChanged.connect(self.highlightCurrentLine)
@@ -185,7 +195,7 @@ class MyPlainTextEdit(QPlainTextEdit):
         #Definitions for syntax
         self.contextList = []
         #Adding SQL syntax highlighting
-        self.highlighter = MySyntaxHighlighter(self.document(), syntaxList, self.parent.appContext)
+        self.highlighter = MySyntaxHighlighter(self.document(), syntaxList, self.context)
         #Establishing a timer to respond to changes in text
         #The blocks of the lines with parentheses and their data (applyParentheses)
         self.parenthesisBlocks = []
@@ -243,30 +253,15 @@ class MyPlainTextEdit(QPlainTextEdit):
         
     def onTextChanged(self, *args):
         """
-        Starts the typing timer and marks the tab that owns this editor as not saved (not the
-        current tab, which may be another one), updating the tooltips and icons of the tabs when
-        that changes. Does nothing while ``suppressTextChanged`` is set.
+        Starts the typing timer and emits ``textModified`` with this editor, so that the
+        window marks the tab that owns it as not saved (markEditorUnsaved). Does nothing while
+        ``suppressTextChanged`` is set.
         """
         #Handling the changed text suppressor
         if self.suppressTextChanged:
             return
         self.typingTimer.start()
-
-        #Marking the tab that owns this editor as changed, not the active tab: a
-        ##background editor (session restore) marked the visible tab.
-        ##Imported here: plain_text_edit_methods imports this module
-        from MyPackages.utils.plain_text_edit_methods import findTabDataByEditor
-        tab_data = findTabDataByEditor(self.parent.tabInfo, self)
-        if tab_data:
-            past = tab_data['saved']
-            present = False
-            tab_data['saved'] = present
-            #Updating only if there was a change
-            if past != present:
-                #Updating tab toolTips
-                self.parent.updateTabTooltips()
-                #Updating tab icons
-                self.parent.updateTabIcons()
+        self.textModified.emit(self)
             
     
     def onTypingStopped(self, *args):
@@ -293,8 +288,8 @@ class MyPlainTextEdit(QPlainTextEdit):
         Reads the font and the colors of the current profile from the session settings: the
         color of the current line, the background and the font and color of the line numbers.
         """
-        cfg_session = self.parent.cfg_session
-        profile = self.parent.dict_profiles
+        cfg_session = self.context.cfg_session
+        profile = self.context.dict_profiles
         self.dict_paramsEtl = {}
         #Extracting font, color and profile information
         self.font = cfg_session.index.get('prede_font')
@@ -447,7 +442,7 @@ class MyPlainTextEdit(QPlainTextEdit):
         new_font.setPointSizeF(font_size)
         self.setFont(new_font)
         #Saving the new size in the config file
-        self.parent.cfg_session.index.get('prede_font')['editor-size'] = int(font_size)
+        self.context.cfg_session.index.get('prede_font')['editor-size'] = int(font_size)
         self.sizeChanged.emit(new_font)
 
     def mouseDoubleClickEvent(self, event, *args):
@@ -540,7 +535,7 @@ class MyPlainTextEdit(QPlainTextEdit):
             text = f'{_cursors}: {len(self.multiCursorList):,}'
         
         #Setting text
-        self.parent.bt_lineBlock.setText(text)
+        self.lineBlockText.emit(text)
     
     #Function to handle the Autocomplete
     def manageAutocomplete(self, event):
