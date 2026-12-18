@@ -296,7 +296,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-209 | A CSV opened in Excel runs the texts that start with `=` as formulas | Security | Recommendation | 🔵 P3 | — | ⬜ PENDING |
 | LUCK-210 | Remove the deprecated aliases of the renamed names | Quality | Improvement | 🔵 P3 | LUCK-183 | ⬜ PENDING |
 | LUCK-211 | The schema tree of file data sources (Access, Excel) | Data engineering | Improvement | 🔵 P3 | LUCK-164 | ⬜ PENDING |
-| LUCK-212 | The test that the documentation build does not write to the user folder failed once | Quality | To verify | 🔵 P3 | — | ⬜ PENDING |
+| LUCK-212 | The test that the documentation build does not write to the user folder failed once | Quality | To verify | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-213 | Without pandas, Windows has no time zone data: dates with a time zone break the Excel export and the results table | Dependencies | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 
 **Totals**
@@ -306,8 +306,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 26 | 0 | 26/28 |
 | 🟡 P2 | 3 | 1 | 53 | 0 | 53/57 |
-| 🔵 P3 | 14 | 5 | 98 | 4 | 98/117 |
-| **Total** | **19** | **6** | **185** | **4** | **185/210** |
+| 🔵 P3 | 13 | 5 | 99 | 4 | 99/117 |
+| **Total** | **18** | **6** | **186** | **4** | **186/210** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -777,13 +777,14 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** tests with a fake catalog; scripted check with a temporary Access and Excel file on Windows; the full suite passes on Windows and Linux.
 
 #### LUCK-212 — The test that the documentation build does not write to the user folder failed once
-- **Type:** To verify · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** To verify · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-17: the assertion names the files; 20 builds under full load and every full run since 2026-12-14 passed)
 - **Registered (2026-12-14):** found while running the full suite for LUCK-191.
 - **Problem:** in one full run on Windows, `tests/unit/test_sphinxDocs.py::testTheBuildDoesNotTouchTheUserFolder` failed: something was written to the temporary `LOCALAPPDATA` folder given to the Sphinx build. The test passed alone right after, and the next full run passed (2081 passed, 17 skipped), so the cause is not known: a module imported by autodoc that writes to the user folder when imported, or another process of the same machine. The assertion does not say which file appeared.
 - **Evidence:** full suite on commit e39105c (1 failed, 2080 passed, 17 skipped); `tests/unit/test_sphinxDocs.py` (`docsBuild`, which sets `LOCALAPPDATA` and `XDG_DATA_HOME` to an empty temporary folder).
 - **Recommended solution:** make the assertion name the files found, and if it fails again, find the module that writes them at import time.
 - **Dependencies:** none.
 - **Completion criteria:** the assertion lists the files; the cause found and fixed, or the test stable over several full runs on Windows and Linux.
+- **Result (2026-12-17, branch `test/LUCK-212-sphinx-user-folder`):** `testTheBuildDoesNotTouchTheUserFolder` now fails with the list of what appeared under the user folder (relative path, size or folder, and modification time), through the helper `userFolderContents`, which has its own test (`testTheContentsOfTheUserFolderNameEachFile`). Cause not found: `docs/source/conf.py` already moves `LOCALAPPDATA` and `XDG_DATA_HOME` to its own temporary folder before importing `Luck.py` (which creates the LUCK folders when imported), so the build process does not write there; the failure did not come back. Stability: 20 builds in a row on Windows, with one busy process per processor, wrote nothing (about 20 s each); since 2026-12-14 the test passed in every full run (at least 12 on Windows and 12 on Linux) and in the two CI runs of 2026-12-17. If it fails again, its message names the files. Full suite: Windows 2198 passed, 19 skipped; Linux (WSL) 2201 passed, 16 skipped.
 
 #### LUCK-213 — Without pandas, Windows has no time zone data: dates with a time zone break the Excel export and the results table
 - **Type:** Confirmed (test) · **Priority:** 🟠 P1 · **Status:** 🟩 VERIFIED (2026-12-17: CI run 50187929423 (manual, `release/1.3.0_c` at `e37f725`): Windows 2193 passed, 23 skipped; Linux 2196 passed, 20 skipped; real ODBC 14 passed; both packages built)
