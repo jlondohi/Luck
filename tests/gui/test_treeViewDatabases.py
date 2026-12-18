@@ -150,6 +150,25 @@ def testAFailedRefreshKeepsTheTables(tree, result, error):
     assert tree.updating is False
 
 
+#Copying the name of a table
+#---------------------------
+@pytest.mark.parametrize('database, table, copied', [
+    ('sales', 'orders', 'sales.orders'),
+    ('sample.xlsx', 'dogs$', '[dogs$]'),
+    ('sample.xlsx', "'my owners$'", '[my owners$]'),
+    ('sample.mdb', 'dogs', 'dogs'),
+])
+def testCopyTableGivesTheNameAQueryUses(tree, database, table, copied):
+    from PyQt6.QtWidgets import QApplication
+    tree.loadData({'tree': {'sales': {'orders': [None, None]},
+                            'sample.xlsx': {'dogs$': [None, None], "'my owners$'": [None, None]},
+                            'sample.mdb': {'dogs': [None, None]}}})
+
+    tree.copyTableName(itemOf(tree, database, table))
+
+    assert QApplication.clipboard().text() == copied
+
+
 #Searching
 #---------
 def testASearchFiltersAndClearingItShowsEverythingAgain(tree):

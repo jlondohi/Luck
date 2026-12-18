@@ -10,6 +10,7 @@ from functools import partial
 from PyQt6.QtWidgets import QApplication, QTreeView, QMenu
 from PyQt6.QtCore import (Qt, QSortFilterProxyModel, QTimer, pyqtSignal)
 from PyQt6.QtGui import (QIcon, QAction, QStandardItemModel, QStandardItem)
+from MyPackages.core.metadataCatalog import qualifiedName
 #Importing local packages
 from MyPackages.utils import polars_methods as pm
 
@@ -497,7 +498,7 @@ class MyTreeView(QTreeView):
                 pass
             #Connect the action with the current item
             self.actionCopy.triggered.connect(partial(self.copyTableName, item))
-            self.fillAssistMenu(f'{item.parent().text()}.{item.text()}')
+            self.fillAssistMenu(qualifiedName(item.parent().text(), item.text()))
             parent_proxy_index = proxy_index.parent()
             self.actionCollapse.triggered.connect(partial(self.collapse, parent_proxy_index))
             self.menu2.exec(self.mapToGlobal(position))
@@ -671,7 +672,8 @@ class MyTreeView(QTreeView):
     #Function to copy table with DB
     def copyTableName(self, item, *args):
         """
-        Copies the full table name (database.table) to the clipboard.
+        Copies the name of the table that a query uses to the clipboard: database.table, or
+        the table alone for a file source (``metadataCatalog.qualifiedName``).
 
         Args:
             item (QStandardItem): The table item.
@@ -679,7 +681,7 @@ class MyTreeView(QTreeView):
         """
         parent_item = item.parent()
         if parent_item:
-            table_name = f'{parent_item.text()}.{item.text()}'
+            table_name = qualifiedName(parent_item.text(), item.text())
             clipboard = QApplication.clipboard()
             clipboard.setText(table_name)
 

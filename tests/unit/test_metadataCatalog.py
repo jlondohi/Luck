@@ -134,9 +134,70 @@ def testOtherDatabasesAreGroupedBySchemaWithTablesAndViews():
 
 def testWithoutSchemasTheCatalogOrMainIsTheFirstLevel():
     conn = CatalogConnection('ACCESS', tableRows=[
-        tableRow('a', catalogName='C:/data/file.accdb'), tableRow('b')])
+        tableRow('a', catalogName='C:/data/file.accdb'), tableRow('b'), tableRow('c', catalogName='sales')])
 
-    assert catalog.readTree(conn) == {'C:/data/file.accdb': ['a'], 'main': ['b']}
+    assert catalog.readTree(conn) == {'file.accdb': ['a'], 'main': ['b'], 'sales': ['c']}
+
+
+#Files read as databases (Access, Excel)
+#---------------------------------------
+excelPath = 'C:\\Users\\JS-TOR~1\\AppData\\Local\\Temp\\luck211\\sample.xlsx'
+
+
+@pytest.mark.parametrize('schema, catalogName, container', [
+    (None, 'C:\\data\\sample.mdb', 'sample.mdb'),
+    (None, '/home/me/data/Book.XLSX', 'Book.XLSX'),
+    (None, 'C:\\data\\notes', 'C:\\data\\notes'),
+    (None, 'sample.mdb', 'sample.mdb'),
+    ('dbo', 'C:\\data\\sample.mdb', 'dbo'),
+    (None, None, 'main'),
+])
+def testTheFileNameIsTheFirstLevelOfAFileSource(schema, catalogName, container):
+    assert catalog.containerOf(schema, catalogName) == container
+
+
+@pytest.mark.parametrize('container, table, name', [
+    ('sample.mdb', 'dogs', 'dogs'),
+    ('sample.mdb', 'my owners', '[my owners]'),
+    ('sample.xlsx', 'dogs$', '[dogs$]'),
+    ('sample.xlsx', "'my owners$'", '[my owners$]'),
+    ('sample.xlsx', 'a]b$', '[a]]b$]'),
+    ('public', 'perros', 'public.perros'),
+    ('default', 'luck_dogs', 'default.luck_dogs'),
+    ('main', 'dogs', 'main.dogs'),
+])
+def testATableOfAFileIsWrittenWithoutTheFile(container, table, name):
+    assert catalog.qualifiedName(container, table) == name
+
+
+def testTheSheetsOfExcelAreListed():
+    conn = CatalogConnection('EXCEL', tableRows=[
+        tableRow('dogs$', catalogName=excelPath, tableType='SYSTEM TABLE'),
+        tableRow("'my owners$'", catalogName=excelPath),
+        tableRow('Print_Area', catalogName=excelPath, tableType='SYSTEM TABLE')])
+
+    assert catalog.readTree(conn) == {'sample.xlsx': ["'my owners$'", 'dogs$']}
+    assert catalog.readTables(conn, 'sample.xlsx') == ["'my owners$'", 'dogs$']
+
+
+@pytest.mark.parametrize('dbms', ['Oracle', 'Microsoft SQL Server', 'ACCESS'])
+def testTheSystemTablesOfOtherDatabasesAreLeftOut(dbms):
+    conn = CatalogConnection(dbms, tableRows=[tableRow('OBJ$', 'SYS', tableType='SYSTEM TABLE'),
+                                              tableRow('MSysObjects', catalogName='C:/a.mdb', tableType='SYSTEM TABLE'),
+                                              tableRow('t', 'app')])
+
+    assert catalog.readTree(conn) == {'app': ['t']}
+
+
+def testTheColumnsOfATableOfAFile():
+    conn = CatalogConnection('ACCESS', tableRows=[tableRow('dogs', catalogName='C:/data/sample.mdb')],
+                             columnRows=[columnRow('dogs', 'name', 'VARCHAR', 2, catalogName='C:/data/sample.mdb'),
+                                         columnRow('dogs', 'id', 'INTEGER', 1, catalogName='C:/data/sample.mdb'),
+                                         columnRow('dogs', 'x', 'INTEGER', 1, catalogName='C:/data/other.mdb')])
+
+    described = catalog.describeTable(conn, 'sample.mdb', 'dogs')
+
+    assert described['name'].to_list() == ['id', 'name']
 
 
 def testTheTablesOfOneSchema():
