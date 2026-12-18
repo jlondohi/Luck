@@ -248,7 +248,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-161 | The update check can pick the wrong release and fails on pre-release tags | Security | Confirmed (code reading) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-162 | A session file with a malformed version stops LUCK at start | Files and paths | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-163 | A full garbage collection runs before every query of a block | Performance | Confirmed (code reading) | 🔵 P3 | LUCK-171 | 🟩 VERIFIED |
-| LUCK-164 | The schema tree only works with Impala and Hive | Data engineering | Confirmed (code reading) | 🟡 P2 | — | 🟨 IMPLEMENTED |
+| LUCK-164 | The schema tree only works with Impala and Hive | Data engineering | Confirmed (code reading) | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-165 | The assistants, templates and default DSN belong to one organization: an optional profile | Data engineering | Improvement | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-166 | The limits of the SQL splitter and of the parameter substitution are not documented | Documentation | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-167 | The silent mode and the SQL helpers depend on the Qt widget stack | Architecture | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
@@ -305,9 +305,9 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 26 | 0 | 26/28 |
-| 🟡 P2 | 3 | 1 | 53 | 0 | 53/57 |
+| 🟡 P2 | 3 | 0 | 54 | 0 | 54/57 |
 | 🔵 P3 | 11 | 5 | 101 | 4 | 101/117 |
-| **Total** | **16** | **6** | **188** | **4** | **188/210** |
+| **Total** | **16** | **5** | **189** | **4** | **189/210** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -3405,7 +3405,7 @@ Discarded tasks are not counted in "Verified / total".
 Capabilities proposed by the audit A3 (§8) for data engineers. The type **Feature** and its priorities are described in section 1.
 
 #### LUCK-164 — The schema tree only works with Impala and Hive
-- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-14: Impala, SQLite and Access checked; SQL Server or PostgreSQL on Windows still to check)
+- **Type:** Confirmed (code reading) · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-17: Impala, SQLite, Access and PostgreSQL checked; the full suite on Windows and Linux)
 - **Registered (2026-12-13):** audit A3 §3 C9 and §8 F1; phase E.
 - **Problem:** the tree lists databases and tables with `SHOW DATABASES` and `SHOW TABLES IN`, which only Impala, Hive and a few others understand; with SQL Server, PostgreSQL, Oracle or SQLite it stays empty (the wiki says so). The portable ODBC catalog functions of pyodbc (`cursor.tables()`, `cursor.columns()`, `getinfo(SQL_DBMS_NAME)`) are never used.
 - **Evidence:** `src/MyPackages/AsynTree.py:97`, `:107`; `src/MyPackages/AsyncMetadata.py`; `src/MyPackages/MyTreeView.py`.
@@ -3417,6 +3417,11 @@ Capabilities proposed by the audit A3 (§8) for data engineers. The type **Featu
   - **Tests:** `tests/unit/test_metadataCatalog.py` (19, fake catalog), a worker test in `test_asyncMetadata.py`, a real SQLite test in `tests/realdb` (tree and columns against `sqlite_master` and `PRAGMA table_info`); `FakeConnection.getinfo` reports Impala. Full suite: Windows 1893 passed, 15 skipped; Linux (WSL) 1896 passed, 12 skipped; realdb with `LUCK_TEST` 10 passed.
   - **Manual checks (scripted, read-only):** `dsn_impala` in the real window: the tree, **Update DB** and the description of a table as before. Linux, real window with the SQLite DSN `LUCK_TEST`: `main` with its tables, update and description. Windows, a temporary Access file made with the Windows driver: tables and a view, columns. The Windows Excel driver reports the sheets as `SYSTEM TABLE`, so its tree stays empty (LUCK-211).
   - **Pending for VERIFIED:** a check with SQL Server or PostgreSQL on Windows (no such DSN on the development machine).
+- **Verification (2026-12-17):**
+  - **PostgreSQL check (scripted, read-only):** PostgreSQL 16.16 with the psqlODBC driver 16.00 (`PostgreSQL Unicode`), installed in WSL (Ubuntu 24.04) at the developer's request; a test database with fictitious data (schemas `ventas` and `public`, two tables, a view) and the DSN `LUCK_PG`. The catalog functions: DBMS `PostgreSQL`, no SHOW statements, the tree `public` and `ventas` with their tables and the view, the columns of a table (name, type). The real window (offscreen): the tree, **Update DB** and the description of a table.
+  - **Criterion on Windows:** the developer chose to check PostgreSQL in WSL instead of on Windows, since the development machine has no SQL Server or PostgreSQL; the catalog code is the same on both systems, and the Windows ODBC catalog path was already checked with the Access driver.
+  - **Observation:** psqlODBC returns an empty `REMARKS` from `SQLColumns` even for a column with a comment (`col_description` returns it), so the comment column of the description stays empty with this driver. A driver behavior, not a defect of LUCK.
+  - **Full suite** (at the current head of the release branch, unchanged code since): Windows 2243 passed, 19 skipped; Linux (WSL) 2246 passed, 16 skipped.
 
 #### LUCK-165 — The assistants, templates and default DSN belong to one organization: an optional profile
 - **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-14: pack and default tests, real first start, full suite on Windows and Linux)
