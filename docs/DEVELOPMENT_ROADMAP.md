@@ -295,7 +295,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-208 | No test detects invalid escape sequences in the code | Quality | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-209 | A CSV opened in Excel runs the texts that start with `=` as formulas | Security | Recommendation | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-210 | Remove the deprecated aliases of the renamed names | Quality | Improvement | 🔵 P3 | LUCK-183 | ⬜ PENDING |
-| LUCK-211 | The schema tree of file data sources (Access, Excel) | Data engineering | Improvement | 🔵 P3 | LUCK-164 | ⬜ PENDING |
+| LUCK-211 | The schema tree of file data sources (Access, Excel) | Data engineering | Improvement | 🔵 P3 | LUCK-164 | 🟩 VERIFIED |
 | LUCK-212 | The test that the documentation build does not write to the user folder failed once | Quality | To verify | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-213 | Without pandas, Windows has no time zone data: dates with a time zone break the Excel export and the results table | Dependencies | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 
@@ -306,8 +306,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 26 | 0 | 26/28 |
 | 🟡 P2 | 2 | 0 | 55 | 0 | 55/57 |
-| 🔵 P3 | 10 | 5 | 102 | 4 | 102/117 |
-| **Total** | **14** | **5** | **191** | **4** | **191/210** |
+| 🔵 P3 | 9 | 5 | 103 | 4 | 103/117 |
+| **Total** | **13** | **5** | **192** | **4** | **192/210** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -770,13 +770,18 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** no former name left (search recorded), or the fallback kept on purpose (recorded); the full suite, the Sphinx build and `test_wiki.py` pass on Windows and Linux.
 
 #### LUCK-211 — The schema tree of file data sources (Access, Excel)
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-18: fake catalog tests, scripted check with temporary Access and Excel files on Windows, full suite on Windows and Linux)
 - **Registered (2026-12-14):** found while checking LUCK-164 with the Windows drivers.
 - **Problem:** the drivers of file sources have no schemas, so the first level of the tree is the catalog, the full path of the file; **Copy table** then gives `path.table`, which is not valid SQL. The Excel driver reports every sheet as `SYSTEM TABLE`, which the tree leaves out, so its tree stays empty.
 - **Evidence:** scripted checks of LUCK-164 (a temporary `.mdb` and `.xlsx`); `src/MyPackages/core/metadataCatalog.py` (`containerOf`, `listedTableTypes`); `src/MyPackages/MyTreeView.py` → `copyTableName`.
 - **Recommended solution:** show the file name as the first level and copy only the table name (quoted when needed) for a catalog that is a path; list the `SYSTEM TABLE` entries of the Excel driver (names ending in `$`).
 - **Dependencies:** LUCK-164.
 - **Completion criteria:** tests with a fake catalog; scripted check with a temporary Access and Excel file on Windows; the full suite passes on Windows and Linux.
+- **Result (2026-12-18, branch `feat/LUCK-211-file-source-tree`):**
+  - **Finding while probing the drivers:** the catalog of both drivers is the full path of the file with its extension; the Excel driver reports a sheet without spaces as `SYSTEM TABLE` (`dogs$`) and a sheet with spaces as `TABLE` between single quotes (`'my owners$'`), and a query reads them as `[dogs$]` and `[my owners$]` (`dogs$` without brackets is a syntax error).
+  - **Implementation:** `src/MyPackages/core/metadataCatalog.py`: `containerOf` gives the file name for a catalog that is the path of a data file (`isFilePath`, `isFileName`, `fileSuffixes`); `isListedTable` also lists the `SYSTEM TABLE` entries ending in `$` when the DBMS is Excel (not for other databases: Oracle names system tables with `$`); `catalogTree` takes the DBMS name; new `qualifiedName` (`container.table`, or for a file the table alone, without the single quotes of Excel, between brackets when it is not a plain name). `MyTreeView`: **Copy table** and the assistants of the tree use `qualifiedName`. Wiki EN/ES (tree paragraph).
+  - **Tests:** `tests/unit/test_metadataCatalog.py` (+19; the first-level test now expects the file name), `tests/gui/test_treeViewDatabases.py` (+4, Copy table). Full suite: Windows 2361 passed, 19 skipped; Linux (WSL) 2364 passed, 16 skipped.
+  - **Scripted check (Windows, temporary files, removed):** Access `.mdb` (two tables, one with a space, and a view) and Excel `.xlsx` (two sheets, one with a space): the first level is the file name, the sheets are listed, the columns are described, and the copied name of every table runs in a `SELECT`.
 
 #### LUCK-212 — The test that the documentation build does not write to the user folder failed once
 - **Type:** To verify · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-17: the assertion names the files; 20 builds under full load and every full run since 2026-12-14 passed)
