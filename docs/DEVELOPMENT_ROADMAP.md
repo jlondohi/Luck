@@ -276,7 +276,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-189 | Data-quality assertions in a block of queries | Data engineering | Feature | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-190 | Optional typed parameters with default values | Data engineering | Feature | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-191 | Compare two results | Data engineering | Feature | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-192 | View the execution plan of a query | Data engineering | Feature | 🔵 P3 | LUCK-164 | ⬜ PENDING |
+| LUCK-192 | View the execution plan of a query | Data engineering | Feature | 🔵 P3 | LUCK-164 | 🟩 VERIFIED |
 | LUCK-193 | SQL over the results and local files | Data engineering | Feature | 🔵 P3 | LUCK-179 | 🟩 VERIFIED |
 | LUCK-194 | One data source per tab | Data engineering | Feature | 🔵 P3 | LUCK-153, LUCK-179 | ⬜ PENDING |
 | LUCK-195 | Copy data from one database to another | Data engineering | Feature | 🔵 P3 | LUCK-179, LUCK-194 | ⬜ PENDING |
@@ -306,8 +306,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 26 | 0 | 26/28 |
 | 🟡 P2 | 2 | 0 | 55 | 0 | 55/57 |
-| 🔵 P3 | 11 | 5 | 101 | 4 | 101/117 |
-| **Total** | **15** | **5** | **190** | **4** | **190/210** |
+| 🔵 P3 | 10 | 5 | 102 | 4 | 102/117 |
+| **Total** | **14** | **5** | **191** | **4** | **191/210** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -3522,13 +3522,18 @@ Capabilities proposed by the audit A3 (§8) for data engineers. The type **Featu
 - **Result (2026-12-14, branch `feat/LUCK-191-compare-results`):** new module `MyPackages.core.resultCompare` (without Qt): `compareFrames(first, second, keys)` joins on the keys (as text, so an integer key matches a text one; null keys match), and lists one line per difference: `removed` (only in the first), `added` (only in the second) and, per changed row, one `changed` line per changed column with both values as text. Values of the same type or two numbers are compared as they are, others as text; two nulls are equal. The summary counts the added, removed, changed and unchanged rows and names the columns only in one result (not compared). A missing, repeated or reserved key (`change`, `column`, `first`, `second`) is a `CompareError`. Window: **Compare with another result** in the cell menu of a result (`MyResultTable.compareAction`); `window_methods.comparableResults` lists the other tabs and copy windows with results; two `QInputDialog` steps choose the other result (taken as the earlier one) and the key columns (the first common column proposed); the differences open in a `ResultCopyWindow` with translated headers and kinds, the summary in its title, and a note when a result is partial (fetched rows only). i18n `tab-result.compare.*` and `cell-menu.compare`. Tests: `tests/unit/test_resultCompare.py` (12), `tests/gui/test_resultCompareWindow.py` (6), `test_ResultTableCellMenu.py` (six actions). Real results of `dsn_impala` (script, read-only): `luck_dogs` has repeated rows, and the repeated `dog_id` was reported; with `SELECT DISTINCT`, a copy compared with a query without one row and with one name changed gave 1 removed, 1 changed (`dog_name`), 10 unchanged. Full suite: Linux (WSL) 2084 passed, 14 skipped; Windows: a first run had 1 failure in `test_sphinxDocs.py::testTheBuildDoesNotTouchTheUserFolder` (passed alone; registered as LUCK-212), the second full run passed: 2081 passed, 17 skipped. `test_wiki.py` passes. Wiki Results EN/ES and Sphinx updated.
 
 #### LUCK-192 — View the execution plan of a query
-- **Type:** Feature · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Feature · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-18: sample plan tests, real check on dsn_impala, PostgreSQL and SQLite, full suite on Windows and Linux)
 - **Registered (2026-12-13):** audit A3 §8 F9; phase E.
 - **Problem:** "Explain" is an assistant that runs `explain` + the query and shows the plan as plain rows; it only fits Impala.
 - **Evidence:** `src/MyPackages/utils/execute_methods.py:1260`.
 - **Recommended solution:** the EXPLAIN chosen by the dialect (from LUCK-164), the plan in a monospace window; for Impala, warnings on scans without partition filter, exchanges and missing statistics.
 - **Dependencies:** depends on LUCK-164. Related to LUCK-165.
 - **Completion criteria:** tests of the parsing of sample plans; manual check on `dsn_impala` (recorded); the full suite passes on Windows and Linux.
+- **Result (2026-12-18, branch `feat/LUCK-192-query-plan`):**
+  - **Implementation:** new `src/MyPackages/core/queryPlan.py` (no Qt): `planQuery` (one statement without comments; refuses none, several, or one that is already an EXPLAIN, since EXPLAIN ANALYZE runs the query), `explainStatement` (EXPLAIN for Impala, Hive, PostgreSQL, MySQL, MariaDB; EXPLAIN QUERY PLAN for SQLite; None for SQL Server, Oracle and the file drivers), `planLines` (one column, the SQLite tree, an aligned table for several columns), `impalaWarnings` (tables without statistics, scans of every partition of a table with several, BROADCAST exchanges), `readPlan`. `AsyncMetadata` gains the kind `plan` (its own connection, its own thread). New **SQL** > **View the execution plan** (`showQueryPlan`, `endQueryPlan`, `informQueryPlan`); the assistant `Explain` opens it instead of running `explain` in the results. The plan opens in a `ResultCopyWindow` (one line per row, warnings first, the fixed font of the system), like the profile, the comparison and the local SQL.
+  - **Tests:** `tests/unit/test_queryPlan.py` (35, with plans read from Impala, PostgreSQL and SQLite), `tests/gui/test_queryPlanWindow.py` (11), a worker test in `test_asyncMetadata.py`. Full suite: Windows 2338 passed, 19 skipped; Linux (WSL) 2341 passed, 16 skipped.
+  - **Manual checks (scripted, real window, EXPLAIN only, no query run):** `dsn_impala`: a join with GROUP BY gives its plan with two missing statistics warnings and one BROADCAST warning; a count gives one missing statistics warning; `explain analyze` is refused. WSL: `LUCK_PG` (the PostgreSQL plan with its indentation) and `LUCK_TEST` (the SQLite steps); EXPLAIN ANALYZE refused.
+  - **Decisions for review:** the plan opens in a copy window instead of a dedicated text window (same features: copy, filter, save); the warning for scans of every partition was checked with a sample plan only (the Impala test tables are not partitioned); there is no warning for HASH exchanges (every distributed plan has them), only for BROADCAST ones.
 
 #### LUCK-193 — SQL over the results and local files
 - **Type:** Feature · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-17: tests of the queries over registered results, real window on dsn_impala, full suite on Windows and Linux)
