@@ -299,7 +299,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-212 | The test that the documentation build does not write to the user folder failed once | Quality | To verify | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-213 | Without pandas, Windows has no time zone data: dates with a time zone break the Excel export and the results table | Dependencies | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 | LUCK-214 | A test of the profile window fails during any minute :25 | Quality | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-215 | The SQL editor can only be built with a full `MainWindow` | Architecture | Improvement | 🔵 P3 | LUCK-180 | ⬜ PENDING |
+| LUCK-215 | The SQL editor can only be built with a full `MainWindow` | Architecture | Improvement | 🔵 P3 | LUCK-180 | 🟩 VERIFIED |
 
 **Totals**
 
@@ -308,8 +308,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 26 | 0 | 26/28 |
 | 🟡 P2 | 2 | 0 | 55 | 0 | 55/57 |
-| 🔵 P3 | 9 | 5 | 105 | 4 | 105/119 |
-| **Total** | **13** | **5** | **194** | **4** | **194/212** |
+| 🔵 P3 | 8 | 5 | 106 | 4 | 106/119 |
+| **Total** | **12** | **5** | **195** | **4** | **195/212** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -863,13 +863,14 @@ Discarded tasks are not counted in "Verified / total".
 - **Result (2026-12-18, authorized by the developer, branch `test/LUCK-214-profile-title-clock`):** only the test changed. `testAFullResultIsNotNamedPartial` runs with the clock of `ResultCopyWindow` fixed at 10:25 and at 10:26 (parametrized, `monkeypatch` of its `datetime`); it asserts that the title, without its time, is exactly the title of the profile and the name of the tab, that the time is the fixed one, and that the fixed start of the partial text (the text before `{}`) is not in the title, whatever the number of rows. The assertion `'25' not in` the title is gone. The test file passed (5); full suite: Windows 2403 passed, 19 skipped; Linux (WSL) 2406 passed, 16 skipped.
 
 #### LUCK-215 — The SQL editor can only be built with a full `MainWindow`
-- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED (2026-12-18: Windows 2408 passed, 19 skipped; Linux 2411 passed, 16 skipped)
 - **Registered (2026-12-18):** at the request of the developer when LUCK-180 was closed, which moved seven widgets to the application context (`AppContext`) but not the editor.
 - **Problem:** `MyPlainTextEdit` (the SQL editor of a script tab, 1284 lines) still receives the main window and stores it in `self.parent` (which hides `QObject.parent()`). It reads `i18nNes`, `cfg_session` (3 places), `dict_profiles`, `tabInfo` and `appContext` from it, writes the status bar buttons `bt_totalLines` and `bt_lineBlock`, and calls `updateTabTooltips` and `updateTabIcons`. It cannot be built or tested without a full window or a fake of it.
 - **Evidence:** `src/MyPackages/MyPlainTextEdit.py` (constructor at line 120; `self.i18nNes = parent.i18nNes` at line 142); its only caller is `newScriptTab` (`utils/plain_text_edit_methods.py:75`).
 - **Recommended solution:** as in LUCK-180: the editor takes the context (`MyPlainTextEdit(syntaxList, autoCompleteList, context, parent=None)`) for its reads, and its writes and calls to the window become signals that `newScriptTab` connects (for example the totals of lines and of the selected block, and the change of its text for the tooltips and icons of the tabs). The reading of `tabInfo` needs its own analysis. No rewrite; the existing tests of the editor keep their assertions.
 - **Dependencies:** LUCK-180 (the application context).
 - **Completion criteria:** the editor is built in a test from the context without `MainWindow`; the signals reach the window; the existing editor tests pass unchanged or with the same assertions; full suite on Windows and Linux.
+- **Result (2026-12-18, authorized by the developer, branch `refactor/LUCK-215-editor-context`):** `MyPlainTextEdit(syntaxList, autoCompleteList, context, parent=None)` takes its texts, session settings (tab spaces, font, profile; it still writes the editor font size into them) and style profiles from the context, and gives the context to its syntax highlighting; its `parent` attribute is gone. New signals: `totalLinesText(str)` and `lineBlockText(str)` (the editor still builds the texts) and `textModified(editor)` (each change of text, not while `suppressTextChanged` is set). `newScriptTab` connects them to `bt_totalLines`, `bt_lineBlock` and the new window function `markEditorUnsaved`, which holds the logic that `onTextChanged` had (the tab that owns that editor, by identity, is marked as not saved; tooltips and icons are updated only when that changes). Every editor still writes the shared status bar, as before. The reading of `tabInfo` moved with that logic to the window, so no separate analysis was needed. Tests: `tests/gui/test_unsavedTabMark.py` (5) connects the fake editors as `newScriptTab` does and keeps its assertions (plus: a suppressed change emits nothing); `tests/gui/test_appContext.py` (+5): the editor built from a context with the bundled settings and the real texts, without a window; it emits its change and its lines; a suppressed change is not told; in the real window, a receiver for each signal; writing marks the tab, shows the total of lines and the line and column of the cursor. Wiki EN/ES Architecture. Full suite: Windows 2408 passed, 19 skipped; Linux (WSL) 2411 passed, 16 skipped.
 
 #### LUCK-171 — No performance baseline before optimizing
 - **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED
