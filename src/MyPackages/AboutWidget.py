@@ -14,26 +14,33 @@ class AboutWidget(QMainWindow):
     Inherits from:
         QMainWindow
 
+    It takes the services of the application from an ``AppContext``, not from the main
+    window, so it can be built without one.
+
     Attributes:
-        parent (QWidget): The parent widget.
-        i18nNes (Any): Internationalization object, inherited from parent.
-        cfg_shortcut (Any): Shortcut configuration, inherited from parent.
+        context (AppContext): The services of the application.
+        parent (QWidget): The window that opened it, or None.
+        i18nNes (Callable): Texts of the interface, from the context (read by MyTitleBar).
+        paths (AppPaths): Folders of the application, from the context (read by MyTitleBar).
+        cfg_shortcut (YamlHandler): Shortcut configuration, from the context (read by MyTitleBar).
         parentWindow (QWidget): Reference to the parent window.
         fm_title (MyTitleBar): Custom title bar widget.
     
     Methods:
-        __init__(self, parent=None):
+        __init__(self, context, parent=None):
             Initializes the AboutWidget, loads the UI, sets up the custom title bar, and displays version info.
 
         initWindow(self, *args):
             Initializes the window title and (optionally) geometry.
     """
-    def __init__(self, parent=None):
+    def __init__(self, context, parent=None):
         """
         Initializes the AboutWidget.
 
         Args:
-            parent (QWidget, optional): The parent widget. Should provide `i18nNes`, `cfg_shortcut`, and `version` attributes.
+            context (AppContext): The texts, paths, shortcuts and version of the application.
+            parent (QWidget, optional): The window that opens it; kept as ``parent``, the
+                About window stays a window of its own.
 
         Side Effects:
             - Loads the UI from 'resources/ui/About.ui'.
@@ -43,14 +50,16 @@ class AboutWidget(QMainWindow):
             - Displays the application version.
 
         Attributes Set:
-            parent, i18nNes, cfg_shortcut, parentWindow, fm_title
+            context, parent, i18nNes, paths, cfg_shortcut, parentWindow, fm_title
         """
         super().__init__()
+        self.context = context
         self.parent = parent
-        self.i18nNes = self.parent.i18nNes
-        self.paths = self.parent.paths
-        self.cfg_shortcut = self.parent.cfg_shortcut
-        version = parent.version
+        #Attributes that MyTitleBar reads from its window
+        self.i18nNes = context.i18nNes
+        self.paths = context.paths
+        self.cfg_shortcut = context.cfg_shortcut
+        version = context.version
         
         self.parentWindow = self.window()
         #Loading GUI

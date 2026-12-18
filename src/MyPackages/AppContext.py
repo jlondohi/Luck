@@ -1,0 +1,35 @@
+"""
+The services of the application that a widget needs, without the main window.
+
+A widget that receives an ``AppContext`` can be built and tested without a ``MainWindow``:
+it reads the texts, the paths, the shortcuts and the version from the context instead of
+from the window. The main window builds one context when it starts (``appContext``) and
+gives it to the widgets that take one. The widgets move to the context one at a time, and
+its fields grow with them.
+"""
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+#=====================================
+### Services of the application
+#=====================================
+@dataclass(frozen=True)
+class AppContext:
+    """
+    The services of the application given to a widget.
+
+    The fields cannot be replaced once the context is built; the objects they hold (the
+    settings) are the same ones that the main window uses.
+
+    Attributes:
+        i18nNes (Callable[..., str]): Returns the text of the interface for a key path
+            (``i18nNes('tab-result', 'plan', 'title')``).
+        paths (AppPaths): The folders of the application (icons, interface files, i18n).
+        cfg_shortcut (YamlHandler): The keyboard shortcuts (``config_shortcut.yaml``).
+        version (YamlHandler): The version of LUCK (``version.yaml``).
+    """
+    i18nNes: Callable[..., str]
+    paths: Any
+    cfg_shortcut: Any
+    version: Any

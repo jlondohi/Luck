@@ -40,6 +40,8 @@ Most of its methods are written as functions in `src/MyPackages/utils/*_methods.
 
 The functions take the window as `self`, so a test can call them with a fake window (see `tests/README.md`).
 
+A widget does not need to receive the whole window. `AppContext` (`src/MyPackages/AppContext.py`) holds the services that widgets use: the texts of the interface (`i18nNes`), the folders (`paths`), the shortcuts (`cfg_shortcut`) and the version. The main window builds it once (`appContext`); a widget that takes it can be built and tested without a `MainWindow`. The About window (`AboutWidget`) is the first one; the other widgets will move to the context one at a time, and its fields will grow with them. A new widget takes the context when it does not need the window itself.
+
 The windows of LUCK have no system frame. `MyTitleBar` gives them their title bar, which moves the window, and `WindowEdges` (`src/MyPackages/WindowEdges.py`) their edges: an event filter on the native window of each one (the main window, the copies of results and the window of the unlinked results) shows the resize cursor on the edges and corners and asks the system to resize the window, with a resize done by LUCK when the system refuses.
 
 ## Threads

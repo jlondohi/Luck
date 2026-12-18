@@ -15,6 +15,7 @@ The entry point, the package and the paths of the files distributed with LUCK.
    Luck
    MyPackages
    MyPackages.AppPaths
+   MyPackages.AppContext
 
 Main window
 -----------

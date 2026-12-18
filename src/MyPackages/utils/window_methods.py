@@ -1768,9 +1768,9 @@ def saveFilePAs(self, *args):
 #About window
 def showAbout(self, *args):
     """
-    Shows the About window.
+    Shows the About window, built from the services of the application (``appContext``).
     """
-    self.aboutOfWindow = AboutWidget(self)
+    self.aboutOfWindow = AboutWidget(self.appContext, self)
     self.aboutOfWindow.setStyleSheet( self.dict_themeSheets[self.globalTheme].rendered )
     self.aboutOfWindow.show()
 

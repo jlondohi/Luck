@@ -22,6 +22,7 @@ from PyQt6.QtCore import (Qt , QTimer, pyqtSignal
                           , QEvent, QThread, QStringListModel)
 #Importing custom classes and methods
 from MyPackages.AppPaths import AppPaths
+from MyPackages.AppContext import AppContext
 from MyPackages.ResultCopyWindow import ResultCopyWindow
 from MyPackages.UnlinkedResultsWindow import UnlinkedResultsWindow
 from MyPackages.WindowEdges import WindowEdges
@@ -109,6 +110,7 @@ class MainWindow(QMainWindow):
         list_tmplts (YamlHandler): Templates list handler.
         autoCompleteList (YamlHandler): Autocomplete list handler.
         i18nNes (callable): Internationalization function.
+        appContext (AppContext): Texts, paths, shortcuts and version given to the widgets that take a context.
         shc (callable): Shortcut getter.
         prepareFramework (callable): Framework preparation method.
         actualSession (SessionHandler): Session handler.
@@ -446,6 +448,9 @@ class MainWindow(QMainWindow):
         if adopted:
             logging.info(f"The language file {self.lgg} uses former keys, still read: {', '.join(adopted)}")
         self.i18nNes = i18n.getNested
+        #Services of the application for the widgets that do not need the window
+        self.appContext = AppContext(i18nNes=self.i18nNes, paths=self.paths,
+                                     cfg_shortcut=self.cfg_shortcut, version=self.version)
 
         #Checking the profile of the session before anything is styled with it
         sessionProfile = self.cfg_session.index.get('internal_profile')
