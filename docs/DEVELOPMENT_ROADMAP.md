@@ -269,7 +269,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-182 | Internal identifiers with typos: `manuTemplates`, `actionAnalize`, `actionFluffAnalize` | Quality | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-183 | Identifiers in Spanish or with typos used outside their module, renamed with compatibility aliases | Quality | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-184 | The style profile names are shown in Spanish in every language | Interface | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-185 | Autocompletion with the names of the tables and columns | Data engineering | Feature | 🟡 P2 | LUCK-164 | ⬜ PENDING |
+| LUCK-185 | Autocompletion with the names of the tables and columns | Data engineering | Feature | 🟡 P2 | LUCK-164 | 🟩 VERIFIED |
 | LUCK-186 | A richer, searchable query history | Data engineering | Feature | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-187 | Profile a result: nulls, distinct values, ranges and the most frequent values | Data engineering | Feature | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-188 | Export results to Parquet and NDJSON | Data engineering | Feature | 🟡 P2 | — | 🟩 VERIFIED |
@@ -305,9 +305,9 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 26 | 0 | 26/28 |
-| 🟡 P2 | 3 | 0 | 54 | 0 | 54/57 |
+| 🟡 P2 | 2 | 0 | 55 | 0 | 55/57 |
 | 🔵 P3 | 11 | 5 | 101 | 4 | 101/117 |
-| **Total** | **16** | **5** | **189** | **4** | **189/210** |
+| **Total** | **15** | **5** | **190** | **4** | **190/210** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -3440,13 +3440,20 @@ Capabilities proposed by the audit A3 (§8) for data engineers. The type **Featu
   - **Tests:** new `tests/gui/test_settingPacks.py` (9: the general files have no item of the organization and no DSN, the pack holds its items, no pack folder, adding only the missing items, adding twice, a pack that is not a dictionary, the menu of the real window adds the pack and offers the restart, a pack that cannot be read, the status bar without a DSN); `test_treeAssistants.py` uses the general files plus the pack, and checks the tree menu of a new installation. Real first start without DSN (script): the status bar asks for a DSN, no warning logged. Full suite: Windows 1903 passed, 15 skipped; Linux (WSL) 1906 passed, 12 skipped; `test_wiki.py` passes.
 
 #### LUCK-185 — Autocompletion with the names of the tables and columns
-- **Type:** Feature · **Priority:** 🟡 P2 · **Status:** ⬜ PENDING
+- **Type:** Feature · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-18: fake catalog tests, typing measured on 200,000 names, real PostgreSQL check, full suite on Windows and Linux)
 - **Registered (2026-12-13):** audit A3 §8 F1b; phase E.
 - **Problem:** autocompletion only offers a static word list; it knows no table or column of the connected source.
 - **Evidence:** `src/MyPackages/MainWindow.py:381`; `src/resources/settings/config_autocomplete_list.yaml`; `MyPlainTextEdit.completerModel`.
 - **Recommended solution:** add the names of the metadata provider (LUCK-164) to the completion model: databases and tables from the tree, and the columns of the tables described or used in the current query, loaded in the metadata thread.
 - **Dependencies:** depends on LUCK-164.
 - **Completion criteria:** tests with a fake catalog; the list never blocks the editor (measured on a large catalog); the autocompletion tests pass on Windows and Linux.
+- **Result (2026-12-18, branch `feat/LUCK-185-catalog-completion`):**
+  - **Implementation:** new `src/MyPackages/core/completionNames.py` (no Qt): `completionWords` (one list without repetitions, sorted without case), `treeNames`, `columnNames` (without the section rows of a DESCRIBE), `referencedTables` (the tables of the tree after FROM or JOIN, without comments and string literals). The editors share one `QStringListModel` of the window (`completionModel`), sorted, so the completer searches it by halves (`CaseInsensitivelySortedModel`). The words: `levelOne`, the databases or schemas and tables of the tree, and the columns of the current DSN, from a description in the tree and, one second after typing stops, from the metadata worker for the tables of the query of the cursor (at most 3 per pause, once per DSN and table, nothing without a connection). The list is rebuilt when the tree is read, a database is updated, columns arrive or the DSN changes.
+  - **Defects found and fixed while measuring:** the width of the list measured every match (`sizeHintForColumn`), and the list laid out each row: a short prefix that matched 200,000 names made a key wait 4.2 s. Now only the first 50 words are measured and the rows have one height (`setUniformItemSizes`).
+  - **Measurement (scripted, real window):** 200,000 names (50 schemas of 4,000 tables): typing a 36-key query with a list of up to 200,000 matches, at most 19.5 ms per key on Windows (mean 4.0) and 12.9 ms on Linux (mean 2.0); rebuilding the list, 147 ms on Windows and 171 ms on Linux, once per change of the names.
+  - **Real check (scripted, read-only):** the DSN `LUCK_PG` (PostgreSQL 16 in WSL): the tree names in the list; after a pause, the columns of `ventas.pedidos` read from the query; `tot` offers `total`; the description of `public.perros` adds its columns.
+  - **Tests:** `tests/unit/test_completionNames.py` (32), `tests/gui/test_completionSource.py` (11, including the sorted search against a full reading with accents and `ß`), tree view tests (+3), the DSN change (lifecycle test); the light fakes of the window gained the new methods. Full suite: Windows 2290 passed, 19 skipped; Linux (WSL) 2293 passed, 16 skipped.
+  - **Limits:** the columns of a query come only from tables of the tree written after FROM or JOIN (not from a comma list); a table whose columns failed to load is not asked again in the session; Impala was not checked in the real window for this task (the requests are the DESCRIBE of the tree, already checked in LUCK-164).
 
 #### LUCK-186 — A richer, searchable query history
 - **Type:** Feature · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-14: history, filter and executor tests, real window on dsn_impala, full suite on Windows and Linux)
