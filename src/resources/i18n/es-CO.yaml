@@ -78,6 +78,7 @@ sql:
   start-log: Iniciar grabación
   end-log: Detener grabación
   packs: Agregar asistentes y plantillas
+  query-results: Consultar los resultados
 ai:
   analyze-query1: Analizar consulta con AI
   analyze-query2: Analizar consulta con
@@ -292,6 +293,16 @@ tab-result:
       added: agregada
       removed: eliminada
       changed: cambiada
+  local-sql:
+    title: "SQL local (polars)"
+    no-results: "Ninguna pestaña o ventana de copia tiene resultados para consultar. Ejecuta una consulta que devuelva resultados e inténtalo de nuevo."
+    tables: "Tablas: {}"
+    partial: "(resultados parciales: solo las filas descargadas)"
+    error:
+      no-query: "No hay consulta para ejecutar: escribe un SELECT o selecciónalo."
+      several: "Se ejecuta una sola consulta a la vez, y hay {}."
+      not-reading: "Sobre los resultados solo se ejecuta una consulta que lee (SELECT o WITH), no {}."
+      failed: "La consulta no se puede ejecutar: {}"
   copy-window:
     title: Copia de resultados
     note: Escribe una nota para recordar qué son estos resultados

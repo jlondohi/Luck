@@ -78,6 +78,7 @@ sql:
   start-log: Start recording
   end-log: Stop recording
   packs: Add assistants and templates
+  query-results: Query the results
 ai:
   analyze-query1: Analyze query with AI
   analyze-query2: Analyze query with
@@ -292,6 +293,16 @@ tab-result:
       added: added
       removed: removed
       changed: changed
+  local-sql:
+    title: "Local SQL (polars)"
+    no-results: "No tab or copy window has results to query. Run a query that returns results and try again."
+    tables: "Tables: {}"
+    partial: "(partial results: only the fetched rows)"
+    error:
+      no-query: "There is no query to run: write a SELECT or select it."
+      several: "Only one query is run at a time, and there are {}."
+      not-reading: "Only a query that reads (SELECT or WITH) runs on the results, not {}."
+      failed: "The query cannot be run: {}"
   copy-window:
     title: Copy of results
     note: Write a note to remember what these results are

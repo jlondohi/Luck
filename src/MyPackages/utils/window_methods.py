@@ -38,6 +38,7 @@ from MyPackages.ResultCopyWindow import ResultCopyWindow
 from MyPackages.core.resultProfile import profileColumns, profileFrame
 from MyPackages.core.resultCompare import (CompareError, changeColumn, columnColumn, compareFrames,
     firstColumn, secondColumn)
+from MyPackages.core.localSql import LocalSqlError, localTables, runLocalSql
 from MyPackages.UnlinkedResultsWindow import UnlinkedResultsWindow
 from MyPackages.SessionHandler import backupSetting, backupFileName, checkBackupFolder
 
@@ -1976,6 +1977,57 @@ def compareResults(self, table, *args):
     compareWindow.show()
     compareWindow.fitToResults()
     return compareWindow
+
+#SQL over the results already fetched
+def informLocalSql(self, text, icon=QMessageBox.Icon.Information, *args):
+    """Shows `text` in a message box titled as the local SQL."""
+    msg = QMessageBox(self)
+    msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(icon)
+    msg.setWindowTitle(self.i18nNes('tab-result', 'local-sql', 'title'))
+    msg.setText(text)
+    msg.exec()
+
+def queryResultsLocally(self, *args):
+    """
+    Runs the selected text, or the query of the cursor, over the results of the tabs and of the
+    copy windows, as polars SQL on this computer, and shows its rows in an independent window.
+    Each result is a table named after its title (``core.localSql.tableName``); nothing is
+    sent to the data source. A partial result is queried on its fetched rows.
+
+    Returns:
+        ResultCopyWindow or None: The window with the rows of the query.
+    """
+    editor = getattr(self, 'current_etlEditor', None)
+    if editor is None:
+        return None
+    selected = editor.textCursor().selectedText().replace('\u2029', '\n')
+    text = selected if selected.strip() else self.identifyQuery()[0]
+    results = self.comparableResults(None)
+    if not results:
+        self.informLocalSql(self.i18nNes('tab-result', 'local-sql', 'no-results'))
+        return None
+    tables = localTables([(name, table.model.ResultDF) for name, table, _ in results])
+    tablesText = self.i18nNes('tab-result', 'local-sql', 'tables').format(', '.join(tables))
+    try:
+        rows = runLocalSql(text, tables)
+    except LocalSqlError as exc:
+        logging.info(f'Local SQL not run: {exc}')
+        message = self.i18nNes('tab-result', 'local-sql', 'error', exc.reason).format(exc.detail)
+        self.informLocalSql(f'{message}\n\n{tablesText}', QMessageBox.Icon.Warning)
+        return None
+    titleText = f"{self.i18nNes('tab-result', 'local-sql', 'title')}: {tablesText}"
+    if any(partialResult for _, _, partialResult in results):
+        titleText += ' ' + self.i18nNes('tab-result', 'local-sql', 'partial')
+    localWindow = ResultCopyWindow(self, rows, 'base', self.i18nNes('tab-result', 'local-sql', 'title'), titleText)
+    localWindow.setStyleSheet( self.dict_themeSheets[self.globalTheme].rendered )
+    #Kept until it is destroyed, and closed with LUCK, like a copy of results
+    self.resultCopyWindows.append(localWindow)
+    localWindow.destroyed.connect(partial(forgetResultCopyWindow, self, localWindow))
+    localWindow.show()
+    localWindow.fitToResults()
+    return localWindow
 
 #Showing the results of the tabs in a second window, and only the code here
 def unlinkResults(self, *args):

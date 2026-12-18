@@ -27,6 +27,18 @@ Haz clic derecho en un número de fila para **Copiar fila** y **Copiar fila con 
 
 **Comparar con otro resultado**, en el mismo menú, compara los resultados con los de otra pestaña o de una ventana de copia, por ejemplo una copia hecha antes de cambiar una consulta. Elige el otro resultado y luego escribe las columnas clave que identifican una fila, separadas por comas (se propone la primera columna común). Una ventana lista las diferencias: las filas marcadas **eliminada** (solo en el otro resultado), las marcadas **agregada** (solo en este) y, por cada fila **cambiada**, una línea por cada columna cambiada con su valor en cada resultado. Dos valores vacíos son iguales. Su título resume las filas agregadas, eliminadas, cambiadas y sin cambios, y nombra las columnas que solo están en uno de los resultados, que no se comparan. Se avisa cuando una clave falta en un resultado o se repite en él. Ambos resultados se comparan tal como se muestran (con sus filtros); cuando uno es parcial, solo se comparan sus filas descargadas, y el título lo dice.
 
+## SQL sobre los resultados
+
+**SQL** > **Consultar los resultados** ejecuta el texto seleccionado, o la consulta del cursor, sobre los resultados ya descargados, en tu computador: no se envía nada al origen de datos. Cada resultado de una pestaña o de una ventana de copia es una tabla con el nombre de su título, en minúsculas, con `_` en lugar de espacios y símbolos y sin tildes (`Script1` es `script1`, `Ñandú (copia)` es `nandu_copia`; un título que empieza por un dígito o es una palabra de SQL recibe `t_` delante, y uno repetido un número: `script1_2`). Los nombres aparecen en el título de la ventana, y en el mensaje cuando la consulta no se puede ejecutar.
+
+```sql
+SELECT d.name, a.age
+FROM script1 d
+JOIN copy_of_script1 a ON a.id = d.id
+```
+
+Las filas se abren en una ventana independiente, como una copia de resultados. El SQL es el de polars, no el de tu base de datos, así que algunas funciones cambian; se ejecuta una sola consulta que lee (`SELECT` o `WITH`) a la vez, y los parámetros no se reemplazan. `read_csv('C:/datos/archivo.csv')` y `read_parquet(...)` leen archivos locales en la misma consulta. Un resultado parcial se consulta sobre sus filas descargadas, y el título lo dice.
+
 ## Ordenar y filtrar
 
 Haz clic derecho en el nombre de una columna:

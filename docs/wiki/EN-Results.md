@@ -27,6 +27,18 @@ Right-click a row number for **Copy row** and **Copy row with header**.
 
 **Compare with another result**, in the same menu, compares the results with those of another tab or of a copy window, for example a copy made before you changed a query. Choose the other result, then write the key columns that identify a row, separated by commas (the first common column is proposed). A window lists the differences: the rows **removed** (only in the other result), the rows **added** (only in this one) and, for each **changed** row, one line per changed column with its value in each result. Two empty values are equal. Its title sums up the added, removed, changed and unchanged rows, and names the columns that are only in one of the results, which are not compared. A key that is missing in a result or repeated in it is reported. Both results are compared as they are shown (with their filters); when one is partial, only its fetched rows are compared, and the title says so.
 
+## SQL over the results
+
+**SQL** > **Query the results** runs the selected text, or the query at the cursor, over the results already fetched, on your computer: nothing is sent to the data source. Each result of a tab or of a copy window is a table named after its title, in lowercase, with `_` instead of spaces and symbols and without accents (`Script1` is `script1`, `Ñandú (copy)` is `nandu_copy`; a title that starts with a digit or is an SQL word gets `t_` in front, and a repeated one a number: `script1_2`). The names appear in the title of the window, and in the message when the query cannot run.
+
+```sql
+SELECT d.name, a.age
+FROM script1 d
+JOIN copy_of_script1 a ON a.id = d.id
+```
+
+The rows open in an independent window, like a copy of results. The SQL is the one of polars, not the one of your database, so some functions differ; only one query that reads (`SELECT` or `WITH`) runs at a time, and parameters are not replaced. `read_csv('C:/data/file.csv')` and `read_parquet(...)` read local files in the same query. A partial result is queried on its fetched rows, and the title says so.
+
 ## Sorting and filtering
 
 Right-click a column name:
