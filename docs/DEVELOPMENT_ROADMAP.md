@@ -252,8 +252,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-165 | The assistants, templates and default DSN belong to one organization: an optional profile | Data engineering | Improvement | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-166 | The limits of the SQL splitter and of the parameter substitution are not documented | Documentation | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-167 | The silent mode and the SQL helpers depend on the Qt widget stack | Architecture | Confirmed (test) | 🔵 P3 | — | 🟩 VERIFIED |
-| LUCK-168 | The test runs measure no coverage and have no protection against hangs | Quality | Improvement | 🟡 P2 | — | 🟨 IMPLEMENTED |
-| LUCK-169 | No test runs against a real ODBC database | Quality | Improvement | 🟡 P2 | — | 🟨 IMPLEMENTED |
+| LUCK-168 | The test runs measure no coverage and have no protection against hangs | Quality | Improvement | 🟡 P2 | — | 🟩 VERIFIED |
+| LUCK-169 | No test runs against a real ODBC database | Quality | Improvement | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-170 | Missing direct tests: parameters, versions and dialect cases of the splitter | Quality | Improvement | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-171 | No performance baseline before optimizing | Quality | Improvement | 🟡 P2 | — | 🟩 VERIFIED |
 | LUCK-172 | A metadata test may be flaky on slow machines | Quality | To verify | 🔵 P3 | — | 🟩 VERIFIED |
@@ -297,17 +297,17 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-210 | Remove the deprecated aliases of the renamed names | Quality | Improvement | 🔵 P3 | LUCK-183 | ⬜ PENDING |
 | LUCK-211 | The schema tree of file data sources (Access, Excel) | Data engineering | Improvement | 🔵 P3 | LUCK-164 | ⬜ PENDING |
 | LUCK-212 | The test that the documentation build does not write to the user folder failed once | Quality | To verify | 🔵 P3 | — | ⬜ PENDING |
-| LUCK-213 | Without pandas, Windows has no time zone data: dates with a time zone break the Excel export and the results table | Dependencies | Confirmed (test) | 🟠 P1 | — | 🟨 IMPLEMENTED |
+| LUCK-213 | Without pandas, Windows has no time zone data: dates with a time zone break the Excel export and the results table | Dependencies | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
 
 **Totals**
 
 | Priority | ⬜ Pending | 🟨 Implemented | 🟩 Verified | ⬛ Discarded | Verified / total |
 |---|---|---|---|---|---|
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
-| 🟠 P1 | 2 | 1 | 25 | 0 | 25/28 |
-| 🟡 P2 | 3 | 3 | 51 | 0 | 51/57 |
+| 🟠 P1 | 2 | 0 | 26 | 0 | 26/28 |
+| 🟡 P2 | 3 | 1 | 53 | 0 | 53/57 |
 | 🔵 P3 | 14 | 5 | 98 | 4 | 98/117 |
-| **Total** | **19** | **9** | **182** | **4** | **182/210** |
+| **Total** | **19** | **6** | **185** | **4** | **185/210** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -698,7 +698,7 @@ Discarded tasks are not counted in "Verified / total".
 - **Implementation (2026-12-11, branch `test/LUCK-146-print-entry-point`):** started at the developer's request ("iniciemos con LUCK-146"). `printCalls` of `tests/unit/test_noDebugPrints.py` reads every `.py` file of `src/` (`Luck.py`, `__init__.py` and `MyPackages`), with `SilentRun.say` still the only allowed call; new test `testTheEntryPointIsChecked`, and `testThePackageHasNoPrintCalls` renamed `testTheApplicationHasNoPrintCalls` (it also checks that `Luck.py` exists). No change to the application code. Check by hand: a `print` appended to `src/Luck.py` made the test fail (`Luck.py:681`), and the file was restored from Git. Full suite: Windows 1612 passed, 5 skipped; Linux (WSL) 1615 passed, 2 skipped.
 
 #### LUCK-168 — The test runs measure no coverage and have no protection against hangs
-- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-14: local checks on Windows and Linux; the CI run on GitHub waits for the next push)
+- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-17: CI run 50187929423 (manual, `release/1.3.0_c` at `e37f725`) published the coverage report on Windows and Linux, 83 % each; the hang check and the suites were done on 2026-12-14)
 - **Registered (2026-12-13):** audit A3 §5; phase B.
 - **Problem:** `coverage` is in `requirements-dev.txt`, but the CI runs `python -m pytest -q` without it, there is no threshold, and the code run inside a started `QThread` is not measured (`tests/README.md`). Nobody can see which modules or branches the 872 test functions leave out. In addition, a test that waits for a stuck thread runs until the 30-minute timeout of the CI job.
 - **Evidence:** `.github/workflows/ci.yml:59`; `requirements-dev.txt`; `pytest.ini` (no `faulthandler_timeout`).
@@ -716,7 +716,7 @@ Discarded tasks are not counted in "Verified / total".
   - Pending: the first CI run on GitHub with the coverage artifacts (needs a push of the release branch).
 
 #### LUCK-169 — No test runs against a real ODBC database
-- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟨 IMPLEMENTED (2026-12-14: tests pass on Linux with a real SQLite DSN; the CI job runs on the next push)
+- **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED (2026-12-17: the job **Real ODBC database** passed on GitHub, 14 passed, in CI run 50187929423 (manual, `release/1.3.0_c` at `e37f725`); it had also passed in the first run, 50183787671)
 - **Registered (2026-12-13):** audit A3 §5; phase B.
 - **Problem:** every SQL test uses a mocked pyodbc; the autouse fixture blocks `pyodbc.connect`. SQLite ODBC is only used by the smoke test of the Linux package, on tags and manual runs. The behavior of a real driver (column types, `fetchmany`, `cancel`, closing, errors with SQLSTATE) is never checked automatically.
 - **Evidence:** `tests/conftest.py:68-89`; `.github/workflows/ci.yml:63,91-95`.
@@ -728,7 +728,7 @@ Discarded tasks are not counted in "Verified / total".
   - Safety: they run only when `LUCK_REALDB_DSN` names a DSN of an **SQLite** database (checked with `SQL_DBMS_NAME`), and create only `TEMP` tables. `LUCK_REALDB_REQUIRED=1` turns a missing or wrong DSN into a failure, so the CI job cannot pass with every test skipped.
   - `.github/workflows/ci.yml`: new job `realdb` ("Real ODBC database", `ubuntu-24.04`, every run of the workflow) that installs `libsqliteodbc`, writes a DSN file for an empty database in `$RUNNER_TEMP` and runs `python -m pytest -q -m realdb`. `tests/unit/test_ciWorkflow.py` checks it. `tests/README.md` explains how to run them locally.
   - Checks: the driver probed first in WSL (types, error, `SQLCancel` interrupts after 0.5 s). Linux (WSL) with a temporary DSN: 7 passed; with `LUCK_REALDB_REQUIRED=1` and no DSN (Windows): 7 errors, as intended. Full suite without the DSN: Windows 1689 passed, 12 skipped; Linux 1692 passed, 9 skipped.
-  - Pending: the first run of the job on GitHub (needs a push of the release branch).
+  - Done (2026-12-17): runs 50183787671 and 50187929423 on GitHub, both passed.
 
 #### LUCK-170 — Missing direct tests: parameters, versions and dialect cases of the splitter
 - **Type:** Improvement · **Priority:** 🔵 P3 · **Status:** 🟩 VERIFIED
@@ -786,14 +786,14 @@ Discarded tasks are not counted in "Verified / total".
 - **Completion criteria:** the assertion lists the files; the cause found and fixed, or the test stable over several full runs on Windows and Linux.
 
 #### LUCK-213 — Without pandas, Windows has no time zone data: dates with a time zone break the Excel export and the results table
-- **Type:** Confirmed (test) · **Priority:** 🟠 P1 · **Status:** 🟨 IMPLEMENTED (2026-12-17: clean environment, package and full suite on Windows and Linux; the CI run on GitHub waits for the next push)
+- **Type:** Confirmed (test) · **Priority:** 🟠 P1 · **Status:** 🟩 VERIFIED (2026-12-17: CI run 50187929423 (manual, `release/1.3.0_c` at `e37f725`): Windows 2193 passed, 23 skipped; Linux 2196 passed, 20 skipped; real ODBC 14 passed; both packages built)
 - **Registered (2026-12-17):** found by the first CI run of `release/1.3.0_c` on GitHub (manual run 50183787671): the Windows job failed in `tests/unit/test_resultExport.py::testATimeZoneIsRemovedFromTheDatesOfAnExcel` (1 failed, 2184 passed, 23 skipped); the Linux job and the real ODBC job passed.
 - **Problem:** Windows has no IANA time zone database, so Python's `zoneinfo` needs the `tzdata` package. It came only as a dependency of pandas; since LUCK-178 removed pandas, a clean install has no `tzdata` (the development environment still has it, so the local runs passed). Without it, turning a value of a date column with a time zone into a Python object fails: `writeExcel` (`iter_rows`) raises a `PanicException` of polars, which derives from `BaseException`, so the `except Exception` of the export does not catch it; the results table (`self.ResultDF[row, column]`) raises `ZoneInfoNotFoundError` for each cell. CSV, Parquet and NDJSON are not affected. Linux uses the system database. Such columns are uncommon from ODBC (most drivers return dates without a time zone), but the Windows package of 1.3.0 would fail with them, and the CI of the version fails.
 - **Evidence:** CI run 50183787671; reproduced locally with `tzdata` hidden from imports: the test fails, `writeResult(..., 'excel')` raises `PanicException` (its classes: `PanicException`, `BaseException`), `frame['stamp'][0]` raises `ZoneInfoNotFoundError`, `cast(pl.String)` works. `requirements.txt` and `constraints.txt` do not name `tzdata`; PyInstaller has hooks for `tzdata` and `zoneinfo` (`_pyinstaller_hooks_contrib`), so the package includes it once it is installed.
 - **Recommended solution:** declare `tzdata==2026.2` (the tested version of the development environment) in `requirements.txt`, under the results and exports; add a test that a time zone can be loaded (`zoneinfo.ZoneInfo('UTC')`), so a missing package fails on every system with a clear message. Optional, to decide: catch `BaseException` subclasses of polars in the export, so that a panic becomes an export error instead of escaping the worker thread.
 - **Dependencies:** none. Related to LUCK-178.
 - **Completion criteria:** the test of the time zone and `test_resultExport.py` pass in an environment installed from the requirement files only; full suite on Windows and Linux; the CI run of the branch passes on Windows; a Windows package built from the requirements contains `tzdata`.
-- **Result (2026-12-17, branch `fix/LUCK-213-tzdata`):** `requirements.txt` declares `tzdata==2026.2` (results and exports, with its reason); `test_requirements.py` lists it among the runtime dependencies that `src` does not import. `ResultExport.writeResult` turns a `PanicException` of polars into `ResultWriteError` (an `Exception`), so the export, the quick export and the silent mode report the failure instead of losing their thread. Tests in `tests/unit/test_resultExport.py`: the time zones `UTC`, `America/Bogota` and `Europe/Madrid` load (3 cases, with a message that names `tzdata`), a panic becomes `ResultWriteError` for the four formats (4) and an Excel export with a panic ends as `failed` (1). With `tzdata` hidden from imports, the new time zone tests fail with their message and the panic tests pass. Clean Windows environment (new venv, `pip install -r requirements-dev.txt`: `tzdata` 2026.2, no pandas): full suite 2193 passed, 23 skipped. Windows package built from that environment plus `requirements-build.txt`, in a temporary worktree (removed): 282.7 MiB, `_internal/tzdata/zoneinfo` holds the zones (`UTC`, `America/Bogota`), no pandas, pyarrow or numpy; not run (Smart App Control blocks unsigned builds). Full suite: Windows 2197 passed, 19 skipped; Linux (WSL, with `requirements-dev.txt` installed again) 2200 passed, 16 skipped. Pending for VERIFIED: the CI run on GitHub after the next push.
+- **Result (2026-12-17, branch `fix/LUCK-213-tzdata`):** `requirements.txt` declares `tzdata==2026.2` (results and exports, with its reason); `test_requirements.py` lists it among the runtime dependencies that `src` does not import. `ResultExport.writeResult` turns a `PanicException` of polars into `ResultWriteError` (an `Exception`), so the export, the quick export and the silent mode report the failure instead of losing their thread. Tests in `tests/unit/test_resultExport.py`: the time zones `UTC`, `America/Bogota` and `Europe/Madrid` load (3 cases, with a message that names `tzdata`), a panic becomes `ResultWriteError` for the four formats (4) and an Excel export with a panic ends as `failed` (1). With `tzdata` hidden from imports, the new time zone tests fail with their message and the panic tests pass. Clean Windows environment (new venv, `pip install -r requirements-dev.txt`: `tzdata` 2026.2, no pandas): full suite 2193 passed, 23 skipped. Windows package built from that environment plus `requirements-build.txt`, in a temporary worktree (removed): 282.7 MiB, `_internal/tzdata/zoneinfo` holds the zones (`UTC`, `America/Bogota`), no pandas, pyarrow or numpy; not run (Smart App Control blocks unsigned builds). Full suite: Windows 2197 passed, 19 skipped; Linux (WSL, with `requirements-dev.txt` installed again) 2200 passed, 16 skipped. Pending for VERIFIED: the CI run on GitHub after the next push. Done: CI run 50187929423 (manual, `release/1.3.0_c` at `e37f725`) passed every job (the draft release only runs for tags).
 
 #### LUCK-171 — No performance baseline before optimizing
 - **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED
