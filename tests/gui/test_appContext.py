@@ -388,3 +388,48 @@ def testTheSignalsOfTheTreeReachTheWindow(mainWindow, monkeypatch):
     mainWindow.actualSession.saveSessionTree.assert_called_once_with(sessionTree)
     mainWindow.refreshCompletionWords.assert_called_once_with()
     mainWindow.downloadTree.assert_called_once_with(force=True)
+
+
+#The model and the delegate of the result table take the context
+#----------------------------------------------------------------
+@pytest.fixture
+def tableContext(context):
+    """A context with the bundled style profiles and settings, without a window."""
+    from helpers.fakes import FakeConfig
+    from MyPackages.utils.window_methods import loadProfiles
+    return dataclasses.replace(context, dict_profiles=loadProfiles(str(context.paths.profilesDir)),
+                               cfg_app=FakeConfig({'truncate-after': 5}), cfg_session=FakeConfig({}))
+
+
+def testTheModelOfTheResultsNeedsOnlyAContext(tableContext):
+    import polars as pl
+    from MyPackages.MyResultTable import PolarsModel
+
+    model = PolarsModel(pl.DataFrame({'text': ['a long text']}), tableContext)
+
+    assert model.context is tableContext
+    assert model.parent() is None
+    assert model.data(model.index(0, 0)) == 'a lon ' + tableContext.i18nNes('tab-result', 'cell', 'truncated')
+
+
+def testTheDelegateOfTheResultsPaintsWithTheProfilesOfTheContext(tableContext):
+    from MyPackages.MyResultTable import CustomDelegate
+    first, second = list(tableContext.dict_profiles)[:2]
+
+    delegate = CustomDelegate(tableContext)
+    delegate.updatePaint(first)
+    assert delegate.context is tableContext
+    assert delegate.backgroundColor == tableContext.dict_profiles[first]['result-background-color']
+
+    delegate.updatePaint(second)
+    assert delegate.profile is tableContext.dict_profiles[second]
+
+
+def testTheResultTablesOfTheWindowGiveItsContextToTheirModelAndDelegate(mainWindow):
+    tables = [mainWindow.current_result, mainWindow.dbtResult, mainWindow.hitoricResult]
+
+    for table in tables:
+        assert table.model.context is mainWindow.appContext
+        assert table.delegate.context is mainWindow.appContext
+        #The table owns them, so closing it frees them
+        assert (table.model.parent(), table.delegate.parent()) == (table, table)

@@ -111,6 +111,10 @@ def makeFakeQtParent(**attributes):
     parent = QObject()
     for name, value in vars(makeFakeMain(**attributes)).items():
         setattr(parent, name, value)
+    #The fake window is its own context (``appContext``), so the widgets built from the
+    ##context read the attributes that a test sets on the fake
+    if 'appContext' not in attributes:
+        parent.appContext = parent
     return parent
 
 
@@ -136,7 +140,11 @@ def makeFakeMain(**attributes) -> SimpleNamespace:
         historyRows=100,
     )
     defaults.update(attributes)
-    return SimpleNamespace(**defaults)
+    fake = SimpleNamespace(**defaults)
+    #The fake window is its own context (``appContext``), as in makeFakeQtParent
+    if 'appContext' not in attributes:
+        fake.appContext = fake
+    return fake
 
 exportFunctions = ('toFile', 'toFile_save', 'toFile_excelError', 'toFile_defaultSave', 'finishExport')
 

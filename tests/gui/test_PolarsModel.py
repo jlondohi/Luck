@@ -4,12 +4,15 @@ import pytest
 from PyQt6.QtCore import QModelIndex, Qt
 
 from MyPackages.MyResultTable import PolarsModel
-from helpers.fakes import FakeConfig, fakeI18n, makeFakeQtParent
+from types import SimpleNamespace
+
+from helpers.fakes import FakeConfig, fakeI18n
 
 
 def makeModel(df: pl.DataFrame, truncateAfter=None) -> PolarsModel:
-    parent = makeFakeQtParent(cfg_app=FakeConfig({'truncate-after': truncateAfter}))
-    return PolarsModel(df, parent)
+    """The model built from a context, without a window."""
+    context = SimpleNamespace(i18nNes=fakeI18n, cfg_app=FakeConfig({'truncate-after': truncateAfter}))
+    return PolarsModel(df, context)
 
 
 @pytest.fixture

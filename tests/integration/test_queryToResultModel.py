@@ -4,6 +4,8 @@ Chains the real components the way MainWindow does, without building the
 window: cleanQ prepares the text, AsyncExecute runs it against a fake
 connection, and the emitted DataFrame is shown by PolarsModel.
 """
+from types import SimpleNamespace
+
 import polars as pl
 
 from MyPackages.AsyncExecute import AsyncExecute
@@ -15,7 +17,8 @@ from helpers.fakes import FakeConnection, FakeCursor, makeFakeQtParent
 def testQueryResultReachesTheResultsModel(qtbot):
     cursor = FakeCursor(columns=['id', 'name'], rows=[(1, 'Luck'), (2, 'Wolf')])
     parent = makeFakeQtParent(conn=FakeConnection(cursor), tabInfo={'tab_1': {'fetched': None}})
-    model = PolarsModel(pl.DataFrame(), parent)
+    #The model takes the texts and settings of the fake window as its context
+    model = PolarsModel(pl.DataFrame(), SimpleNamespace(i18nNes=parent.i18nNes, cfg_app=parent.cfg_app))
 
     def showResult(data, tabName, kind):
         if kind == 'result':

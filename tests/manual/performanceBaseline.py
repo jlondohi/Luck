@@ -227,7 +227,7 @@ def measureModelRoles(window, scale: float):
     from PyQt6.QtCore import Qt
     from MyPackages.MyResultTable import PolarsModel
     frame = mixedFrame(10_000, 20)
-    model = PolarsModel(frame, window)
+    model = PolarsModel(frame, window.appContext)
     calls = int(20_000 * max(scale, 0.1))
     indexes = [model.index(i % frame.height, i % frame.width) for i in range(calls)]
     roles = [Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.ToolTipRole, Qt.ItemDataRole.FontRole,

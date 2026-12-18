@@ -241,7 +241,12 @@ class CustomDelegate(QStyledItemDelegate):
     """
     Custom delegate for painting table cells in the results table, supporting color profiles and data types.
 
+    It takes its texts, the color profiles and the base setter of the session from an
+    ``AppContext``, without the main window.
+
     Attributes:
+        context (AppContext): The services of the application (i18nNes, dict_profiles,
+            cfg_session).
         rType (str): Type of result ('base', 'status', 'result').
         tl_1, tl_2, tl_3 (str): Traffic light colors.
         backgroundColor (str): Background color for even rows.
@@ -259,7 +264,7 @@ class CustomDelegate(QStyledItemDelegate):
             profile's colors, built by updatePaint.
 
     Methods:
-        __init__(self, parent=None): Initializes the delegate and loads language strings.
+        __init__(self, context, parent=None): Initializes the delegate and loads language strings.
         updatePaint(self, profileName, *args): Updates color and style settings from the profile.
         typeColor(self, dataType): Text color of a data type.
         paint(self, painter, option, index, *args): Custom paint logic for table cells.
@@ -291,20 +296,21 @@ class CustomDelegate(QStyledItemDelegate):
     stringTypes    = [pl.Utf8, pl.String, pl.Object]
     dateTypes      = [pl.Date, pl.Datetime, pl.Time, pl.Duration]
 
-    def __init__(self, parent=None):
+    def __init__(self, context, parent=None):
         """
         Initializes the delegate: the translated status texts of the status table and the empty
         schema, column names and constant-length columns of the data shown.
 
         Args:
-            parent (QWidget, optional): The main window, which gives the translations, profiles
+            context (AppContext): The services of the application: translations, profiles
                 and settings.
+            parent (QObject, optional): The owner of the delegate (its table).
         """
         super().__init__(parent)
-        self.parent   = parent
+        self.context = context
 
         #Language
-        self.i18nNes = self.parent.i18nNes
+        self.i18nNes = context.i18nNes
         #Headers
         self._status = self.i18nNes('execution', 'header', 'status')
         self._query = self.i18nNes('execution', 'header', 'query')
@@ -328,9 +334,9 @@ class CustomDelegate(QStyledItemDelegate):
         the text color of each data type.
 
         Args:
-            profileName (str): The name of the profile in the main window's profiles.
+            profileName (str): The name of the profile in the profiles of the context.
         """
-        self.profile = self.parent.dict_profiles[profileName]
+        self.profile = self.context.dict_profiles[profileName]
         self.tl_1, self.tl_2, self.tl_3 = self.profile['result-trafficlight']
         self.backgroundColor = self.profile['result-background-color']
         self.alterBackgroundColor = self.profile['result-alternate-background-color']
@@ -420,7 +426,7 @@ class CustomDelegate(QStyledItemDelegate):
         bg_color = self.rowBrushes[index.row() % 2]
 
         #If it is status, paint the background according to state
-        baseSetter = self.parent.cfg_session.index.get('baseSetter')
+        baseSetter = self.context.cfg_session.index.get('baseSetter')
         if self.rType == 'status':
             #Traffic light
             bg_color = self.statusBrushes.get(value, bg_color)
@@ -459,38 +465,42 @@ class PolarsModel(QAbstractTableModel):
     """
     Table model for displaying a Polars DataFrame in a QTableView.
 
+    It takes its texts and the truncation of long cells from an ``AppContext``, without the
+    main window.
+
     Attributes:
         ResultDF (pl.DataFrame): The DataFrame being displayed.
-        parent (QWidget): Parent widget.
+        context (AppContext): The services of the application (i18nNes, cfg_app).
         i18nNes (callable): Internationalization function.
         _trunc (str): Truncation message.
         truncValue (int or None): Maximum cell length before truncation.
 
     Methods:
-        __init__(self, df=pl.DataFrame(), parent=None): Initializes the model.
+        __init__(self, df, context, parent=None): Initializes the model.
         rowCount(self, parent=QModelIndex(), *args): Returns the number of rows (0 for a valid parent).
         columnCount(self, parent=QModelIndex(), *args): Returns the number of columns (0 for a valid parent).
         data(self, index, role=Qt.ItemDataRole.DisplayRole, *args): Returns the data for a cell.
         headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole, *args): Returns the header data.
         setDataFrame(self, df, *args): Sets the DataFrame for the model.
     """
-    def __init__(self, df=pl.DataFrame(), parent=None):
+    def __init__(self, df, context, parent=None):
         """
         Initializes the model with a DataFrame and reads the truncation settings.
 
         Args:
-            df (pl.DataFrame, optional): The DataFrame to show.
-            parent (QWidget, optional): The main window, which gives the translations and the
+            df (pl.DataFrame): The DataFrame to show.
+            context (AppContext): The services of the application: translations and the
                 application settings (``truncate-after``).
+            parent (QObject, optional): The owner of the model (its table).
         """
         super().__init__(parent)
         self.ResultDF = df
-        self.parent = parent
-        self.i18nNes = self.parent.i18nNes
+        self.context = context
+        self.i18nNes = context.i18nNes
 
         #Truncation
         self._trunc = self.i18nNes('tab-result', 'cell', 'truncated')
-        truncate_after = self.parent.cfg_app.index.get('truncate-after')
+        truncate_after = self.context.cfg_app.index.get('truncate-after')
         self.truncValue = int(truncate_after) if truncate_after is not None else None
         
     #Method to count rows
@@ -761,17 +771,15 @@ class MyResultTable(QTableView):
         self.minColumnWidth = _min
 
         #Defining style delegator
-        self.delegate = CustomDelegate(self.parent)
         #The table owns its delegate and its model, so that closing it frees them and the data
-        self.delegate.setParent(self)
+        self.delegate = CustomDelegate(self.parent.appContext, self)
         self.profile = self.parent.dict_profiles[profileName]
         _, _, self.tl_3, = self.profile['result-trafficlight']
         self.delegate.updatePaint(profileName)
         self.setItemDelegate(self.delegate)
         
         #Setting the model
-        self.model = PolarsModel(pl.DataFrame(), self.parent)
-        self.model.setParent(self)
+        self.model = PolarsModel(pl.DataFrame(), self.parent.appContext, self)
         self.setModel(self.model)
         #Enabling mouse tracking
         self.setMouseTracking(True)
