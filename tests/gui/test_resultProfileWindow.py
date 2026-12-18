@@ -3,12 +3,14 @@
 The real MainWindow of test_MainWindow is used (temporary user folder, mocked ODBC); the
 results are loaded in the result table of the script tab, as in test_resultCopyWindow.
 """
+from datetime import datetime
 from unittest.mock import MagicMock
 
 import polars as pl
 import pytest
 from PyQt6.QtWidgets import QMessageBox
 
+from MyPackages import ResultCopyWindow as resultCopyModule
 from MyPackages.ResultCopyWindow import ResultCopyWindow
 from MyPackages.utils import window_methods
 from test_MainWindow import connectCalls, mainWindow, userDataDir  # noqa: F401  (fixtures)
@@ -53,13 +55,26 @@ def testAPartialResultIsNamedInTheTitle(mainWindow):
     profileWindow.close()
 
 
-def testAFullResultIsNotNamedPartial(mainWindow):
+@pytest.mark.parametrize('minute', [25, 26])
+def testAFullResultIsNotNamedPartial(mainWindow, monkeypatch, minute):
+    #The title ends with the time it was opened: fixed, so that no minute changes the title
+    class FixedClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 18, 10, minute)
+    monkeypatch.setattr(resultCopyModule, 'datetime', FixedClock)
     result = showResults(mainWindow, pl.DataFrame({'n': [1]}), fetched=False)
 
     profileWindow = mainWindow.profileResults(result)
 
-    assert '25' not in profileWindow.windowTitle()
-    assert mainWindow.i18nNes('tab-result', 'profile', 'partial').format(1) not in profileWindow.windowTitle()
+    title = profileWindow.windowTitle()
+    name, time = title.rsplit(' (', 1)
+    tabName = mainWindow.tabWidget.tabText(1).strip()
+    assert name == f"{mainWindow.i18nNes('tab-result', 'profile', 'title')} - {tabName}"
+    assert time == f'10:{minute})'
+    #Whatever the number of rows, the title does not say that the result is partial
+    partialStart = mainWindow.i18nNes('tab-result', 'profile', 'partial').split('{}')[0]
+    assert partialStart not in title
     profileWindow.close()
 
 
