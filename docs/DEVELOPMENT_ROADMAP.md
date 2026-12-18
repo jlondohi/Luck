@@ -298,6 +298,7 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | LUCK-211 | The schema tree of file data sources (Access, Excel) | Data engineering | Improvement | 🔵 P3 | LUCK-164 | 🟩 VERIFIED |
 | LUCK-212 | The test that the documentation build does not write to the user folder failed once | Quality | To verify | 🔵 P3 | — | 🟩 VERIFIED |
 | LUCK-213 | Without pandas, Windows has no time zone data: dates with a time zone break the Excel export and the results table | Dependencies | Confirmed (test) | 🟠 P1 | — | 🟩 VERIFIED |
+| LUCK-214 | A test of the profile window fails during any minute :25 | Quality | Confirmed (test) | 🔵 P3 | — | ⬜ PENDING |
 
 **Totals**
 
@@ -306,8 +307,8 @@ From the audit A3 on, related tasks are grouped in phases, marked with a letter 
 | 🔴 P0 | 0 | 0 | 8 | 0 | 8/8 |
 | 🟠 P1 | 2 | 0 | 26 | 0 | 26/28 |
 | 🟡 P2 | 2 | 0 | 55 | 0 | 55/57 |
-| 🔵 P3 | 9 | 5 | 103 | 4 | 103/117 |
-| **Total** | **13** | **5** | **192** | **4** | **192/210** |
+| 🔵 P3 | 10 | 5 | 103 | 4 | 103/118 |
+| **Total** | **14** | **5** | **192** | **4** | **192/211** |
 
 Discarded tasks are not counted in "Verified / total".
 
@@ -842,6 +843,15 @@ Discarded tasks are not counted in "Verified / total".
 - **Dependencies:** none. Related to LUCK-178.
 - **Completion criteria:** the test of the time zone and `test_resultExport.py` pass in an environment installed from the requirement files only; full suite on Windows and Linux; the CI run of the branch passes on Windows; a Windows package built from the requirements contains `tzdata`.
 - **Result (2026-12-17, branch `fix/LUCK-213-tzdata`):** `requirements.txt` declares `tzdata==2026.2` (results and exports, with its reason); `test_requirements.py` lists it among the runtime dependencies that `src` does not import. `ResultExport.writeResult` turns a `PanicException` of polars into `ResultWriteError` (an `Exception`), so the export, the quick export and the silent mode report the failure instead of losing their thread. Tests in `tests/unit/test_resultExport.py`: the time zones `UTC`, `America/Bogota` and `Europe/Madrid` load (3 cases, with a message that names `tzdata`), a panic becomes `ResultWriteError` for the four formats (4) and an Excel export with a panic ends as `failed` (1). With `tzdata` hidden from imports, the new time zone tests fail with their message and the panic tests pass. Clean Windows environment (new venv, `pip install -r requirements-dev.txt`: `tzdata` 2026.2, no pandas): full suite 2193 passed, 23 skipped. Windows package built from that environment plus `requirements-build.txt`, in a temporary worktree (removed): 282.7 MiB, `_internal/tzdata/zoneinfo` holds the zones (`UTC`, `America/Bogota`), no pandas, pyarrow or numpy; not run (Smart App Control blocks unsigned builds). Full suite: Windows 2197 passed, 19 skipped; Linux (WSL, with `requirements-dev.txt` installed again) 2200 passed, 16 skipped. Pending for VERIFIED: the CI run on GitHub after the next push. Done: CI run 50187929423 (manual, `release/1.3.0_c` at `e37f725`) passed every job (the draft release only runs for tags).
+
+#### LUCK-214 — A test of the profile window fails during any minute :25
+- **Type:** Confirmed (test) · **Priority:** 🔵 P3 · **Status:** ⬜ PENDING
+- **Registered (2026-12-18):** found by the full suites of LUCK-180 step 7: Windows and Linux (WSL) both failed in `tests/gui/test_resultProfileWindow.py::testAFullResultIsNotNamedPartial`, the two runs at 02:25.
+- **Problem:** the test checks that the title of the profile window of a complete result does not name a partial result by asserting that `'25'` (the fetch limit of a partial result in the other test) is not in the title. The title of a `ResultCopyWindow` ends with the time it was opened (`HH:MM`), so the assertion fails whenever the test runs during a minute :25. It is a defect of the test, not of LUCK: the window shows the right title.
+- **Evidence:** both full runs of step 7 (2026-12-18, 02:25); the test passes alone outside that minute (Windows 4 passed; Linux 4 passed and the test 3 times); with a temporary pytest plugin that fixes the time of `ResultCopyWindow` at 10:25 it fails with `assert '25' not in 'Profile of ... (1) (10:25)'`.
+- **Recommended solution:** assert on the part of the title that names the result (the text before the time), or fix the time of the window in the test; keep the second assertion (the partial text is not in the title).
+- **Dependencies:** none.
+- **Completion criteria:** the test passes with the time of the window fixed at a minute :25 and at another minute; full suite on Windows and Linux.
 
 #### LUCK-171 — No performance baseline before optimizing
 - **Type:** Improvement · **Priority:** 🟡 P2 · **Status:** 🟩 VERIFIED
