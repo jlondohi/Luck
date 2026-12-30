@@ -589,7 +589,7 @@ update-app:
   title3: Error
   connection-error: Error connecting to Luck repository
   title4: Microsoft Store Update
-  msix-info: "Automatic updates are not available for the MSIX version. \nPlease visit the Luck page to download the latest version."
+  msix-info: "The Microsoft Store updates this version of LUCK.\nDo you want to open its page to see if there is a newer one?"
   browser-error: 'Unable to open the browser. You can copy the address of the page:'
 session-backup:
   title: Session backup

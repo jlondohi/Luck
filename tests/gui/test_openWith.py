@@ -91,7 +91,7 @@ def testTheOptionAppliesOnlyToABuildOfWindowsOutsideTheStore(tmp_path, monkeypat
     store = tmp_path / 'WindowsApps' / 'Luck'
     store.mkdir(parents=True)
     (store / 'Luck.exe').write_bytes(b'')
-    monkeypatch.delenv('APPX_PACKAGE_FAMILY_NAME', raising=False)
+    monkeypatch.setattr(openWith, 'isStorePackage', lambda: False)
     monkeypatch.setattr(sys, 'platform', 'win32')
     monkeypatch.setattr(sys, 'executable', str(tmp_path / 'Luck-cli.exe'))
     assert openWith.windowsExecutable() is None
@@ -101,9 +101,9 @@ def testTheOptionAppliesOnlyToABuildOfWindowsOutsideTheStore(tmp_path, monkeypat
     monkeypatch.setattr(sys, 'executable', str(store / 'Luck.exe'))
     assert openWith.windowsExecutable() is None
     monkeypatch.setattr(sys, 'executable', str(tmp_path / 'Luck.exe'))
-    monkeypatch.setenv('APPX_PACKAGE_FAMILY_NAME', 'Luck_store')
+    monkeypatch.setattr(openWith, 'isStorePackage', lambda: True)
     assert openWith.windowsExecutable() is None
-    monkeypatch.delenv('APPX_PACKAGE_FAMILY_NAME')
+    monkeypatch.setattr(openWith, 'isStorePackage', lambda: False)
     monkeypatch.setattr(sys, 'platform', 'linux')
     assert openWith.windowsExecutable() is None
 

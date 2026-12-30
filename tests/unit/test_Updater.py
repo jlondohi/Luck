@@ -128,7 +128,6 @@ def testTheOnlyUpdateCheckIsTheOneOfGitHub(srcPath):
 @pytest.fixture
 def updateWindow(monkeypatch):
     """Fake MainWindow of version 1.1.0, outside MSIX, whose dialogs answer `answer`."""
-    monkeypatch.delenv('APPX_PACKAGE_FAMILY_NAME', raising=False)
     messageBox = MagicMock()
     messageBox.StandardButton = QMessageBox.StandardButton
     messageBox.Icon = QMessageBox.Icon
@@ -170,7 +169,6 @@ def noReleases(monkeypatch):
 def updateDialogs(monkeypatch):
     """Run startUpdate on a fake MainWindow of version 1.1.0, outside MSIX; return the
     mocked QMessageBox and browser."""
-    monkeypatch.delenv('APPX_PACKAGE_FAMILY_NAME', raising=False)
     messageBox = MagicMock()
     messageBox.StandardButton = QMessageBox.StandardButton
     messageBox.Icon = QMessageBox.Icon

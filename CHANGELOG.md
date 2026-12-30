@@ -3,6 +3,11 @@
 The main changes of each version. The complete notes are in `docs/releases` and in the
 [releases page](https://github.com/jlondohi/Luck/releases).
 
+## 1.3.1 (2026-12-30)
+
+The Microsoft Store version knows that the Store updates it, and no longer looks for updates in
+GitHub. [Notes](docs/releases/1.3.1.md).
+
 ## 1.3.0 (2026-12-29)
 
 Several data sources at once, autocompletion of tables and columns, a review of risky statements,

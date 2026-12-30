@@ -14,6 +14,7 @@ the SQLite3 driver (``sudo apt install unixodbc libsqliteodbc``).
 Usage, from the repository root (pytest does not run this file):
 
     python tests/manual/wikiScreenshots.py
+    python tests/manual/wikiScreenshots.py --output FOLDER --size 1600 900    # Microsoft Store
 
 The data sources and the LUCK folder of the user are never read or written, and the
 temporary folder is deleted at the end.
@@ -238,7 +239,7 @@ def prepareUserFolder(userDir: Path, language: str, dsn: str) -> None:
                  bundledDir=paths.settingPacksDir)
 
 
-def capture(language: str, outputDir: Path) -> None:
+def capture(language: str, outputDir: Path, size: tuple = windowSize) -> None:
     """Take the captures of one language of LUCK and save them in `outputDir`."""
     os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
     with tempfile.TemporaryDirectory(prefix='luck-wiki-') as tempDir:
@@ -261,7 +262,7 @@ def capture(language: str, outputDir: Path) -> None:
 
         app = QApplication.instance() or QApplication(sys.argv)
         window = MainWindow(srcDir, userDir)
-        window.resize(*windowSize)
+        window.resize(*size)
         window.show()
         try:
             waitUntil(app, lambda: window.conn is not None, 30, f'the connection to {dsn}')
@@ -460,15 +461,18 @@ def main() -> int:
     parser = argparse.ArgumentParser(description='Screenshots of the user guide of the wiki.')
     parser.add_argument('--output', type=Path, default=defaultOutput, help='Folder of the images of the wiki.')
     parser.add_argument('--language', choices=sorted(languages), help='Only this language (used internally).')
+    parser.add_argument('--size', nargs=2, type=int, default=windowSize, metavar=('WIDTH', 'HEIGHT'),
+                        help='Size of the window: the Microsoft Store asks for 1366 x 768 or more.')
     args = parser.parse_args()
 
     if args.language:
-        capture(languages[args.language], args.output / args.language)
+        capture(languages[args.language], args.output / args.language, tuple(args.size))
         print(f'{args.language}: {", ".join(captureNames)}')
         return 0
     #Each language in its own process
     for language in languages:
-        code = subprocess.call([sys.executable, __file__, '--output', str(args.output), '--language', language])
+        code = subprocess.call([sys.executable, __file__, '--output', str(args.output), '--language', language,
+                                '--size', *map(str, args.size)])
         if code != 0:
             print(f'{language}: the captures failed (exit code {code})', file=sys.stderr)
             return code
