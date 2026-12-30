@@ -48,6 +48,7 @@ from MyPackages.core.profileNames import currentProfileName, hasValidNames, name
 from MyPackages.core.settingPacks import (dataSourceLabel, defaultPackSetting, hasDefaultPack, inheritedFileName
     , inheritedSettings, markProblemTold)
 from MyPackages.core.sqlText import sameText, textFingerprint
+from MyPackages.core.storePackage import isStorePackage
 from MyPackages.core.systemLanguage import followSystem, matchLanguage, systemLanguageCodes, systemLanguageSetting
 from MyPackages.UnlinkedResultsWindow import UnlinkedResultsWindow
 from MyPackages.utils.screen_placement import (fractionsOfArea, geometryFromFractions, keepInsideScreen,
@@ -2819,7 +2820,7 @@ def startUpdate(self, silent=False, *args):
     #----------------------
     #Identifying if the execution is in an MSIX environment
     #In these environments the update is done through the application store
-    if "APPX_PACKAGE_FAMILY_NAME" in os.environ:
+    if isStorePackage():
         #Creating informative message and allowing the user to be redirected to the app page
         msg = QMessageBox()
         msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
@@ -2944,7 +2945,7 @@ def startAutomaticUpdateCheck(self, policy: AdminPolicy | None = None, today: da
             when None.
         today (date | None): The current date; today when None.
     """
-    if "APPX_PACKAGE_FAMILY_NAME" in os.environ:
+    if isStorePackage():
         return
     if policy is None:
         policy = AdminPolicy()

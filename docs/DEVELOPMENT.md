@@ -304,7 +304,20 @@ that have it (the Python library of some interpreters, such as those installed b
 load such a library, and LUCK would not start. The build then fails if a library
 still asks for it, also on a system with an older glibc where it would start.
 
-Not available yet: the MSIX package and the portable zip for Windows.
+### Microsoft Store package
+
+On Windows, after the build, `python packaging/store.py` writes `dist/Luck-<version>-store.msix`:
+the build with the manifest of `packaging/windows/AppxManifest.xml` and the logos, drawn from the
+icon in every size. It is not signed, because the Store signs it. The tools of the Windows SDK are
+downloaded the first time, with their version and SHA-256 fixed in the script.
+
+To try LUCK as an installed package, turn on the developer mode of Windows and run
+`python packaging/store.py --install-test`; `python packaging/store.py --remove-test` uninstalls
+it. It has its own name and identity, and needs no certificate. Two things change inside a package:
+
+- When `%LOCALAPPDATA%\Luck` does not exist, Windows keeps the user data in the folder of the
+  package, and deletes it when the package is uninstalled. When it exists, it is used.
+- The command line is started with the name `Luck-cli` (`Luck-cli-test` in the test package).
 
 ### Linux package
 

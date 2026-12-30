@@ -31,7 +31,7 @@ Python, Qt y todas las librerías que usa LUCK están en su carpeta: no tienes q
 
 La compilación todavía no está firmada digitalmente. Windows SmartScreen puede advertir sobre ella la primera vez que se inicia, y donde Control inteligente de aplicaciones está activo Windows puede bloquearla. Ejecútala solo si la descargaste de la página de versiones y, si tienes dudas, [comprueba el archivo](#comprobar-la-descarga).
 
-La versión de Microsoft Store se instala y se actualiza desde la Store. Puede ser anterior a la de la página de versiones.
+La versión de Microsoft Store se instala y se actualiza desde la Store. Puede ser anterior a la de la página de versiones. Su línea de comandos se inicia desde cualquier carpeta con el nombre `Luck-cli`.
 
 ## Linux
 
@@ -66,6 +66,8 @@ Dentro de ella, `Settings` guarda tu configuración, `Sessions` tus pestañas ab
 ## Desinstalación
 
 Si activaste **Configuración** > **Ofrecer LUCK en "Abrir con"**, o instalaste la entrada de menú de Linux, quítalas primero. Después borra la carpeta donde extrajiste LUCK, o desinstala la versión de Microsoft Store desde el menú Inicio. Tu carpeta de usuario (ver arriba) se conserva: bórrala también para eliminar tu configuración y tus sesiones.
+
+> Versión de Microsoft Store: si nunca usaste LUCK desde la página de versiones, Windows guarda tu configuración y tus sesiones dentro de la aplicación y las borra al desinstalarla. Para conservarlas, copia antes `Settings` y `Sessions`, o guarda tus preferencias con **Configuración** > **Exportar preferencias...**
 
 ---
 

@@ -54,7 +54,7 @@ def testWithoutABrowserAWarningShowsTheSelectableAddress(opener):
 def testTheMsixPageAlsoShowsTheWarning(opener, monkeypatch):
     services, messageBox = opener
     services.openUrl.return_value = False
-    monkeypatch.setenv('APPX_PACKAGE_FAMILY_NAME', 'Luck_test')
+    monkeypatch.setattr(window_methods, 'isStorePackage', lambda: True)
     msixUrl = 'ms-windows-store://pdp/?productid=TEST'
     shown = messageBox.return_value
     shown.exec.return_value = QMessageBox.StandardButton.Ok

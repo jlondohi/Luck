@@ -9,11 +9,12 @@ the Microsoft Store. On Linux the menu entry of the package declares the files
 """
 import ctypes
 import logging
-import os
 import sys
 from pathlib import Path
 
 from PyQt6.QtWidgets import QMessageBox
+
+from MyPackages.core.storePackage import isStorePackage
 
 #The kind of file of LUCK, and the list of the programs offered for a .sql file
 classesKey = r'Software\Classes'
@@ -34,7 +35,7 @@ def windowsExecutable() -> Path | None:
     if sys.platform != 'win32' or not getattr(sys, 'frozen', False):
         return None
     folder = Path(sys.executable).resolve().parent
-    if os.environ.get('APPX_PACKAGE_FAMILY_NAME') or 'WindowsApps' in folder.parts:
+    if isStorePackage() or 'WindowsApps' in folder.parts:
         return None
     #Luck-cli.exe is the same program with a console
     executable = folder / 'Luck.exe'

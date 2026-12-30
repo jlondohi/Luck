@@ -48,7 +48,6 @@ class FakeWindow(QObject):
 @pytest.fixture
 def checks(monkeypatch):
     """Replace the request of the latest version; record the calls and their thread."""
-    monkeypatch.delenv('APPX_PACKAGE_FAMILY_NAME', raising=False)
     state = {'calls': [], 'answer': 'v1.1.0', 'release': threading.Event()}
     state['release'].set()
     updaterClass = window_methods.Updater
@@ -112,7 +111,7 @@ def testNothingIsRequestedByDefault(qapp, checks, tmp_path, srcPath):
 
 
 def testNothingIsRequestedInTheMicrosoftStoreVersion(qapp, checks, tmp_path, monkeypatch):
-    monkeypatch.setenv('APPX_PACKAGE_FAMILY_NAME', 'Luck_test')
+    monkeypatch.setattr(window_methods, 'isStorePackage', lambda: True)
     window = FakeWindow({'update-check-days': 1})
 
     window.startAutomaticUpdateCheck(noPolicy(tmp_path), today)

@@ -31,7 +31,7 @@ Python, Qt and every library that LUCK uses are inside its folder: you do not ha
 
 The build is not code-signed yet. Windows SmartScreen may warn about it the first time it starts, and where Smart App Control is enforced Windows may block it. Run it only if you downloaded it from the releases page, and [check the file](#checking-the-download) if in doubt.
 
-The Microsoft Store version is installed and updated by the Store. It can be an earlier version than the one of the releases page.
+The Microsoft Store version is installed and updated by the Store. It can be an earlier version than the one of the releases page. Its command line starts from any folder with the name `Luck-cli`.
 
 ## Linux
 
@@ -66,6 +66,8 @@ Inside it, `Settings` holds your settings, `Sessions` your open tabs and history
 ## Uninstalling
 
 If you turned on **Settings** > **Offer LUCK in "Open with"**, or installed the menu entry of Linux, remove them first. Then delete the folder where you extracted LUCK, or uninstall the Microsoft Store version from the Start menu. Your user folder (see above) is kept: delete it too to remove your settings and sessions.
+
+> Microsoft Store version: if you never used LUCK from the releases page, Windows keeps your settings and sessions inside the application and deletes them when you uninstall it. To keep them, first copy `Settings` and `Sessions`, or save your preferences with **Settings** > **Export preferences...**
 
 ---
 

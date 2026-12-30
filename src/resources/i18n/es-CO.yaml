@@ -588,8 +588,8 @@ update-app:
   outdated: "¡Tenemos una nueva versión!\n¿Quieres abrir su página de descarga?\nVersión nueva"
   title3: Error
   connection-error: Error al conectar con el repositorio de Luck
-  title4: Actualizacion Microsoft Store
-  msix-info: "Actualizaciones automáticas no están disponibles\npara la versión MSIX.\nPor favor, visite la página de Luck\npara descargar la última versión."
+  title4: Actualización Microsoft Store
+  msix-info: "Microsoft Store actualiza esta versión de LUCK.\n¿Deseas abrir su página para ver si hay una más reciente?"
   browser-error: 'No fue posible abrir el navegador. Puedes copiar la dirección de la página:'
 session-backup:
   title: Respaldo de la sesión
