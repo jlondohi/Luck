@@ -18,6 +18,8 @@ import Luck
 from MyPackages.AppPaths import AppPaths
 
 repoDir = Path(__file__).resolve().parents[2]
+#requirements-dev.txt does not install PyInstaller, nor setuptools, which comes with it
+withoutBuildTools = 'Needs the build tools of requirements-build.txt'
 
 
 @pytest.fixture(scope='module')
@@ -141,6 +143,7 @@ def testTheSpecBuildsTheConsoleExecutableOnWindowsInTheSameFolder(luckBuild):
 
 @pytest.mark.skipif(sys.platform != 'win32', reason='The version resource is built with the Windows tools of PyInstaller')
 def testTheConsoleExecutableHasItsOwnNameInItsVersion(luckBuild):
+    pytest.importorskip('PyInstaller', reason=withoutBuildTools)
     text = str(luckBuild.windowsVersionInfo('1.3.0', luckBuild.consoleAppName))
     assert "'OriginalFilename', 'Luck-cli.exe'" in text and "'InternalName', 'Luck-cli'" in text
     assert '(command line)' in text
@@ -279,6 +282,7 @@ def testTheLicenseOfEveryBundledPackageIsKnown(luckBuild):
 
 
 def testTheLicensesOfTheLibrariesAreCopied(luckBuild, tmp_path):
+    pytest.importorskip('PyInstaller', reason=withoutBuildTools)
     (tmp_path / luckBuild.contentsFolder).mkdir()
 
     luckBuild.addLibraryLicenses(tmp_path)

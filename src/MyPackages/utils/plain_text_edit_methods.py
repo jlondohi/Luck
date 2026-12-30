@@ -28,6 +28,14 @@ from MyPackages.core.completionNames import (resolveQualifier,
     completionWords, insertCompletionWords, treeNames, columnNames,
     referencedTables, sortKey)
 
+#The parameters declared in a script: -- PARAMS: {"{name}": "value", ...}. A value ends at the quote
+##followed by another name or by the closing brace. The groups do not try other divisions of the text
+##((?>...) and ++): without the closing brace, their number doubles with each parameter
+parameterName = r'\{[^}]+\}"\s*:\s*"'
+scriptParameters = re.compile(
+    r'--\s*PARAMS?\s*:\s*(\{\s*"(?>' + parameterName + r'.*?"\s*+(?:,\s*+)?(?="?' + parameterName + r'|\})"?)++\})',
+    re.IGNORECASE | re.DOTALL)
+
 #==================================================================
 #Creating functions related to the Scripts tabs (Editor and Param)
 #==================================================================
@@ -191,8 +199,7 @@ def newScriptTab(self, origin = '', *args):
             except (OSError, ValueError) as exc:
                 companionError = exc
         else:
-            pattern = r'--\s*PARAMS?\s*:\s*(\{\s*"(?:\{[^}]+\}"\s*:\s*".*?"\s*,?\s*)+\})'
-            matches = re.findall(pattern, text, flags=re.IGNORECASE | re.DOTALL)
+            matches = scriptParameters.findall(text)
             if matches:
                 #Taking the last set of parameters found
                 last = matches[-1]
@@ -202,7 +209,7 @@ def newScriptTab(self, origin = '', *args):
                 except json.JSONDecodeError as e:
                     #The parameters of the script are ignored; the reason is logged
                     logging.warning(f'The parameters written in the script are not valid JSON and were ignored: {e}')
-                    dict_params = ''
+                    dict_params = {}
 
     #Store tab information in the tabInfo dictionary
     tab_name = self.tabWidget.currentWidget().objectName()
