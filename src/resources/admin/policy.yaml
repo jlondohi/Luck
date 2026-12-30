@@ -1,0 +1,109 @@
+#Settings of LUCK for every user of a computer.
+#
+#As it comes, this file changes nothing. To set something, change its line:
+#  - value: the value for every user.
+#  - user-can-change: yes, the user can choose another value; no, they cannot.
+#
+#Check the file, and see what it sets:
+#  Luck-cli.exe --check-policy policy.yaml     (Windows)
+#  ./Luck --check-policy policy.yaml           (Linux)
+#
+#Then copy it to each computer, where only administrators can write. LUCK reads it when it starts:
+#  C:\ProgramData\Luck\policy.yaml              (Windows)
+#  /etc/luck/policy.yaml                       (Linux)
+#
+#Guide: https://github.com/jlondohi/Luck/wiki/EN-Administrator-guide
+
+#--- The organization ---
+
+#Pack of the organization, or of the area: its id. Its folder goes in 'packs', next to this file.
+#Value: the id of a pack, or '' for none.
+settings-pack:
+  value: ''
+  user-can-change: yes
+
+#Use the assistants, templates and words of LUCK for tables with ingestion dates.
+#Value: true or false.
+default-pack:
+  value: true
+  user-can-change: yes
+
+#--- The queries ---
+
+#Rules checked before a query runs.
+#Value: a list of select-star, dml-without-where, join-without-condition, drop-or-truncate.
+query-review-rules:
+  value: [dml-without-where, join-without-condition, drop-or-truncate]
+  user-can-change: yes
+
+#Ask before running a query with a finding of the review.
+#Value: true or false.
+query-review-confirm:
+  value: true
+  user-can-change: yes
+
+#Seconds that a connection waits for the data source; 0 is without a limit of LUCK.
+#Value: a whole number from 0 to 3600.
+login-timeout:
+  value: 0
+  user-can-change: yes
+
+#Rows kept in the history of queries.
+#Value: a whole number from 1 to 10000.
+history-rows:
+  value: 100
+  user-can-change: yes
+
+#--- The scheduled runs ---
+
+#Allow scheduling the run of a query.
+#Value: true or false.
+schedule-enabled:
+  value: true
+  user-can-change: yes
+
+#Most attempts of a scheduled run that fails.
+#Value: a whole number from 1 to 10.
+schedule-max-attempts:
+  value: 3
+  user-can-change: yes
+
+#--- The application ---
+
+#Days between two checks for a new version at start; 0 turns them off.
+#Value: a whole number from 0 to 365.
+update-check-days:
+  value: 0
+  user-can-change: yes
+
+#One window of LUCK for each user: the files opened later go to it.
+#Value: true or false.
+single-instance:
+  value: true
+  user-can-change: yes
+
+#Offer to keep the computer awake while LUCK is open.
+#Value: true or false.
+keep-awake-enabled:
+  value: true
+  user-can-change: yes
+
+#Offer the animation of Luck while the computer is kept awake.
+#Value: true or false.
+moon-chase-enabled:
+  value: true
+  user-can-change: yes
+
+#--- The debug log ---
+
+#Size in MB at which the log starts a new file.
+#Value: a whole number from 1 to 100.
+log-max-mb:
+  value: 5
+  user-can-change: yes
+
+#Older files of the log that are kept.
+#Value: a whole number from 1 to 20.
+log-backup-count:
+  value: 3
+  user-can-change: yes

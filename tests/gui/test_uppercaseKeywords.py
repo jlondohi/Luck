@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Edit > Convert keywords to uppercase writes in the text what the editor shows in uppercase.
 
 The real MainWindow of test_MainWindow is used (temporary user folder, mocked ODBC) with

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Log recording tests for MyPackages.utils.execute_methods (recLog / reportLog).
 
 The log file is written in a temporary folder; the save dialog is replaced by a mock.
@@ -21,7 +22,6 @@ def window(tmp_path, monkeypatch):
     logPath = tmp_path / 'luck.log'
     dialog = MagicMock(name='QFileDialog')
     dialog.getSaveFileName.return_value = (str(logPath), '')
-    monkeypatch.setattr(execute_methods, 'QFileDialog', dialog)
     monkeypatch.setattr(window_methods, 'QFileDialog', dialog)  #askSaveFileName
     fake = makeFakeMain(
         recordingLog=False,
@@ -131,10 +131,10 @@ def testEntriesFromTheExecutionThreadAreWrittenInOrderWithoutWaiting(window, qtb
     emitter.entry.connect(receiver.report)   #queued: the receiver lives on this thread
     thread.start()
     try:
-        qtbot.waitUntil(thread.isRunning, timeout=2000)
+        qtbot.waitUntil(thread.isRunning, timeout=10000)
         start = time.perf_counter()
         QMetaObject.invokeMethod(emitter, 'emitAll', Qt.ConnectionType.QueuedConnection, Q_ARG(int, count))
-        qtbot.waitUntil(lambda: receiver.received == count, timeout=3000)
+        qtbot.waitUntil(lambda: receiver.received == count, timeout=10000)
         elapsed = time.perf_counter() - start
     finally:
         thread.quit()

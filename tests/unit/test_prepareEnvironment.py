@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """User settings on a version change and damaged user settings.
 
 ``prepareEnvironment`` used to overwrite every user settings file with the
@@ -17,6 +18,7 @@ import pytest
 import yaml
 
 from MyPackages.AppPaths import AppPaths
+from MyPackages.core.settingPacks import inheritedFileName, layeredFiles, readInherited
 
 
 @pytest.fixture
@@ -162,7 +164,10 @@ def testSameVersionChangesNothing(Luck, folders):
 
     Luck.prepareEnvironment()
 
-    assert {f.name: f.read_bytes() for f in userSettings.iterdir()} == before
+    after = {f.name: f.read_bytes() for f in userSettings.iterdir()}
+    #The record of what the settings inherit is the only new file
+    assert after.pop(inheritedFileName)
+    assert after == before
     assert not (userSettings / 'backup-1.2.0').exists()
 
 
@@ -184,7 +189,7 @@ def testFirstInstallationCopiesEverythingWithoutBackup(Luck, folders):
 
     Luck.prepareEnvironment()
 
-    assert {f.name for f in userSettings.iterdir()} == {f.name for f in srcSettings.iterdir()}
+    assert {f.name for f in userSettings.iterdir()} == {f.name for f in srcSettings.iterdir()} | {inheritedFileName}
     assert not any(f.is_dir() for f in userSettings.iterdir())
 
 
@@ -205,7 +210,11 @@ def testRealSettingsOfAnOlderVersionAreKept(Luck, srcPath, tmp_path, monkeypatch
 
     Luck.prepareEnvironment()
 
-    assert {name: (userSettings / name).read_bytes() for name in before} == before
+    #The files with layers also get the items of the default pack
+    kept = set(before) - set(layeredFiles)
+    assert {name: (userSettings / name).read_bytes() for name in kept} == {name: before[name] for name in kept}
+    for name in layeredFiles:
+        assert readYaml(userSettings / name) == readInherited(userSettings)['files'][name]
     assert (userSettings / 'version.yaml').read_bytes() == (AppPaths(srcPath).settingsDir / 'version.yaml').read_bytes()
 
 
@@ -344,7 +353,11 @@ def testEveryRealSettingsFileIsRestored(Luck, srcPath, tmp_path, monkeypatch, fi
     restored = Luck.prepareEnvironment()
 
     assert [name for name, damagedCopy in restored] == [fileName]
-    assert (userSettings / fileName).read_bytes() == (AppPaths(srcPath).settingsDir / fileName).read_bytes()
+    if fileName in layeredFiles:
+        #The distributed file with the items of the default pack
+        assert readYaml(userSettings / fileName) == readInherited(userSettings)['files'][fileName]
+    else:
+        assert (userSettings / fileName).read_bytes() == (AppPaths(srcPath).settingsDir / fileName).read_bytes()
 
 
 def testTheDistributedSettingsHaveNoSqlfluffFile(srcPath):
@@ -361,7 +374,7 @@ def testANewUserFolderIsCompleteWithTheRealSettings(Luck, srcPath, tmp_path, mon
     assert Luck.prepareEnvironment() == []
 
     distributed = sorted(item.name for item in AppPaths(srcPath).settingsDir.iterdir() if item.is_file())
-    assert sorted(item.name for item in userSettings.iterdir()) == distributed
+    assert sorted(item.name for item in userSettings.iterdir()) == sorted(distributed + [inheritedFileName])
 
 
 @pytest.mark.parametrize('version', ['1.1.0', '1.2.0'])
@@ -376,3 +389,16 @@ def testTheUserCopyOfSqlfluffIsKeptAsItIs(Luck, folders, version):
     Luck.prepareEnvironment()
 
     assert userCopy.read_bytes() == b'[sqlfluff]\r\ndialect = hive\r\n'
+
+
+def testAMissingFileIsCopiedAlthoughTheFolderHasOtherFiles(Luck, folders):
+    """The files were counted, so any other file in the folder hid the missing one."""
+    srcSettings, userSettings = folders
+    Luck.prepareEnvironment()
+    (userSettings / 'config_shortcut.yaml').unlink()
+    (userSettings / 'notes.txt').write_text('of the user', encoding='utf-8')
+
+    Luck.prepareEnvironment()
+
+    assert readYaml(userSettings / 'config_shortcut.yaml') == readYaml(srcSettings / 'config_shortcut.yaml')
+    assert (userSettings / 'notes.txt').read_text(encoding='utf-8') == 'of the user'

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The parameters panel lists the shortest names first, then alphabetically.
 
 Before, the parameters were listed only in alphabetical order. A fake MainWindow

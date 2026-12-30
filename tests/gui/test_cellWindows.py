@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The windows with the content of a cell do not stay in memory.
 
 Every failed query opens a window with its error (``MyResultTable.showCellInfo``), and

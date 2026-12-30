@@ -1,5 +1,39 @@
-QMessageBox {{
+/*The messages and the dialogs that LUCK builds, in the colors of the style profile:
+{0} text, {1} background, {2} selection and highlighted buttons, {3} disabled text.
+Their fields, lists and options keep the drawing of the system, readable on any background*/
+QDialog {{
     background-color: {1};
     color: {0};
     border: none;
+}}
+
+QDialog QLabel,
+QDialog QRadioButton,
+QDialog QCheckBox {{
+    color: {0};
+}}
+
+QDialog QLabel:disabled,
+QDialog QRadioButton:disabled,
+QDialog QCheckBox:disabled {{
+    color: {3};
+}}
+
+QDialog QPushButton {{
+    background-color: {1};
+    color: {0};
+    border: 1px solid {0};
+    border-radius: 3px;
+    padding: 3px 12px;
+    min-width: 60px;
+}}
+
+QDialog QPushButton:hover,
+QDialog QPushButton:focus {{
+    background-color: {2};
+}}
+
+QDialog QPushButton:disabled {{
+    border-color: {3};
+    color: {3};
 }}

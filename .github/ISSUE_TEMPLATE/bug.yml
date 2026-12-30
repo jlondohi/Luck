@@ -1,0 +1,50 @@
+name: Problem / Problema
+description: Something does not work as it should. Algo no funciona como debería.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You can write in English or in Spanish. Puedes escribir en inglés o en español.
+        **Never include real data, credentials, connection strings or the names of your databases.**
+        **Nunca incluyas datos reales, credenciales, cadenas de conexión ni los nombres de tus bases de datos.**
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect? / ¿Qué pasó y qué esperabas?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce it / Pasos para repetirlo
+      description: With an invented query, if one is needed. Con una consulta inventada, si hace falta.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of LUCK / Versión de LUCK
+      description: It is at the right of the status bar. Está a la derecha de la barra de estado.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System / Sistema
+      placeholder: Windows 11, Ubuntu 24.04...
+    validations:
+      required: true
+  - type: input
+    id: driver
+    attributes:
+      label: Database and ODBC driver / Base de datos y controlador ODBC
+      placeholder: Impala, Cloudera ODBC 2.6
+  - type: textarea
+    id: log
+    attributes:
+      label: Debug log / Log de depuración
+      description: |
+        The part of that moment of Logs/Luck-Debug.log, after you check that it has nothing private.
+        La parte de ese momento de Logs/Luck-Debug.log, después de comprobar que no tiene nada privado.
+      render: text

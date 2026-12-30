@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Abandon a running query and keep working with a new connection.
 
 Some engines (Impala) do not cancel a query, so "Stop execution" waits until the
@@ -19,8 +20,9 @@ from PyQt6.QtWidgets import QMessageBox
 
 from MyPackages.utils import execute_methods
 from helpers.fakes import FakeConfig, FakeConnection, FakeCursor, fakeI18n
+from MyPackages.MainWindow import MainWindow
 
-reParameters = r'\{([^\n{}]*)\}'  # Same pattern as MainWindow.re_parameters
+reParameters = MainWindow.re_parameters
 tabName = 'Script 1'
 
 
@@ -48,6 +50,9 @@ class FakeWindow(QObject):
     verifyFilterParams = execute_methods.verifyFilterParams
     verifyConn = execute_methods.verifyConn
     newAsyncExecute = execute_methods.newAsyncExecute
+    fromExecutor = execute_methods.fromExecutor
+    setTabFetched = execute_methods.setTabFetched
+    setTabTextNumbers = execute_methods.setTabTextNumbers
     setAbandonEnabled = execute_methods.setAbandonEnabled
     abandonQuery = execute_methods.abandonQuery
     endAbandonedQueries = execute_methods.endAbandonedQueries
@@ -69,11 +74,12 @@ class FakeWindow(QObject):
         self.tabWidget = MagicMock()
         self.current_tabName = tabName
         self.result = MagicMock()
-        self.tabInfo = {tabName: {'result': self.result, 'fetched': False}}
+        self.tabInfo = {tabName: {'result': self.result, 'fetched': False, 'dsn': 'DSN_A'}}
         self.updateTabTooltips = MagicMock(name='updateTabTooltips')
         self.actualSession = MagicMock()
         self.cursorIsWorking = False
         self.stoppingQuery = False
+        self.textNumbersNotice = 0
         self.retiredConnections = []
         self.abandonedExecutions = []
         self.queryAnchors = {}
@@ -88,6 +94,7 @@ class FakeWindow(QObject):
         self.tabChanged = MagicMock()
         self.processHistory = MagicMock()
         self.reportLog = MagicMock()
+        self.logScheduledStatement = MagicMock()
         self.toFile = MagicMock()
         self.asyncExecute = self.newAsyncExecute()
 
@@ -237,10 +244,42 @@ def testALateEndOfTheAbandonedQueryIsIgnored(qapp):
     window.cursorIsWorking = True
     abandoned = window.newAsyncExecute()
     abandoned.abandoned = True
-    window.sender = MagicMock(return_value=abandoned)
 
-    window.endAsyncExecute('execution.status.executed')
-    window.reportData(pl.DataFrame({'n': [1]}), tabName, 'result')
+    abandoned.executionFinished.emit('execution.status.executed')
+    abandoned.status.emit(pl.DataFrame({'n': [1]}), tabName, 'result')
+    abandoned.fetchedState.emit(tabName, True)
+    abandoned.textNumbersFound.emit(tabName, {'n': 'not-finite'})
 
     assert window.cursorIsWorking is True
     window.result.loadData.assert_not_called()
+    assert window.tabInfo[tabName]['fetched'] is False
+    assert window.textNumbersNotice == 0
+
+
+def testTheSignalsOfTheRunningExecutorDoNotAskForTheirSender(qapp):
+    """PyQt keeps the last sender in one variable for every thread: a slot running in another
+    thread changes it, and the process ended with an access violation when that object was
+    already destroyed."""
+    window = FakeWindow(FakeConnection())
+    window.sender = MagicMock(side_effect=AssertionError('sender() is not reliable here'))
+    window.cursorIsWorking = True
+
+    window.asyncExecute.status.emit(pl.DataFrame({'n': [1]}), tabName, 'result')
+    window.asyncExecute.fetchedState.emit(tabName, True)
+    window.asyncExecute.executionFinished.emit('execution.status.executed')
+
+    window.result.loadData.assert_called_once()
+    assert window.tabInfo[tabName]['fetched'] is True
+    assert window.cursorIsWorking is False
+
+
+def testTheSignalsOfTheThreadReachTheInterfaceThread(qtbot):
+    window = FakeWindow(FakeConnection(FakeCursor(columns=['n'], rows=[(1,)])))
+    threads = []
+    window.reportData = lambda *args: threads.append(threading.current_thread())
+    window.asyncExecute = window.newAsyncExecute()
+
+    window.runQueries('SELECT 1')
+    qtbot.waitUntil(lambda: not window.cursorIsWorking, timeout=5000)
+
+    assert threads and set(threads) == {threading.main_thread()}

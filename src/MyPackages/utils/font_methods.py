@@ -1,6 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """
-The fonts of LUCK: registers the fonts distributed with LUCK with Qt and chooses the
-fonts of the font menus.
+The fonts of LUCK: registers the fonts distributed with LUCK with Qt, the only fonts of
+the font menus, and keeps the fonts of the session among them.
 """
 import logging
 from pathlib import Path
@@ -49,35 +50,36 @@ def loadBundledFonts(fontsDir):
     return list(loadedFontFamilies[key])
 
 
-def fontMenuFamilies(listFonts, bundledFamilies):
-    """
-    Choose the fonts of the font menus: the bundled ones first, then the fonts of the
-    settings list that are installed.
+#The fonts of a session whose font is not offered: the defaults of config_session.yaml
+defaultFonts = {'editor-font': 'Cascadia Mono', 'result-font': 'Noto Sans'}
 
-    A font of the list that is not installed is hidden, so it cannot be chosen and replaced
-    by another one (on Linux, a monospaced font could be replaced by a proportional one).
-    The settings list itself is not changed.
+
+def keepOfferedFonts(fonts, bundledFamilies):
+    """
+    Replace a font of the session that the font menus do not offer with its default font.
+
+    The menus offer only the bundled fonts, so a font chosen with an earlier version (one
+    of the fonts of the computer) could no longer be seen or chosen again. When no font
+    could be bundled, the fonts of the session are kept: LUCK uses the fonts of the system.
 
     Args:
-        listFonts (list[str] | None): Fonts of ``list_fonts`` in the application settings.
+        fonts (dict): ``prede_font`` of the session settings, changed in place.
         bundledFamilies (list[str]): Families registered by ``loadBundledFonts``.
 
     Returns:
-        tuple[list[str], list[str]]: The bundled families, and the other installed fonts
-        of the list, each one sorted and without repeated names.
+        list[str]: The keys of ``fonts`` that were replaced.
     """
-    installed = {family.casefold() for family in QFontDatabase.families()}
-    bundled = sorted(set(bundledFamilies))
-    bundledKeys = {family.casefold() for family in bundled}
-
-    others = {}
-    for font in listFonts or []:
-        fontKey = str(font).casefold()
-        if fontKey in bundledKeys or fontKey in others:
-            continue
-        if fontKey in installed:
-            others[fontKey] = str(font)
-        else:
-            logging.debug(f"Font '{font}' is not installed; it is not shown in the font menus")
-
-    return bundled, sorted(others.values(), key=str.casefold)
+    if not bundledFamilies:
+        return []
+    offered = {family.casefold(): family for family in bundledFamilies}
+    replaced = []
+    for key, default in defaultFonts.items():
+        saved = fonts.get(key)
+        family = offered.get(str(saved).casefold()) if isinstance(saved, str) else None
+        if family is None:
+            logging.info(f"The font '{saved}' of {key} is not offered; '{default}' is used")
+            family = default
+        if family != saved:
+            fonts[key] = family
+            replaced.append(key)
+    return replaced

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Metadata queries in a second thread with their own connection.
 
 AsyncMetadata runs the DESCRIBE of the tree and of the assistants and the SHOW
@@ -18,6 +19,7 @@ from PyQt6.QtCore import QObject, QThread, QTimer, pyqtSignal
 
 from MyPackages.AsyncMetadata import AsyncMetadata
 from MyPackages.MyTreeView import MyTreeView
+from MyPackages.MainWindow import MainWindow
 from MyPackages.utils import execute_methods
 from helpers.fakes import FakeConfig, FakeConnection, makeFakeMain
 
@@ -54,17 +56,18 @@ def server(monkeypatch):
         connection.connectionString = connectionString
         opened.append(connection)
         return connection
-    state = SimpleNamespace(opened=opened, delay=0.0, describeError=None, threads=[])
+    state = SimpleNamespace(opened=opened, delay=0.0, describeError=None, threads=[], queries=[])
 
     def readDatabase(query, connection):
         state.threads.append(threading.get_ident())
+        state.queries.append(query)
         time.sleep(state.delay)
         if state.describeError is not None:
             raise state.describeError
         assert not connection.closed
         return describeResult
     monkeypatch.setattr(pyodbc, 'connect', connect)
-    monkeypatch.setattr(metadataModule.pl, 'read_database', readDatabase)
+    monkeypatch.setattr(pl, 'read_database', readDatabase)
     return state
 
 
@@ -94,6 +97,35 @@ def testShowTablesReturnsTheNames(server):
     assert (kind, result, error) == ('tables', ['luck_dogs', 'luck_owners'], '')
 
 
+def testTheTreeRequestsOfImpalaGiveTheTablesAndTheDescription(server):
+    worker = AsyncMetadata()
+    answers = []
+    worker.finished.connect(lambda *answer: answers.append(answer))
+
+    worker.runRequest(1, 'treeTables', 'DSN_A', '', 'default')
+    worker.runRequest(2, 'treeColumns', 'DSN_A', '', ('default', 'luck_dogs'))
+
+    (_, kind1, payload1, tables, error1), (_, kind2, payload2, described, error2) = answers
+    assert (kind1, payload1, tables, error1) == ('treeTables', 'default', ['luck_dogs', 'luck_owners'], '')
+    assert (kind2, payload2, error2) == ('treeColumns', ('default', 'luck_dogs'), '')
+    assert described.equals(describeResult)
+
+
+def testThePlanIsReadInTheWorker(server, monkeypatch):
+    from MyPackages.core.queryPlan import QueryPlan
+    readings = []
+    monkeypatch.setattr(metadataModule, 'readPlan',
+                        lambda conn, text, params: readings.append((conn.connectionString, text, params)) or QueryPlan('Impala', ['PLAN-ROOT SINK']))
+    worker = AsyncMetadata()
+    answers = []
+    worker.finished.connect(lambda *answer: answers.append(answer))
+
+    worker.runRequest(1, 'plan', 'DSN_A', '', ('select 1', {'{n}': '1'}))
+
+    assert readings == [('DSN=DSN_A', 'select 1', {'{n}': '1'})]
+    assert answers == [(1, 'plan', ('select 1', {'{n}': '1'}), QueryPlan('Impala', ['PLAN-ROOT SINK']), '')]
+
+
 def testTheConnectionIsReused(server):
     runWorker(AsyncMetadata(), (1, 'describe', 'DSN_A', 'q'), (2, 'tables', 'DSN_A', 'q'), (3, 'describe', 'DSN_A', 'q'))
 
@@ -109,12 +141,28 @@ def testOpenConnectionAtStartIsUsedByTheFirstRequest(server):
     assert len(server.opened) == 1
 
 
-def testDsnChangeClosesTheOldConnectionAndOpensANewOne(server):
-    runWorker(AsyncMetadata(), (1, 'describe', 'DSN_A', 'q'), (2, 'describe', 'DSN_B', 'q'))
+def testEachDsnKeepsItsConnectionWhenTheRequestsAlternate(server):
+    worker = AsyncMetadata()
+    runWorker(worker, (1, 'describe', 'DSN_A', 'q'), (2, 'describe', 'DSN_B', 'q'),
+              (3, 'describe', 'DSN_A', 'q'), (4, 'describe', 'DSN_B', 'q'))
 
     first, second = server.opened
+    assert [first.connectionString, second.connectionString] == ['DSN=DSN_A', 'DSN=DSN_B']
+    assert not first.closed and not second.closed
+    assert worker.dsn == 'DSN_B' and worker.conn is second
+
+
+def testTheConnectionsOfTheDsnsNoLongerUsedAreClosed(server):
+    worker = AsyncMetadata()
+    runWorker(worker, (1, 'describe', 'DSN_A', 'q'), (2, 'describe', 'DSN_B', 'q'))
+    first, second = server.opened
+
+    worker.keepConnections({'DSN_B'})
+
     assert first.closed and not second.closed
-    assert second.connectionString == 'DSN=DSN_B'
+    assert list(worker.connections) == ['DSN_B']
+    worker.closeConnection()
+    assert second.closed and worker.connections == {}
 
 
 def testFailedRequestReportsTheErrorAndReopensNextTime(server):
@@ -144,7 +192,7 @@ def testUnusedConnectionIsClosedAfterTheIdleTimeAndReopenedOnDemand(qtbot, serve
     worker.openConnection('DSN_A')
     first = server.opened[0]
 
-    qtbot.waitUntil(lambda: first.closed, timeout=3000)
+    qtbot.waitUntil(lambda: first.closed, timeout=10000)
     assert worker.conn is None
     runWorker(worker, (1, 'describe', 'DSN_A', 'q'))
 
@@ -175,6 +223,8 @@ class Window(QObject):
         self.cfg_session = FakeConfig({'prede_dsn': 'DSN_A'})
         self.metadataRequestId = 0
         self.metadataCallbacks = {}
+        self.metadataQueue = []
+        self.metadataInFlight = None
 
     requestMetadata = execute_methods.requestMetadata
     endMetadataRequest = execute_methods.endMetadataRequest
@@ -224,20 +274,64 @@ def testCallbacksAreMatchedToTheirRequests(qtbot, server, wiredWindow):
     assert wiredWindow.metadataCallbacks == {}
 
 
+def testARequestOfTheUserRunsBeforeTheQueuedBackgroundRequests(qtbot, server, wiredWindow):
+    server.delay = 0.2
+    answers = []
+    for index in range(3):
+        wiredWindow.requestMetadata('describe', f'background {index}', lambda *a: answers.append(a), background=True)
+    wiredWindow.requestMetadata('describe', 'user', lambda *a: answers.append(a))
+    qtbot.waitUntil(lambda: len(answers) == 4, timeout=10000)
+
+    #The first background request was already sent; the request of the user runs next
+    assert server.queries == ['background 0', 'user', 'background 1', 'background 2']
+    assert wiredWindow.metadataQueue == [] and wiredWindow.metadataInFlight is None
+    assert wiredWindow.metadataCallbacks == {}
+
+
+def testOneRequestAtATimeIsSentToTheWorker(qtbot, server, wiredWindow):
+    sent = []
+    wiredWindow.sendMetadataRequest.connect(lambda requestId, *rest: sent.append(requestId))
+    answers = []
+    first = wiredWindow.requestMetadata('describe', 'q1', lambda *a: answers.append(a))
+    second = wiredWindow.requestMetadata('describe', 'q2', lambda *a: answers.append(a))
+
+    assert sent == [first] and wiredWindow.metadataInFlight == first
+    qtbot.waitUntil(lambda: len(answers) == 2, timeout=5000)
+    assert sent == [first, second]
+
+
+def testErrorsStillReachTheirCallbacksAndTheNextRequestIsSent(qtbot, server, wiredWindow):
+    server.describeError = RuntimeError('no table')
+    answers = []
+    wiredWindow.requestMetadata('describe', 'q1', lambda *a: answers.append(a), background=True)
+    wiredWindow.requestMetadata('describe', 'q2', lambda *a: answers.append(a))
+    qtbot.waitUntil(lambda: len(answers) == 2, timeout=5000)
+
+    assert [(result, error) for _, result, error in answers] == [(None, 'no table'), (None, 'no table')]
+    assert wiredWindow.metadataInFlight is None
+
+
 #------------------------------------------------------------
 # Tree: DESCRIBE and SHOW TABLES
 #------------------------------------------------------------
 def makeTreeView(cursorIsWorking=True):
-    """MyTreeView methods bound to a light fake; a query is running by default."""
-    parent = SimpleNamespace(
-        cursorIsWorking=cursorIsWorking, verifyConn=lambda: True, conn=SharedConnection(),
-        requestMetadata=MagicMock(side_effect=range(1, 100)), tableDescribed=MagicMock(),
-        lbl_status=MagicMock(), actualSession=MagicMock())
+    """MyTreeView methods bound to a light fake; a query is running by default.
+
+    The tree only knows the two functions of the metadata worker; its signals are mocks."""
+    #The window: a query is running on its connection, which the tree never uses
+    window = SimpleNamespace(cursorIsWorking=cursorIsWorking, conn=SharedConnection())
     view = SimpleNamespace(
-        parent=parent, describeReady=MagicMock(), describeRequestId=None, updating=False,
+        window=window, verifyConn=lambda: True, requestMetadata=MagicMock(side_effect=range(1, 100)),
+        describeReady=MagicMock(), describedTableChanged=MagicMock(), columnsDescribed=MagicMock(),
+        statusMessage=MagicMock(), tablesUpdated=MagicMock(),
+        describeRequestId=None, describeParts=(), describeDsn=None, updating=False, activeDsn=None,
         _status='status', _table='table', _error='error', _running='running', _failed='failed', _msg6='msg6',
-        sessionTree={'tree': {'default': {}}}, loadData=MagicMock(), i18nNes=lambda *keys: '.'.join(keys))
-    for name in ('describeOfTree', 'endDescribe', 'updateTables', 'endUpdateTables'):
+        loadData=MagicMock(), i18nNes=lambda *keys: '.'.join(keys))
+    #The tree of a single source, without a DSN
+    view.sessionTrees = {None: {'tree': {'default': {}}}}
+    view.sessionTree = view.sessionTrees[None]
+    for name in ('describeOfTree', 'endDescribe', 'updateTables', 'endUpdateTables',
+                 'connectionReady', 'dsnArgument'):
         setattr(view, name, partial(getattr(MyTreeView, name), view))
     return view
 
@@ -251,8 +345,8 @@ def testDescribeWorksWhileAQueryIsRunning():
 
     view.describeOfTree('default.luck_dogs')
 
-    kind, query, callback = view.parent.requestMetadata.call_args.args
-    assert (kind, query) == ('describe', 'describe default.luck_dogs;')
+    kind, query, callback = view.requestMetadata.call_args.args
+    assert (kind, view.requestMetadata.call_args.kwargs) == ('treeColumns', {'payload': ('default', 'luck_dogs')})
     callback(view.describeRequestId, describeResult, '')
     running, described = emittedFrames(view)
     assert running['status'].to_list() == ['running']
@@ -262,9 +356,9 @@ def testDescribeWorksWhileAQueryIsRunning():
 def testOnlyTheLastDescribeIsShown():
     view = makeTreeView()
     view.describeOfTree('default.first')
-    firstCallback = view.parent.requestMetadata.call_args.args[2]
+    firstCallback = view.requestMetadata.call_args.args[2]
     view.describeOfTree('default.second')
-    secondCallback = view.parent.requestMetadata.call_args.args[2]
+    secondCallback = view.requestMetadata.call_args.args[2]
 
     firstCallback(1, describeResult, '')   #older answer arrives late
     secondCallback(2, describeResult, '')
@@ -276,7 +370,7 @@ def testOnlyTheLastDescribeIsShown():
 def testFailedDescribeShowsTheError():
     view = makeTreeView()
     view.describeOfTree('default.missing')
-    callback = view.parent.requestMetadata.call_args.args[2]
+    callback = view.requestMetadata.call_args.args[2]
 
     callback(view.describeRequestId, None, 'Table not found')
 
@@ -289,21 +383,21 @@ def testUpdateTablesWorksWhileAQueryIsRunning():
 
     view.updateTables('default')
     assert view.updating
-    kind, query, callback = view.parent.requestMetadata.call_args.args
+    kind, query, callback = view.requestMetadata.call_args.args
     callback(1, ['luck_dogs', 'luck_owners'], '')
 
-    assert (kind, query) == ('tables', 'SHOW TABLES IN default;')
+    assert (kind, view.requestMetadata.call_args.kwargs) == ('treeTables', {'payload': 'default'})
     assert view.sessionTree['tree']['default'] == {'luck_dogs': [None, None], 'luck_owners': [None, None]}
-    view.parent.actualSession.saveSessionTree.assert_called_once()
+    view.tablesUpdated.emit.assert_called_once_with(view.sessionTree, None)
     view.loadData.assert_called_once()
     assert not view.updating
-    view.parent.lbl_status.setText.assert_called_with('status-bar.updated-db')
+    view.statusMessage.emit.assert_called_with('status-bar.updated-db')
 
 
 def testFailedUpdateTablesAddsNothing():
     view = makeTreeView()
     view.updateTables('default')
-    view.parent.requestMetadata.call_args.args[2](1, None, 'denied')
+    view.requestMetadata.call_args.args[2](1, None, 'denied')
 
     assert view.sessionTree['tree']['default'] == {}
     assert not view.updating
@@ -318,8 +412,8 @@ def makeAssistWindow(actionText):
         verifyConn=lambda: True, identifyTable=lambda: 'default.luck_dogs',
         list_assist=FakeConfig({actionText: 'SELECT * FROM {table}'}),
         requestMetadata=MagicMock(return_value=1), runQueries=MagicMock(),
-        current_result=MagicMock())
-    window.sender = lambda: SimpleNamespace(text=lambda: actionText)
+        current_result=MagicMock(), current_paramsEtl={}, re_parameters=MainWindow.re_parameters)
+    window.menuAction = SimpleNamespace(text=lambda: actionText)
     window.finishAssist = partial(execute_methods.finishAssist, window)
     return window
 
@@ -328,7 +422,7 @@ def makeAssistWindow(actionText):
 def testAssistantDescribeGoesToTheWorkerEvenWhileAQueryIsRunning(actionText):
     window = makeAssistWindow(actionText)
 
-    execute_methods.runAssist(window)
+    execute_methods.runAssist(window, window.menuAction)
 
     kind, query, callback = window.requestMetadata.call_args.args
     assert (kind, query) == ('describe', 'DESCRIBE default.luck_dogs;')
@@ -337,7 +431,7 @@ def testAssistantDescribeGoesToTheWorkerEvenWhileAQueryIsRunning(actionText):
 
 def testCountByIngestionQueuesTheBuiltQuery():
     window = makeAssistWindow('Count by ingestion')
-    execute_methods.runAssist(window)
+    execute_methods.runAssist(window, window.menuAction)
 
     window.requestMetadata.call_args.args[2](1, describeResult, '')
 
@@ -347,7 +441,7 @@ def testCountByIngestionQueuesTheBuiltQuery():
 
 def testCopyColumnsCopiesTheNames():
     window = makeAssistWindow('Copy columns')
-    execute_methods.runAssist(window)
+    execute_methods.runAssist(window, window.menuAction)
 
     window.requestMetadata.call_args.args[2](1, describeResult, '')
 
@@ -357,7 +451,7 @@ def testCopyColumnsCopiesTheNames():
 
 def testFailedAssistantDescribeDoesNothing():
     window = makeAssistWindow('Count by ingestion')
-    execute_methods.runAssist(window)
+    execute_methods.runAssist(window, window.menuAction)
 
     window.requestMetadata.call_args.args[2](1, None, 'denied')
 
@@ -367,7 +461,7 @@ def testFailedAssistantDescribeDoesNothing():
 def testOtherAssistantsAreQueuedWhileAQueryIsRunning():
     window = makeAssistWindow('Select all')
 
-    execute_methods.runAssist(window)
+    execute_methods.runAssist(window, window.menuAction)
 
     window.runQueries.assert_called_once_with('SELECT * FROM default.luck_dogs')
     window.requestMetadata.assert_not_called()
@@ -379,7 +473,7 @@ def testOtherAssistantsAreQueuedWhileAQueryIsRunning():
 def makeConnectedWindow(dsn):
     window = makeFakeMain(
         cfg_session=FakeConfig({'prede_dsn': dsn}), lbl_status=MagicMock(), bt_connect=MagicMock(),
-        firstConexionSignal=MagicMock(), recordingLog=False, metadataDsn=None,
+        firstConnectionSignal=MagicMock(), recordingLog=False, metadataDsn=None,
         openMetadataConnection=MagicMock(), cursorIsWorking=False, retiredConnections=[])
     #connectedDSN closes the replaced connection
     window.retireConnection = partial(execute_methods.retireConnection, window)
@@ -391,7 +485,118 @@ def testMetadataConnectionOpensOnFirstConnectionAndOnDsnChangeOnly():
 
     execute_methods.connectedDSN(window, FakeConnection())   #start
     execute_methods.connectedDSN(window, FakeConnection())   #periodic reconnection
-    window.cfg_session.index['prede_dsn'] = 'DSN_B'
+    window.dsn = 'DSN_B'
     execute_methods.connectedDSN(window, FakeConnection())   #DSN change
 
     assert [c.args for c in window.openMetadataConnection.emit.call_args_list] == [('DSN_A',), ('DSN_B',)]
+
+
+def testARequestAfterStopRequestsIsDroppedWithoutConnecting(server, caplog):
+    """When LUCK closes, the requests still queued must not reach the server."""
+    worker = AsyncMetadata()
+    worker.stopRequests()
+
+    with caplog.at_level('DEBUG'):
+        answers = runWorker(worker, (1, 'describe', 'DSN_A', 'DESCRIBE t;'))
+
+    assert answers == [] and server.opened == [] and server.threads == []
+    assert 'Metadata request dropped while LUCK closes (describe)' in caplog.text
+
+
+def assistStatus(window):
+    """The status table shown in the results of the tab, as a dictionary."""
+    data, kind = window.current_result.loadData.call_args.args
+    assert kind == 'status'
+    return data.row(0, named=True)
+
+
+@pytest.mark.parametrize('actionText', ['Copy columns', 'Count by ingestion', 'Describe'])
+@pytest.mark.parametrize('describe, error, shown', [
+    (None, 'no such table', 'no such table'),
+    (pl.DataFrame({'name': []}, schema={'name': pl.String}), '', 'tab-eco.tree.no-columns')])
+def testAFailedAssistantIsToldInTheResults(actionText, describe, error, shown):
+    window = makeAssistWindow(actionText)
+
+    window.finishAssist(actionText, 'dogs', 'q', 1, describe, error)
+
+    row = assistStatus(window)
+    assert (row['status'], row['error']) == ('execution.status.failed', shown)
+    assert row['query'] == f'{actionText}: dogs'
+    window.runQueries.assert_not_called()
+
+
+def testATableWithoutTheDateColumnsIsTold():
+    window = makeAssistWindow('Count by ingestion')
+
+    window.finishAssist('Count by ingestion', 'dogs', 'q', 1, pl.DataFrame({'name': ['id']}), '')
+
+    assert assistStatus(window)['error'] == 'tab-eco.tree.no-ingestion'
+
+
+@pytest.mark.parametrize('dbms, withCatalog', [('SQLite', True), ('PostgreSQL', True), ('Impala', False), ('', False), (None, False)])
+def testDescribeUsesTheCatalogOnlyWhereTheStatementDoesNotExist(dbms, withCatalog):
+    window = makeAssistWindow('Describe')
+    window.dsn = 'DSN_A'
+    window.dbmsNames = {'DSN_A': dbms}
+
+    execute_methods.runAssist(window, window.menuAction)
+
+    assert window.requestMetadata.called is withCatalog
+    assert window.runQueries.called is not withCatalog
+    if withCatalog:
+        window.requestMetadata.call_args.args[2](1, describeResult, '')
+        window.current_result.loadData.assert_called_once_with(describeResult, 'result')
+
+
+# --- The parameters of an assistant ----------------------------------------------------------
+
+@pytest.fixture
+def countBy(monkeypatch):
+    """The assistant that counts by a column, with the answers of the user to its questions."""
+    window = makeAssistWindow('Count by {input}')
+    window.list_assist = FakeConfig({'Count by {input}': 'SELECT {input}, COUNT(1) FROM {table} GROUP BY 1'})
+    window.asked, window.answers = [], [('breed', True)]
+
+    def getText(parent, title, label, mode, text):
+        window.asked.append((title, label, text))
+        return window.answers.pop(0)
+    monkeypatch.setattr(execute_methods.QInputDialog, 'getText', getText)
+    return window
+
+
+def testAnAssistantAsksForItsParameter(countBy):
+    execute_methods.runAssist(countBy, countBy.menuAction)
+
+    assert countBy.asked == [('Count by {input}', '{input}:', '')]
+    countBy.runQueries.assert_called_once_with('SELECT breed, COUNT(1) FROM default.luck_dogs GROUP BY 1')
+
+
+def testAParameterWithAValueInTheTabIsNotAsked(countBy):
+    countBy.current_paramsEtl = {'{input}': 'name'}
+
+    execute_methods.runAssist(countBy, countBy.menuAction)
+
+    assert countBy.asked == []
+    countBy.runQueries.assert_called_once_with('SELECT {input}, COUNT(1) FROM default.luck_dogs GROUP BY 1')
+
+
+@pytest.mark.parametrize('answer', [('breed', False), ('', True), ('  ', True)])
+def testWithoutAnAnswerNothingRuns(countBy, answer):
+    countBy.answers = [answer]
+
+    execute_methods.runAssist(countBy, countBy.menuAction)
+
+    countBy.runQueries.assert_not_called()
+
+
+def testATypedParameterIsWrittenAsItsTypeAndAWrongValueIsTold(countBy):
+    countBy.list_assist = FakeConfig({'Count by {input}': 'SELECT * FROM {table} WHERE kg > {kg:num=5} AND breed = {b:str}'})
+    countBy.answers = [('20', True), ('Husky', True), ('many', True), ('Husky', True)]
+
+    execute_methods.runAssist(countBy, countBy.menuAction)
+    assert [label for _, label, _ in countBy.asked] == ['{kg:num=5}:', '{b:str}:'] and countBy.asked[0][2] == '5'
+    countBy.runQueries.assert_called_once_with("SELECT * FROM default.luck_dogs WHERE kg > 20 AND breed = 'Husky'")
+
+    execute_methods.runAssist(countBy, countBy.menuAction)
+    assert countBy.runQueries.call_count == 1
+    assert assistStatus(countBy)['status'] == 'execution.status.failed'

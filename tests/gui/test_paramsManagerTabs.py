@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Parameter panel tests for MyPackages.utils.plain_text_edit_methods.
 
 When a session is restored, every tab is created first and the last one stays
@@ -14,8 +15,9 @@ from PyQt6.QtWidgets import QLineEdit, QPlainTextEdit, QWidget
 from MyPackages.MyParamsManager import MyFlowLayout
 from MyPackages.utils import plain_text_edit_methods as ptem
 from helpers.fakes import FakeConfig, makeFakeQtParent
+from MyPackages.MainWindow import MainWindow
 
-reParameters = r'\{([^\n{}]*)\}'  # Same pattern as MainWindow.re_parameters
+reParameters = MainWindow.re_parameters
 boundFunctions = ('updatePManager', 'addParamToManager', 'paramDefiner', 'paramSearcher',
                   'findSpecialEntries')
 
@@ -64,6 +66,15 @@ def restoreAllTabs(fake):
     """Same call MainWindow.__init__ makes for each restored tab."""
     for tabData in fake.tabInfo.values():
         fake.updatePManager((tabData['params_manager'], tabData['dict_paramsEtl']))
+
+
+def testATypedParameterShowsItsDefaultWhileItsFieldIsEmpty(session):
+    manager = session.current_pManager
+    session.updatePManager((manager, {'{d:date=today-1}': '', '{r:str}': ''}))
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
+
+    placeholders = {field.objectName()[4:]: field.placeholderText() for field in manager.findChildren(QLineEdit)}
+    assert placeholders == {'{d:date=today-1}': 'today-1', '{r:str}': 'None'}
 
 
 def testRestoredTabsShowTheirOwnParameters(session):

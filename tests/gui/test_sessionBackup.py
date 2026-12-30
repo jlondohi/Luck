@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Tests for the menu of the session backup (File > Session backup) in window_methods.
 
 The folder dialog and the message boxes are replaced by mocks, the settings file is a

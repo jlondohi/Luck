@@ -1,6 +1,6 @@
 # Development setup and tests
 
-[Español](ES-Entorno-de-desarrollo-y-pruebas)
+[Home](Home) · [Español](ES-Entorno-de-desarrollo-y-pruebas)
 
 The [development guide](https://github.com/jlondohi/Luck/blob/main/docs/DEVELOPMENT.md) of the repository has every command; this page summarizes it.
 
@@ -24,6 +24,15 @@ python -m pytest
 ```
 
 The suite uses pytest and pytest-qt. Qt runs on the `offscreen` platform, every test gets an empty temporary user folder, and `pyodbc` and the network fail unless a test replaces them: the tests need no database, network or display.
+
+The full suite runs on several cores in about a minute (each process takes about 1 GB of memory), and for a change you can run only the tests it can affect:
+
+```
+python -m pytest -n auto --maxprocesses 8 --test-map
+python tests/selectTests.py --run
+```
+
+The first command also records which code and files each test uses; the second compares your changes with that record. See "Choosing the tests to run" in [tests/README.md](https://github.com/jlondohi/Luck/blob/main/tests/README.md).
 
 | Folder | What it tests |
 |---|---|
@@ -55,8 +64,12 @@ python -m pip install -r requirements-build.txt
 python packaging/build.py
 ```
 
-The build writes `dist/Luck`, with `Luck.exe` on Windows or `Luck` on Linux. `--smoke-test` starts the build with a temporary user folder and checks its log. Build on each system for that system.
+The build writes `dist/Luck`, with `Luck.exe` and `Luck-cli.exe` (the same program with a console, checked with `--help`) on Windows or `Luck` on Linux. `--smoke-test` starts the build with a temporary user folder and checks its log. Build on each system for that system.
 
 ## The wiki
 
 The pages of this wiki are in `docs/wiki` and are published by the workflow `.github/workflows/wiki.yml` when they reach `main`. Edit them there, never in the wiki: see [About this wiki](EN-About-this-wiki).
+
+---
+
+[← Architecture](EN-Architecture) · [Home](Home) · [Contributing →](EN-Contributing)

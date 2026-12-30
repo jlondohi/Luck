@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Debug log limits set by the user and by an administrator.
 
 The size limit and the number of older files of the debug log were fixed in the code.
@@ -113,6 +114,58 @@ def testAnInvalidLockedValueIsSkippedAndTheNextSourceIsUsed(writePolicy):
     assert policy.resolveInt('log-max-mb', {'log-max-mb': 20}, 5, 1, 100) == (20, 'user')
     assert policy.resolveInt('log-max-mb', {}, 5, 1, 100) == (10, 'administrator (default)')
     assert 'administrator (locked)' in policy.warnings[0]
+
+
+#Values that are not whole numbers
+@pytest.fixture
+def typedPolicy(writePolicy):
+    return writePolicy('''
+        locked:
+          ai-enabled: false
+          ai-endpoints: [local]
+        defaults:
+          theme: dark
+          export-formats: [csv, parquet]
+    ''')
+
+
+def testATrueOrFalseSettingFollowsTheSameOrder(typedPolicy, tmp_path):
+    assert typedPolicy.resolveBool('ai-enabled', {'ai-enabled': True}, True) == (False, 'administrator (locked)')
+    assert noPolicy(tmp_path).resolveBool('ai-enabled', {'ai-enabled': False}, True) == (False, 'user')
+    assert noPolicy(tmp_path).resolveBool('ai-enabled', None, True) == (True, 'default')
+
+
+@pytest.mark.parametrize('value', ['yes', 'true', 'on', 1, 0, [True]])
+def testOnlyTrueOrFalseIsATrueOrFalseValue(tmp_path, value):
+    policy = noPolicy(tmp_path)
+
+    assert policy.resolveBool('ai-enabled', {'ai-enabled': value}, False) == (False, 'default')
+    assert policy.warnings == [f"Invalid value {value!r} of 'ai-enabled' (user) is ignored: "
+                               "true or false is expected"]
+
+
+def testAListSettingIsAListOfTexts(typedPolicy, tmp_path):
+    assert typedPolicy.resolveList('ai-endpoints', {'ai-endpoints': ['cloud']}, []) == (['local'], 'administrator (locked)')
+    assert typedPolicy.resolveList('export-formats', {}, ['csv']) == (['csv', 'parquet'], 'administrator (default)')
+    #An empty list is a value: nothing allowed
+    assert noPolicy(tmp_path).resolveList('ai-endpoints', {'ai-endpoints': []}, ['local']) == ([], 'user')
+
+
+@pytest.mark.parametrize('value', ['csv', ['csv', 3], {'csv': 1}, ['xml']])
+def testAnInvalidListFallsBackWithAWarning(tmp_path, value):
+    policy = noPolicy(tmp_path)
+
+    assert policy.resolveList('export-formats', {'export-formats': value}, ['csv'],
+                              allowed=('csv', 'parquet', 'ndjson')) == (['csv'], 'default')
+    assert policy.warnings == [f"Invalid value {value!r} of 'export-formats' (user) is ignored: "
+                               "a list of csv, parquet, ndjson is expected"]
+
+
+def testTheResolvedListIsACopy(typedPolicy):
+    value, _ = typedPolicy.resolveList('ai-endpoints', {}, [])
+    value.append('changed')
+
+    assert typedPolicy.locked['ai-endpoints'] == ['local']
 
 
 #Reading the policy file

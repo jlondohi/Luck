@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Tests for window_methods.buildTabTooltip and its update by reportData.
 
 The tooltip of a tab says whether its result is partial (cut at the fetch limit) or
@@ -48,8 +49,7 @@ def testTheTooltipsAreUpdatedWhenAResultArrives():
     tab = tabData('base', True)
     tab['result'] = MagicMock(name='result')
     window = makeFakeMain(tabInfo={'Script 1': tab},
-                          updateTabTooltips=MagicMock(name='updateTabTooltips'),
-                          sender=lambda: None)
+                          updateTabTooltips=MagicMock(name='updateTabTooltips'))
 
     execute_methods.reportData(window, pl.DataFrame({'n': [1]}), 'Script 1', 'result')
 

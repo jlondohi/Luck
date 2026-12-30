@@ -5,8 +5,20 @@ header:
   view: Vista
   go: Ir
   sql: SQL
+  settings: Configuración
   ai: AI
   help: Ayuda
+#The letter of each menu of the title bar: shown underlined, it fills Alt+{} of config_shortcut.yaml
+header-keys:
+  file: C
+  edit: E
+  select: S
+  view: V
+  go: R
+  sql: Q
+  settings: G
+  ai: I
+  help: Y
 file:
   new: Nuevo
   open: Abrir
@@ -22,6 +34,7 @@ file:
   backup-choose: Elegir carpeta de respaldo...
   backup-stop: Detener respaldo
   backup-restore: Restaurar sesión desde el respaldo...
+  close-tab: Cerrar pestaña
   close: Cerrar
 edit:
   search: Buscar
@@ -38,7 +51,8 @@ select:
   ac-above: Añadir cursor arriba
   ac-below: Añadir cursor abajo
 view:
-  language: Lenguaje
+  language: Idioma
+  system-language: Idioma del sistema
   profile: Perfil de estilo
   font:
     main: Fuente
@@ -77,13 +91,166 @@ sql:
   assistant: Asistente
   start-log: Iniciar grabación
   end-log: Detener grabación
+  packs: Asistentes y plantillas por defecto
+  query-results: Consultar los resultados
+  query-plan: Ver el plan de ejecución
+  schedule-run: Programar ejecución...
+  scheduled-runs: Ejecuciones programadas
 ai:
-  analize-query1: Analizar consulta con AI
-  analize-query2: Analizar consulta con
+  analyze-query1: Analizar consulta con AI
+  analyze-query2: Analizar consulta con
+schedule:
+  title: Programar ejecución
+  what: "Ejecutar:"
+  when: "A las:"
+  past: "La hora elegida ({}) ya pasó. Elige una posterior."
+  left:
+    starts: "Empieza en {}"
+    past: "Esa hora ya pasó"
+    day: "día"
+    days: "días"
+    hour: "hora"
+    hours: "horas"
+    minute: "minuto"
+    minutes: "minutos"
+  note: "Las consultas, sus parámetros y el origen de datos se toman ahora: los cambios posteriores de la pestaña no cambian la ejecución. Empieza a su hora si LUCK está abierto y conectado al mismo origen de datos; sus resultados llegan a esta pestaña."
+  attempts: "Intentos:"
+  wait: "Minutos entre intentos:"
+  retry-note: "Una ejecución que falla se vuelve a intentar desde la consulta que falló. Reintentar una sentencia que modifica datos (INSERT, UPDATE, DELETE...) puede repetir su efecto."
+  retrying: "La ejecución programada en {} falló; se vuelve a intentar a las {}."
+  scopes:
+    query: Consulta del cursor
+    selection: Selección
+    script: Script completo
+  scheduled: "Ejecución programada para {}."
+  started: "Ejecución programada iniciada en {}."
+  missed: "La ejecución programada para {} en {} no empezó a su hora (el equipo pudo estar suspendido). ¿Deseas ejecutarla ahora?"
+  not-run: "La ejecución programada para {} en {} no se ejecutó: {}."
+  close-tab: "Esta pestaña tiene {} ejecución(es) programada(s) que no han empezado. Cerrarla las cancela. ¿Deseas cerrarla?"
+  close-luck: "Hay {} ejecución(es) programada(s) que no han empezado. Se pierden al cerrar LUCK. ¿Deseas cerrar LUCK?"
+  list-title: Ejecuciones programadas
+  cancel-run: Cancelar ejecución
+  close: Cerrar
+  columns:
+    time: Hora
+    tab: Pestaña
+    what: Ejecuta
+    queries: Consultas
+    attempt: Intento
+    state: Estado
+  states:
+    pending: Pendiente
+    waiting: Esperando la consulta en curso
+    started: Iniciada
+    retrying: "Reintento a las {}"
+    finished: Terminada
+    failed: Fallida
+    cancelled: Cancelada
+    not-run: No ejecutada
+  reasons:
+    no-connection: no había conexión
+    stopped: detenida por el usuario
+    query-failed: una consulta falló en todos los intentos
+  log-saved: "Ejecución programada terminada ({}). Su log: {}"
+  log-failed: "No se pudo escribir el log de la ejecución programada; los detalles están en el log de depuración."
+  log-path: "Log de la ejecución: {}"
+  log-none: "Esta ejecución no tiene log: no se pudo escribir."
+  log:
+    title: "Ejecución programada {} de LUCK"
+    tab: Pestaña
+    scope: Ejecuta
+    scheduled: Programada para
+    retries: Reintentos
+    every-minutes: "hasta {}, cada {} minutos"
+    every-minute: "hasta {}, cada minuto"
+    start: Inicio
+    attempt: "Intento {} de {}"
+    note: Nota
+    missed-run: "Su hora pasó sin que LUCK pudiera iniciarla; el usuario eligió ejecutarla"
+    attempt-not-run: "No se ejecutó: no había conexión"
+    unknown: "Abandonada por el usuario: no se conoce su resultado"
+    unknown-closed: "LUCK se cerró mientras se ejecutaba: no se conoce su resultado"
+    not-reached: Consultas sin ejecutar
+    count: "{} de {}"
+    ends:
+      finished: Ejecución terminada
+      failed: Ejecución fallida
+      failed-every-attempt: "Ejecución fallida en todos los intentos"
+      stopped: Ejecución detenida por el usuario
+      abandoned: Ejecución abandonada por el usuario
+      not-run: "Ejecución no realizada: no había conexión"
+      not-retried: "Ejecución fallida: no había conexión para el último intento"
+      by-user: Ejecución cancelada por el usuario
+      tab-closed: "Ejecución cancelada: se cerró su pestaña"
+      missed: "Ejecución cancelada: su hora pasó y el usuario eligió no realizarla"
+      luck-closed: "Ejecución no realizada: LUCK se cerró antes de su hora"
+      luck-closed-waiting: "Ejecución fallida: LUCK se cerró antes del siguiente intento"
+      luck-closed-running: "Ejecución interrumpida: LUCK se cerró"
+settings:
+  restore-defaults: Restaurar la configuración por defecto
+  restore-title: Restaurar la configuración por defecto
+  restore-confirm: "Toda la configuración de LUCK se reemplazará por la de esta versión: idioma, perfil de estilo, fuentes, atajos, asistentes, plantillas, autocompletado, el origen de datos seleccionado y las demás opciones. Se perderán tus cambios en ellas.\nLa sesión (pestañas e historial) se conserva.\nLUCK se reiniciará. ¿Deseas restaurar la configuración por defecto?"
+  restore-failed: "No se pudo restaurar toda la configuración por defecto. LUCK se reinicia con los archivos que se pudieron copiar; los detalles están en el log de depuración."
+  edit: Editar configuración
+  high-contrast: Alto contraste
+  keep-awake: Mantener el equipo despierto
+  keep-awake-on: "El equipo se mantiene despierto mientras LUCK esté abierto."
+  keep-awake-off: "El equipo vuelve a suspenderse según su configuración."
+  keep-awake-unavailable: "Este equipo no aceptó la petición de mantenerse despierto: su escritorio no ofrece a LUCK una forma de pedirlo. La opción sigue apagada; los detalles están en el log de depuración."
+  moon-chase: Mostrar a Luck
+  moon-chase-on: "Luck persigue la luna mientras el equipo se mantiene despierto."
+  moon-chase-off: "Luck descansa: el equipo sigue despierto."
+  open-with: "Ofrecer LUCK en \"Abrir con\""
+  open-with-on: "Los archivos .sql ofrecen LUCK en \"Abrir con\"."
+  open-with-off: "Los archivos .sql ya no ofrecen LUCK en \"Abrir con\"."
+  open-with-failed: "Windows no permitió a LUCK cambiar esta opción. Los detalles están en el log de depuración."
+  files:
+    config_assistant: Asistentes
+    config_templates: Plantillas
+    config_shortcut: Atajos
+    config_autocomplete_list: Palabras de autocompletado
+    config_syntax_list: Palabras de sintaxis
+  tab:
+    restore-file: Restaurar este archivo
+    restore-file-tip: Reemplaza el texto de esta pestaña por el archivo distribuido con esta versión de LUCK
+    restore-file-confirm: "{} se reemplazará por el archivo distribuido con esta versión de LUCK, también en el disco. Se perderán tus cambios en este archivo. ¿Deseas restaurarlo?"
+    restore-file-failed: "No se pudo restaurar {}:"
+    applies-now: Los cambios guardados se aplican de inmediato.
+    saved: "{} guardado y aplicado."
+    saved-shortcuts: "{} guardado y aplicado. Una ventana de resultados ya abierta toma los atajos nuevos cuando se vuelve a abrir."
+    apply-failed: "{} se guardó, pero LUCK no pudo volver a leerlo. Los valores anteriores se mantienen hasta que LUCK vuelva a iniciar."
+    check-title: El archivo de configuración no se guardó
+    check-intro: "{} no se guardó por estos problemas. Corrígelos y vuelve a guardar:"
+    line: "Línea {}: {}"
+    problems:
+      yaml: "no es YAML válido ({})"
+      empty: el archivo está vacío
+      not-mapping: el archivo debe ser una lista de claves con sus valores
+      repeated-key: "la clave {} está repetida"
+      missing-key: "falta la clave {}"
+      not-text: "{} debe ser un texto"
+      not-section: "{} debe contener claves con sus atajos"
+      not-list: "{} debe ser una lista"
+      not-word: "una palabra de {} debe ser un texto"
+      repeated-shortcut: "el atajo {} ya está asignado a otra acción"
+      invalid-shortcut: "{} no es un atajo válido"
+      reserved-shortcut: "{} lo usa el editor (ver la lista al comienzo del archivo)"
 help:
+  documentation: Documentación
+  report: Informar de un problema
   about: Acerca de
   update: Actualizar
 execution:
+  review:
+    title: Revisión de la consulta
+    text: "La revisión encontró posibles errores. ¿Ejecutar de todos modos?"
+    confirm-changes: "{} pide confirmación antes de cambiar sus datos, y estas consultas pueden cambiarlos: {}. ¿Ejecutarlas?"
+    finding: "Consulta {}: {}"
+    rules:
+      select-star: "SELECT * lee todas las columnas, también las que no se necesitan"
+      dml-without-where: "UPDATE o DELETE sin WHERE cambia todas las filas de la tabla"
+      join-without-condition: "JOIN sin ON ni USING combina cada fila con todas las filas"
+      drop-or-truncate: "DROP o TRUNCATE elimina una tabla o todas sus filas"
   header:
     status: Estado
     query: Consulta
@@ -96,16 +263,13 @@ execution:
     saveAs: Guardar como
     table: Tabla
   status:
-    wating: Esperando
+    waiting: Esperando
     running: Ejecutando
     executed: Ejecutado
     failed: Falló
   msgs:
     msg0: Seg
-    msg1: Parámetros
     msg2: Inició
-    msg3: Guardando
-    msg4: Descargado, ejecutando guardado local
     msg5: El proceso ha sido interrumpido por el usuario
     msg6: Sin conexión con DB
     msg7: Error en parámetros
@@ -118,8 +282,14 @@ execution:
     msg12: "La base de datos no pudo cancelar la consulta.\nPuede seguir ejecutándose hasta que termine."
     msg14: "La consulta puede seguir ejecutándose en el servidor hasta que termine.\n¿Abandonarla y seguir trabajando con una conexión nueva?"
     msg15: Abandonada por el usuario; puede seguir ejecutándose en el servidor
+    other-dsn-running: Se está ejecutando una consulta en otro origen de datos. Espera a que termine, o abandónala, para ejecutar las consultas de esta pestaña en su origen de datos.
     msg13: "Se está deteniendo la consulta anterior.\nVuelve a intentarlo cuando termine."
     msgE: Error
+    assert-failed: "Aserción no cumplida: {} ({} filas)"
+    assert-no-rows: "La aserción necesita una sentencia que devuelva filas: {}"
+    param-invalid: Parámetros con un valor no válido
+    assert-syntax: Aserción con un error
+    unreadable-numbers: "No se pudo leer un valor numérico, probablemente NaN o infinito, que la librería ODBC de LUCK no convierte. Columnas numéricas: {}. Para ver las filas, conviértalas a texto en la consulta, por ejemplo CAST({} AS VARCHAR)."
     msgI: Ejecución individual
     msgBE: Ejecución en bloque
     msgF: Descarga a archivo local
@@ -130,12 +300,8 @@ log-messages:
   log-end: Grabación del log finalizada. Hora
   user: Usuario
   dsn-changed: DSN cambió
-  rows-affected: Filas afectadas
-  Num-columns: Núm. columnas
-  Num-rows: Núm. filas
   error-save: Error al guardar
   error-load: Error al cargar
-  error-session: Permiso denegado para la ruta de la sesión
 tooltips:
   tb1: Cerrar
   tb2: Minimizar
@@ -149,6 +315,7 @@ tooltips:
   tb10: Luck
   tb11: Copiar los resultados a una ventana aparte
   tb12: Mostrar los resultados en una ventana aparte
+  tb13: Más menús
   sb1: Conectar/Reconectar
   sb2: Detener ejecución
   sb3: Iniciar grabación del log
@@ -160,19 +327,23 @@ tooltips:
   sb9: Tamaño de la tabla de resultados
   sb10: Definir el limitador de resultados en pantalla
   sb11: Versión
+  sb12: Mantener el equipo despierto
+  sb13: Dejar dormir el equipo
+  sb14: Seleccionar DSN
+  dsn-name: "Nombre: {}"
+  dsn: "DSN: {}"
   ttp1: Copiar
   ttp2: Cerrar
 status-bar:
-  starting: Iniciando ...
   working: Trabajando ...
   abandoned: Consulta abandonada, abriendo una conexión nueva ...
   stopping: Deteniendo la consulta ...
   end: Finalizó
-  end-e: Finalizado con error
-  cmic: Revisar, datos faltantes o erroneos
-  nc-db: Sin conexión con {}
-  sc-db: Conectando con {}
-  c-db: Conectado con {}
+  text-numbers: "Finalizó: {} columna(s) como texto exacto"
+  nc-db: Sin conexión
+  no-dsn: "Ningún DSN elegido: elige uno en SQL > Seleccionar DSN"
+  sc-db: Conectando…
+  c-db: Conectado
   update-tree: Actualizando árbol ...
   update-error: No se pudo descargar el árbol
   updated-tree: Árbol actualizado
@@ -183,10 +354,11 @@ status-bar:
   backup-started: Respaldo de la sesión iniciado
   backup-stopped: Respaldo de la sesión detenido
   backup-failed: No se pudo escribir el respaldo de la sesión
-  unex-error: Error inesperado
   fetched: Resul. parcial
   no-fetched: Resul. completo
   cells: Nro. celdas
+  sum: Suma
+  average: Promedio
   rows-cols: [Filas, Columnas]
   spaces: Espacios
   cursors: Nro. cursores
@@ -225,6 +397,11 @@ tab-eco:
     time: Hora
     query: Consulta
     param: Parámetros
+    dsn: DSN
+    seconds: Segundos
+    status: Estado
+    rows: Filas
+    filter: Filtrar el historial
   tree:
     copy: Copiar tabla
     update: Actualizar DB
@@ -233,11 +410,75 @@ tab-eco:
     expand-all: Expandir todo
     collapse: Contraer
     collapse-all: Contraer todo
-    no-ingestion: La tabla no tiene las columnas ingestion_year, ingestion_month ni ingestion_day.
+    no-columns: "El origen de datos no tiene columnas para la tabla {}"
+    no-ingestion: "La tabla no tiene ninguna de las columnas de fecha: {}"
+    loading: Leyendo las bases de datos...
 tab-result:
   unlinked:
     title: Resultados
     no-results: Esta pestaña no tiene resultados para mostrar aquí. Elige una pestaña de script para ver sus resultados.
+  profile:
+    title: Perfil de resultados
+    partial: "(resultado parcial: las primeras {} filas)"
+    no-results: "La tabla no tiene resultados para perfilar. Ejecuta una consulta que devuelva resultados e inténtalo de nuevo."
+    header:
+      column: "Columna"
+      type: "Tipo"
+      rows: "Filas"
+      nulls: "Nulos"
+      null-percent: "% nulos"
+      distinct: "Distintos"
+      min: "Mínimo"
+      max: "Máximo"
+      top-values: "Valores más frecuentes"
+      histogram: "Histograma"
+  compare:
+    title: Comparación de resultados
+    no-results: "La tabla no tiene resultados para comparar. Ejecuta una consulta que devuelva resultados e inténtalo de nuevo."
+    no-other: "No hay otro resultado con el cual comparar: abre una copia de un resultado o ejecuta una consulta en otra pestaña."
+    source: Comparar con
+    keys: "Columnas clave, separadas por comas (columnas comunes: {})"
+    summary: "{} agregadas, {} eliminadas, {} cambiadas, {} sin cambios"
+    partial: "(resultado parcial: solo las filas descargadas)"
+    not-compared: "sin comparar: {}"
+    failed: Los resultados no se pueden comparar
+    header:
+      change: Cambio
+      column: Columna
+      first: Valor en el otro resultado
+      second: Valor en este resultado
+    kind:
+      added: agregada
+      removed: eliminada
+      changed: cambiada
+  local-sql:
+    title: "SQL local (polars)"
+    no-results: "Ninguna pestaña o ventana de copia tiene resultados para consultar. Ejecuta una consulta que devuelva resultados e inténtalo de nuevo."
+    tables: "Tablas: {}"
+    partial: "(resultados parciales: solo las filas descargadas)"
+    error:
+      no-query: "No hay consulta para ejecutar: escribe un SELECT o selecciónalo."
+      several: "Se ejecuta una sola consulta a la vez, y hay {}."
+      not-reading: "Sobre los resultados solo se ejecuta una consulta que lee (SELECT o WITH), no {}."
+      failed: "La consulta no se puede ejecutar: {}"
+  plan:
+    title: "Plan de ejecución"
+    column: "Plan"
+    reading: "Leyendo el plan de ejecución..."
+    warning:
+      missing-stats: "Advertencia: la tabla {0} no tiene estadísticas, así que el plan no puede estimar sus filas (COMPUTE STATS {0} las calcula)."
+      all-partitions: "Advertencia: el escaneo {0} lee las {2} particiones de {1}; un filtro sobre sus columnas de partición leería menos."
+      broadcast: "Advertencia: el intercambio {0} envía un lado de un join a todos los nodos (BROADCAST); con una tabla grande, un join particionado (la sugerencia SHUFFLE) puede ser más rápido."
+    error:
+      no-query: "No hay consulta para explicar: escribe una o selecciónala."
+      several: "Se lee el plan de una consulta a la vez: selecciona solo una."
+      explain: "La consulta ya es un {0}: escríbela sin él (EXPLAIN ANALYZE ejecutaría la consulta)."
+      unsupported: "LUCK no puede leer el plan de {0}: su plan necesita más de una sentencia, o su driver no tiene uno."
+      failed: "El plan no se puede leer: {0}"
+  text-number:
+    too-many-digits: "Números guardados como texto: tienen más de 38 dígitos. Se muestran y se guardan exactos, y se ordenan y filtran como texto."
+    not-finite: "Números guardados como texto: algunos son NaN o infinito. Se muestran y se guardan exactos, y se ordenan y filtran como texto."
+    not-convertible: "Valores guardados como texto: no se pudieron leer con su tipo. Se muestran y se guardan exactos, y se ordenan y filtran como texto."
   copy-window:
     title: Copia de resultados
     note: Escribe una nota para recordar qué son estos resultados
@@ -251,6 +492,8 @@ tab-result:
     copy-value-header: Copiar valor con encabezado
     copy-vale-filter: Copiar como filtro
     copy-table: Copiar tabla completa
+    profile: Perfilar los resultados
+    compare: Comparar con otro resultado
   status-menu:
     go-to-query: Ir a consulta
     stop: Detener la ejecución
@@ -294,6 +537,7 @@ tab-result:
     min: Ingrese el valor mínimo
     max: Ingrese el valor máximo
 tab-tooltips:
+  dsn: Origen de datos
   name: Nombre
   path: Ruta
   saved: Guardado
@@ -303,14 +547,14 @@ open-file:
   open1: Abrir
   open2: Abrir archivo
   open3: ¿Abrimos en un solo bloque?
-  open4: Archivos permitidos
   openSQL: Archivos SQL
-  openP1: Abrir parámetros
-  openP2: ¿Abrimos en un solo bloque?
   openP3: Archivos de parámetros SQL
   block-heading: 'Bloque {}: {}'
   folder-error: 'No fue posible abrir la carpeta. Puedes abrirla manualmente:'
   file-error: 'El archivo se guardó, pero no fue posible abrirlo. Puedes abrirlo manualmente:'
+  read-error: "No fue posible abrir el archivo:\n{}"
+  not-utf8: "No está codificado en UTF-8, la única codificación que LUCK lee. Guárdalo como UTF-8 con tu editor de texto y ábrelo de nuevo."
+  reload-changes: "\"{}\" tiene cambios sin guardar. Si vuelves a leer el archivo, se pierden.\n¿Deseas leerlo?"
 save-files:
   toFile1: Archivos CSV delimitado por coma
   toFile2: Archivos CSV delimitado por punto y coma
@@ -319,9 +563,10 @@ save-files:
   toFile5: Archivo Log
   toFile6: Archivo SQL
   toFile7: Archivos de parámetros SQL
+  toFile8: Archivo Parquet
+  toFile9: Archivo de líneas JSON (NDJSON)
   save1: Guardar
   save2: Guardar archivo
-  save3: Guardado como
   saveE1: ¿Guardar cambios?
   saveE2: ¿Guardamos cambios antes de cerrar?
   saveM1: Guardado
@@ -362,6 +607,7 @@ close-app:
   keep: Seguir trabajando
   cancel: Cancelar la consulta y cerrar
   exit: Cerrar sin esperar
+  session-not-saved: "No fue posible guardar la sesión (el disco puede estar lleno o su archivo en uso). Si cierras LUCK, se pierden los scripts que no están guardados en un archivo.\n¿Deseas cerrarlo de todos modos?"
 msgs:
   msg1: Sin resultados
   msg2: Error desconocido
@@ -369,3 +615,60 @@ msgs:
   msg4: "Ocurrió un error inesperado. LUCK sigue funcionando y el detalle quedó en el log de depuración. Si algo no responde, guarda tu trabajo y reinicia LUCK."
   no-profiles: "LUCK no puede iniciar: no fue posible leer ningún perfil de estilo. La instalación puede estar dañada; por favor, reinstala LUCK. El detalle quedó en el log de depuración."
   settings-restored: "Algunos archivos de configuración no se pudieron leer y se restauraron a sus valores predeterminados, por lo que se perdieron sus cambios. Se guardó una copia de cada archivo dañado:"
+  session-unusable: "No fue posible usar la sesión de la última vez: está dañada o pertenece a otra versión de LUCK. LUCK inicia sin ella y se guardó una copia con el texto de sus pestañas:"
+#Exporting and importing the preferences
+preferences:
+  export: Exportar preferencias...
+  import: Importar preferencias...
+  title: Preferencias
+  file: Preferencias de LUCK
+  export-title: Exportar preferencias
+  import-title: Importar preferencias
+  assistants: Asistentes
+  templates: Plantillas
+  words: Palabras de autocompletado
+  shortcuts: Atajos
+  options: Opciones
+  nothing: "Todavía no has cambiado ninguna preferencia, así que no hay nada que exportar."
+  exported: "Tus preferencias están en {}. El archivo tiene tus asistentes y plantillas como los escribiste: revísalos antes de compartirlo."
+  export-failed: "No se pudieron exportar las preferencias."
+  import-text: "El archivo tiene estas preferencias. Completar las agrega y conserva todo lo que cambiaste; Reemplazar las pone en lugar de las tuyas. LUCK guarda una copia de las actuales y se reinicia."
+  complete: Completar
+  replace: Reemplazar
+  cancel: Cancelar
+  empty: "El archivo no tiene preferencias para importar."
+  import-failed: "No se pudieron importar las preferencias, así que LUCK conserva las que tenía."
+  skipped: "Estos atajos no se importaron, porque otra acción los tiene o el editor los necesita:"
+  problem-damaged: "El archivo está dañado o tiene un valor que no es válido, así que no se cambió nada. Los detalles quedaron en el log de depuración."
+  problem-other: "El archivo no es un archivo de preferencias de LUCK, así que no se cambió nada."
+  problem-newer: "El archivo se hizo con una versión más nueva de LUCK, así que no se cambió nada. Actualiza LUCK para importarlo."
+#The pack of the organization, in the menu of the settings
+organization-pack:
+  menu: Paquete de la organización
+  contact: "Ayuda de {}..."
+  link-failed: "No se pudo abrir el navegador. La dirección es:"
+  title: Paquete de la organización
+  none: Ninguno
+  import: Importar un paquete...
+  remove: Quitar el paquete importado...
+  import-title: Importar un paquete
+  file: Paquetes de LUCK
+  confirm: "{} tiene estos paquetes. Impórtalos solo si vienen de tu organización: agregan asistentes, plantillas, palabras y opciones a LUCK. No pueden ejecutar nada por sí mismos. ¿Importarlos?"
+  choose: "El archivo tiene varios paquetes. Elige el tuyo, normalmente el de tu área:"
+  restart: "LUCK usa este paquete cuando se reinicia. Lo que agregaste o cambiaste se conserva. ¿Reiniciar LUCK ahora?"
+  restart-none: "LUCK deja de usar el paquete de la organización cuando se reinicia. Lo que agregaste o cambiaste se conserva. ¿Reiniciar LUCK ahora?"
+  fixed: Fijado por el administrador
+  remove-confirm: "El paquete {} se borrará de tu equipo, y sus elementos se quitan cuando LUCK se reinicia; los que agregaste o cambiaste se conservan. ¿Borrarlo?"
+  failed: "No se pudo guardar el cambio. Los detalles quedaron en el log de depuración."
+  problem-damaged: "El archivo tiene un error, así que no se importó nada:"
+  problem-missing: "El archivo no tiene ningún paquete, o le falta el de su organización, así que no se importó nada:"
+  problem-newer: "El paquete necesita una versión más nueva de LUCK, así que no se importó nada:"
+packs-msg:
+  title: Asistentes y plantillas
+  default-on: "Los asistentes, plantillas y palabras por defecto vuelven cuando LUCK se reinicia. ¿Reiniciar LUCK ahora?"
+  default-off: "Los asistentes, plantillas y palabras por defecto se quitan cuando LUCK se reinicia; los que agregaste o cambiaste se conservan. ¿Reiniciar LUCK ahora?"
+  failed: "No se pudo guardar el cambio. Los detalles quedaron en el log de depuración."
+  configured-for: "Configurado para:"
+  problem-missing: "No se encontró la configuración de tu organización, así que LUCK conserva la que tenía. Avisa a tu administrador."
+  problem-damaged: "La configuración de tu organización tiene un error, así que LUCK conserva la que tenía. Avisa a tu administrador."
+  problem-newer: "La configuración de tu organización necesita una versión más nueva de LUCK, así que este conserva la que tenía. Actualiza LUCK o avisa a tu administrador."

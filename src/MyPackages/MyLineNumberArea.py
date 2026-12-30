@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The line numbers shown beside the editor."""
 from PyQt6.QtWidgets import QWidget
 from PyQt6.QtCore import QSize

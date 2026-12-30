@@ -1,10 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Replacing an existing file whose name was completed with the filter extension.
 
 The Qt dialog used on Linux only asks before replacing the typed name; when the
 name is completed afterwards, askSaveFileName asks itself. The dialog
 and the message box are replaced by mocks; files are written in tmp_path.
 """
-from types import MethodType
 from unittest.mock import MagicMock
 
 import polars as pl
@@ -13,7 +13,7 @@ from PyQt6.QtWidgets import QMessageBox
 
 from MyPackages.AppPaths import AppPaths
 from MyPackages.utils import execute_methods, window_methods
-from helpers.fakes import FakeConfig, fakeI18n, makeFakeMain
+from helpers.fakes import FakeConfig, bindExportFunctions, fakeI18n, makeFakeMain
 
 Yes = QMessageBox.StandardButton.Yes
 No = QMessageBox.StandardButton.No
@@ -26,8 +26,7 @@ def ui(monkeypatch):
     messageBox = MagicMock(name='QMessageBox')
     messageBox.StandardButton = QMessageBox.StandardButton
     messageBox.Icon = QMessageBox.Icon
-    for module in (window_methods, execute_methods):
-        monkeypatch.setattr(module, 'QFileDialog', dialog)
+    monkeypatch.setattr(window_methods, 'QFileDialog', dialog)
     monkeypatch.setattr(window_methods, 'QMessageBox', messageBox)
     return dialog, messageBox.return_value
 
@@ -104,8 +103,7 @@ def testSqlDialogsConfirmTheReplacement(ui, tmp_path, function, extension, answe
 def exporter(tmp_path, monkeypatch):
     fake = makeFakeMain(cfg_app=FakeConfig({'dataPath': str(tmp_path / 'downloads')}))
     (tmp_path / 'downloads').mkdir()
-    for name in ('toFile', 'toFile_save', 'toFile_excelError', 'toFile_defaultSave'):
-        setattr(fake, name, MethodType(getattr(execute_methods, name), fake))
+    bindExportFunctions(fake)
     monkeypatch.setattr(execute_methods, 'QMessageBox', MagicMock(name='QMessageBox'))
     monkeypatch.setattr(execute_methods.subprocess, 'call', MagicMock())
     monkeypatch.setattr(execute_methods.os, 'startfile', MagicMock(), raising=False)

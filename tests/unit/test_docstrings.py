@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Docstrings of the code of LUCK.
 
 The code reference (docs/source) is built from the docstrings. Every module has one,

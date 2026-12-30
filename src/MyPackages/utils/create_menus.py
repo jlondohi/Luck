@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """
 The menus of the main window (``createPMenu``): their actions and the lists of data
 sources, fonts, languages and style profiles. Its functions are bound to ``MainWindow``
@@ -10,10 +11,17 @@ from functools import partial
 from PyQt6.QtWidgets import QMenu
 from PyQt6.QtGui import (QAction, QActionGroup, QKeySequence)
 
-from MyPackages.utils import font_methods
+from MyPackages.core.profileNames import profileDisplayName
+from MyPackages.core.settingPacks import dataSourceLabel
+from MyPackages.core.settingsCheck import settingsFiles
+from MyPackages.core.systemLanguage import followSystem, sessionLanguage
+from MyPackages.utils import window_methods
+from MyPackages.utils.icon_methods import isHighContrast
 
 #===========================================================
-#Creating menus and submenus of the main window
+#Creating menus and submenus of the main window. An action whose slot needs it goes with the
+##connection (partial): PyQt keeps the sender of a signal in one variable for every thread, so
+##sender() is not reliable
 #===========================================================
 def addFontActions(self, font, group_fontEditor, group_fontResult):
     """
@@ -28,14 +36,81 @@ def addFontActions(self, font, group_fontEditor, group_fontResult):
     action_fontEditor = QAction(font, self)
     action_fontEditor.setCheckable(True)
     group_fontEditor.addAction(action_fontEditor)
-    action_fontEditor.triggered.connect(self.applyEditorFont)
+    action_fontEditor.triggered.connect(partial(self.applyEditorFont, action_fontEditor))
     self.menuFontEditor.addAction(action_fontEditor)
     #font for Results
     accion_fontResult = QAction(font, self)
     accion_fontResult.setCheckable(True)
     group_fontResult.addAction(accion_fontResult)
-    accion_fontResult.triggered.connect(self.applyFontResult)
+    accion_fontResult.triggered.connect(partial(self.applyFontResult, accion_fontResult))
     self.menuFontResult.addAction(accion_fontResult)
+
+def fillProfileMenu(self, *args):
+    """
+    Fills **Style profile** with the profiles, by the name of each one in the language of LUCK
+    and sorted by it. It runs again when the language changes.
+    """
+    self.menuProfile.clear()
+    former = self.menuProfile.findChild(QActionGroup)
+    if former is not None:
+        former.deleteLater()
+    group = QActionGroup(self.menuProfile)
+    group.setExclusive(True)
+    names = {fileName: profileDisplayName(profile, fileName, self.lgg)
+             for fileName, profile in self.dict_profiles.items()}
+    current = self.cfg_session.index.get('internal_profile')
+    for count, fileName in enumerate(sorted(names, key=lambda name: names[name].casefold()), start=11):
+        #Owned by the menu, which deletes it when it is filled again
+        action = QAction(names[fileName].replace('&', '&&'), self.menuProfile)
+        #The file name stays in the action: it is the value saved in the session
+        action.setData(fileName)
+        action.setCheckable(True)
+        action.setChecked(fileName == current)
+        group.addAction(action)
+        action.triggered.connect(partial(self.captureProfileFormat, action))
+        self.menuProfile.addAction(action)
+        if count % 4 == 0:
+            self.menuProfile.addSeparator()
+
+#Function to fill the menus of the assistants and the templates
+def fillAssistantMenus(self, *args):
+    """
+    Adds an action for each assistant (``list_assist``) and each template (``list_tmplts``) to
+    their menus, with the shortcuts ``Alt+A,<n>`` and ``Alt+P,<n>``. It can run again after one
+    of the files changed: the actions added before (``assistantMenuItems``) are removed first,
+    so the run actions at the top of the assistant menu stay.
+    """
+    for menu, item in getattr(self, 'assistantMenuItems', ()):
+        menu.removeAction(item)
+        self.centralwidget.removeAction(item)
+        item.deleteLater()
+    self.assistantMenuItems = []
+    count = 10
+    for assist in self.list_assist.index.keys():
+        count += 1
+        shortcut = 'Alt+A,{}'.format(','.join(list(str(count))))
+        action_assist = QAction(assist, self)
+        action_assist.triggered.connect(partial(self.runAssist, action_assist))
+        action_assist.setShortcut(QKeySequence(shortcut))
+        self.menuAssistant.addAction(action_assist)
+        self.centralwidget.addAction(action_assist)
+        self.assistantMenuItems.append((self.menuAssistant, action_assist))
+        if count % 4 == 0:
+            self.assistantMenuItems.append((self.menuAssistant, self.menuAssistant.addSeparator()))
+    #Creating actions for templates
+    count = 10
+    for template in self.list_tmplts.index.keys():
+        count += 1
+        shortcut = 'Alt+P,{}'.format(','.join(list(str(count))))
+        template_assist = QAction(template, self)
+        template_assist.setShortcut(QKeySequence(str(count)))
+        template_assist.triggered.connect(partial(self.runTemplate, template_assist))
+        template_assist.setShortcut(QKeySequence(shortcut))
+        self.menuTemplates.addAction(template_assist)
+        self.centralwidget.addAction(template_assist)
+        self.assistantMenuItems.append((self.menuTemplates, template_assist))
+        if count % 4 == 0:
+            self.assistantMenuItems.append((self.menuTemplates, self.menuTemplates.addSeparator()))
 
 def createPMenu(self, *args):
     """
@@ -55,6 +130,7 @@ def createPMenu(self, *args):
     self.actionOpenBlockP   = QAction(self.i18nNes('file', 'open-param-block'), self)
     self.actionSaveP        = QAction(self.i18nNes('file', 'save-param'), self)
     self.actionSaveAsP      = QAction(self.i18nNes('file', 'save-param-as'), self)
+    self.actionCloseTab     = QAction(self.i18nNes('file', 'close-tab'), self)
     self.actionClose        = QAction(self.i18nNes('file', 'close'), self)
     #Backup copy of the session in a folder chosen by the user
     self.menuSessionBackup   = QMenu(self.i18nNes('file', 'session-backup'), self)
@@ -87,6 +163,16 @@ def createPMenu(self, *args):
     self.actionResultFetch      = QAction(self.i18nNes('view', 'result-fetch'), self)
     self.actionWordWrap         = QAction(self.i18nNes('view', 'ww'), self)
     self.actionWordWrap.setCheckable(True)
+    self.actionHighContrast     = QAction(self.i18nNes('settings', 'high-contrast'), self)
+    self.actionHighContrast.setCheckable(True)
+    self.actionKeepAwake        = QAction(self.i18nNes('settings', 'keep-awake'), self)
+    self.actionKeepAwake.setCheckable(True)
+    self.actionMoonChase        = QAction(self.i18nNes('settings', 'moon-chase'), self)
+    self.actionMoonChase.setCheckable(True)
+    self.actionOpenWith         = QAction(self.i18nNes('settings', 'open-with'), self)
+    self.actionOpenWith.setCheckable(True)
+    self.actionDefaultPack      = QAction(self.i18nNes('sql', 'packs'), self)
+    self.actionDefaultPack.setCheckable(True)
 
     #Go menu actions
     self.actionGoStartDocument  = QAction(self.i18nNes('go', 'go-ini'), self)
@@ -110,13 +196,33 @@ def createPMenu(self, *args):
     self.actionRunBelow     = QAction(self.i18nNes('sql', 'run-below'), self)
     self.actionSaveResult   = QAction(self.i18nNes('sql', 'save-result'), self)
     self.actionSaveResultAs = QAction(self.i18nNes('sql', 'save-result-as'), self)
+    self.actionQueryResults = QAction(self.i18nNes('sql', 'query-results'), self)
+    self.actionQueryPlan    = QAction(self.i18nNes('sql', 'query-plan'), self)
+    self.actionScheduleRun  = QAction(self.i18nNes('sql', 'schedule-run'), self)
+    self.actionScheduledRuns = QAction(self.i18nNes('sql', 'scheduled-runs'), self)
     self.actionRecLog       = QAction(self.i18nNes('sql', 'start-log'), self)
 
     #AI Menu Actions
-    self.actionAnalize      = QAction(self.i18nNes('ai', 'analize-query1'), self)
-    self.actionFluffAnalize = QAction(self.i18nNes('ai', 'analize-query2'), self)
+    self.actionAnalyze     = QAction(self.i18nNes('ai', 'analyze-query1'), self)
+    self.actionLintAnalyze = QAction(self.i18nNes('ai', 'analyze-query2'), self)
     
+    #Settings menu actions (the other entries are the actions and submenus of the settings)
+    self.actionExportPreferences = QAction(self.i18nNes('preferences', 'export'), self)
+    self.actionImportPreferences = QAction(self.i18nNes('preferences', 'import'), self)
+    self.actionRestoreDefaults = QAction(self.i18nNes('settings', 'restore-defaults'), self)
+    self.menuOrganizationPack = QMenu(self.i18nNes('organization-pack', 'menu'), self)
+    self.fillPackMenu()
+    #The settings files that open in a settings tab, one action each
+    self.menuEditSettings = QMenu(self.i18nNes('settings', 'edit'), self)
+    self.settingsFileActions = {}
+    for fileName in settingsFiles:
+        label = self.i18nNes('settings', 'files', fileName.removesuffix('.yaml'))
+        self.settingsFileActions[fileName] = QAction(label, self)
+        self.menuEditSettings.addAction(self.settingsFileActions[fileName])
+
     #Help menu actions
+    self.actionDocumentation = QAction(self.i18nNes('help', 'documentation'), self)
+    self.actionReportProblem = QAction(self.i18nNes('help', 'report'), self)
     self.actionAbout    = QAction(self.i18nNes('help', 'about'), self)
     self.actionUpdate   = QAction(self.i18nNes('help', 'update'), self)
     
@@ -138,13 +244,12 @@ def createPMenu(self, *args):
     self.menuFile.addAction(self.actionSaveP)
     self.menuFile.addAction(self.actionSaveAsP)
     self.menuFile.addSeparator()
+    self.menuFile.addAction(self.actionCloseTab)
+    self.menuFile.addAction(self.actionClose)
     self.menuSessionBackup.addAction(self.actionBackupChoose)
     self.menuSessionBackup.addAction(self.actionBackupStop)
     self.menuSessionBackup.addSeparator()
     self.menuSessionBackup.addAction(self.actionBackupRestore)
-    self.menuFile.addMenu(self.menuSessionBackup)
-    self.menuFile.addSeparator()
-    self.menuFile.addAction(self.actionClose)
 
     self.menuEdit   = QMenu(self)
     self.menuEdit.addAction(self.actionSearch)
@@ -174,20 +279,13 @@ def createPMenu(self, *args):
     self.menuFont       = QMenu(self.i18nNes('view', 'font', 'main'), self)
     self.menuFontEditor = QMenu(self.i18nNes('view', 'font', 'font-editor'), self)
     self.menuFontResult = QMenu(self.i18nNes('view', 'font', 'font-result'), self)
-    self.menuView.addMenu(self.menuLanguage)
-    self.menuView.addMenu(self.menuProfile)
-    self.menuView.addMenu(self.menuFont)
     self.menuFont.addMenu(self.menuFontEditor)
     self.menuFont.addMenu(self.menuFontResult)
-    self.menuView.addSeparator()
     self.menuView.addAction(self.actionSizeEditor_up)
     self.menuView.addAction(self.actionSizeEditor_down)
     self.menuView.addSeparator()
     self.menuView.addAction(self.actionSizeResult_up)
     self.menuView.addAction(self.actionSizeResult_down)
-    self.menuView.addSeparator()
-    self.menuView.addAction(self.actionTabSpace)
-    self.menuView.addAction(self.actionResultFetch)
     self.menuView.addSeparator()
     self.menuView.addAction(self.actionWordWrap)
     
@@ -209,7 +307,7 @@ def createPMenu(self, *args):
     self.menuSQL        = QMenu(self)
     self.menuSelectDSN  = QMenu(self.i18nNes('sql', 'sel-dsn'), self)
     self.menuAssistant  = QMenu(self.i18nNes('sql', 'assistant'), self)
-    self.manuTemplates  = QMenu(self.i18nNes('sql', 'tmplts'), self)
+    self.menuTemplates  = QMenu(self.i18nNes('sql', 'tmplts'), self)
     self.menuSQL.addMenu(self.menuSelectDSN)
     self.menuSQL.addAction(self.actionConnectDSN)
     self.menuSQL.addSeparator()
@@ -221,22 +319,52 @@ def createPMenu(self, *args):
     self.menuSQL.addAction(self.actionRunAll)
     self.menuSQL.addAction(self.actionRunAbove)
     self.menuSQL.addAction(self.actionRunBelow)
+    self.menuSQL.addAction(self.actionScheduleRun)
+    self.menuSQL.addAction(self.actionScheduledRuns)
     self.menuSQL.addSeparator()
     self.menuSQL.addAction(self.actionSaveResult)
     self.menuSQL.addAction(self.actionSaveResultAs)
+    self.menuSQL.addAction(self.actionQueryResults)
+    self.menuSQL.addAction(self.actionQueryPlan)
     self.menuSQL.addSeparator()
-    self.menuSQL.addMenu(self.manuTemplates)
+    self.menuSQL.addMenu(self.menuTemplates)
     self.menuSQL.addMenu(self.menuAssistant)
     self.menuSQL.addSeparator()
     self.menuSQL.addAction(self.actionRecLog)
 
+    #The settings of LUCK, gathered in one menu
+    self.menuSettings = QMenu(self)
+    self.menuSettings.addMenu(self.menuLanguage)
+    self.menuSettings.addMenu(self.menuProfile)
+    self.menuSettings.addMenu(self.menuFont)
+    self.menuSettings.addAction(self.actionHighContrast)
+    self.menuSettings.addSeparator()
+    self.menuSettings.addAction(self.actionTabSpace)
+    self.menuSettings.addAction(self.actionResultFetch)
+    self.menuSettings.addAction(self.actionKeepAwake)
+    self.menuSettings.addAction(self.actionMoonChase)
+    self.menuSettings.addAction(self.actionOpenWith)
+    self.menuSettings.addSeparator()
+    self.menuSettings.addAction(self.actionDefaultPack)
+    self.menuSettings.addMenu(self.menuOrganizationPack)
+    self.menuSettings.addMenu(self.menuSessionBackup)
+    self.menuSettings.addSeparator()
+    self.menuSettings.addMenu(self.menuEditSettings)
+    self.menuSettings.addAction(self.actionExportPreferences)
+    self.menuSettings.addAction(self.actionImportPreferences)
+    self.menuSettings.addAction(self.actionRestoreDefaults)
+
     self.menuAI     = QMenu(self)
-    self.menuAI.addAction(self.actionAnalize)
-    self.menuAI.addAction(self.actionFluffAnalize)
+    self.menuAI.addAction(self.actionAnalyze)
+    self.menuAI.addAction(self.actionLintAnalyze)
     
     self.menuHelp   = QMenu(self)
+    self.menuHelp.addAction(self.actionDocumentation)
+    self.menuHelp.addAction(self.actionReportProblem)
+    self.menuHelp.addSeparator()
     self.menuHelp.addAction(self.actionAbout)
     self.menuHelp.addAction(self.actionUpdate)
+    self.fillPackHelp()
 
     #3. Create custom actions per user
     #----------------------------------------------
@@ -250,68 +378,54 @@ def createPMenu(self, *args):
     
     dsnGroup = QActionGroup(self)
     dsnGroup.setExclusive(True)
+    inherited = self.appContext.inheritedSettings
     count = 0
     for _dsn in sorted(dict_dsn.keys()):
         count += 1
-        action_dsn = QAction(_dsn, self)
+        #The name of the pack of the organization, with the DSN, which stays as its data
+        action_dsn = QAction(dataSourceLabel(inherited, _dsn).replace('&', '&&'), self)
+        action_dsn.setData(_dsn)
         action_dsn.setCheckable(True)
         action_dsn.setToolTip(dict_dsn.get(_dsn, ''))
         dsnGroup.addAction(action_dsn)
-        action_dsn.triggered.connect(self.applySelectedDSN)
+        action_dsn.triggered.connect(partial(self.applySelectedDSN, action_dsn))
         self.menuSelectDSN.addAction(action_dsn)
         if count % 4 == 0:
             self.menuSelectDSN.addSeparator()
 
     #Creating the submenus for view\font and view\profile
-    list_fonts = self.cfg_app.index.get('list_fonts')['font']
     list_languages = list(self.dict_languages.keys())
-    list_profiles = list(self.dict_profiles.keys())
-    list_assist = self.list_assist.index
-    list_tmplts = self.list_tmplts.index
     
-    #Creating actions for Editor fonts: the bundled fonts first, then the fonts of the
-    ##list that are installed; a font that is not installed is not offered
+    #Creating actions for the Editor and Results fonts: only the fonts distributed with
+    ##LUCK are offered, so every system shows the same fonts
     group_fontEditor = QActionGroup(self)
     group_fontEditor.setExclusive(True)
     group_fontResult = QActionGroup(self)
     group_fontResult.setExclusive(True)
-    bundledFonts, otherFonts = font_methods.fontMenuFamilies(list_fonts, self.bundledFonts)
-    for font in bundledFonts:
+    for font in self.bundledFonts:
         addFontActions(self, font, group_fontEditor, group_fontResult)
-    if bundledFonts and otherFonts:
-        self.menuFontEditor.addSeparator()
-        self.menuFontResult.addSeparator()
-    count = 10
-    for font in otherFonts:
-        count += 1
-        addFontActions(self, font, group_fontEditor, group_fontResult)
-        if count % 4 == 0:
-            self.menuFontEditor.addSeparator()
-            self.menuFontResult.addSeparator()
     #Creating actions for Language
     group_language = QActionGroup(self)
     group_language.setExclusive(True)
+    #The one of the system, until another one is chosen
+    self.systemLanguageAction = QAction(self.i18nNes('view', 'system-language'), self)
+    self.systemLanguageAction.setData(followSystem)
+    self.systemLanguageAction.setCheckable(True)
+    group_language.addAction(self.systemLanguageAction)
+    self.systemLanguageAction.triggered.connect(partial(self.applySelectedLanguage, self.systemLanguageAction))
+    self.menuLanguage.addAction(self.systemLanguageAction)
+    self.menuLanguage.addSeparator()
     count = 10
     for language in sorted(list_languages):
         count += 1
         accion_language = QAction(language, self)
         accion_language.setCheckable(True)
         group_language.addAction(accion_language)
-        accion_language.triggered.connect(self.applySelectedLanguage)
+        accion_language.triggered.connect(partial(self.applySelectedLanguage, accion_language))
         self.menuLanguage.addAction(accion_language)
         self.menuLanguage.addSeparator() if count % 4 == 0 else None
     #Creating actions for profiles
-    group_profile = QActionGroup(self)
-    group_profile.setExclusive(True)
-    count = 10
-    for profile in sorted(list_profiles):
-        count += 1
-        accion_profile = QAction(profile, self)
-        accion_profile.setCheckable(True)
-        group_profile.addAction(accion_profile)
-        accion_profile.triggered.connect(self.captureProfileFormat)
-        self.menuProfile.addAction(accion_profile)
-        self.menuProfile.addSeparator() if count % 4 == 0 else None
+    fillProfileMenu(self)
     #Creating actions for assistance
     self.menuAssistant.addAction(self.actionRun)
     self.menuAssistant.addAction(self.actionRunSelected)
@@ -319,28 +433,8 @@ def createPMenu(self, *args):
     self.menuAssistant.addAction(self.actionRunAbove)
     self.menuAssistant.addAction(self.actionRunBelow)
     self.menuAssistant.addSeparator()
-    count = 10
-    for assist in list_assist.keys():
-        count += 1
-        shortcut = 'Alt+A,{}'.format(','.join(list(str(count))))
-        action_assist = QAction(assist, self)
-        action_assist.triggered.connect(self.runAssist)
-        action_assist.setShortcut(QKeySequence(shortcut))
-        self.menuAssistant.addAction(action_assist)
-        self.centralwidget.addAction(action_assist)
-        self.menuAssistant.addSeparator() if count % 4 == 0 else None
-    #Creating actions for templates
-    count = 10
-    for template in list_tmplts.keys():
-        count += 1
-        shortcut = 'Alt+P,{}'.format(','.join(list(str(count))))
-        template_assist = QAction(template, self)
-        template_assist.setShortcut(QKeySequence(str(count)))
-        template_assist.triggered.connect(self.runTemplate)
-        template_assist.setShortcut(QKeySequence(shortcut))
-        self.manuTemplates.addAction(template_assist)
-        self.centralwidget.addAction(template_assist)
-        self.manuTemplates.addSeparator() if count % 4 == 0 else None
+    #Creating actions for the assistants and the templates of the user
+    fillAssistantMenus(self)
     #Creating the shortcuts for these custom functions
     self.actionShowAssistant = QAction('Show assistant', self)
     self.actionShowTemplates = QAction('Show tmplts', self)
@@ -357,8 +451,13 @@ def createPMenu(self, *args):
     self.fm_title.bt_view.clicked.connect(partial(self.showMenu, 'view'))
     self.fm_title.bt_go.clicked.connect(partial(self.showMenu, 'go'))
     self.fm_title.bt_sql.clicked.connect(partial(self.showMenu, 'sql'))
+    self.fm_title.bt_settings.clicked.connect(partial(self.showMenu, 'settings'))
     self.fm_title.bt_ai.clicked.connect(partial(self.showMenu, 'ai'))
     self.fm_title.bt_help.clicked.connect(partial(self.showMenu, 'help'))
+    #The menus that do not fit in a narrow window are submenus of the overflow button
+    self.fm_title.setOverflowMenus({'file': self.menuFile, 'edit': self.menuEdit, 'select': self.menuSelect,
+                                    'view': self.menuView, 'go': self.menuGo, 'sql': self.menuSQL,
+                                    'settings': self.menuSettings, 'help': self.menuHelp})
 
     #MenuFile Actions
     self.actionNew.triggered.connect(partial(self.newScriptTab, ''))
@@ -371,11 +470,30 @@ def createPMenu(self, *args):
     self.actionOpenBlockP.triggered.connect(partial(self.openBlockFilesP, True))
     self.actionSaveP.triggered.connect(partial(self.savingChangesP, '', 'save'))
     self.actionSaveAsP.triggered.connect(partial(self.savingChangesP, '', 'saveAs'))
+    self.actionCloseTab.triggered.connect(self.closeCurrentTab)
     self.actionClose.triggered.connect(self.close)
     self.actionBackupChoose.triggered.connect(self.chooseSessionBackupFolder)
     self.actionBackupStop.triggered.connect(self.stopSessionBackup)
     self.actionBackupRestore.triggered.connect(self.restoreSessionBackup)
-    self.menuFile.aboutToShow.connect(self.updateSessionBackupActions)
+    self.menuSettings.aboutToShow.connect(self.updateSessionBackupActions)
+    self.actionExportPreferences.triggered.connect(self.exportPreferences)
+    self.actionImportPreferences.triggered.connect(self.importPreferences)
+    self.actionRestoreDefaults.triggered.connect(self.restoreDefaultSettings)
+    self.actionHighContrast.setChecked(isHighContrast(self))
+    self.actionHighContrast.triggered.connect(self.changeHighContrast)
+    self.actionKeepAwake.triggered.connect(self.changeKeepAwake)
+    #The button of the status bar shows the state of the option (keep_awake_methods)
+    self.actionKeepAwake.changed.connect(self.syncKeepAwakeButton)
+    self.actionMoonChase.triggered.connect(self.changeMoonChase)
+    self.actionOpenWith.triggered.connect(self.changeOpenWith)
+    self.showOpenWithState()
+    self.actionDefaultPack.triggered.connect(self.changeDefaultPack)
+    window_methods.showDefaultPackState(self)
+    #Keep computer awake and Show Luck: shown only when the policy allows them; the saved
+    ##choices are applied
+    self.applyKeepAwakePolicy()
+    for fileName, action in self.settingsFileActions.items():
+        action.triggered.connect(partial(self.openSettingsFile, fileName))
 
     #Edit actions
     self.actionSearch.triggered.connect(self.searchText)
@@ -414,7 +532,7 @@ def createPMenu(self, *args):
     self.actionNextTab.triggered.connect(self.goPreviousTab)
 
     #menuSQL actions
-    self.actionConnectDSN.triggered.connect(self.asyncConnMan.start)
+    self.actionConnectDSN.triggered.connect(self.connectActiveDsn)
     self.actionRun.triggered.connect(self.runShortTask)
     self.actionRunSelected.triggered.connect(self.runLongTaskSelected)
     self.actionRunAll.triggered.connect(self.runLongTask)
@@ -422,6 +540,12 @@ def createPMenu(self, *args):
     self.actionRunBelow.triggered.connect(self.runLongTaskBelow)
     self.actionSaveResult.triggered.connect(self.saveResult)
     self.actionSaveResultAs.triggered.connect(self.saveResultAs)
+    self.actionQueryResults.triggered.connect(self.queryResultsLocally)
+    self.actionQueryPlan.triggered.connect(self.showQueryPlan)
+    self.actionScheduleRun.triggered.connect(self.scheduleRun)
+    self.actionScheduledRuns.triggered.connect(self.showScheduledRuns)
+    #The scheduled runs are shown only when the policy allows them
+    self.applySchedulePolicy()
     self.actionStopRun.triggered.connect(self.stopExcWorker)
     #Abandon the running query: enabled only while a query runs
     self.actionAbandonRun.triggered.connect(self.abandonQuery)
@@ -431,19 +555,21 @@ def createPMenu(self, *args):
     #AI Menu Actions
 
     #Menu ActionsHelp
-    self.actionAbout.triggered.connect(self.showAcercaDe)
+    self.actionDocumentation.triggered.connect(self.openDocumentation)
+    self.actionReportProblem.triggered.connect(self.openProblemReport)
+    self.actionAbout.triggered.connect(self.showAbout)
     self.actionUpdate.triggered.connect(self.startUpdate)
 
     #5. Checking in Menus the actions previously defined by the user
     #--------------------------------------------------------------------
-    #DSN
-    dsn = self.cfg_session.index.get('prede_dsn')
+    #DSN: the one of the window
+    dsn = getattr(self, 'dsn', None) or self.cfg_session.index.get('prede_dsn')
     for action in self.menuSelectDSN.actions():
-        action.setChecked(action.text() == dsn)
+        action.setChecked(action.data() == dsn)
     #Language
-    lgg = self.cfg_session.index.get('language', 'en-US')
+    _, followed = sessionLanguage(self.cfg_session.index, self.dict_languages)
     for action in self.menuLanguage.actions():
-        action.setChecked(action.text() == lgg)
+        action.setChecked(action is self.systemLanguageAction if followed else action.text() == self.lgg)
     #Editor font
     font = self.cfg_session.index.get('prede_font')
     for action in self.menuFontEditor.actions():
@@ -451,11 +577,6 @@ def createPMenu(self, *args):
     #Result font
     for action in self.menuFontResult.actions():
         action.setChecked(action.text() == font['result-font'])
-    internalProfile = self.cfg_session.index.get('internal_profile')
-
-    internalProfile = self.cfg_session.index.get('internal_profile')
-    for action in self.menuProfile.actions():
-        action.setChecked(action.text() == internalProfile)
     #Word Wrap
     self.actionWordWrap.setChecked(self.cfg_session.index.get('worldWrap'))
     

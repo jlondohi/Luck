@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Unit tests for the exact numeric filter helpers of MyPackages.MyResultTable."""
 from decimal import Decimal
 

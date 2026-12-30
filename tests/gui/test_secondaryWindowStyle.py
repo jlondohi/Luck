@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The copy and unlinked results windows take the style of the main window.
 
 The theme styles the main window by the names of its frames: a bordered
@@ -11,7 +12,7 @@ compared with those of the main window. The real MainWindow of test_MainWindow i
 import polars as pl
 import pytest
 from PyQt6.QtCore import QPoint
-from PyQt6.QtWidgets import QApplication, QFrame
+from PyQt6.QtWidgets import QApplication, QFrame, QLabel
 
 from test_MainWindow import connectCalls, mainWindow, userDataDir  # noqa: F401  (fixtures)
 
@@ -31,12 +32,17 @@ def frame(window, name):
 
 
 def backgroundColor(widget):
-    """Color painted by Qt at the first point of the widget where no child is drawn."""
+    """
+    Color painted by Qt at the first point of the widget where no child is drawn: a label
+    without text paints nothing (the label of the messages of the main window takes the free
+    width of its status bar).
+    """
     QApplication.processEvents()
     image = widget.grab().toImage()
     y = widget.height() // 2
     for x in range(2, widget.width() - 2):
-        if widget.childAt(QPoint(x, y)) is None:
+        child = widget.childAt(QPoint(x, y))
+        if child is None or (isinstance(child, QLabel) and not child.text()):
             return image.pixelColor(x, y).name()
     raise AssertionError(f'{widget.objectName()} has no point without children')
 
@@ -64,4 +70,6 @@ def testTheTitleBarAndTheFramesHaveTheColorsOfTheMainWindow(mainWindow, openWind
     assert backgroundColor(secondary.fm_title) != backgroundColor(frame(secondary, 'fm_principal'))
     statusBar = frame(secondary, 'fm_bar')
     if statusBar is not None:
+        #Without a message, the label of the messages shows the color of the bar
+        mainWindow.lbl_status.setText('')
         assert backgroundColor(statusBar) == backgroundColor(mainWindow.fm_bar)

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Parenthesis matching of AsyncEditor and its application to the editor.
 
 AsyncEditor runs in a second thread. It must only compute plain results; the
@@ -61,6 +62,7 @@ class RecordingTextEdit(QPlainTextEdit):
     def __init__(self):
         super().__init__()
         self.documentThreads = []
+        self.parenthesisBlocks = []
 
     def document(self):
         self.documentThreads.append(threading.get_ident())
@@ -206,6 +208,38 @@ def testRealProcessingAfterDeletingParentheses(editor):
     assert summary({0: blockParens(editor, 0)}) == {0: expectedResults[0]}
     assert not blockParens(editor, 1)
     assert not blockParens(editor, 2)
+
+
+def testAnInsertedLineAboveKeepsTheDataOfTheMovedLines(editor):
+    editor.setPlainText('SELECT 1\n(x)\n(y)')
+    _, results, _ = runProcessor(editor.toPlainText())
+    ptem.paintParentheses(makeFakeMain(), editor, results)
+    QTextCursor(editor.document().firstBlock()).insertText('z\n')
+    #The parentheses of the old line 2 were deleted after the insertion
+    cursor = QTextCursor(editor.document().findBlockByNumber(3))
+    cursor.movePosition(QTextCursor.MoveOperation.EndOfBlock, QTextCursor.MoveMode.KeepAnchor)
+    cursor.insertText('y')
+
+    _, newResults, _ = runProcessor(editor.toPlainText())
+    ptem.paintParentheses(makeFakeMain(), editor, newResults)
+
+    assert editor.toPlainText() == 'z\nSELECT 1\n(x)\ny'
+    assert [bool(blockParens(editor, line)) for line in range(4)] == [False, False, True, False]
+
+
+def testADeletedLineWithParenthesesRaisesNoError(editor):
+    editor.setPlainText('(a)\n(b)\n(c)')
+    _, results, _ = runProcessor(editor.toPlainText())
+    ptem.paintParentheses(makeFakeMain(), editor, results)
+    cursor = QTextCursor(editor.document().findBlockByNumber(1))
+    cursor.movePosition(QTextCursor.MoveOperation.NextBlock, QTextCursor.MoveMode.KeepAnchor)
+    cursor.removeSelectedText()
+    assert editor.toPlainText() == '(a)\n(c)'
+
+    _, newResults, _ = runProcessor(editor.toPlainText())
+    ptem.paintParentheses(makeFakeMain(), editor, newResults)
+
+    assert [bool(blockParens(editor, line)) for line in range(2)] == [True, True]
 
 
 def testMissingResultsKeepTheData(editor):

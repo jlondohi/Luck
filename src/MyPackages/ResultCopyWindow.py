@@ -1,14 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """A window with a copy of the results of a tab, kept when other queries run."""
 from datetime import datetime
 
 import polars as pl
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QRect, Qt
 from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import QLineEdit, QMainWindow
 
-from MyPackages.MyResultTable import MyResultTable
 from MyPackages.MyTitleBar import MyTitleBar, TitleWindowButton
-from MyPackages.WindowEdges import WindowEdges
+from MyPackages.WindowFrame import WindowFrame
+from MyPackages.utils.icon_methods import setNamedIcon
+from MyPackages.utils.screen_placement import keepInsideScreen
 from MyPackages.utils.window_frames import buildWindowFrames
 
 #==============================================================================
@@ -23,8 +25,8 @@ class ResultCopyWindow(QMainWindow):
     table with the usual features (sort, filter, copy, cell content). The copy is a
     Polars DataFrame, which is never changed by later queries.
 
-    Its edges and corners resize it (``WindowEdges``); the geometry of the main window in
-    the session is not changed.
+    Its edges and corners resize it (``WindowEdges``, or Windows with the native frame of
+    ``WindowFrame``); the geometry of the main window in the session is not changed.
 
     Attributes:
         parent (MainWindow): The main window, which gives settings, styles and texts.
@@ -34,10 +36,13 @@ class ResultCopyWindow(QMainWindow):
         qle_note (QLineEdit): The note of the user.
         bt_pin (TitleWindowButton): Keeps the copy above the windows of LUCK.
         result (MyResultTable): Table with the copied results.
-        windowEdges (WindowEdges): Resize cursor and resize from the edges and corners.
+        windowFrame (WindowFrame): The frame of LUCK: window flags, edges and title bar.
+        windowEdges (WindowEdges | None): Resize cursor and resize from the edges and corners
+            (None on Windows, whose native frame resizes the window).
     """
 
-    def __init__(self, parent, data: pl.DataFrame, rType: str, sourceName: str):
+    def __init__(self, parent, data: pl.DataFrame, rType: str, sourceName: str, titleText: str | None = None,
+                 textNumbers: dict | None = None):
         """
         Builds the window with a copy of `data`.
 
@@ -46,32 +51,40 @@ class ResultCopyWindow(QMainWindow):
             data (pl.DataFrame): Results shown in the tab, as they are shown.
             rType (str): Type of the results ('result' or 'base').
             sourceName (str): Name of the tab the results come from.
+            titleText (str | None): First words of the title; "Copy of results" when None
+                (the profile of a result uses this window too).
+            textNumbers (dict | None): The columns of numbers kept as exact text in the table
+                copied, marked in the header of the copy too.
         """
         super().__init__()
         self.parent = parent
-        #Attributes that MyTitleBar reads from its window
+        #Texts, shortcuts and folders of the application, used by this window
         self.i18nNes = parent.i18nNes
         self.cfg_shortcut = parent.cfg_shortcut
         self.paths = parent.paths
         self.parentWindow = self.window()
-        #The edges and corners resize the window
-        self.windowEdges = WindowEdges(self)
+        #The frame of LUCK (flags and edges); the edges and corners resize the window
+        self.windowFrame = WindowFrame(self)
+        self.windowEdges = self.windowFrame.edges
 
         #The copy is destroyed with its table when the window closes
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
         self.setWindowIcon(parent.icon)
         self.data = data.clone()
-        self.baseTitle = (f"{self.i18nNes('tab-result', 'copy-window', 'title')} - {sourceName} "
+        if titleText is None:
+            titleText = self.i18nNes('tab-result', 'copy-window', 'title')
+        self.baseTitle = (f"{titleText} - {sourceName} "
                           f"({datetime.now().strftime('%H:%M')})")
         self.setWindowTitle(self.baseTitle)
 
         #Title bar of LUCK, without menus; the copy can be maximized
-        self.fm_title = MyTitleBar(self, menus=False)
+        self.fm_title = MyTitleBar(parent.appContext, self, menus=False)
         self.fm_title.bt_file.hide()
         self.fm_title.bt_maximize.setEnabled(True)
+        self.windowFrame.attachTitleBar(self.fm_title)
         #Pin button, before the window buttons
         self.bt_pin = TitleWindowButton('', str(self.paths.iconsDir / 'pin.png'))
+        setNamedIcon(self.bt_pin, parent.appContext, 'pin')
         self.bt_pin.setObjectName('bt_pinCopy')
         self.bt_pin.setCheckable(True)
         self.bt_pin.toggled.connect(self.pinOverLuck)
@@ -90,17 +103,18 @@ class ResultCopyWindow(QMainWindow):
         layout.addWidget(self.qle_note)
 
         #Result table, with the features of the tabs
-        self.result = MyResultTable(parent)
+        self.result = parent.createResultTable()
         self.result.setStyleSheet(parent.dict_styledSheets['MyResultTable'])
         font = parent.cfg_session.index.get('prede_font')
         self.result.setFont(QFont(font['result-font'], font['result-size']))
         layout.addWidget(self.result)
-        self.result.loadData(self.data, rType, drop_bkp=True)
+        self.result.loadData(self.data, rType, drop_bkp=True, textNumbers=textNumbers or {})
 
-        #Size and position: two thirds of the main window, a little below its corner
+        #Size and position: two thirds of the main window, a little below its corner, inside
+        #the free area of its screen
         geometry = parent.geometry()
-        self.resize(max(600, geometry.width() * 2 // 3), max(400, geometry.height() * 2 // 3))
-        self.move(geometry.x() + 40, geometry.y() + 40)
+        keepInsideScreen(self, QRect(geometry.x() + 40, geometry.y() + 40, max(600, geometry.width() * 2 // 3),
+                                     max(400, geometry.height() * 2 // 3)), parent.screen())
 
     def pinOverLuck(self, pinned, *args):
         """
@@ -151,7 +165,7 @@ class ResultCopyWindow(QMainWindow):
             return None
         geometry = self.geometry()
         wasVisible = self.isVisible()
-        self.setParent(owner, Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint)
+        self.windowFrame.reparentWindow(owner)
         self.setGeometry(geometry)
         if wasVisible:
             self.show()

@@ -1,4 +1,5 @@
-"""Restart after a language change runs the closing tasks.
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The restart of LUCK (after restoring the default settings) runs the closing tasks.
 
 ``restartApp`` used to start the new process and end the current one with
 ``QApplication.exit(0)``, without closing the window: ``closeEvent`` did not run,
@@ -13,7 +14,7 @@ from unittest.mock import MagicMock
 import pytest
 from PyQt6.QtWidgets import QApplication, QMainWindow
 
-from MyPackages.utils import execute_methods, window_methods
+from MyPackages.utils import execute_methods, schedule_methods, settings_tab_methods, window_methods
 from helpers.fakes import FakeConfig, FakeConnection
 
 #The package re-exports the class under the module name, so the module is loaded by path
@@ -43,12 +44,20 @@ class ClosingWindow(QMainWindow):
         self.actualSession.saveSession.side_effect = lambda *args: steps.append('session saved')
         self.stopAutosave = MagicMock(side_effect=lambda *args: steps.append('autosave stopped'))
         self.tabInfo = {'tab-1': {}}
+        self.settingsTabs = {}
+        self.confirmSettingsTabsClose = partial(settings_tab_methods.confirmSettingsTabsClose, self)
+        self.scheduledRuns = []
+        self.confirmScheduledRunsClose = partial(schedule_methods.confirmScheduledRunsClose, self)
+        self.closeScheduledRunLogs = partial(schedule_methods.closeScheduledRunLogs, self)
+        self.screenAwake = MagicMock()
+        self.releaseKeepAwake = MagicMock(side_effect=lambda *args: steps.append('keep awake released'))
         self.recordingLog = True
         self.recLog = MagicMock(side_effect=lambda *args: steps.append('log saved'))
+        self.exportWorkers = set()
         self.editorThread = MagicMock()
         self.asyncExecute = MagicMock(isRunning=MagicMock(return_value=False))
         self.asyncConnMan = MagicMock()
-        self.asynTree = MagicMock()
+        self.asyncTree = MagicMock()
         self.metadataThread = MagicMock(isRunning=MagicMock(return_value=False))
         self.cursorIsWorking = False
         self.conn = FakeConnection()
@@ -83,8 +92,9 @@ def testTheClosingTasksRunBeforeTheNewProcessStarts(qtbot, restart, caplog):
     with caplog.at_level(logging.INFO):
         window.restartApp()
 
-    #The autosave stops after the last save, before the new process reads the session
-    assert steps == ['session saved', 'autosave stopped', 'log saved', 'new process', 'exit']
+    #The autosave stops after the last save, before the new process reads the session; the
+    ##request to keep the computer awake is given back before the new process can ask again
+    assert steps == ['session saved', 'keep awake released', 'autosave stopped', 'log saved', 'new process', 'exit']
     window.actualSession.saveSession.assert_called_once_with(window.tabInfo)
     assert connection.closed
     assert 'Luck ended well' in caplog.text
@@ -125,6 +135,32 @@ def testInTheBuildTheExecutableIsNotPassedToItselfAsAnArgument(monkeypatch, argv
     assert mainWindowModule.restartCommand() == expected
 
 
+@pytest.mark.parametrize('frozen, argv, expected', [
+    (False, ['C:/Luck/src/Luck.py', 'C:/scripts/a.sql', '--debug'], ['C:/Python/python.exe', 'C:/Luck/src/Luck.py', '--debug']),
+    (True, ['C:/Luck/Luck.exe', 'C:/scripts/a.sql'], ['C:/Luck/Luck.exe']),
+])
+def testTheFilesOfTheCommandLineAreNotOpenedAgainAfterARestart(monkeypatch, frozen, argv, expected):
+    """Their tabs come back with the session: passing them again would open them twice."""
+    monkeypatch.setattr(mainWindowModule.sys, 'frozen', frozen, raising=False)
+    monkeypatch.setattr(mainWindowModule.sys, 'executable', expected[0])
+    monkeypatch.setattr(mainWindowModule.sys, 'argv', argv)
+
+    assert mainWindowModule.restartCommand() == expected
+
+
+def testTheRestartStopsListeningBeforeTheNewProcessStarts(qtbot, restart):
+    """Otherwise the new process would hand its start to this one, which is ending."""
+    steps, popen, exitApp = restart
+    window = ClosingWindow(steps)
+    window.instanceServer = MagicMock(close=MagicMock(side_effect=lambda: steps.append('server closed')))
+    qtbot.addWidget(window)
+    window.show()
+
+    window.restartApp()
+
+    assert steps.index('server closed') < steps.index('new process')
+
+
 def testTheRestartCommandIsAcceptedByLuck(monkeypatch):
     #The arguments of the command (everything after the program) must pass parseArguments
     import Luck
@@ -149,14 +185,14 @@ def testTheNewProcessUsesTheRestartCommand(qtbot, restart, monkeypatch):
     popen.assert_called_once_with(['C:/Luck/Luck.exe'])
 
 
-def testTheLanguageIsSavedBeforeTheRestart():
-    """applySelectedLanguage keeps saving the language before calling restartApp."""
+def testTheLanguageIsSavedThenAppliedWithoutARestart():
+    """applySelectedLanguage saves the language, then shows LUCK in it: no restart."""
     steps = []
     window = MagicMock(cfg_session=FakeConfig({'language': 'en-US'}))
-    window.sender.return_value.text.return_value = 'es-CO'
     window.cfg_session.save = MagicMock(side_effect=lambda: steps.append(dict(window.cfg_session.index)))
+    window.changeLanguage.side_effect = lambda language: steps.append(('change', language))
     window.restartApp.side_effect = lambda: steps.append('restart')
 
-    window_methods.applySelectedLanguage(window)
+    window_methods.applySelectedLanguage(window, MagicMock(text=lambda: 'es-CO'))
 
-    assert steps == [{'language': 'es-CO'}, 'restart']
+    assert steps == [{'language': 'es-CO', 'system-language': ''}, ('change', 'es-CO')]

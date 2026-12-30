@@ -5,8 +5,20 @@ header:
   view: View
   go: Go
   sql: SQL
+  settings: Settings
   ai: AI
   help: Help
+#The letter of each menu of the title bar: shown underlined, it fills Alt+{} of config_shortcut.yaml
+header-keys:
+  file: F
+  edit: E
+  select: S
+  view: V
+  go: G
+  sql: Q
+  settings: T
+  ai: I
+  help: H
 file:
   new: New
   open: Open
@@ -22,6 +34,7 @@ file:
   backup-choose: Choose backup folder...
   backup-stop: Stop backup
   backup-restore: Restore session from backup...
+  close-tab: Close tab
   close: Close
 edit:
   search: Search
@@ -39,6 +52,7 @@ select:
   ac-below: Add cursor down
 view:
   language: Language
+  system-language: System language
   profile: Style profile
   font:
     main: Font
@@ -77,13 +91,166 @@ sql:
   assistant: Assistant
   start-log: Start recording
   end-log: Stop recording
+  packs: Default assistants and templates
+  query-results: Query the results
+  query-plan: View the execution plan
+  schedule-run: Schedule run...
+  scheduled-runs: Scheduled runs
 ai:
-  analize-query1: Analyze query with AI
-  analize-query2: Analyze query with
+  analyze-query1: Analyze query with AI
+  analyze-query2: Analyze query with
+schedule:
+  title: Schedule run
+  what: "Run:"
+  when: "At:"
+  past: "The chosen time ({}) has passed. Choose a later one."
+  left:
+    starts: "Starts in {}"
+    past: "That time has passed"
+    day: "day"
+    days: "days"
+    hour: "hour"
+    hours: "hours"
+    minute: "minute"
+    minutes: "minutes"
+  note: "The queries, their parameters and the data source are taken now: later changes of the tab do not change the run. It starts at its time if LUCK is open and connected to the same data source; its results arrive in this tab."
+  attempts: "Attempts:"
+  wait: "Minutes between attempts:"
+  retry-note: "A failed run is tried again from the failed query on. Retrying a statement that changes data (INSERT, UPDATE, DELETE...) may repeat its effect."
+  retrying: "The scheduled run in {} failed; it is tried again at {}."
+  scopes:
+    query: Query of the cursor
+    selection: Selection
+    script: Whole script
+  scheduled: "Run scheduled for {}."
+  started: "Scheduled run started in {}."
+  missed: "The run scheduled for {} in {} did not start at its time (the computer may have been asleep). Do you want to run it now?"
+  not-run: "The run scheduled for {} in {} did not run: {}."
+  close-tab: "This tab has {} scheduled run(s) that did not start. Closing it cancels them. Do you want to close it?"
+  close-luck: "There are {} scheduled run(s) that did not start. They are lost when LUCK closes. Do you want to close LUCK?"
+  list-title: Scheduled runs
+  cancel-run: Cancel run
+  close: Close
+  columns:
+    time: Time
+    tab: Tab
+    what: Runs
+    queries: Queries
+    attempt: Attempt
+    state: State
+  states:
+    pending: Pending
+    waiting: Waiting for the running query
+    started: Started
+    retrying: "Retry at {}"
+    finished: Finished
+    failed: Failed
+    cancelled: Cancelled
+    not-run: Not run
+  reasons:
+    no-connection: there was no connection
+    stopped: stopped by the user
+    query-failed: a query failed in every attempt
+  log-saved: "Scheduled run ended ({}). Its log: {}"
+  log-failed: "The log of the scheduled run could not be written; the details are in the debug log."
+  log-path: "Log of the run: {}"
+  log-none: "This run has no log: it could not be written."
+  log:
+    title: "LUCK scheduled run {}"
+    tab: Tab
+    scope: Runs
+    scheduled: Scheduled for
+    retries: Retries
+    every-minutes: "up to {}, every {} minutes"
+    every-minute: "up to {}, every minute"
+    start: Start
+    attempt: "Attempt {} of {}"
+    note: Note
+    missed-run: "Its time passed while LUCK could not start it; the user chose to run it"
+    attempt-not-run: "Not run: there was no connection"
+    unknown: "Abandoned by the user: its result is not known"
+    unknown-closed: "LUCK was closed while it was running: its result is not known"
+    not-reached: Queries not run
+    count: "{} of {}"
+    ends:
+      finished: Run finished
+      failed: Run failed
+      failed-every-attempt: "Run failed in every attempt"
+      stopped: Run stopped by the user
+      abandoned: Run abandoned by the user
+      not-run: "Run not started: there was no connection"
+      not-retried: "Run failed: there was no connection for the last attempt"
+      by-user: Run cancelled by the user
+      tab-closed: "Run cancelled: its tab was closed"
+      missed: "Run cancelled: its time passed and the user chose not to run it"
+      luck-closed: "Run not started: LUCK was closed before its time"
+      luck-closed-waiting: "Run failed: LUCK was closed before the next attempt"
+      luck-closed-running: "Run interrupted: LUCK was closed"
+settings:
+  restore-defaults: Restore default settings
+  restore-title: Restore default settings
+  restore-confirm: "Every setting of LUCK will be replaced by the settings of this version: language, style profile, fonts, shortcuts, assistants, templates, autocompletion, the selected data source and the other options. Your changes to them will be lost.\nThe session (tabs and history) is kept.\nLUCK will restart. Do you want to restore the default settings?"
+  restore-failed: "The default settings could not be restored completely. LUCK restarts with the files that could be copied; the details are in the debug log."
+  edit: Edit settings
+  high-contrast: High contrast
+  keep-awake: Keep computer awake
+  keep-awake-on: "The computer is kept awake while LUCK is open."
+  keep-awake-off: "The computer sleeps again as its settings say."
+  keep-awake-unavailable: "This computer did not accept the request to stay awake: its desktop offers no way for LUCK to ask for it. The option stays off; the details are in the debug log."
+  moon-chase: Show Luck
+  moon-chase-on: "Luck chases the moon while the computer is kept awake."
+  moon-chase-off: "Luck rests: the computer is still kept awake."
+  open-with: "Offer LUCK in \"Open with\""
+  open-with-on: "The .sql files offer LUCK in \"Open with\"."
+  open-with-off: "The .sql files no longer offer LUCK in \"Open with\"."
+  open-with-failed: "Windows did not let LUCK change this option. The details are in the debug log."
+  files:
+    config_assistant: Assistants
+    config_templates: Templates
+    config_shortcut: Shortcuts
+    config_autocomplete_list: Autocompletion words
+    config_syntax_list: Syntax words
+  tab:
+    restore-file: Restore this file
+    restore-file-tip: Replaces the text of this tab by the file distributed with this version of LUCK
+    restore-file-confirm: "{} will be replaced by the file distributed with this version of LUCK, also on disk. Your changes in this file will be lost. Do you want to restore it?"
+    restore-file-failed: "{} could not be restored:"
+    applies-now: Saved changes apply at once.
+    saved: "{} saved and applied."
+    saved-shortcuts: "{} saved and applied. A window of results already open takes the new shortcuts when it opens again."
+    apply-failed: "{} was saved, but LUCK could not read it again. The previous values stay until LUCK starts again."
+    check-title: The settings file was not saved
+    check-intro: "{} was not saved because of these problems. Fix them and save again:"
+    line: "Line {}: {}"
+    problems:
+      yaml: "it is not valid YAML ({})"
+      empty: the file is empty
+      not-mapping: the file must be a list of keys with their values
+      repeated-key: "the key {} is repeated"
+      missing-key: "the key {} is missing"
+      not-text: "{} must be a text"
+      not-section: "{} must hold keys with their shortcuts"
+      not-list: "{} must be a list"
+      not-word: "a word of {} must be a text"
+      repeated-shortcut: "the shortcut {} is already given to another action"
+      invalid-shortcut: "{} is not a valid shortcut"
+      reserved-shortcut: "{} is kept by the editor (see the list at the top of the file)"
 help:
+  documentation: Documentation
+  report: Report a problem
   about: About
   update: Update
 execution:
+  review:
+    title: Review of the query
+    text: "The review found possible mistakes. Run anyway?"
+    confirm-changes: "{} asks for confirmation before its data changes, and these queries may change it: {}. Run them?"
+    finding: "Query {}: {}"
+    rules:
+      select-star: "SELECT * reads every column, also the ones not needed"
+      dml-without-where: "UPDATE or DELETE without WHERE changes every row of the table"
+      join-without-condition: "JOIN without ON or USING combines every row with every row"
+      drop-or-truncate: "DROP or TRUNCATE removes a table or all its rows"
   header:
     status: Status
     query: Query
@@ -96,16 +263,13 @@ execution:
     saveAs: Save as
     table: Table
   status:
-    wating: Waiting
+    waiting: Waiting
     running: Running
     executed: Executed
     failed: Failed
   msgs:
     msg0: Sec
-    msg1: Parameters
     msg2: Started
-    msg3: Saving
-    msg4: Downloaded, executing local save
     msg5: Process interrupted by user
     msg6: No connection to DB
     msg7: Parameter error
@@ -118,8 +282,14 @@ execution:
     msg12: "The database could not cancel the query.\nIt may keep running until it ends."
     msg14: "The query may keep running on the server until it ends.\nAbandon it and keep working with a new connection?"
     msg15: Abandoned by the user; it may keep running on the server
+    other-dsn-running: A query on another data source is running. Wait until it ends, or abandon it, to run the queries of this tab on its data source.
     msg13: "The previous query is being stopped.\nTry again when it ends."
     msgE: Error
+    assert-failed: "Assertion not met: {} ({} rows)"
+    assert-no-rows: "The assertion needs a statement that returns rows: {}"
+    param-invalid: Parameters with an invalid value
+    assert-syntax: Assertion with an error
+    unreadable-numbers: "A numeric value could not be read, probably NaN or infinity, which the ODBC library of LUCK does not convert. Numeric columns: {}. To see the rows, convert them to text in the query, for example CAST({} AS VARCHAR)."
     msgI: Single execution
     msgBE: Block execution
     msgF: Download to local file
@@ -130,12 +300,8 @@ log-messages:
   log-end: Log recording ended. Time
   user: User
   dsn-changed: DSN changed
-  rows-affected: Rows affected
-  Num-columns: Num. columns
-  Num-rows: Num. rows
   error-save: Error saving
   error-load: Error loading
-  error-session: Permission denied for session path
 tooltips:
   tb1: Close
   tb2: Minimize
@@ -149,6 +315,7 @@ tooltips:
   tb10: Luck
   tb11: Copy the results to a separate window
   tb12: Show the results in a separate window
+  tb13: More menus
   sb1: Connect/Reconnect
   sb2: Stop execution
   sb3: Start log recording
@@ -160,19 +327,23 @@ tooltips:
   sb9: Result table size
   sb10: Set results fetch limit on screen
   sb11: Version
+  sb12: Keep the computer awake
+  sb13: Let the computer sleep
+  sb14: Select DSN
+  dsn-name: "Name: {}"
+  dsn: "DSN: {}"
   ttp1: Copy
   ttp2: Close
 status-bar:
-  starting: Starting ...
   working: Working ...
   abandoned: Query abandoned, opening a new connection ...
   stopping: Stopping the query ...
   end: Finished
-  end-e: Finished with error
-  cmic: Check, missing or incorrect data
-  nc-db: No connection to {}
-  sc-db: Connecting to {}
-  c-db: Connected to {}
+  text-numbers: "Finished: {} column(s) as exact text"
+  nc-db: No connection
+  no-dsn: "No DSN chosen: choose one in SQL > Select DSN"
+  sc-db: Connecting…
+  c-db: Connected
   update-tree: Updating tree ...
   update-error: Could not download tree
   updated-tree: Tree updated
@@ -183,10 +354,11 @@ status-bar:
   backup-started: Session backup started
   backup-stopped: Session backup stopped
   backup-failed: The session backup could not be written
-  unex-error: Unexpected error
   fetched: Partial result
   no-fetched: Full result
   cells: Num. cells
+  sum: Sum
+  average: Average
   rows-cols: [Rows, Columns]
   spaces: Spaces
   cursors: Num. cursors
@@ -225,6 +397,11 @@ tab-eco:
     time: Time
     query: Query
     param: Parameters
+    dsn: DSN
+    seconds: Seconds
+    status: Status
+    rows: Rows
+    filter: Filter the history
   tree:
     copy: Copy table
     update: Update DB
@@ -233,11 +410,75 @@ tab-eco:
     expand-all: Expand all
     collapse: Collapse
     collapse-all: Collapse all
-    no-ingestion: The table has no ingestion_year, ingestion_month or ingestion_day column.
+    no-columns: "The data source has no columns for the table {}"
+    no-ingestion: "The table has none of the date columns: {}"
+    loading: Reading the databases...
 tab-result:
   unlinked:
     title: Results
     no-results: This tab has no results to show here. Choose a script tab to see its results.
+  profile:
+    title: Profile of results
+    partial: "(partial result: the first {} rows)"
+    no-results: "The table has no results to profile. Run a query that returns results and try again."
+    header:
+      column: "Column"
+      type: "Type"
+      rows: "Rows"
+      nulls: "Nulls"
+      null-percent: "% nulls"
+      distinct: "Distinct"
+      min: "Minimum"
+      max: "Maximum"
+      top-values: "Most frequent values"
+      histogram: "Histogram"
+  compare:
+    title: Comparison of results
+    no-results: "The table has no results to compare. Run a query that returns results and try again."
+    no-other: "There is no other result to compare with: open a copy of a result or run a query in another tab."
+    source: Compare with
+    keys: "Key columns, separated by commas (common columns: {})"
+    summary: "{} added, {} removed, {} changed, {} unchanged"
+    partial: "(partial result: only the fetched rows)"
+    not-compared: "not compared: {}"
+    failed: The results cannot be compared
+    header:
+      change: Change
+      column: Column
+      first: Value in the other result
+      second: Value in this result
+    kind:
+      added: added
+      removed: removed
+      changed: changed
+  local-sql:
+    title: "Local SQL (polars)"
+    no-results: "No tab or copy window has results to query. Run a query that returns results and try again."
+    tables: "Tables: {}"
+    partial: "(partial results: only the fetched rows)"
+    error:
+      no-query: "There is no query to run: write a SELECT or select it."
+      several: "Only one query is run at a time, and there are {}."
+      not-reading: "Only a query that reads (SELECT or WITH) runs on the results, not {}."
+      failed: "The query cannot be run: {}"
+  plan:
+    title: "Execution plan"
+    column: "Plan"
+    reading: "Reading the execution plan..."
+    warning:
+      missing-stats: "Warning: the table {0} has no statistics, so the plan cannot estimate its rows (COMPUTE STATS {0} computes them)."
+      all-partitions: "Warning: the scan {0} reads all {2} partitions of {1}; a filter on its partition columns would read fewer."
+      broadcast: "Warning: the exchange {0} sends one side of a join to every node (BROADCAST); with a large table, a partitioned join (the SHUFFLE hint) may be faster."
+    error:
+      no-query: "There is no query to explain: write one or select it."
+      several: "The plan of one query is read at a time: select only one."
+      explain: "The query is already an {0}: write it without it (EXPLAIN ANALYZE would run the query)."
+      unsupported: "LUCK cannot read the plan of {0}: its plan needs more than one statement, or its driver has none."
+      failed: "The plan cannot be read: {0}"
+  text-number:
+    too-many-digits: "Numbers kept as text: they have more than 38 digits. They are shown and saved exactly, and sorted and filtered as text."
+    not-finite: "Numbers kept as text: some are NaN or infinity. They are shown and saved exactly, and sorted and filtered as text."
+    not-convertible: "Values kept as text: they could not be read as their type. They are shown and saved exactly, and sorted and filtered as text."
   copy-window:
     title: Copy of results
     note: Write a note to remember what these results are
@@ -251,6 +492,8 @@ tab-result:
     copy-value-header: Copy value with header
     copy-vale-filter: Copy as filter
     copy-table: Copy full table
+    profile: Profile the results
+    compare: Compare with another result
   status-menu:
     go-to-query: Go to query
     stop: Stop the execution
@@ -294,6 +537,7 @@ tab-result:
     min: Enter minimum value
     max: Enter maximum value
 tab-tooltips:
+  dsn: Data source
   name: Name
   path: Path
   saved: Saved
@@ -303,14 +547,14 @@ open-file:
   open1: Open
   open2: Open file
   open3: Open in a single block?
-  open4: Allowed files
   openSQL: SQL files
-  openP1: Open parameters
-  openP2: Open in a single block?
   openP3: SQL parameter files
   block-heading: 'Block {}: {}'
   folder-error: 'Unable to open the folder. You can open it manually:'
   file-error: 'The file was saved, but it could not be opened. You can open it manually:'
+  read-error: "The file could not be opened:\n{}"
+  not-utf8: "It is not encoded in UTF-8, the only encoding LUCK reads. Save it as UTF-8 with your text editor and open it again."
+  reload-changes: "\"{}\" has changes that are not saved. If you read the file again, they are lost.\nDo you want to read it?"
 save-files:
   toFile1: CSV files comma-delimited
   toFile2: CSV files semicolon-delimited
@@ -319,9 +563,10 @@ save-files:
   toFile5: Log file
   toFile6: SQL file
   toFile7: SQL parameter files
+  toFile8: Parquet file
+  toFile9: JSON lines file (NDJSON)
   save1: Save
   save2: Save file
-  save3: Saved as
   saveE1: Save changes?
   saveE2: Save changes before closing?
   saveM1: Saved
@@ -362,6 +607,7 @@ close-app:
   keep: Keep working
   cancel: Cancel the query and close
   exit: Close without waiting
+  session-not-saved: "The session could not be saved (the disk may be full, or its file in use). If you close LUCK, the scripts that are not saved in a file are lost.\nDo you want to close it anyway?"
 msgs:
   msg1: No results
   msg2: Unknown error
@@ -369,3 +615,60 @@ msgs:
   msg4: "An unexpected error occurred. LUCK is still running and the details were written to the debug log. If something does not respond, save your work and restart LUCK."
   no-profiles: "LUCK cannot start: no style profile could be read. The installation may be damaged; please reinstall LUCK. The details were written to the debug log."
   settings-restored: "Some settings files could not be read and were restored to their default values, so their changes were lost. A copy of each damaged file was kept:"
+  session-unusable: "The session of the last time could not be used: it is damaged or belongs to another version of LUCK. LUCK starts without it, and a copy with the text of its tabs was kept:"
+#Exporting and importing the preferences
+preferences:
+  export: Export preferences...
+  import: Import preferences...
+  title: Preferences
+  file: Preferences of LUCK
+  export-title: Export preferences
+  import-title: Import preferences
+  assistants: Assistants
+  templates: Templates
+  words: Autocompletion words
+  shortcuts: Shortcuts
+  options: Options
+  nothing: "You have not changed any preference yet, so there is nothing to export."
+  exported: "Your preferences are in {}. The file has your assistants and templates as you wrote them: check them before you share it."
+  export-failed: "The preferences could not be exported."
+  import-text: "The file has these preferences. Complete adds them and keeps everything that you changed; Replace puts them in place of yours. LUCK keeps a copy of the current ones and restarts."
+  complete: Complete
+  replace: Replace
+  cancel: Cancel
+  empty: "The file has no preferences to import."
+  import-failed: "The preferences could not be imported, so LUCK keeps the ones it had."
+  skipped: "These shortcuts were left out, because another action has them or the editor needs them:"
+  problem-damaged: "The file is damaged or has a value that is not valid, so nothing was changed. The details were written to the debug log."
+  problem-other: "The file is not a file of preferences of LUCK, so nothing was changed."
+  problem-newer: "The file was made with a newer version of LUCK, so nothing was changed. Update LUCK to import it."
+#The pack of the organization, in the menu of the settings
+organization-pack:
+  menu: Organization pack
+  contact: "Help from {}..."
+  link-failed: "The browser could not be opened. The address is:"
+  title: Organization pack
+  none: None
+  import: Import a pack...
+  remove: Remove the imported pack...
+  import-title: Import a pack
+  file: Packs of LUCK
+  confirm: "{} has these packs. Import them only if they come from your organization: they add assistants, templates, words and options to LUCK. They cannot run anything by themselves. Import them?"
+  choose: "The file has several packs. Choose yours, usually the one of your area:"
+  restart: "LUCK uses this pack when it restarts. What you added or changed stays. Restart LUCK now?"
+  restart-none: "LUCK stops using the pack of the organization when it restarts. What you added or changed is kept. Restart LUCK now?"
+  fixed: Set by the administrator
+  remove-confirm: "The pack {} will be deleted from your computer, and its items go away when LUCK restarts; the ones you added or changed stay. Delete it?"
+  failed: "The change could not be saved. The details were written to the debug log."
+  problem-damaged: "The file has an error, so nothing was imported:"
+  problem-missing: "The file has no pack, or it lacks the one of its organization, so nothing was imported:"
+  problem-newer: "The pack needs a newer version of LUCK, so nothing was imported:"
+packs-msg:
+  title: Assistants and templates
+  default-on: "The default assistants, templates and words come back when LUCK restarts. Restart LUCK now?"
+  default-off: "The default assistants, templates and words go away when LUCK restarts; the ones you added or changed stay. Restart LUCK now?"
+  failed: "The change could not be saved. The details were written to the debug log."
+  configured-for: "Configured for:"
+  problem-missing: "The settings of your organization were not found, so LUCK keeps the ones it had. Tell your administrator."
+  problem-damaged: "The settings of your organization have an error, so LUCK keeps the ones it had. Tell your administrator."
+  problem-newer: "The settings of your organization need a newer version of LUCK, so it keeps the ones it had. Update LUCK or tell your administrator."

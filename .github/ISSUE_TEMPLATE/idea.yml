@@ -1,0 +1,20 @@
+name: Idea / Propuesta
+description: A change or a new function. Un cambio o una función nueva.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You can write in English or in Spanish. Puedes escribir en inglés o en español.
+        **Never include real data, credentials, connection strings or the names of your databases.**
+        **Nunca incluyas datos reales, credenciales, cadenas de conexión ni los nombres de tus bases de datos.**
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do, and what is missing today? / ¿Qué quieres hacer y qué falta hoy?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How would it work? / ¿Cómo funcionaría?

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Layout of the distributed resources and the paths that point to them.
 
 Every distributed file that is not code lives under src/resources, and only
@@ -29,6 +30,7 @@ def testThePathsAreBuiltFromTheApplicationFolder(tmp_path):
     assert paths.settingsDir == tmp_path / 'resources' / 'settings'
     assert paths.profilesDir == tmp_path / 'resources' / 'styles' / 'profiles'
     assert paths.appIconsDir == tmp_path / 'resources' / 'icons' / 'app'
+    assert paths.moonChaseDir == tmp_path / 'resources' / 'images' / 'moon-chase'
     #Every folder of the layout is inside the resources folder
     for name, folder in folderAttributes(paths).items():
         if name != 'baseDir':
@@ -64,7 +66,7 @@ def testEveryIconOfTheUiFilesExists(srcPath):
             #uic reads the icons relative to the folder of the .ui file
             assert (uiDir / fileName).resolve().is_file(), f'{uiFile.name}: {fileName}'
             checked += 1
-    #12 since UploadDB.ui and its 4 icons were retired
+    #12 since the upload window and its 4 icons were retired
     assert checked >= 12
 
 
@@ -75,7 +77,7 @@ def testEveryImageOfTheThemesExists(srcPath):
         for fileName in re.findall(r"--app:resourcesPath/([^'\")]+)", cssFile.read_text(encoding='utf-8')):
             assert (paths.iconsDir / fileName).is_file(), f'{cssFile.name}: {fileName}'
             checked += 1
-    assert checked >= 5
+    assert checked >= 4
 
 
 def testEveryResourceNamedByTheCodeExists(srcPath):

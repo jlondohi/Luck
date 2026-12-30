@@ -2,7 +2,7 @@
 QTreeView {{
     color: {0};
     background-color: {1};
-    border: 1px solid var(--1st-border-color);
+    border: 1px solid var(--field-border-color);
     padding: 0px;
 }}
 

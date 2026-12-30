@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Extension of the names chosen in the save dialogs.
 
 The native Windows dialog appends the extension of the selected filter, but the
@@ -50,7 +51,6 @@ def testCancelledDialogStaysEmpty():
 def fileDialog(monkeypatch):
     dialog = MagicMock(name='QFileDialog')
     monkeypatch.setattr(window_methods, 'QFileDialog', dialog)
-    monkeypatch.setattr(execute_methods, 'QFileDialog', dialog)
     return dialog
 
 

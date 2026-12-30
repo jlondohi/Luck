@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The texts sent to AsyncEditor while it works wait on the interface thread.
 
 AsyncEditor processes one text at a time. ``findSpecialEntries`` keeps the latest
@@ -33,6 +34,7 @@ def makeEditor(qtbot=None, text: str = '') -> QPlainTextEdit:
     if qtbot is not None:
         qtbot.addWidget(editor)
     editor.highlighter = MagicMock(name='MySyntaxHighlighter')
+    editor.parenthesisBlocks = []
     editor.setPlainText(text)
     return editor
 

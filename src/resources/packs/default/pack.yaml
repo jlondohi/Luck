@@ -1,0 +1,12 @@
+#The default pack of LUCK: assistants, templates and words for a data lake whose tables have
+#the columns ingestion_year, ingestion_month and ingestion_day. It is active unless the user
+#or the administrator turns it off, or it is left out of the build. It is also an example:
+#copy the folder, change its id and its name, and write your own items.
+id: default
+name: Default
+version: 1.0.0
+format: 1
+date-columns: [ingestion_year, ingestion_month, ingestion_day]
+#Assistants of the pack that the menu of a table of the tree also shows; they only read
+tree-assistants:
+- Count by ingestion

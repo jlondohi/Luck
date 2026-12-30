@@ -1,0 +1,21 @@
+/*The high contrast: only the variables of dark.css that change. The rules are the ones of dark.css.*/
+:root {
+    --3rd-bg-color: #7a7a7a;                /*Scroll handlers*/
+    --3rd-hover-color: #a0a0a0;
+
+    --over-accent-color: #1E1E1E;
+    --disabled-txt-color: #8F8F8F;
+    --title-menu-hover-color: #59CBE8;
+    --title-menu-hover-txt-color: #1E1E1E;
+    --title-icon-hover-color: #666666;
+    --tool-hover-color: #666666;
+    --pinned-bg-color: #666666;
+    --pinned-border: 2px solid #59CBE8;
+    --group-border: 1px solid #6E6E6E;
+    --tab-border: 1px solid #6E6E6E;
+    --field-border-color: #6E6E6E;
+    --separator-color: #6E6E6E;
+    --splitter-border: 1px solid #6E6E6E;
+
+    --close-tab1: url('--app:resourcesPath/high-contrast/close-tab1.png');
+}

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Each MainWindow keeps its own mutable state, and each tab its own values.
 
 The real MainWindow of test_MainWindow is used (temporary user folder, mocked ODBC).
@@ -10,7 +11,7 @@ from test_MainWindow import connectCalls, mainWindow, userDataDir  # noqa: F401 
 
 instanceDictionaries = ['tabInfo', 'current_paramsEtl', 'current_result', 'dict_MySearchWidget',
                         'dict_languages', 'dict_profiles', 'dict_themeSheets', 'dict_styleSheets',
-                        'dict_styledSheets', 'dict_paths']
+                        'dict_styledSheets']
 
 
 def buildWindow(qtbot, srcPath, userDataDir, connectCalls):

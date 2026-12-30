@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The tray icon is only shown on desktops that have a system tray.
 
 On desktops without a tray (GNOME without an extension, WSLg), showing the icon only

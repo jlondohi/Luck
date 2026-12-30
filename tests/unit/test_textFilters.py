@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Text filters of the results grid search the typed text literally.
 
 "Contains" and "Does not contain" used ``str.contains`` in regular expression mode:

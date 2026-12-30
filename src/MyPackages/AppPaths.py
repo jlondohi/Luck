@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """
 Paths of the files distributed with LUCK (the ``resources`` folder and its folders), the
 same from the source code and from the PyInstaller build.
@@ -24,6 +25,7 @@ class AppPaths:
         iconsDir (Path): Interface icons.
         appIconsDir (Path): Application icons (``.ico`` and ``icon.png``).
         imagesDir (Path): Other images, such as the splash screen.
+        moonChaseDir (Path): Frames of the Moon Chase animation and their ``sprites.yaml``.
         fontsDir (Path): Bundled fonts, one folder per family with its license.
         licensesDir (Path): Licenses of third-party resources.
         stylesDir (Path): Style sheets and style profiles.
@@ -32,7 +34,7 @@ class AppPaths:
         widgetsDir (Path): Style sheets of the widgets.
         i18nDir (Path): Translations, one file per language.
         settingsDir (Path): Default settings, copied to the user folder at the start.
-        examplesDir (Path): Example SQL files for the user.
+        settingPacksDir (Path): Packs distributed with LUCK: the default one.
     """
 
     def __init__(self, baseDir):
@@ -49,6 +51,7 @@ class AppPaths:
         self.iconsDir     = self.resourcesDir / 'icons'
         self.appIconsDir  = self.iconsDir / 'app'
         self.imagesDir    = self.resourcesDir / 'images'
+        self.moonChaseDir = self.imagesDir / 'moon-chase'
         self.fontsDir     = self.resourcesDir / 'fonts'
         self.licensesDir  = self.resourcesDir / 'licenses'
         self.stylesDir    = self.resourcesDir / 'styles'
@@ -57,4 +60,4 @@ class AppPaths:
         self.widgetsDir   = self.stylesDir / 'widgets'
         self.i18nDir      = self.resourcesDir / 'i18n'
         self.settingsDir  = self.resourcesDir / 'settings'
-        self.examplesDir  = self.resourcesDir / 'examples'
+        self.settingPacksDir = self.resourcesDir / 'packs'

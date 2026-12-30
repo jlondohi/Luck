@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The tooltip window of LUCK, which can blink, be copied and be pinned."""
 #Importing PyQt6 packages
 import html
@@ -6,10 +7,11 @@ import re
 from functools import partial
 from PyQt6 import uic
 from PyQt6.QtWidgets import QMainWindow, QApplication
-from PyQt6.QtGui import QColor, QFont, QFontDatabase, QFontMetrics, QIcon
+from PyQt6.QtGui import QColor, QFont, QFontDatabase, QFontMetrics
 from PyQt6.QtCore import Qt, pyqtSignal, QTimer
 #Importing custom classes and methods
 from MyPackages.MyTitleBar import startSystemMove
+from MyPackages.utils.icon_methods import setNamedIcon
 
 #Pointer to the position of an SQL error: a line made only of spaces, tabs and ^
 pointerLinePattern = re.compile(r'[ \t]*\^[ \t^]*')
@@ -58,11 +60,11 @@ class MyTooltip(QMainWindow):
         blinkTimes (int): Counter for blink cycles.
         blinkerColor (str): Color used for blinking effect.
         originalStyle (str): Original style sheet of the copy button.
-        iconCerrar (QIcon): Icon for the close button.
         stateClose (bool): Indicates if the tooltip is pinned.
         fixedFamily (str): Monospaced font family of the system, used for the text.
-        mainWindow (QMainWindow): The main window, whose current style profile gives the color
-            of the pointer of the SQL errors.
+        context (AppContext): The services of the application, taken from the owner (its
+            folders, and the style profile of the session, which gives the color of the
+            pointer of the SQL errors).
         text (str): The current text displayed in the tooltip.
         clickPosition (QPoint): Last mouse click position for moving the window.
 
@@ -90,7 +92,8 @@ class MyTooltip(QMainWindow):
         Initializes the tooltip window, loads the UI, and sets up signals, timers, and styles.
 
         Args:
-            parent (QWidget): The parent widget.
+            parent (QWidget): The owner of the tooltip (a results table), which gives its
+                texts (``i18nNes``), its context (``context``) and its blinking color (``tl_3``).
         """
         super().__init__()
         self.app = QApplication.instance()
@@ -98,8 +101,10 @@ class MyTooltip(QMainWindow):
         #Language
         self.i18nNes = parent.i18nNes
         
-        self.mainWindow = parent.parent
-        uic.loadUi(str(parent.parent.paths.uiDir / 'Tooltip.ui'), self)
+        self.context = parent.context
+        uic.loadUi(str(self.context.paths.uiDir / 'Tooltip.ui'), self)
+        setNamedIcon(self.bt_fijar, self.context, 'pin')
+        setNamedIcon(self.bt_copiar, self.context, 'copy')
         self.setWindowFlags(Qt.WindowType.Tool)
         self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
         #Destroyed when it is closed: it has the tab widget as parent, so a closed window
@@ -125,8 +130,6 @@ class MyTooltip(QMainWindow):
         self.blinkTimes = 0
         self.blinkerColor = parent.tl_3
         self.originalStyle = self.bt_copiar.styleSheet()
-        #Loading second icon
-        self.iconCerrar = QIcon(str(parent.parent.paths.iconsDir / 'close.png'))
         self.stateClose = False
         #Monospaced font of the system: text aligned with spaces, such as the ^ of SQL
         ##errors, keeps its columns. Quotes are removed to use it in the HTML
@@ -210,14 +213,15 @@ class MyTooltip(QMainWindow):
     #Function to read the color of the pointer of the SQL errors
     def errorPointerColor(self, *args) -> str:
         """
-        Color of the pointer of the SQL errors in the current style profile of the main window
+        Color of the pointer of the SQL errors in the style profile of the session
         (``result-error-pointer``); the default color when the profile does not have it or its
         value is not a color.
 
         Returns:
             str: The color.
         """
-        profile = getattr(self.mainWindow, 'profile', None) or {}
+        profileName = self.context.cfg_session.index.get('internal_profile')
+        profile = self.context.dict_profiles.get(profileName) or {}
         color = profile.get(errorPointerKey)
         if isinstance(color, str) and QColor.isValidColorName(color):
             return color
@@ -321,7 +325,7 @@ class MyTooltip(QMainWindow):
             self.close()
         else:
             self.stateClose = True
-            self.bt_fijar.setIcon(self.iconCerrar)
+            setNamedIcon(self.bt_fijar, self.context, 'close')
             self.showTimer.stop()
     
     #Functions to move the window

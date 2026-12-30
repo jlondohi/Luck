@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Persistence tests for MyPackages.SessionHandler.
 
 The autouse fixture ``isolatedUserDirs`` points LOCALAPPDATA to a temporary
@@ -34,12 +35,14 @@ tabInfoTemplate = {
     , 'params_manager' : None
     , 'result'         : None
     , 'saved'          : True
+    , 'savedFingerprint': '0:e3b0c44298fc1c149afbf4c8996fb924'
     , 'dict_paramsEtl' : {}
     , 'origin'         : ''
     , 'origin_param'   : ''
     , 'result_data'    : {}
     , 'rType'          : 'base'
     , 'fetched'        : False
+    , 'dsn'            : None
 }
 
 
@@ -157,6 +160,55 @@ def testWorksWithoutLocalAppData(monkeypatch, tmp_path):
 #Session files that do not run code when they are read
 #----------------------------------------------------------------
 
+def makeParentOn(dsn):
+    """The fake MainWindow of makeParent, whose default DSN is `dsn`."""
+    parent = makeParent()
+    parent.cfg_session = FakeConfig({'prede_dsn': dsn})
+    return parent
+
+
+today = {'date': '2026-12-22', 'tree': {'sales': {'orders': [None, None]}}}
+
+
+def testEachDsnHasItsOwnTreeFile(sessionsDir):
+    handler = SessionHandler(makeParentOn('DSN_A'))
+    other = {'date': '2026-12-22', 'tree': {'dogs': {}}}
+
+    handler.saveSessionTree(today)
+    handler.saveSessionTree(other, 'Sales/EU: 1')
+
+    #The tree in use is the one of the default DSN; the other one only went to its file
+    assert handler.tree == today
+    assert Path(handler.sessionTreePath) == sessionsDir / 'trees' / 'DSN_A.json'
+    assert (sessionsDir / 'trees' / 'Sales%2FEU%3A%201.json').exists()
+    handler.useTree('Sales/EU: 1')
+    assert handler.sessionTreeExists and handler.tree == other
+    handler.useTree('DSN_NEW')
+    assert not handler.sessionTreeExists and handler.tree is None
+    assert SessionHandler(makeParentOn('DSN_A')).tree == today
+
+
+def testTheTreeOfAnEarlierVersionBecomesTheTreeOfTheDefaultDsn(sessionsDir):
+    (sessionsDir / 'session_tree.json').write_text(json.dumps(today), encoding='utf-8')
+
+    handler = SessionHandler(makeParentOn('DSN_A'))
+
+    assert handler.sessionTreeExists and handler.tree == today
+    assert not (sessionsDir / 'session_tree.json').exists()
+    assert (sessionsDir / 'trees' / 'DSN_A.json').exists()
+
+
+def testTheTreeOfAnEarlierVersionDoesNotReplaceATreeOfTheDsn(sessionsDir):
+    (sessionsDir / 'trees').mkdir()
+    own = {'date': '2026-12-21', 'tree': {'own': {}}}
+    (sessionsDir / 'trees' / 'DSN_A.json').write_text(json.dumps(own), encoding='utf-8')
+    (sessionsDir / 'session_tree.json').write_text(json.dumps(today), encoding='utf-8')
+
+    handler = SessionHandler(makeParentOn('DSN_A'))
+
+    assert handler.tree == own and (sessionsDir / 'session_tree.json').exists()
+
+
 def testTheSessionFilesAreJsonAndArrow(sessionsDir):
     handler = SessionHandler(makeParent())
 
@@ -172,7 +224,7 @@ def testSessionRoundTripKeepsTabsParametersAndResults(sessionsDir):
     tabInfo = {
         'tab_1': makeTab('SELECT * FROM t\nWHERE y = {year}', saved=False, result_data=result,
                          rType='result', fetched=True, dict_paramsEtl={'{year}': '2026'},
-                         origin='C:/sql/q.sql', origin_param='C:/sql/q.sqlp'),
+                         origin='C:/sql/q.sql', origin_param='C:/sql/q.sqlp', dsn='DSN_SALES'),
         'tab_2': makeTab('-- empty'),
     }
     parent = makeParent(tabs=[('tab_eco', fakeI18n('tab-eco', 'eco')), ('tab_1', 'q.sql'),
@@ -187,12 +239,44 @@ def testSessionRoundTripKeepsTabsParametersAndResults(sessionsDir):
     assert first['text_editor'] == 'SELECT * FROM t\nWHERE y = {year}'
     assert first['dict_paramsEtl'] == {'{year}': '2026'}
     assert (first['saved'], first['rType'], first['fetched']) == (False, 'result', True)
+    assert first['savedFingerprint'] == tabInfoTemplate['savedFingerprint']
     assert (first['origin'], first['origin_param']) == ('C:/sql/q.sql', 'C:/sql/q.sqlp')
+    #Each tab keeps its data source
+    assert (first['dsn'], second['dsn']) == ('DSN_SALES', None)
     assert first['result_data'].equals(result)
     assert first['result_data'].schema == result.schema
     assert second['text_editor'] == '-- empty'
     assert second['result_data'] == {}
     assert set(first) == set(tabInfoTemplate)
+
+
+def testASessionWithoutFingerprintsIsLoadedWithoutThem(sessionsDir):
+    """A session of an earlier version has no fingerprint of the saved text: it is unknown."""
+    import json
+    handler = SessionHandler(makeParent(tabs=[('tab_1', 'Script 1')]))
+    handler.saveSession({'tab_1': makeTab('SELECT 1')})
+    path = Path(handler.sessionPath)
+    stored = json.loads(path.read_text(encoding='utf-8'))
+    del stored['tabs'][0]['savedFingerprint']
+    path.write_text(json.dumps(stored), encoding='utf-8')
+
+    session = SessionHandler(makeParent()).session
+
+    assert session[0]['savedFingerprint'] is None
+
+
+def testASessionWithoutDataSourcesIsLoadedWithoutThem(sessionsDir):
+    """A session saved before each tab had its own DSN: the window gives its tabs the default."""
+    handler = SessionHandler(makeParent(tabs=[('tab_1', 'Script 1')]))
+    handler.saveSession({'tab_1': makeTab('SELECT 1', dsn='DSN_A')})
+    path = Path(handler.sessionPath)
+    stored = json.loads(path.read_text(encoding='utf-8'))
+    del stored['tabs'][0]['dsn']
+    path.write_text(json.dumps(stored), encoding='utf-8')
+
+    session = SessionHandler(makeParent()).session
+
+    assert session[0]['dsn'] is None
 
 
 def testSavingAgainRemovesThePreviousResults(sessionsDir):
@@ -302,6 +386,19 @@ def testAnIncompatibleSessionIsNotRestored(sessionsDir):
 
     assert handler.session is None
     assert handler.sessionExists is False
+
+
+@pytest.mark.parametrize('version', ['abc', '1.2', '1.2.0.1', '1.x.0', 120, ['1', '2', '0']])
+def testASessionWithAMalformedVersionIsNotRestored(sessionsDir, caplog, version):
+    #A session file edited by hand or damaged: LUCK starts with an empty session
+    (sessionsDir / 'session.json').write_text(json.dumps({'version': version, 'tabs': []}), encoding='utf-8')
+
+    with caplog.at_level(logging.WARNING):
+        handler = SessionHandler(makeParent('1.2.0'))
+
+    assert handler.session is None
+    assert handler.sessionExists is False
+    assert f'The version {version!r} of the saved session is not valid' in caplog.text
 
 
 def testPreviousPickleFilesAreNotRead(sessionsDir):
@@ -671,3 +768,16 @@ def testTheCopyBeingRestoredIsNotReplacedByTheCloseBeforeTheRestart(sessionsDir,
     assert handler.waitForBackup(5)
 
     assert (backupDir / sessionModule.backupFileName).read_bytes() == copy
+
+
+def testAScriptWhoseTitleStartsWithLogIsSaved(sessionsDir):
+    """Tabs titled 'Log...' were left out of the session, a rule of an old Log tab."""
+    tabInfo = {'tab_1': makeTab('SELECT 1'), 'tab_2': makeTab('SELECT 2')}
+    parent = makeParent(tabs=[('ecosystemTab', fakeI18n('tab-eco', 'eco')),
+                              ('tab_1', 'Logistics.sql'), ('tab_2', 'Log')])
+    SessionHandler(parent).saveSession(tabInfo)
+
+    session = SessionHandler(makeParent()).session
+
+    assert [session[0]['text_editor'], session[1]['text_editor']] == ['SELECT 1', 'SELECT 2']
+    assert sorted(session, key=str) == [0, 1, 'version']

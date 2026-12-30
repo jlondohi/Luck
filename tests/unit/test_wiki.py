@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The wiki of LUCK, written in docs/wiki.
 
 The pages are published to the GitHub wiki by .github/workflows/wiki.yml. These
@@ -5,6 +6,7 @@ tests check what a reader would find broken: every page exists in English and in
 Spanish and links to its other language, it is in the sidebar and the home page in
 its group, and its links lead to pages, images and files of the repository that exist.
 """
+import importlib.util
 import re
 from pathlib import Path
 
@@ -60,6 +62,22 @@ def testEachPageLinksToItsOtherLanguageFirst(page):
         lines = [line for line in pageText(page[language]).splitlines() if line.strip()]
         assert lines[0].startswith('# '), page[language]
         assert f'({page[other]})' in lines[1], page[language]
+
+
+@pytest.mark.parametrize('page', pages, ids=[page['en'] for page in pages])
+def testEachPageGoesToTheHomePageAndToItsNeighbors(page):
+    """Under the title and at the end. ``tests/manual/wikiNavigation.py`` writes the lines again."""
+    path = repoDir / 'tests' / 'manual' / 'wikiNavigation.py'
+    spec = importlib.util.spec_from_file_location('wikiNavigation', path)
+    navigation = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(navigation)
+
+    for language in ('en', 'es'):
+        text = pageText(page[language])
+        lines = [line for line in text.splitlines() if line.strip()]
+        assert lines[1] == navigation.topLine(page, language)
+        assert lines[-2:] == ['---', navigation.endLine(page, language, pages)]
+        assert navigation.withNavigation(text, page, language, pages) == text
 
 
 @pytest.mark.parametrize('page', pages, ids=[page['en'] for page in pages])
@@ -302,8 +320,11 @@ def commandLineOptions():
 def testEveryCommandLineOptionExists(name, language, commandLineOptions):
     #Without the SQL examples, where '--' starts a comment
     text = re.sub(r'```sql.*?```', '', pageText(name), flags=re.S)
-    options = set(re.findall(r'(?<![\w-])--[a-z][a-z-]*', text))
+    options = set(re.findall(r'(?<![\w-])--[a-z][a-z0-9-]*', text))
     options |= {span for span in codeSpans(text) if re.fullmatch(r'-[a-z]', span)}
+    #The guide of the packs also names the option of the build
+    build = set(re.findall(r"add_argument\('(--[a-z0-9-]+)'", (repoDir / 'packaging' / 'build.py').read_text(encoding='utf-8')))
+    options -= build if 'packaging/build.py' in text else set()
 
     assert options <= commandLineOptions, f'{name}: {sorted(options - commandLineOptions)}'
 

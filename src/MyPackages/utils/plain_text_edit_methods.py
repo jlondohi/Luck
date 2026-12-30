@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """
 The editor functions of the main window: script tabs, font and tab size, parameters,
 find and replace, comments, moving between queries and several cursors. Its functions
@@ -14,11 +15,26 @@ from PyQt6.QtCore import Qt
 from PyQt6 import sip
 from PyQt6.QtGui import (QFont, QTextDocument, QTextCursor, QFontMetrics)
 #Importing custom classes and methods
-from MyPackages import (MySearchWidget, MyPlainTextEdit
-    , MyResultTable, MyParamsManager, MyFlowLayout
-    , YamlHandler)
+from MyPackages.MySearchWidget import MySearchWidget
+from MyPackages.MyPlainTextEdit import MyPlainTextEdit
+from MyPackages.MyParamsManager import MyParamsManager, MyFlowLayout
 from MyPackages.AsyncEditor import ParenthesisBlockData
-from MyPackages.utils.execute_methods import sqlSeparatorPositions
+from MyPackages.utils.execute_methods import activeDsn, sqlSeparatorPositions
+from MyPackages.utils.file_methods import readParameterFile, readScript
+from MyPackages.utils.window_methods import showOpenError
+from MyPackages.core.sqlText import indexFromUtf16, sameText, textFingerprint, utf16Positions
+from MyPackages.core.typedParameters import parameterSpec
+from MyPackages.core.completionNames import (resolveQualifier,
+    completionWords, insertCompletionWords, treeNames, columnNames,
+    referencedTables, sortKey)
+
+#The parameters declared in a script: -- PARAMS: {"{name}": "value", ...}. A value ends at the quote
+##followed by another name or by the closing brace. The groups do not try other divisions of the text
+##((?>...) and ++): without the closing brace, their number doubles with each parameter
+parameterName = r'\{[^}]+\}"\s*:\s*"'
+scriptParameters = re.compile(
+    r'--\s*PARAMS?\s*:\s*(\{\s*"(?>' + parameterName + r'.*?"\s*+(?:,\s*+)?(?="?' + parameterName + r'|\})"?)++\})',
+    re.IGNORECASE | re.DOTALL)
 
 #==================================================================
 #Creating functions related to the Scripts tabs (Editor and Param)
@@ -34,9 +50,24 @@ def newScriptTab(self, origin = '', *args):
     parameters that are not valid JSON are ignored and logged. The tab gets a stable key
     (``scriptTab<n>``) in ``tabInfo``.
 
+    The files are read before the tab is created: a script that cannot be read (it does not
+    exist, or is not UTF-8) opens no tab, and a companion file that cannot be read leaves the
+    tab without parameters. The user is told in both cases (``showOpenError``).
+
     Args:
         origin (str): Path of the script to open; empty for a new script.
+
+    Returns:
+        bool: False when the script could not be read, so no tab was opened.
     """
+    text = ''
+    if origin != '':
+        try:
+            text = readScript(origin)
+        except (OSError, UnicodeDecodeError) as exc:
+            showOpenError(self, origin, exc)
+            return False
+    companionError = None
     #Changing mouse pointer to standby state
     self.app.setOverrideCursor(Qt.CursorShape.WaitCursor)
 
@@ -62,9 +93,17 @@ def newScriptTab(self, origin = '', *args):
     splitter_v = QSplitter(Qt.Orientation.Vertical)
     splitter_v.splitterMoved.connect(self.syncSplitterV)
     self.splitVChanged.connect(splitter_v_slot := lambda pos: splitter_v.setSizes([pos, splitter_v.height() - pos]))
+    #Kept with the page: the slots capture its splitters, so they are disconnected when the
+    ##tab is closed and its page deleted (removeScriptTab)
+    tab_new.splitSlots = ((self.splitHChanged, splitter_h_slot), (self.splitVChanged, splitter_v_slot))
 
     #Text Widget Editor
-    textEditor = MyPlainTextEdit(self.syntaxList, self.autoCompleteList, self)
+    textEditor = MyPlainTextEdit(self.syntaxList, self.autoCompleteList, self.appContext)
+    #Every editor writes the shared status bar, as the visible one; a change of text marks
+    ##the tab that owns the editor as not saved
+    textEditor.totalLinesText.connect(self.bt_totalLines.setText)
+    textEditor.lineBlockText.connect(self.bt_lineBlock.setText)
+    textEditor.textModified.connect(self.markEditorUnsaved)
     #Stable key of the editor in dict_MySearchWidget
     textEditor.setObjectName(f'scriptEditor{self.num_Stab}')
     textEditor.changeWrapMode( self.cfg_session.index.get('worldWrap') )
@@ -92,12 +131,25 @@ def newScriptTab(self, origin = '', *args):
     splitter_v.addWidget(textEditor)
     #Wire textChanged signal from textEditor to findSpecialEntries method
     textEditor.textReady.connect(self.findSpecialEntries)
+    #After a pause in typing, the tab is saved again when its text is the saved one
+    textEditor.textReady.connect(self.checkEditorSaved)
     #Saving the session a few seconds after typing stops
     textEditor.textChanged.connect(self.autosaveTimer.start)
+    #The autocompletion knows the names of the source; the columns of the tables of the
+    ##query are asked when typing stops
+    if self.completionWords is None:
+        self.refreshCompletionWords()
+    textEditor.setCompletionModel(self.completionModel)
+    #After a name and a dot, the editor shows what the name names in the query
+    textEditor.qualifierNames = self.qualifiedNames
+    textEditor.textChanged.connect(self.completionTimer.start)
 
     #Creating a QWidget to manage the parameters
     #All parameters are sorted here
-    params_manager = MyParamsManager(self)
+    params_manager = MyParamsManager(self.appContext, self)
+    params_manager.openRequested.connect(partial(self.openFileP, True))
+    params_manager.saveRequested.connect(partial(self.savingChangesP, ''))
+    params_manager.paramsChanged.connect(partial(self.applyManagerParams, params_manager))
     params_manager.setAcceptDrops(True)
     params_manager.dragEnterEvent = self.dragEnterEvent
     params_manager.dropEvent = self.dropEventParam
@@ -111,7 +163,7 @@ def newScriptTab(self, origin = '', *args):
     self.current_pManager = params_manager
 
     #RESULTS table widget
-    result = MyResultTable(self)
+    result = self.createResultTable()
     result.setStyleSheet( self.dict_styledSheets['MyResultTable'] )
     result.setFont( QFont(font['result-font'], font['result-size']) )
     result.sizeChanged.connect(lambda font: self.applyFontSize(font, 'result'))
@@ -131,10 +183,7 @@ def newScriptTab(self, origin = '', *args):
     dict_params  = {}
     if origin != '':
         #Loading script
-        file = open(origin, 'r' , encoding='utf-8')
-        text = file.read()
         textEditor.setPlainText( text )
-        file.close()
         #Changing the name of the tab
         origin = origin.replace('\\', '/')
         name   = origin.rsplit('/', 1)[-1]
@@ -142,13 +191,15 @@ def newScriptTab(self, origin = '', *args):
 
         #Checking if the companion file exists
         if os.path.exists(origin+'p'):
-            origin_param = origin+'p'
-            #Loading parameters
-            params = YamlHandler(origin_param)
-            dict_params = params.index
+            #Loading parameters. A file that cannot be used is not the one of the tab: a later
+            ##save must not replace it
+            try:
+                dict_params = readParameterFile(origin+'p')
+                origin_param = origin+'p'
+            except (OSError, ValueError) as exc:
+                companionError = exc
         else:
-            pattern = r'--\s*PARAMS?\s*:\s*(\{\s*"(?:\{[^}]+\}"\s*:\s*".*?"\s*,?\s*)+\})'
-            matches = re.findall(pattern, text, flags=re.IGNORECASE | re.DOTALL)
+            matches = scriptParameters.findall(text)
             if matches:
                 #Taking the last set of parameters found
                 last = matches[-1]
@@ -158,7 +209,7 @@ def newScriptTab(self, origin = '', *args):
                 except json.JSONDecodeError as e:
                     #The parameters of the script are ignored; the reason is logged
                     logging.warning(f'The parameters written in the script are not valid JSON and were ignored: {e}')
-                    dict_params = ''
+                    dict_params = {}
 
     #Store tab information in the tabInfo dictionary
     tab_name = self.tabWidget.currentWidget().objectName()
@@ -171,6 +222,11 @@ def newScriptTab(self, origin = '', *args):
     tab_data['result']          = result
     tab_data['origin']          = origin
     tab_data['origin_param']    = origin_param
+    #A new tab runs on the DSN of the window: the one of the tab shown until now
+    tab_data['dsn']             = activeDsn(self)
+    #The text of the file is the saved text; a new tab is compared with the empty text
+    if origin != '':
+        tab_data['savedFingerprint'] = textFingerprint(text)
     
     #Modifying the original button of the created tab
     self.createCustomCloseButton(currentIndex)
@@ -183,7 +239,10 @@ def newScriptTab(self, origin = '', *args):
 
     #Updating tab toolTips
     self.updateTabTooltips()
-    #Note, do not update icons here
+    #Note, do not update icons here (the close buttons); the square of its DSN is shown
+    showDsnMarks = getattr(self, 'showDsnMarks', None)
+    if showDsnMarks is not None:
+        showDsnMarks()
 
     #Setting splitter sizes
     geo = self.cfg_session.index.get('splitter_geo')
@@ -204,13 +263,17 @@ def newScriptTab(self, origin = '', *args):
     self.updatePManager()
     #Saving the session with the new tab
     self.autosaveSession()
+    if companionError is not None:
+        showOpenError(self, origin+'p', companionError)
+    return True
 
 
 #Function to add the parameters to the corresponding parameter segment
 def addParmScriptTab(self, origin, *args):
     """
     Loads the parameter file `origin` into the current tab: it becomes the parameter file of
-    the tab and its values are shown in the parameter bar.
+    the tab and its values are shown in the parameter bar. A file that cannot be read, or that
+    does not hold parameters, changes nothing and the user is told.
 
     Args:
         origin (str): Path of the YAML parameter file.
@@ -219,14 +282,224 @@ def addParmScriptTab(self, origin, *args):
     if not self.tabWidget:
         return None
     
-    params = YamlHandler(origin)
+    #Only script tabs have parameters
+    tab_data = self.tabInfo.get(self.tabWidget.currentWidget().objectName())
+    if tab_data is None:
+        return None
+    try:
+        params = readParameterFile(origin)
+    except (OSError, ValueError) as exc:
+        showOpenError(self, origin, exc)
+        return None
     #Saving the origin of the parameters
-    tab_name = self.tabWidget.currentWidget().objectName()
-    tab_data = self.tabInfo.get(tab_name)
     tab_data['origin_param']   = origin
-    tab_data['dict_paramsEtl'] = params.index
-    self.current_paramsEtl     = params.index
+    tab_data['dict_paramsEtl'] = params
+    self.current_paramsEtl     = params
     self.updatePManager()
+
+#Names of the data source in the autocompletion
+#-----------------------------------------------
+#Tables whose columns are asked at most each time typing stops
+completionColumnRequests = 3
+
+def completionKey(dsn, container, table) -> tuple:
+    """Return the key of the columns of a table of a DSN in ``completionColumns``."""
+    return (dsn, sortKey(container), sortKey(table))
+
+def buildCompletionWords(self, *args) -> list:
+    """
+    Returns the words of the autocompletion: the list of the user (``levelOne``), the
+    databases or schemas and the tables of the schema tree, and the columns known of the
+    tables of the current DSN, sorted without regard to case.
+    """
+    dsn = activeDsn(self)
+    session = self.actualSession
+    tree = session.tree if session.sessionTreeExists else None
+    columns = [names for key, names in self.completionColumns.items() if key[0] == dsn]
+    return completionWords(self.autoCompleteList.index.get('levelOne'), treeNames(tree), *columns)
+
+def openCompletionLists(self, *args) -> list:
+    """
+    The editors whose suggestion list of the shared words is open, with the word selected
+    in it, so that a change of the words can select it again (``selectCompletionAgain``).
+
+    Returns:
+        list[tuple[MyPlainTextEdit, str | None]]: The editors and their selected words.
+    """
+    lists = []
+    for editor in self.centralWidget().findChildren(MyPlainTextEdit):
+        completer = editor.completer
+        if completer.model() is self.completionModel and completer.popup().isVisible():
+            lists.append((editor, completer.popup().currentIndex().data()))
+    return lists
+
+def selectCompletionAgain(self, openLists, *args):
+    """
+    Selects again, in the suggestion lists that were open, the word that was selected: Qt
+    filters the list again when the words change and loses the selection.
+
+    Args:
+        openLists (list): What ``openCompletionLists`` returned before the change.
+    """
+    for editor, word in openLists:
+        completionModel = editor.completer.completionModel()
+        found = completionModel.match(completionModel.index(0, 0), Qt.ItemDataRole.DisplayRole, word, 1,
+                                      Qt.MatchFlag.MatchFixedString | Qt.MatchFlag.MatchCaseSensitive) \
+            if word is not None else []
+        editor.completer.popup().setCurrentIndex(found[0] if found else completionModel.index(0, 0))
+
+def refreshCompletionWords(self, *args):
+    """
+    Builds the words of the autocompletion again, in the model that every editor shares:
+    called when the schema tree changes, when the columns of a table already known change
+    and when the DSN changes. An open suggestion list keeps its selected word.
+    """
+    openLists = self.openCompletionLists()
+    self.completionWords = self.buildCompletionWords()
+    self.completionKeys = [sortKey(word) for word in self.completionWords]
+    self.completionModel.setStringList(self.completionWords)
+    self.selectCompletionAgain(openLists)
+
+def rememberCompletionColumns(self, container, table, describe, dsn=None, *args):
+    """
+    Keeps the column names of a table for the autocompletion and gives them to the editors.
+
+    The names of a new table of the current DSN are inserted in their place in the words and
+    as new rows of the shared model, without building the list again nor resetting the model,
+    which would also cost the time of sorting every name again. An open suggestion list keeps
+    its selected word. The list is built again when the
+    columns of a table already known change; the columns of another DSN only wait for it.
+
+    Args:
+        container (str): The database or schema of the table.
+        table (str): The table.
+        describe (pl.DataFrame): Its description (the column ``name``).
+        dsn (str): The DSN the description was read from; the current one when None.
+    """
+    names = columnNames(describe)
+    if not names:
+        return
+    if dsn is None:
+        dsn = activeDsn(self)
+    key = completionKey(dsn, container, table)
+    if self.completionColumns.get(key) == names:
+        return
+    known = key in self.completionColumns
+    self.completionColumns[key] = names
+    if dsn != activeDsn(self):
+        return
+    if known or self.completionWords is None:
+        self.refreshCompletionWords()
+        return
+    openLists = self.openCompletionLists()
+    model = self.completionModel
+    for position, word in insertCompletionWords(self.completionWords, self.completionKeys, names):
+        model.insertRows(position, 1)
+        model.setData(model.index(position, 0), word)
+    self.selectCompletionAgain(openLists)
+
+def loadQueryColumns(self, *args):
+    """
+    Slot of ``completionTimer`` (typing stopped): asks the metadata worker for the columns of
+    the tables of the schema tree that the query of the cursor names (``referencedTables``)
+    and that are not known yet, a few at a time, as background requests (the requests of the
+    user go first). Nothing new is asked while a request of an earlier round has not been
+    answered; when the last answer arrives, the timer starts again if tables were left
+    (``endQueryColumns``), so that they are asked without a new change of the text. Nothing is
+    asked without a connection, and a table is asked once per DSN, also when its answer fails.
+    The editor never waits for the answer.
+    """
+    session = self.actualSession
+    if not getattr(self, 'conn', None) or not session.sessionTreeExists:
+        return
+    #An earlier round is not answered yet: this one waits for it
+    if self.completionInFlight:
+        self.completionMore = True
+        return
+    found = self.identifyQuery()
+    if not found or not found[0].strip():
+        return
+    dsn = activeDsn(self)
+    pending = [(container, table) for container, table in referencedTables(found[0], session.tree)
+               if completionKey(dsn, container, table) not in self.completionColumns
+               and completionKey(dsn, container, table) not in self.completionAsked]
+    for container, table in pending[:completionColumnRequests]:
+        self.completionAsked.add(completionKey(dsn, container, table))
+        requestId = self.requestMetadata('treeColumns', '', partial(self.endQueryColumns, container, table, dsn),
+                                         payload=(container, table), background=True)
+        self.completionInFlight.add(requestId)
+    #The tables left are asked in the next round, when this one is answered
+    self.completionMore = len(pending) > completionColumnRequests
+
+def qualifiedNames(self, editor, qualifier, *args):
+    """
+    The names after a dot in `editor` (``MyPlainTextEdit.qualifierNames``): what the name
+    `qualifier` names in the query of the cursor (``resolveQualifier``). A table, or an alias of
+    one, gives its columns: the known ones, and the unknown ones are asked at once, before the
+    requests of the autocompletion, and shown when they arrive (``endQueryColumns``). A
+    database or schema of the tree gives its tables.
+
+    Args:
+        editor (MyPlainTextEdit): The editor where the dot was written.
+        qualifier (tuple[str, ...]): The name before the dot, in one or two parts.
+
+    Returns:
+        list[str] | None: The names, sorted without case (empty while the columns are asked),
+        or None when the name is not resolved: the editor keeps its usual list.
+    """
+    session = self.actualSession
+    if not session.sessionTreeExists:
+        return None
+    if editor is getattr(self, 'current_etlEditor', None):
+        found = self.identifyQuery()
+        query = found[0] if found else ''
+    else:
+        query = editor.toPlainText()
+    resolved = resolveQualifier(query, qualifier, session.tree)
+    if resolved is None:
+        return None
+    kind, items = resolved
+    if kind == 'tables':
+        return completionWords(items)
+    dsn = activeDsn(self)
+    names = []
+    for container, table in items:
+        key = completionKey(dsn, container, table)
+        if key in self.completionColumns:
+            names.extend(self.completionColumns[key])
+        elif key not in self.completionAsked and getattr(self, 'conn', None):
+            self.completionAsked.add(key)
+            self.requestMetadata('treeColumns', '', partial(self.endQueryColumns, container, table, dsn),
+                                 payload=(container, table))
+    return completionWords(names)
+
+def endQueryColumns(self, container, table, dsn, requestId, result, error, *args):
+    """
+    Receives the columns asked by ``loadQueryColumns`` or ``qualifiedNames`` from the metadata
+    worker; the list after a dot of the current editor is shown again with them. The last
+    answer of a round of the autocompletion starts the next round when tables were left.
+
+    Args:
+        container (str): The database or schema of the table.
+        table (str): The table.
+        dsn (str): The DSN of the request.
+        requestId (int): Identifier of the request.
+        result (pl.DataFrame): The description, or None on failure.
+        error (str): Error message ('' if none).
+    """
+    #The last answer of a round starts the next one when tables were left
+    self.completionInFlight.discard(requestId)
+    if not self.completionInFlight and self.completionMore:
+        self.completionMore = False
+        self.completionTimer.start()
+    if error or result is None:
+        logging.info(f'The columns of {container}.{table} for the autocompletion were not read: {error}')
+        return
+    self.rememberCompletionColumns(container, table, result, dsn)
+    #The list after a dot of the current editor shows the columns that arrived
+    editor = getattr(self, 'current_etlEditor', None)
+    if editor is not None and hasattr(editor, 'refreshQualifiedCompletion'):
+        editor.refreshQualifiedCompletion()
 
 #Function to apply the new font to all text boxes connected to the signal  
 def applyFontSize(self, new_font, cls, *args):
@@ -263,18 +536,16 @@ def applyFontSize(self, new_font, cls, *args):
             result.setFont(new_font)
 
 #Function to apply formatting according to source
-def applyEditorFont(self, *args):
+def applyEditorFont(self, action, *args):
     """
-    Applies the font chosen in the font menu (the text of the action that sent the signal) to
+    Applies the font chosen in the font menu (the text of `action`) to
     every editor and parameter bar, and records it in the session settings.
+
+    Args:
+        action (QAction): The action of the menu.
     """
-    sender = self.sender()
-    #Verifying that the sender is not null and getting its text
-    if not sender:
-        return
-    
     font = self.cfg_session.index.get('prede_font')
-    font['editor-font'] = sender.text()
+    font['editor-font'] = action.text()
     #Applying changes to each plain text widget
     for editor in self.centralWidget().findChildren(MyPlainTextEdit):
         editor.setFont( QFont(font['editor-font'], font['editor-size']) )
@@ -484,8 +755,10 @@ def applyParentheses(self, textEditor, results=None, *args):
     Stores the parentheses found by ``AsyncEditor`` in the blocks of `textEditor` and repaints
     them.
 
-    Lines whose parentheses were all deleted get their old data cleared. The visible blocks
-    are highlighted again, and so are the cleared ones outside the view.
+    Only the lines of the results and the ones that had parentheses before are touched
+    (``textEditor.parenthesisBlocks``), not every block of the document. Lines whose
+    parentheses were all deleted get their old data cleared. The visible blocks are highlighted
+    again, and so are the cleared ones outside the view.
 
     Args:
         textEditor (MyPlainTextEdit): The editor of the results.
@@ -498,21 +771,27 @@ def applyParentheses(self, textEditor, results=None, *args):
     ##or the highlighter would keep coloring the old columns
     clearedBlocks = []
     if results is not None:
-        block = textEditor.document().firstBlock()
-        line_index = 0
-        while block.isValid():
-            parens = results.get(line_index)
+        document = textEditor.document()
+        current = []
+        for line_index, parens in results.items():
+            block = document.findBlockByNumber(line_index)
+            if not block.isValid():
+                continue
             userData = block.userData()
-            if parens is not None:
-                if userData is None:
-                    userData = ParenthesisBlockData()
-                    block.setUserData(userData)
-                userData.parens = parens
-            elif userData is not None and userData.parens:
-                userData.parens = []
+            if userData is None:
+                userData = ParenthesisBlockData()
+                block.setUserData(userData)
+            userData.parens = parens
+            current.append((block, userData))
+        kept = {id(userData) for _, userData in current}
+        for block, userData in textEditor.parenthesisBlocks:
+            if id(userData) in kept or not userData.parens:
+                continue
+            userData.parens = []
+            #A deleted line has no block to repaint
+            if block.isValid() and block.userData() is userData:
                 clearedBlocks.append(block)
-            block = block.next()
-            line_index += 1
+        textEditor.parenthesisBlocks = current
 
     #Update the parenthesis index in highlight
     highlighter = textEditor.highlighter
@@ -548,6 +827,52 @@ def findTabDataByEditor(tabInfo, textEditor, *args):
         if tab_data.get('text_editor') is textEditor:
             return tab_data
     return None
+
+#Function linked to a change of text in an editor
+def markEditorUnsaved(self, textEditor, *args):
+    """
+    Marks the tab that owns `textEditor` as not saved (not the current tab, which may be
+    another one: a background editor changes during the session restore), and updates the
+    tooltips and icons of the tabs when that changes. After a pause in the typing,
+    ``checkEditorSaved`` marks it as saved again if its text is the saved one.
+
+    Args:
+        textEditor (MyPlainTextEdit): The editor whose text changed.
+    """
+    tab_data = findTabDataByEditor(self.tabInfo, textEditor)
+    if tab_data:
+        past = tab_data['saved']
+        present = False
+        tab_data['saved'] = present
+        #Updating only if there was a change
+        if past != present:
+            #Updating tab toolTips
+            self.updateTabTooltips()
+            #Updating tab icons
+            self.updateTabIcons()
+
+#Function linked to a pause in the typing of an editor
+def checkEditorSaved(self, textEditor, plainText, *args):
+    """
+    Marks the tab that owns `textEditor` as saved when its text is again the saved text (the
+    user undid or deleted what they wrote), and as not saved otherwise, by comparing the text
+    with the fingerprint kept when it was opened or saved (``savedFingerprint``). A tab whose
+    fingerprint is unknown (a session of an earlier version) keeps its mark. The tooltips and
+    icons of the tabs are updated when the mark changes.
+
+    Args:
+        textEditor (MyPlainTextEdit): The editor whose typing paused.
+        plainText (str): Its text.
+    """
+    tab_data = findTabDataByEditor(self.tabInfo, textEditor)
+    if not tab_data:
+        return None
+    present = sameText(tab_data.get('savedFingerprint'), plainText)
+    if present is None or present == tab_data['saved']:
+        return None
+    tab_data['saved'] = present
+    self.updateTabTooltips()
+    self.updateTabIcons()
 
 #Optimized function to look for ETL parameters
 def paramSearcher(self, text, tabData=None, *args):
@@ -586,16 +911,15 @@ def paramSearcher(self, text, tabData=None, *args):
 
 #Defining a function that will give values ​​to the stored ETL parameters
 #in a dictionary
-def paramDefiner(self, value, sender=None, params=None, *args):
+def paramDefiner(self, value, sender, params=None, *args):
     """Store the value typed in a parameter field.
 
     Args:
         value (str): New value of the field.
-        sender (QLineEdit, optional): The field. Defaults to self.sender().
+        sender (QLineEdit): The field.
         params (dict, optional): Parameter dictionary of the tab that owns the
             field. Defaults to the active tab (current_paramsEtl).
     """
-    sender = sender if sender is not None else self.sender()
     sender_name = str(sender.objectName())[4:]
     #Terminating process if there is no active tab
     if not self.tabWidget:
@@ -643,6 +967,8 @@ def updatePManager(self, params_tuple:tuple=(), *args):
         #Each parameter must have its corresponding label and entry into the manager
         params_manager = self.current_pManager
         params = self.current_paramsEtl
+    #The bar copies and pastes over the parameters it shows
+    params_manager.params = params
     #Cleaning the parameter manager
     for i in reversed(range(params_manager.layout().count())):
         widget = params_manager.layout().itemAt(i).widget()
@@ -660,10 +986,30 @@ def updatePManager(self, params_tuple:tuple=(), *args):
         self.addParamToManager(str(key), str(value), params_manager, params)
         
     #PENDING: drop if no error
-    # #Adding the parameter to de parameter bag
+    # #Adding the parameter to the parameter bag
     # params_manager = self.current_pManager
 
 #Function to add a parameter to a tab (the active one by default)
+#Function linked to the parameters pasted or cleared in a parameter bar
+def applyManagerParams(self, params_manager, params, *args):
+    """
+    Stores the parameters that a parameter bar pasted or cleared in the tab of that bar,
+    and draws them again.
+
+    Args:
+        params_manager (MyParamsManager): The bar that emitted the parameters.
+        params (dict): The new parameters of its tab.
+    """
+    for tab_data in self.tabInfo.values():
+        if tab_data.get('params_manager') is params_manager:
+            tab_data['dict_paramsEtl'] = params
+            break
+    else:
+        return
+    if params_manager is self.current_pManager:
+        self.current_paramsEtl = params
+    self.updatePManager((params_manager, params))
+
 def addParamToManager(self, key, value, params_manager=None, params=None, *args):
     """Create the label and input field of a parameter.
 
@@ -695,7 +1041,9 @@ def addParamToManager(self, key, value, params_manager=None, params=None, *args)
     _label.setFont(formated_font)
     
     _input = QLineEdit()
-    _input.setPlaceholderText('None')
+    #A typed parameter with a default shows it while its field is empty
+    spec = parameterSpec(name)
+    _input.setPlaceholderText(spec.default if spec is not None and spec.default else 'None')
     _input.setObjectName(f'qle_{name}')
     _input.setFont(formated_font)
     #Function that adjusts the width to the content
@@ -713,7 +1061,7 @@ def addParamToManager(self, key, value, params_manager=None, params=None, *args)
     
     #Creating a horizontal layout for the label and input
     pair_layout = QHBoxLayout()
-    pair_layout.setContentsMargins(0, 0, 0, 0) #(Iz,Ar,De,Ab)
+    pair_layout.setContentsMargins(0, 0, 0, 0) #(left, top, right, bottom)
     pair_layout.setSpacing(0)
     pair_layout.addWidget(_label)
     pair_layout.addWidget(_input)
@@ -827,7 +1175,7 @@ def searchText(self, *args):
     #Checking if self.MySearchWidget already exists
     if not self.dict_MySearchWidget.get(textEditor.objectName(), None):
         #Instantiating Search
-        self.MySearchWidget = MySearchWidget(self, textEditor)
+        self.MySearchWidget = MySearchWidget(self.appContext, textEditor)
         self.MySearchWidget.setStyleSheet( self.dict_styledSheets['MySearchWidget'] )
         #Adding instance to search engine dictionary
         self.dict_MySearchWidget[textEditor.objectName()] = self.MySearchWidget
@@ -842,7 +1190,6 @@ def searchText(self, *args):
         parent = textEditor.parentWidget().parentWidget()
         parent.splitterMoved.connect(lambda : self.moveMySearchWidget(textEditor))
         self.MySearchWidget.setParent(textEditor)
-        top_right = textEditor.mapToGlobal(textEditor.rect().topRight())
         #Showing window and defining search text
         self.MySearchWidget.myShow()
         self.MySearchWidget.qle_textSearch.setText(selectedText)
@@ -1080,7 +1427,9 @@ def findQuerySeparator(textEditor, forward=True):
         textEditor (QPlainTextEdit): The editor whose cursor is moved.
         forward (bool): True for the next separator, False for the previous one.
     """
-    separators = sqlSeparatorPositions(textEditor.toPlainText())
+    text = textEditor.toPlainText()
+    #As positions of the cursor: Qt counts an emoji as two characters
+    separators = utf16Positions(text, sqlSeparatorPositions(text))
     cursor = textEditor.textCursor()
     if forward:
         found = [pos for pos in separators if pos >= cursor.selectionEnd()]
@@ -1170,15 +1519,16 @@ def addNextOccurrence(self, *args):
     if cursor.hasSelection():
         #Getting the selection
         findText = cursor.selectedText()
-        len_text = len(findText)
         #Looking for the next occurrence
         text = textEditor.toPlainText()
-        right_index = text.find(findText, cursor.selectionEnd())
+        #Qt counts an emoji as two characters: the positions are converted to the ones of the text and back
+        right_index = text.find(findText, indexFromUtf16(text, cursor.selectionEnd()))
         if right_index != -1:
             #Creating new cursor
             new_cursor = textEditor.textCursor()
-            new_cursor.setPosition(right_index)
-            new_cursor.movePosition(QTextCursor.MoveOperation.Right, QTextCursor.MoveMode.KeepAnchor, len_text)
+            start, end = utf16Positions(text, (right_index, right_index + len(findText)))
+            new_cursor.setPosition(start)
+            new_cursor.setPosition(end, QTextCursor.MoveMode.KeepAnchor)
             #Saving the previous cursor
             if cursor not in textEditor.multiCursorList:
                 textEditor.multiCursorList.append(cursor)

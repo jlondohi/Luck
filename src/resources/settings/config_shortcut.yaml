@@ -2,7 +2,12 @@
 # 1. The keys are aligned with the language file
 # 2. Do not define shortcuts here; the program searches here only when it needs one.
 # 3. This follows the Qt and GTK standard, where modifiers are written in English. No spaces.
-# 4. {} is replaced with the next letter from the title in the currently selected language.
+# 4. {} is replaced with the letter of the menu in the current language (header-keys of the language file).
+# 5. A key of a submenu (such as language or font) opens that submenu at the pointer.
+# 6. The sections result-table, status-table, tree and params are the context menus of those parts of the window.
+#    Their keys work while that part has the focus and act on its current cell, row or item.
+#    The same key may be used in two of these parts (result-table and status-table are the same part),
+#    but not a key of the other sections, which work in the whole window.
 
 # NOTE: The following shortcuts are reserved for the editor.  
 # Defining them in this shortcut configuration file may cause bugs or unexpected behavior.
@@ -34,8 +39,9 @@ header:
   edit: Alt+{}
   select: Alt+{}
   view: Alt+{}
-  go:
+  go: Alt+{}
   sql: Alt+{}
+  settings: Alt+{}
   ai: Alt+{}
   help: Alt+{}
 file:
@@ -49,12 +55,18 @@ file:
   open-param-block:
   save-param:
   save-param-as:
+  close-tab: Ctrl+F4
   close: Alt+F4
+  session-backup:
+  backup-choose:
+  backup-stop:
+  backup-restore:
 edit:
   search: Ctrl+F
   replace: Ctrl+H
   comment: Ctrl+}
   super-com: Ctrl+Shift+}
+  uppercase:
 select:
   stpq: Ctrl+Shift+Up
   stnq: Ctrl+Shift+Down
@@ -64,6 +76,7 @@ select:
   ac-above: Ctrl+Alt+Up
   ac-below: Ctrl+Alt+Down
 view:
+  language:
   profile:
   font:
   ifse: Ctrl++
@@ -85,22 +98,76 @@ sql:
   sel-dsn:
   con-dsn:
   stop-run:
+  abandon-run:
   run-query: F9
   run-selected:
   run-all: F10
   run-above:
   run-below:
+  schedule-run:
+  scheduled-runs:
   save-result: F5
   save-result-as: Shift+F5
+  query-results:
+  query-plan:
   tmplts: F7
   assistant: F8
   start/end-log: Ctrl+L
+  packs:
 ai:
-  analize-query1:
-  analize-query2:
+  analyze-query1:
+  analyze-query2:
+settings:
+  high-contrast:
+  keep-awake:
+  moon-chase:
+  open-with:
+  edit:
+  organization-pack:
+  export-preferences:
+  import-preferences:
+  restore-defaults:
 help:
+  documentation: F1
+  report:
   about: Ctrl+J
   update: Ctrl+U
+result-table:
+  copy-value:
+  copy-value-header:
+  copy-as-filter:
+  copy-table:
+  profile:
+  compare:
+  copy-row:
+  copy-row-header:
+  copy-column:
+  sort-asc:
+  sort-desc:
+  restore:
+status-table:
+  go-to-query:
+  stop:
+  abandon:
+  rerun-previous:
+  rerun-current:
+  run-current-following:
+tree:
+  update:
+  update-all:
+  expand-collapse:
+  expand-all:
+  collapse-all:
+  copy:
+  collapse:
+params:
+  copy:
+  paste:
+  del-all:
+  del-bag:
+  open:
+  save:
+  save-as:
 buttons:
   downloads:
   styler:

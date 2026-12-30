@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The edges and corners of the frameless windows show the resize cursor and resize them.
 
 The mouse events are sent to the native window (``QWindow``) of the real windows (the

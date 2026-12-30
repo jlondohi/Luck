@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Place where each query starts in the editor text.
 
 "Go to query" of the status table puts the editor cursor where the query of a row
@@ -8,7 +9,7 @@ place must be the first character of the query, not a comment or a space before 
 import pytest
 
 from MyPackages.utils import execute_methods
-from MyPackages.utils.execute_methods import splitSqlStatements, statementStarts
+from MyPackages.core.sqlText import splitSqlStatements, statementStarts
 
 
 def runStatements(text):

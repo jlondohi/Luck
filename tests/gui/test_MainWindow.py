@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Isolated start and close of the real MainWindow.
 
 The window is built as the splash screen builds it, with the application resources
@@ -53,8 +54,11 @@ def mainWindow(qtbot, srcPath, userDataDir, connectCalls):
     #The connection is attempted in a second thread when the window is shown
     qtbot.waitUntil(lambda: bool(connectCalls) and window.asyncConnMan.isFinished(), timeout=5000)
     yield window
+    #Closed with the method of the class: a test may replace close on the window (a refused
+    ##close), and a window left open keeps its threads running until it is garbage collected,
+    ##which aborts Python
     if window.isVisible():
-        window.close()
+        type(window).close(window)
 
 
 def testMainWindowStartsWithTheGivenFolders(mainWindow, srcPath, userDataDir):
@@ -98,11 +102,11 @@ def testNothingIsWrittenOutsideTheGivenFolder(mainWindow, isolatedUserDirs, user
     assert userDataDir.parent != isolatedUserDirs
 
 
-def testTheSessionBackupIsASubmenuOfTheFileMenu(mainWindow):
-    assert mainWindow.menuSessionBackup.menuAction() in mainWindow.menuFile.actions()
+def testTheSessionBackupIsASubmenuOfTheSettingsMenu(mainWindow):
+    assert mainWindow.menuSessionBackup.menuAction() in mainWindow.menuSettings.actions()
     assert mainWindow.menuSessionBackup.actions()[0] is mainWindow.actionBackupChoose
 
-    mainWindow.menuFile.aboutToShow.emit()
+    mainWindow.menuSettings.aboutToShow.emit()
 
     #A first start has no backup folder: there is nothing to stop or restore
     assert not mainWindow.actionBackupStop.isEnabled()
@@ -119,7 +123,7 @@ def testTheChosenFolderGetsACopyOfTheSessionAtEachSave(mainWindow, userDataDir, 
                         lambda *args, **kwargs: str(backupDir))
 
     mainWindow.actionBackupChoose.trigger()
-    mainWindow.menuFile.aboutToShow.emit()
+    mainWindow.menuSettings.aboutToShow.emit()
     assert mainWindow.actionBackupStop.isEnabled()
     assert mainWindow.close()
 
@@ -128,3 +132,132 @@ def testTheChosenFolderGetsACopyOfTheSessionAtEachSave(mainWindow, userDataDir, 
     stored = YamlHandler(str(userDataDir / 'Settings' / 'config_app.yaml')).index
     assert stored[backupSetting] == str(backupDir)
     assert 'dataPath' not in stored and 'resourcesPath' not in stored
+
+
+# --- The Settings menu ---------------------------------------------------------------------
+
+def testTheSettingsAreGatheredInTheSettingsMenu(mainWindow):
+    window = mainWindow
+    settings = [action for action in window.menuSettings.actions() if not action.isSeparator()]
+
+    assert settings == [window.menuLanguage.menuAction(), window.menuProfile.menuAction(),
+                        window.menuFont.menuAction(), window.actionHighContrast, window.actionTabSpace, window.actionResultFetch,
+                        window.actionKeepAwake, window.actionMoonChase, window.actionOpenWith,
+                        window.actionDefaultPack, window.menuOrganizationPack.menuAction(),
+                        window.menuSessionBackup.menuAction(),
+                        window.menuEditSettings.menuAction(), window.actionExportPreferences,
+                        window.actionImportPreferences, window.actionRestoreDefaults]
+    #Only their place changed: they left the menus where they were
+    moved = set(settings)
+    for menu in (window.menuFile, window.menuView, window.menuSQL):
+        assert moved.isdisjoint(menu.actions())
+    assert window.actionWordWrap in window.menuView.actions()
+    assert window.actionRestoreDefaults.text() == window.i18nNes('settings', 'restore-defaults')
+
+
+def testTheMovedActionsKeepTheirShortcuts(mainWindow):
+    from PyQt6.QtGui import QKeySequence
+
+    assert mainWindow.actionResultFetch.shortcut() == QKeySequence(mainWindow.shc('view', 'result-fetch'))
+
+
+def testTheTitleBarShowsTheSettingsMenuBetweenSqlAndHelp(mainWindow, monkeypatch):
+    from PyQt6.QtWidgets import QMenu
+
+    title = mainWindow.fm_title
+    order = [title.layout.indexOf(button) for button in (title.bt_sql, title.bt_settings, title.bt_help)]
+    assert order == sorted(order) and title.bt_settings.text().replace('&', '') == mainWindow.i18nNes('header', 'settings')
+    shown = []
+    monkeypatch.setattr(QMenu, 'exec', lambda menu, *args: shown.append(menu))
+
+    title.bt_settings.click()
+
+    assert shown == [mainWindow.menuSettings]
+
+
+@pytest.fixture
+def restartSteps(monkeypatch):
+    """The new process and the exit of a restart, mocked: nothing is started."""
+    import importlib
+    from PyQt6.QtWidgets import QApplication
+
+    module = importlib.import_module('MyPackages.MainWindow')
+    steps = []
+    monkeypatch.setattr(module.subprocess, 'Popen', lambda *args, **kwargs: steps.append('new process'))
+    monkeypatch.setattr(QApplication, 'exit', lambda *args: steps.append('exit'))
+    return steps
+
+
+def answerRestore(monkeypatch, answer):
+    """Answer the confirmation of the restore with `answer`; return the texts shown."""
+    from MyPackages.utils import window_methods
+    shown = []
+
+    def exec_(box):
+        shown.append(box.text())
+        return answer
+    monkeypatch.setattr(window_methods.QMessageBox, 'exec', exec_)
+    return shown
+
+
+def settingsSnapshot(folder) -> dict:
+    return {path.name: path.read_bytes() for path in sorted(folder.iterdir()) if path.is_file()}
+
+
+def testRestoringReplacesTheSettingsAfterTheCloseAndRestarts(mainWindow, userDataDir, srcPath,
+                                                             restartSteps, monkeypatch):
+    from PyQt6.QtWidgets import QMessageBox
+    shown = answerRestore(monkeypatch, QMessageBox.StandardButton.Yes)
+    userSettings = userDataDir / 'Settings'
+    (userSettings / 'config_app.yaml').write_text('changed: true\n', encoding='utf-8')
+    (userSettings / 'mine.yaml').write_text('own: true\n', encoding='utf-8')
+
+    mainWindow.actionRestoreDefaults.trigger()
+
+    assert shown == [mainWindow.i18nNes('settings', 'restore-confirm')]
+    assert not mainWindow.isVisible() and restartSteps == ['new process', 'exit']
+    distributed = settingsSnapshot(AppPaths(srcPath).settingsDir)
+    restored = settingsSnapshot(userSettings)
+    #The session settings saved by the close (with the DSN of the session) were replaced too
+    assert {name: restored[name] for name in distributed} == distributed
+    assert (userSettings / 'mine.yaml').read_text(encoding='utf-8') == 'own: true\n'
+    assert (userDataDir / 'Sessions' / 'session.json').is_file()
+
+
+def testARefusedConfirmationChangesNothing(mainWindow, userDataDir, restartSteps, monkeypatch):
+    from PyQt6.QtWidgets import QMessageBox
+    answerRestore(monkeypatch, QMessageBox.StandardButton.No)
+    before = settingsSnapshot(userDataDir / 'Settings')
+
+    mainWindow.actionRestoreDefaults.trigger()
+
+    assert mainWindow.isVisible() and restartSteps == []
+    assert settingsSnapshot(userDataDir / 'Settings') == before
+
+
+def testARefusedCloseChangesNothing(mainWindow, userDataDir, restartSteps, monkeypatch):
+    from PyQt6.QtWidgets import QMessageBox
+    answerRestore(monkeypatch, QMessageBox.StandardButton.Yes)
+    (userDataDir / 'Settings' / 'config_app.yaml').write_text('changed: true\n', encoding='utf-8')
+    monkeypatch.setattr(mainWindow, 'close', lambda: False)
+
+    mainWindow.actionRestoreDefaults.trigger()
+
+    assert restartSteps == []
+    assert (userDataDir / 'Settings' / 'config_app.yaml').read_text(encoding='utf-8') == 'changed: true\n'
+
+
+def testAFailedCopyIsToldAndLuckRestartsAnyway(mainWindow, restartSteps, monkeypatch, caplog):
+    from PyQt6.QtWidgets import QMessageBox
+    from MyPackages.utils import window_methods
+    shown = answerRestore(monkeypatch, QMessageBox.StandardButton.Yes)
+
+    def failingCopy(source, user):
+        raise PermissionError('read-only folder')
+    monkeypatch.setattr(window_methods, 'restoreDistributedSettings', failingCopy)
+
+    mainWindow.actionRestoreDefaults.trigger()
+
+    assert shown[-1] == mainWindow.i18nNes('settings', 'restore-failed')
+    assert restartSteps == ['new process', 'exit']
+    assert 'The distributed settings could not be restored' in caplog.text

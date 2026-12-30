@@ -5,16 +5,16 @@ QFrame {{
 }}
 
 QFrame#fm_search[search="true"] {{
-    border: 2px solid var(--1st-border-color);
+    border: 2px solid var(--field-border-color);
 }}
 
 QFrame#fm_search[search="false"] {{
-    border: 2px solid var(--1st-border-color);
+    border: 2px solid var(--field-border-color);
     border-bottom: none;
 }}
 
 QFrame#fm_replace {{
-    border: 2px solid var(--1st-border-color);
+    border: 2px solid var(--field-border-color);
     border-top: none;
 }}
 
@@ -24,7 +24,7 @@ QLineEdit {{
     color: {2};
     background-color: {3};
 	font: var(--1st-font);
-    border: 1px solid var(--1st-border-color);
+    border: 1px solid var(--field-border-color);
     border-top-right-radius: 0px;
     border-bottom-right-radius: 0px;
     padding: 4px;
@@ -50,6 +50,6 @@ QPushButton {{
 }}
 
 QPushButton:hover {{
-	background-color: var(--2nd-bg-color);
+	background-color: var(--tool-hover-color);
 	border-radius: 5px;
 }}

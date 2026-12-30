@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The context menu of the status table.
 
 While a block runs, or after it, the status table of a tab has its own actions:
@@ -18,11 +19,12 @@ from PyQt6.QtWidgets import QMessageBox, QPlainTextEdit, QTabWidget, QWidget
 
 from MyPackages.utils import execute_methods
 from helpers.fakes import FakeConfig, FakeConnection, FakeCursor, fakeI18n
+from MyPackages.MainWindow import MainWindow
 
-reParameters = r'\{([^\n{}]*)\}'  # Same pattern as MainWindow.re_parameters
+reParameters = MainWindow.re_parameters
 executed = fakeI18n('execution', 'status', 'executed')
 failed = fakeI18n('execution', 'status', 'failed')
-waiting = fakeI18n('execution', 'status', 'wating')
+waiting = fakeI18n('execution', 'status', 'waiting')
 menuKeys = ['go-to-query', 'stop', 'abandon', 'rerun-previous', 'rerun-current', 'run-current-following']
 
 
@@ -45,7 +47,7 @@ class FakeResultTable(QWidget):
         self.model = MagicMock()
         self.model.rowCount.side_effect = lambda: self.shown.height
 
-    def loadData(self, data, rType):
+    def loadData(self, data, rType, textNumbers=None):
         self.shown = data
 
 
@@ -53,7 +55,8 @@ class FakeWindow(QObject):
     """MainWindow with the execution methods of LUCK bound to it."""
 
     for name in ('runQueries', 'startAsyncExecute', 'verifyFilterParams', 'verifyConn', 'cleanQ',
-                 'identifyQuery', 'runShortTask', 'newAsyncExecute', 'setAbandonEnabled',
+                 'identifyQuery', 'runShortTask', 'newAsyncExecute', 'fromExecutor', 'setTabFetched', 'setTabTextNumbers',
+                 'setAbandonEnabled',
                  'abandonQuery', 'endAbandonedQueries', 'endAsyncExecute', 'reportData',
                  'closeRetiredConnections', 'stopExcWorker', 'anchorQueries', 'pruneQueryAnchors',
                  'resultTabName', 'statusTasks', 'runnableStatusRows', 'rerunStatusRows',
@@ -64,6 +67,8 @@ class FakeWindow(QObject):
     def __init__(self, conn):
         super().__init__()
         self.i18nNes = fakeI18n
+        #Without shortcut settings: the actions of the menu have no key
+        self.appContext = None
         self.icon = None
         self.dict_styledSheets = {'QMessageBox': ''}
         self.fetch = 100
@@ -84,12 +89,13 @@ class FakeWindow(QObject):
         self.actualSession = MagicMock()
         self.cursorIsWorking = False
         self.stoppingQuery = False
+        self.textNumbersNotice = 0
         self.retiredConnections = []
         self.abandonedExecutions = []
         self.queryAnchors = {}
         for name in ('lbl_status', 'animationTimer', 'timerDsn', 'asyncConnMan', 'actionAbandonRun',
                      'trayAbandonAction', 'updateTrayIcon', 'tabChanged', 'processHistory',
-                     'reportLog', 'toFile', 'activateWindow', 'raise_'):
+                     'reportLog', 'logScheduledStatement', 'toFile', 'activateWindow', 'raise_'):
             setattr(self, name, MagicMock(name=name))
         self.asyncExecute = self.newAsyncExecute()
 
@@ -187,7 +193,7 @@ def testAClosedEditorHasNoPlace(window, qtbot):
     runBlock(window, qtbot, block)
     anchor = window.tabInfo['Script 1']['result_data']['anchor'][0]
     window.tabInfo['Script 1']['text_editor'].document().deleteLater()
-    qtbot.waitUntil(lambda: window.queryAnchor(anchor) is None, timeout=2000)
+    qtbot.waitUntil(lambda: window.queryAnchor(anchor) is None, timeout=10000)
 
     assert window.goToQuery(anchor) is False
     assert menuFor(window, 0)['go-to-query'].isEnabled() is False

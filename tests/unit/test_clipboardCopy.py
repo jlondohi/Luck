@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The copy functions of the results grid keep their text and no longer read the
 cells one by one.
 

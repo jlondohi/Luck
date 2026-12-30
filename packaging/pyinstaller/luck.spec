@@ -7,7 +7,8 @@ checks the result. Directly::
     python -m PyInstaller --noconfirm --clean packaging/pyinstaller/luck.spec -- --optimize 2
 
 One-folder build: the executable and, next to it, the ``_internal`` folder with Python,
-the libraries and ``resources``. ``Luck.py`` finds ``resources`` there through
+the libraries and ``resources``. On Windows a second executable, ``Luck-cli.exe``, is the
+same program with a console, for the command line; both share the ``_internal`` folder. ``Luck.py`` finds ``resources`` there through
 ``sys._MEIPASS``. UPX is not used.
 """
 import argparse
@@ -31,6 +32,9 @@ isWindows = sys.platform == 'win32'
 
 developmentPackages = ['sphinx', 'alabaster', 'babel', 'docutils', 'pytest', '_pytest', 'pytestqt',
                        'Cython', 'pyximport', 'IPython', 'matplotlib', 'tkinter']
+#Libraries that polars can use but LUCK does not (the Excel files are written with
+##xlsxwriter): left out even when they are installed where LUCK is built
+unusedLibraries = ['pandas', 'pyarrow', 'numpy']
 
 #MyPackages must be importable to list its modules
 sys.path.insert(0, str(srcDir))
@@ -41,15 +45,15 @@ a = Analysis(
     binaries=[],
     #Every distributed file that is not code, in _internal/resources
     datas=[(str(luckBuild.resourcesDir), luckBuild.resourcesDir.name)],
-    #Every module of MyPackages, and xlsxwriter, which pandas imports only when it saves
-    ##an Excel file (execute_methods: to_excel(engine='xlsxwriter'))
+    #Every module of MyPackages, and xlsxwriter, which writes the Excel files
+    ##(ResultExport.writeExcel)
     hiddenimports=collect_submodules('MyPackages') + ['xlsxwriter'],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
     #Development tools of the environment (documentation, tests, compilers, notebooks)
-    ##that library hooks would otherwise bring in; LUCK never imports them
-    excludes=developmentPackages,
+    ##and unused libraries that library hooks would otherwise bring in; LUCK never imports them
+    excludes=developmentPackages + unusedLibraries,
     noarchive=False,
     optimize=specArgs.optimize,
 )
@@ -72,8 +76,28 @@ exe = EXE(
     icon=str(srcDir / 'resources' / 'icons' / 'app' / 'icon0.ico') if isWindows else None,
     version=luckBuild.windowsVersionInfo(luckBuild.readVersion()) if isWindows else None,
 )
+executables = [exe]
+if isWindows:
+    #The same program with a console: the messages of the command line (silent mode, DSN
+    ##commands) are shown in it. It shares the libraries and resources of the folder
+    executables.append(EXE(
+        pyz,
+        a.scripts,
+        luckBuild.interpreterOptions(specArgs.optimize),
+        exclude_binaries=True,
+        name=luckBuild.consoleAppName,
+        debug=False,
+        bootloader_ignore_signals=False,
+        strip=False,
+        upx=False,
+        console=True,
+        disable_windowed_traceback=False,
+        contents_directory=luckBuild.contentsFolder,
+        icon=str(srcDir / 'resources' / 'icons' / 'app' / 'icon0.ico'),
+        version=luckBuild.windowsVersionInfo(luckBuild.readVersion(), luckBuild.consoleAppName),
+    ))
 coll = COLLECT(
-    exe,
+    *executables,
     a.binaries,
     a.datas,
     strip=False,

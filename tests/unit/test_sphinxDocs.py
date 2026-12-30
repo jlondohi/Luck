@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The code reference of LUCK, built by Sphinx from docs/source.
 
 The reference documents each module with the name the code imports it with
@@ -108,9 +109,30 @@ def testTheReferenceBuildsWithoutWarnings(docsBuild):
     assert (outputDir / 'index.html').is_file()
 
 
+def userFolderContents(userDir):
+    """Each file and folder under the user folder, with its size and time, to find what wrote it."""
+    found = []
+    for path in sorted(userDir.rglob('*')):
+        status = path.stat()
+        kind = 'folder' if path.is_dir() else f'{status.st_size} bytes'
+        found.append(f'{path.relative_to(userDir).as_posix()} ({kind}, modified {status.st_mtime:.3f})')
+    return found
+
+
+def testTheContentsOfTheUserFolderNameEachFile(tmp_path):
+    (tmp_path / 'Luck' / 'Logs').mkdir(parents=True)
+    (tmp_path / 'Luck' / 'Logs' / 'Luck-Debug.log').write_text('line', encoding='utf-8')
+
+    found = userFolderContents(tmp_path)
+
+    assert [entry.split(' (')[0] for entry in found] == ['Luck', 'Luck/Logs', 'Luck/Logs/Luck-Debug.log']
+    assert '4 bytes' in found[2]
+
+
 def testTheBuildDoesNotTouchTheUserFolder(docsBuild):
     result, userDir, outputDir = docsBuild
-    assert list(userDir.iterdir()) == []
+    found = userFolderContents(userDir)
+    assert found == [], 'The documentation build wrote in the user folder:\n' + '\n'.join(found)
 
 
 def objectIds(outputDir, page):

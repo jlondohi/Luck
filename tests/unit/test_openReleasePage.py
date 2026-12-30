@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Tests for window_methods.openReleasePage (release page of an update).
 
 The browser opener and the message box are mocks: no page or dialog is opened.

@@ -1,0 +1,8 @@
+levelOne:
+- ingestion_year
+- ingestion_month
+- ingestion_day
+- ORDER BY ingestion_year DESC, ingestion_month DESC, ingestion_day DESC
+- WHERE ingestion_year = {ingestion_year} AND ingestion_month = {ingestion_month} AND ingestion_day = {ingestion_day}
+- (ingestion_year*10000 + ingestion_month*100 + ingestion_day) AS ingestion_date
+- ROW_NUMBER() OVER (PARTITION BY {VAR} ORDER BY ingestion_year DESC , ingestion_month DESC, ingestion_day DESC) AS rn

@@ -9,13 +9,13 @@ They represent both the identity of this project and a personal tribute, and are
 ## Trademark Scope
 
 This policy applies **only** to the name **LUCK** and its logo.  
-The source code of the application is licensed separately under the **GNU General Public License v3 (GPLv3)**.
+The source code of the application is licensed separately under the **GNU General Public License, version 3 or later (GPLv3+)**.
 
 ---
 
 ## Rules for Use and Redistribution
 
-1. The source code may be forked, modified, and redistributed under the terms of the GPLv3.
+1. The source code may be forked, modified, and redistributed under the terms of that license.
 2. Use of the **LUCK** name and logo is **restricted to official or explicitly authorized distributions**.
 3. Unauthorized forks or derivative distributions **must not use** the name **LUCK** or the original logo in a way that suggests affiliation, endorsement, or origin from the original author.
 4. Authorized derivative distributions may:

@@ -1,7 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The cell context menu of MyResultTable keeps its method and its menu apart.
 
-A real MyResultTable is built with a fake QObject parent and the real language file.
-``QMenu.exec`` is replaced on the menu instance, so no menu is really shown.
+A real MyResultTable is built from a fake context (a QObject) and the real language file,
+and its signals are connected as ``createResultTable`` does, to the functions of that fake
+window. ``QMenu.exec`` is replaced on the menu instance, so no menu is really shown.
 """
 import inspect
 from unittest.mock import MagicMock
@@ -14,6 +16,7 @@ from PyQt6.QtWidgets import QMenu
 from MyPackages.AppPaths import AppPaths
 from MyPackages.MyResultTable import MyResultTable
 from MyPackages.YamlHandler import YamlHandler
+from MyPackages.utils import results_table_methods
 from helpers.fakes import FakeConfig, makeFakeQtParent
 
 
@@ -26,11 +29,15 @@ def resultTable(qtbot, srcPath):
     parent = makeFakeQtParent(i18nNes=i18n,
                               cfg_session=FakeConfig({'internal_profile': 'test'}),
                               dict_profiles={'test': profile})
-    table = MyResultTable(parent)
+    table = MyResultTable(parent.appContext)
     qtbot.addWidget(table)
-    table.fakeParent = parent  #keeps the QObject parent alive
+    table.fakeParent = parent  #keeps the fake window alive
+    #As createResultTable connects them; the functions of the fake are read when called
+    table.statusMenuRequested.connect(
+        lambda *args: results_table_methods.showStatusMenu(parent, *args))
+    table.profileRequested.connect(lambda source: parent.profileResults(source))
     table.texts = {key: i18n('tab-result', 'cell-menu', key)
-                   for key in ('copy-value', 'copy-value-header', 'copy-vale-filter', 'copy-table')}
+                   for key in ('copy-value', 'copy-value-header', 'copy-vale-filter', 'copy-table', 'profile', 'compare')}
     return table
 
 
@@ -39,7 +46,7 @@ def testTheMethodIsNotReplacedByTheMenu(resultTable):
     assert isinstance(resultTable.cellContextMenu, QMenu)
 
 
-def testTheMenuHasItsFourActions(resultTable):
+def testTheMenuHasItsSixActions(resultTable):
     texts = [action.text() for action in resultTable.cellContextMenu.actions() if not action.isSeparator()]
 
     assert texts == list(resultTable.texts.values())
@@ -112,3 +119,11 @@ def testATableOfResultsShowsTheCopyMenu(resultTable):
 
     shown.assert_called_once()
     resultTable.fakeParent.statusMenu.assert_not_called()
+
+
+def testTheProfileActionProfilesThisTable(resultTable):
+    resultTable.fakeParent.profileResults = MagicMock(name='profileResults')
+
+    resultTable.profileAction.trigger()
+
+    resultTable.fakeParent.profileResults.assert_called_once_with(resultTable)

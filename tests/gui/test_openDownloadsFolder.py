@@ -1,8 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Tests for window_methods.openDownloadsFolder (downloads button of the title bar).
 
 The system opener is replaced by a mock: no folder is really opened.
 """
 import os
+import subprocess
 from unittest.mock import MagicMock
 
 import pytest
@@ -22,7 +24,7 @@ def opener(monkeypatch):
     messageBox = MagicMock(name='QMessageBox')
     monkeypatch.setattr(window_methods, 'QDesktopServices', services)
     monkeypatch.setattr(window_methods, 'QMessageBox', messageBox)
-    monkeypatch.setattr(window_methods.subprocess, 'run', missingOpener)
+    monkeypatch.setattr(subprocess, 'run', missingOpener)
     monkeypatch.setattr(os, 'startfile', missingOpener, raising=False)
     return services, messageBox.return_value
 

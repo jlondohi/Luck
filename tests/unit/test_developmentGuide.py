@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Development guide of LUCK.
 
 ``docs/DEVELOPMENT.md`` names files, folders and command-line options of the
@@ -20,7 +21,7 @@ def guideText():
 
 def optionsOf(path):
     """Long options declared with add_argument in a Python file."""
-    return set(re.findall(r"add_argument\([^)]*?'(--[a-z-]+)'", path.read_text(encoding='utf-8'), re.S))
+    return set(re.findall(r"add_argument\([^)]*?'(--[a-z0-9-]+)'", path.read_text(encoding='utf-8'), re.S))
 
 
 def testTheReadmeLinksToTheGuide():
@@ -49,7 +50,7 @@ def testThePathsNamedByTheGuideExist(guideText, path):
 
 
 def testTheDocumentedBuildOptionsExist(guideText):
-    documented = set(re.findall(r'`(--[a-z-]+)', guideText.split('## 8.')[1]))
+    documented = set(re.findall(r'`(--[a-z0-9-]+)', guideText.split('## 8.')[1]))
 
     assert documented == optionsOf(repoDir / 'packaging' / 'build.py')
 
@@ -57,7 +58,7 @@ def testTheDocumentedBuildOptionsExist(guideText):
 def testTheDocumentedRunOptionsExist(guideText):
     #First column of the options table: `-x`, `--option` or only `--option`
     section = guideText.split('## 4.')[1].split('## 5.')[0]
-    documented = set(re.findall(r'^\| (?:`-\w`, )?`(--[a-z-]+)', section, re.M))
+    documented = set(re.findall(r'^\| (?:`-\w`, )?`(--[a-z0-9-]+)', section, re.M))
 
     assert documented == optionsOf(repoDir / 'src' / 'Luck.py')
 

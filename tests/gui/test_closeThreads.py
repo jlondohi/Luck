@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Second threads are stopped when LUCK is closed.
 
 ``closeEvent`` used to call ``quit()`` on QThreads that override ``run()``, which does
@@ -7,17 +8,22 @@ running, the user chooses: keep working, cancel the query and close, or close
 without waiting. The threads here are real QThreads; the query is a fake one that
 blocks until it is cancelled. Dialogs and the process exit are mocked.
 """
+import importlib
 import logging
 import threading
 import time
 from functools import partial
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+import polars as pl
+import pyodbc
 import pytest
-from PyQt6.QtCore import QThread
+from PyQt6.QtCore import QObject, QThread, pyqtSignal
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QMessageBox, QWidget
 
+from MyPackages.AsyncMetadata import AsyncMetadata
 from MyPackages.utils import execute_methods, window_methods
 from helpers.fakes import FakeConfig, FakeConnection, fakeI18n, makeFakeMain
 
@@ -59,7 +65,7 @@ def window(qapp):
     editorThread.start()
     window = makeFakeMain(
         cfg_session=FakeConfig(), actualSession=MagicMock(), recordingLog=False,
-        asyncExecute=BlockingQuery(), asyncConnMan=ShortTask(), asynTree=ShortTask(),
+        asyncExecute=BlockingQuery(), asyncConnMan=ShortTask(), asyncTree=ShortTask(),
         editorThread=editorThread, metadataThread=MagicMock(isRunning=MagicMock(return_value=False)),
         cursorIsWorking=False, retiredConnections=[], abandonedExecutions=[], resultCopyWindows=[], relinkResults=MagicMock(), conn=FakeConnection(),
         askCloseWithRunningQuery=MagicMock(return_value='cancel'), trayIcon=MagicMock(),
@@ -70,7 +76,7 @@ def window(qapp):
     window.endAbandonedQueries = partial(execute_methods.endAbandonedQueries, window)
     yield window
     window.asyncExecute.cancelled.set()
-    for thread in (window.asyncExecute, window.asyncConnMan, window.asynTree, window.editorThread):
+    for thread in (window.asyncExecute, window.asyncConnMan, window.asyncTree, window.editorThread):
         try:
             thread.quit()
             thread.wait(5000)
@@ -87,14 +93,14 @@ def startQuery(window):
 def testClosingDuringAQueryCancelsItAndClosesTheConnection(window, caplog):
     startQuery(window)
     window.asyncConnMan.start()
-    window.asynTree.start()
+    window.asyncTree.start()
     connection = window.conn
 
     with caplog.at_level(logging.INFO):
         window_methods.closeEvent(window, MagicMock())
 
     assert window.asyncExecute.cancelled.is_set()
-    for thread in (window.asyncExecute, window.asyncConnMan, window.asynTree, window.editorThread):
+    for thread in (window.asyncExecute, window.asyncConnMan, window.asyncTree, window.editorThread):
         assert not thread.isRunning()
     assert connection.closed
     assert window.conn is None
@@ -287,3 +293,86 @@ def testWaitForThreadReturnsAtOnceForAStoppedThread():
 
     assert window_methods.waitForThread(thread, 'test')
     thread.wait.assert_not_called()
+
+
+#Metadata worker: its queued requests are dropped and it is waited for with a limit
+#---------------------------------------------------------------------------------
+#The package re-exports the class under the module name, so the module is loaded by path
+metadataModule = importlib.import_module('MyPackages.AsyncMetadata')
+
+
+class MetadataSender(QObject):
+    """Stands in for the window: queues requests to the worker in its thread."""
+    request = pyqtSignal(int, str, str, str, object)
+
+
+@pytest.fixture
+def metadataWorker(qapp, monkeypatch):
+    """A real metadata worker in its own QThread, on a fake server whose DESCRIBE is slow."""
+    state = SimpleNamespace(delay=0.4, ran=[], opened=[], started=threading.Event())
+
+    def connect(connectionString, **kwargs):
+        connection = FakeConnection()
+        state.opened.append(connection)
+        return connection
+
+    def readDatabase(query, connection):
+        state.ran.append(query)
+        state.started.set()
+        time.sleep(state.delay)
+        return pl.DataFrame({'name': ['n']})
+    monkeypatch.setattr(pyodbc, 'connect', connect)
+    monkeypatch.setattr(pl, 'read_database', readDatabase)
+    state.thread, state.worker, state.sender = QThread(), AsyncMetadata(), MetadataSender()
+    state.worker.moveToThread(state.thread)
+    state.sender.request.connect(state.worker.runRequest)
+    state.thread.start()
+    yield state
+    state.worker.stopRequests()
+    state.thread.quit()
+    state.thread.wait(10000)
+
+
+def queueDescribes(window, state, count):
+    """Queue `count` DESCRIBE requests, wait until the first one runs, and give the worker to the window."""
+    for number in range(count):
+        state.sender.request.emit(number, 'describe', 'DSN_A', f'DESCRIBE t{number}', None)
+    assert state.started.wait(5)
+    window.metadataThread, window.asyncMetadata = state.thread, state.worker
+
+
+def testClosingDropsTheQueuedMetadataRequestsAndClosesItsConnection(window, metadataWorker, caplog):
+    """Closing used to wait for every queued request: here 6 × 0.4 s."""
+    queueDescribes(window, metadataWorker, 6)
+    started = time.monotonic()
+
+    with caplog.at_level(logging.INFO):
+        window_methods.closeEvent(window, MagicMock())
+
+    assert time.monotonic() - started < 2
+    assert metadataWorker.ran == ['DESCRIBE t0']
+    assert not metadataWorker.thread.isRunning()
+    assert metadataWorker.opened[0].closed
+    assert 'WARNING' not in caplog.text and 'without waiting' not in caplog.text
+
+
+def testAMetadataRequestLongerThanTheLimitIsNotWaitedFor(window, metadataWorker, monkeypatch, caplog):
+    monkeypatch.setattr(window_methods, 'metadataStopTimeout', 200)
+    application = MagicMock()
+    monkeypatch.setattr(window_methods, 'QApplication', application)
+    metadataWorker.delay = 1.5
+    queueDescribes(window, metadataWorker, 3)
+    event = MagicMock()
+    started = time.monotonic()
+
+    with caplog.at_level(logging.INFO):
+        window_methods.closeEvent(window, event)
+
+    assert time.monotonic() - started < 1.2
+    assert 'The metadata thread did not stop within 200 ms while closing LUCK' in caplog.text
+    assert 'LUCK ends without waiting for the metadata request still running' in caplog.text
+    application.instance.return_value.aboutToQuit.connect.assert_called_once_with(window_methods.exitWithoutWaiting)
+    event.accept.assert_called_once()
+    #The running request ends by itself; the queued ones are never run
+    assert metadataWorker.thread.wait(5000)
+    assert metadataWorker.ran == ['DESCRIBE t0'] and metadataWorker.opened[0].closed

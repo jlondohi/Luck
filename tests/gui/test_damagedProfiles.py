@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The real MainWindow starts with damaged or missing style profiles.
 
 Each test builds the window over a temporary copy of src whose profiles are damaged, so

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Tests for the hidden message of MyPackages.utils.window_methods.disguiseFrame.
 
 The system temporary folder is replaced by an empty folder of the test, so the old

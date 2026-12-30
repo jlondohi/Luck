@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Privacy policy of LUCK.
 
 The published policy must describe what LUCK does on every supported system: it

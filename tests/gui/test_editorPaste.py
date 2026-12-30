@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Ctrl+V in the editor.
 
 The real editor of the window: with no text in the clipboard (empty, or an image or a
@@ -77,3 +78,29 @@ def testATextIsPastedWithoutItsFinalLineFeed(editor):
 
     assert editor.errors == []
     assert editor.toPlainText() == 'select 1\nselect 2-- copied'
+
+
+
+def testUndoAfterAPasteLeavesTheTextTypedBefore(editor):
+    editor.moveCursor(QTextCursor.MoveOperation.End)
+    QTest.keyClicks(editor, ' abc')
+    QApplication.clipboard().setText('XYZ')
+
+    paste(editor)
+    assert editor.toPlainText() == 'select 1\nselect 2 abcXYZ'
+    editor.undo()
+
+    assert editor.toPlainText() == 'select 1\nselect 2 abc'
+
+
+def testUndoAfterAPasteWithSeveralCursorsRemovesItAtEveryCursor(editor, mainWindow):
+    mainWindow.addCursorToAboveBelow(False, False)
+    assert editor.multiCursorEnabled
+    QApplication.clipboard().setText('X')
+
+    paste(editor)
+    pasted = editor.toPlainText()
+    editor.undo()
+
+    assert pasted.count('X') == 2
+    assert editor.toPlainText() == 'select 1\nselect 2'

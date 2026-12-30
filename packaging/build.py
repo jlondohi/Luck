@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Build LUCK with PyInstaller.
 
 Usage, from the repository root and with the development environment active::
@@ -10,6 +11,15 @@ that are distributed with the program, and checks the result. The application is
 in ``dist/Luck``: the executable, its ``_internal`` folder (Python, the libraries and
 ``resources``) and the documents. The same script works on Windows and Linux.
 
+On Windows the folder has a second executable, ``Luck-cli.exe``: the same program with a
+console, for the command line, whose messages the windowed ``Luck.exe`` cannot show. The
+check runs it with ``--help``.
+
+On Linux, the libraries of the build that ask for an executable stack lose that flag:
+glibc 2.41 and later refuse to load them, and LUCK would not start (the Python library
+of some interpreters has it, though Python never needs it). The check of the build
+fails if a library still asks for it.
+
 On Linux, ``--package`` also builds the distributed package: ``dist/Luck``,
 with a menu entry template, the icon and the script that installs the entry, in
 ``dist/Luck-<version>-linux-<machine>.tar.gz``.
@@ -17,11 +27,15 @@ with a menu entry template, the icon and the script that installs the entry, in
 The functions are also used by ``luck.spec``, which loads this file by its path.
 """
 import argparse
+import importlib.metadata
 import os
 import platform
+import re
 import shutil
+import struct
 import subprocess
 import sys
+import sysconfig
 import tarfile
 import tempfile
 import time
@@ -33,6 +47,8 @@ repoDir      = Path(__file__).resolve().parent.parent
 srcDir       = repoDir / 'src'
 resourcesDir = srcDir / 'resources'
 versionFile  = resourcesDir / 'settings' / 'version.yaml'
+#Default pack of LUCK, in the resources: a build can leave it out
+defaultPackFolder = Path('packs') / 'default'
 specFile     = repoDir / 'packaging' / 'pyinstaller' / 'luck.spec'
 distDir      = repoDir / 'dist'
 workDir      = repoDir / 'build'
@@ -40,11 +56,32 @@ workDir      = repoDir / 'build'
 #Name of the executable and of its folder in dist
 appName = 'Luck'
 #Product name shown by Windows in the properties of the executable
-productName = 'Luck - SQL Studio'
+productName = 'Luck - SQL Client'
+#Second executable of the Windows build: the same program with a console, for the command
+##line (silent mode, DSN commands), whose messages the windowed executable cannot show.
+##The Linux executable already writes to the terminal it is started from
+consoleAppName = f'{appName}-cli'
 #Folder, next to the executable, where PyInstaller puts everything else (its default)
 contentsFolder = '_internal'
 #Documents of the repository root distributed next to the executable
 distributedDocuments = ('LICENSE', 'README.md', 'TRADEMARK.md', 'PRIVACY-POLICY.md')
+#Folder with the licenses of the libraries that the build brings, and the file that lists them
+licensesFolder = 'licenses'
+licensesList = f'{licensesFolder}/README.md'
+#The Python packages that the build brings, with their license: the ones of requirements.txt and
+##their own dependencies. PyQt6 has no license file: its license is the one of LUCK, in LICENSE
+bundledPackages = {
+    'PyQt6': 'GPL-3.0-only', 'PyQt6-Qt6': 'LGPL-3.0-only', 'PyQt6-sip': 'BSD-2-Clause', 'polars': 'MIT',
+    'polars-runtime-32': 'MIT', 'XlsxWriter': 'BSD-2-Clause', 'tzdata': 'Apache-2.0', 'pyodbc': 'MIT-0',
+    'PyYAML': 'MIT', 'pycryptodome': 'BSD-2-Clause and public domain', 'requests': 'Apache-2.0',
+    'truststore': 'MIT', 'certifi': 'MPL-2.0', 'charset-normalizer': 'MIT', 'idna': 'BSD-3-Clause',
+    'urllib3': 'MIT', 'setuptools': 'MIT', 'pyinstaller': 'GPL-2.0-or-later with the exception of its bootloader'}
+#Names of the license files of a package
+licenseFileName = re.compile(r'(LICEN[CS]E|COPYING|NOTICE|AUTHORS)[^/]*', re.IGNORECASE)
+#The policy file with every setting, in a folder for the administrators
+adminPolicy = 'admin/policy.yaml'
+#Texts of Qt in the languages of LUCK: without them its buttons and dialogs would be in English
+qtTranslations = 'PyQt6/Qt6/translations/qtbase_es.qm'
 #Optimization level of the Python bytecode of the build: level 2 makes the build smaller,
 #and LUCK and its exports run without errors under python -OO
 defaultOptimize = 2
@@ -55,6 +92,15 @@ desktopTemplateName  = 'luck.desktop.in'
 installScriptName    = 'install-desktop-entry.sh'
 linuxIconName        = 'luck.png'
 appIconFile          = resourcesDir / 'icons' / 'app' / 'icon.png'
+#Windows errors of a program that a policy does not let run (Smart App Control blocks the
+##unsigned builds on some computers): 4551, an Application Control policy, and 1260, a
+##group policy
+policyBlockedErrors = (4551, 1260)
+#ELF: the program header that says whether the stack must be executable, and its
+##flag of execution
+elfMagic    = b'\x7fELF'
+ptGnuStack  = 0x6474E551
+pfExecute   = 0x1
 
 
 def readVersion(path: Path = versionFile) -> str:
@@ -103,8 +149,11 @@ def interpreterOptions(optimize: int) -> list[tuple[str, None, str]]:
     return [('O', None, 'OPTION')] * optimize
 
 
-def windowsVersionInfo(version: str):
-    """Return the version resource of the Windows executable for ``version``."""
+def windowsVersionInfo(version: str, name: str = appName):
+    """
+    Return the version resource of the Windows executable ``name`` (``appName`` or
+    ``consoleAppName``) for ``version``.
+    """
     from PyInstaller.utils.win32.versioninfo import (FixedFileInfo, StringFileInfo, StringStruct,
                                                      StringTable, VarFileInfo, VarStruct,
                                                      VSVersionInfo)
@@ -115,11 +164,11 @@ def windowsVersionInfo(version: str):
         kids=[
             StringFileInfo([StringTable('040904B0', [
                 StringStruct('CompanyName', 'Julian D. Londono H.'),
-                StringStruct('FileDescription', productName),
+                StringStruct('FileDescription', productName if name == appName else f'{productName} (command line)'),
                 StringStruct('FileVersion', text),
-                StringStruct('InternalName', appName),
-                StringStruct('LegalCopyright', 'Copyright (C) 2024 Julian D. Londono H. Released under the GNU GPLv3.'),
-                StringStruct('OriginalFilename', f'{appName}.exe'),
+                StringStruct('InternalName', name),
+                StringStruct('LegalCopyright', 'Copyright (C) 2024-2026 Julian D. Londono H. Released under the GNU GPL, version 3 or later.'),
+                StringStruct('OriginalFilename', f'{name}.exe'),
                 StringStruct('ProductName', productName),
                 StringStruct('ProductVersion', text),
             ])]),
@@ -132,25 +181,187 @@ def executablePath(appDir: Path) -> Path:
     return appDir / (f'{appName}.exe' if sys.platform == 'win32' else appName)
 
 
-def checkBuild(appDir: Path, sourceResources: Path = resourcesDir) -> list[str]:
+def consoleExecutablePath(appDir: Path) -> Path | None:
+    """Return the path of the console executable in ``appDir`` (Windows), or None (Linux)."""
+    return appDir / f'{consoleAppName}.exe' if sys.platform == 'win32' else None
+
+
+def checkBuild(appDir: Path, sourceResources: Path = resourcesDir, defaultPack: bool = True) -> list[str]:
     """
-    Check the build folder ``appDir``: the executable, every file of ``resources`` in
-    the place where the application looks for it, and the distributed documents.
+    Check the build folder ``appDir``: the executables, every file of ``resources`` in
+    the place where the application looks for it, the distributed documents, and that no
+    library asks for an executable stack. Without ``defaultPack``, the default pack must
+    not be in the build.
 
     Returns:
         list[str]: The problems found; empty when the build is complete.
     """
     problems = []
-    if not executablePath(appDir).is_file():
-        problems.append(f'Missing executable: {executablePath(appDir).name}')
+    for path in (executablePath(appDir), consoleExecutablePath(appDir)):
+        if path is not None and not path.is_file():
+            problems.append(f'Missing executable: {path.name}')
     builtResources = appDir / contentsFolder / sourceResources.name
+    if not defaultPack and (builtResources / defaultPackFolder).exists():
+        problems.append(f'Not wanted in the build: {defaultPackFolder.as_posix()}')
     for item in sorted(sourceResources.rglob('*')):
+        if not defaultPack and item.is_relative_to(sourceResources / defaultPackFolder):
+            continue
         if item.is_file() and not (builtResources / item.relative_to(sourceResources)).is_file():
             problems.append(f'Missing resource: {item.relative_to(sourceResources).as_posix()}')
-    for name in distributedDocuments:
+    if not (appDir / contentsFolder / qtTranslations).is_file():
+        problems.append(f'Missing texts of Qt: {qtTranslations}')
+    for name in (*distributedDocuments, adminPolicy):
         if not (appDir / name).is_file():
             problems.append(f'Missing document: {name}')
+    #PyQt6 has no license file of its own
+    for name in ('Python-LICENSE.txt', 'README.md', *(name for name in bundledPackages if name != 'PyQt6')):
+        if not (appDir / licensesFolder / name).exists():
+            problems.append(f'Missing license: {name}')
+    for item in executableStackFiles(appDir) if appDir.is_dir() else ():
+        problems.append(f'Asks for an executable stack (glibc 2.41 and later refuse it): '
+                        f'{item.relative_to(appDir).as_posix()}')
     return problems
+
+
+def executableStackFlags(path: Path) -> int | None:
+    """
+    Return the position in ``path`` of the flags of its ``PT_GNU_STACK`` program header
+    when they ask for an executable stack, or None: when they do not, when the file has
+    no such header, or when it is not an ELF file (a Windows build has none).
+    """
+    try:
+        with open(path, 'rb') as file:
+            header = file.read(64)
+            if len(header) < 52 or header[:4] != elfMagic or header[4] not in (1, 2) or header[5] not in (1, 2):
+                return None
+            is64 = header[4] == 2
+            order = '<' if header[5] == 1 else '>'
+            if is64:
+                tableOffset, = struct.unpack_from(order + 'Q', header, 0x20)
+                entrySize, entries = struct.unpack_from(order + 'HH', header, 0x36)
+            else:
+                tableOffset, = struct.unpack_from(order + 'I', header, 0x1C)
+                entrySize, entries = struct.unpack_from(order + 'HH', header, 0x2A)
+            #p_flags follows p_type in a 64-bit header, and is the seventh field in a 32-bit one
+            flagsField = 4 if is64 else 24
+            if entrySize < flagsField + 4:
+                return None
+            file.seek(tableOffset)
+            table = file.read(entrySize * entries)
+    except OSError:
+        return None
+    for index in range(len(table) // entrySize):
+        entry = index * entrySize
+        kind, = struct.unpack_from(order + 'I', table, entry)
+        if kind == ptGnuStack:
+            flags, = struct.unpack_from(order + 'I', table, entry + flagsField)
+            return tableOffset + entry + flagsField if flags & pfExecute else None
+    return None
+
+
+def executableStackFiles(appDir: Path) -> list[Path]:
+    """Return the files of ``appDir`` that ask for an executable stack, not following links."""
+    return sorted(item for item in appDir.rglob('*')
+                  if item.is_file() and not item.is_symlink() and executableStackFlags(item) is not None)
+
+
+def clearExecutableStack(path: Path) -> bool:
+    """
+    Remove the request of an executable stack from the ELF file ``path``, changing only the
+    flag of execution of its ``PT_GNU_STACK`` header, as ``patchelf --clear-execstack`` does.
+
+    Returns:
+        bool: True when the file asked for it and was changed.
+    """
+    position = executableStackFlags(path)
+    if position is None:
+        return False
+    with open(path, 'r+b') as file:
+        order = '<' if file.read(6)[5] == 1 else '>'
+        file.seek(position)
+        flags, = struct.unpack(order + 'I', file.read(4))
+        file.seek(position)
+        file.write(struct.pack(order + 'I', flags & ~pfExecute))
+    return True
+
+
+def copyPackageLicenses(folder: Path) -> list[str]:
+    """
+    Copy to ``folder`` the license files of ``bundledPackages`` as they are installed where LUCK is
+    built, in a folder for each one.
+
+    Returns:
+        list[str]: The rows of the list: the name, version, license and source of each package.
+    """
+    rows = []
+    for name, license in bundledPackages.items():
+        distribution = importlib.metadata.distribution(name)
+        #Only its own files: setuptools also brings copies of other packages, in _vendor
+        files = [file for file in distribution.files or ()
+                 if licenseFileName.fullmatch(file.name) and '.dist-info' in file.parts[0]]
+        for file in files:
+            target = folder / name / file.name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(distribution.locate_file(file), target)
+        rows.append(f'| {name} | {distribution.version} | {license} | '
+                    f'https://pypi.org/project/{name}/{distribution.version}/ |')
+    return rows
+
+
+def copySystemLicenses(appDir: Path, folder: Path) -> list[str]:
+    """
+    Copy to ``folder`` the ``copyright`` file of each package of Debian or Ubuntu whose libraries the
+    Linux build brings.
+
+    Returns:
+        list[str]: The names of the packages; empty on Windows, whose build has no library of the
+        system, and on a distribution without dpkg.
+    """
+    if sys.platform == 'win32' or shutil.which('dpkg-query') is None:
+        return []
+    packages = set()
+    for library in sorted((appDir / contentsFolder).glob('*.so*')):
+        found = subprocess.run(['dpkg-query', '-S', f'*/{library.name}'], capture_output=True, text=True).stdout
+        packages |= {line.split(':')[0] for line in found.splitlines()[:1]}
+    copied = []
+    for package in sorted(packages):
+        source = Path('/usr/share/doc') / package / 'copyright'
+        if source.is_file():
+            folder.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, folder / f'{package}.txt')
+            copied.append(package)
+    return copied
+
+
+def addLibraryLicenses(appDir: Path) -> None:
+    """
+    Write in ``appDir`` the licenses of what the build brings that is not of LUCK: Python, its
+    packages and, on Linux, the libraries of the system. Their terms ask to distribute them together.
+    """
+    folder = appDir / licensesFolder
+    folder.mkdir(exist_ok=True)
+    for source in (Path(sys.base_prefix) / 'LICENSE.txt', Path(sysconfig.get_path('stdlib')) / 'LICENSE.txt'):
+        if source.is_file():
+            shutil.copyfile(source, folder / 'Python-LICENSE.txt')
+            break
+    rows = copyPackageLicenses(folder)
+    system = copySystemLicenses(appDir, folder / 'system')
+    lines = ['# Licenses of the libraries', '',
+             'LUCK is under the GNU General Public License, version 3 or later (`LICENSE`). Its packages also bring',
+             'these libraries, each one under its own license, whose files are in its folder. They are not modified, but for',
+             'a flag of execution that the Linux build removes from some of them.', '',
+             '| Library | Version | License | Source |', '|---|---|---|---|',
+             f'| Python | {platform.python_version()} | PSF-2.0 (`Python-LICENSE.txt`, with the ones of the libraries of '
+             f'Python) | https://www.python.org/downloads/release/python-{platform.python_version().replace(".", "")}/ |',
+             *rows, '',
+             'PyQt6 is under the GPL, version 3, whose text is the one of `LICENSE`. The source code of Qt is in',
+             'https://download.qt.io/archive/qt/, and the licenses of what Qt brings in',
+             'https://doc.qt.io/qt-6/licenses-used-in-qt.html. The icons and the fonts of LUCK have their notices in',
+             f'`{contentsFolder}/resources/licenses/THIRD_PARTY_NOTICES.md`.']
+    if system:
+        lines += ['', 'The Linux package also brings libraries of the system where it is built, whose notices are in',
+                  f'`system`: {", ".join(system)}. Their source code is in https://packages.ubuntu.com/.']
+    (appDir / licensesList).write_text('\n'.join(lines) + '\n', encoding='utf-8')
 
 
 def folderSize(folder: Path) -> int:
@@ -258,7 +469,7 @@ def checkLinuxPackage(archive: Path) -> list[str]:
         parts = Path(name).parts
         if name.startswith('/') or '..' in parts or parts[0] != appName:
             problems.append(f'Entry outside the {appName} folder: {name}')
-    for name in (appName, installScriptName, desktopTemplateName, linuxIconName, *distributedDocuments):
+    for name in (appName, installScriptName, desktopTemplateName, linuxIconName, *distributedDocuments, adminPolicy):
         member = members.get(f'{appName}/{name}')
         if member is None or not member.isfile():
             problems.append(f'Missing in the package: {name}')
@@ -267,8 +478,41 @@ def checkLinuxPackage(archive: Path) -> list[str]:
     return problems
 
 
+def consoleTest(appDir: Path, seconds: int = 60) -> list[str]:
+    """
+    Run the console executable of the Windows build with ``--help`` and check that it prints
+    the options of the command line and ends with code 0: its messages reach the console.
+    Nothing is checked on Linux, which has no second executable. No user folder is used:
+    the options are read before anything else. When a policy of the computer does not let
+    the unsigned executable run, the check is left out with a note: the build is not at fault.
+
+    Returns:
+        list[str]: The problems found; empty when the console shows the messages.
+    """
+    path = consoleExecutablePath(appDir)
+    if path is None:
+        return []
+    try:
+        result = subprocess.run([str(path), '--help'], capture_output=True, timeout=seconds)
+    except OSError as error:
+        if getattr(error, 'winerror', None) in policyBlockedErrors:
+            print(f'Note: {path.name} was not checked: a policy of this computer does not let it run ({error})')
+            return []
+        return [f'The console executable did not run: {error}']
+    except subprocess.TimeoutExpired as error:
+        return [f'The console executable did not run: {error}']
+    output = result.stdout.decode(errors='replace')
+    if result.returncode != 0 or '--silent' not in output:
+        return [f'The console executable did not print its options (code {result.returncode}): '
+                f'{(output + result.stderr.decode(errors="replace")).strip()[:300]}']
+    return []
+
+
 def build(optimize: int) -> Path:
-    """Clean the previous build, run PyInstaller and copy the documents. Return the build folder."""
+    """
+    Clean the previous build, run PyInstaller, copy the documents and remove the request of
+    an executable stack from the libraries that have it. Return the build folder.
+    """
     appDir = distDir / appName
     for folder in (appDir, workDir / 'luck'):
         if folder.exists():
@@ -279,7 +523,56 @@ def build(optimize: int) -> Path:
                    cwd=repoDir, check=True)
     for name in distributedDocuments:
         shutil.copy2(repoDir / name, appDir / name)
+    (appDir / adminPolicy).parent.mkdir(exist_ok=True)
+    shutil.copy2(repoDir / 'src' / 'resources' / adminPolicy, appDir / adminPolicy)
+    addLibraryLicenses(appDir)
+    for item in executableStackFiles(appDir):
+        clearExecutableStack(item)
+        print(f'Executable stack flag removed: {item.relative_to(appDir).as_posix()}')
     return appDir
+
+
+def packProblems(folders: list[Path]) -> list[str]:
+    """
+    Check the packs of a build, all of them together, as LUCK will read them.
+
+    Returns:
+        list[str]: The problems; empty when LUCK can use the packs.
+    """
+    if not folders:
+        return []
+    sys.path.insert(0, str(srcDir))
+    from MyPackages.core.packCheck import checkPack
+    from MyPackages.core.settingPacks import defaultPackName, readPackManifest
+    problems = [f'{folder}: {problem}' for folder in folders if folder.is_dir()
+                for problem in checkPack(folder, readVersion())[0]]
+    problems += [f'{folder}: it is not a folder' for folder in folders if not folder.is_dir()]
+    names = [folder.resolve().name for folder in folders]
+    if len(set(names)) != len(names) or defaultPackName in names:
+        problems.append(f"The packs need different names, and '{defaultPackName}' is the one of LUCK")
+    if not problems:
+        #Its organization must be in the build too, not only next to it in this computer
+        extends = readPackManifest(folders[-1].resolve(), names[-1], readVersion()).get('extends')
+        if extends and extends not in names:
+            problems.append(f"'{names[-1]}' needs the pack '{extends}': add it with another --pack before it")
+    return problems
+
+
+def includePacks(folders: list[Path], packsDir: Path) -> None:
+    """Copy the packs to the resources of the build and name the last one as the one to use."""
+    if not folders:
+        return
+    from MyPackages.core.packCheck import bundledPackText, packFiles
+    from MyPackages.core.settingPacks import bundledFileName
+    for folder in folders:
+        target = packsDir / folder.resolve().name
+        target.mkdir(parents=True)
+        #Only what LUCK reads: a folder in use can have other things
+        for name in packFiles:
+            if (folder / name).is_file():
+                shutil.copy2(folder / name, target / name)
+        print(f'Pack included: {target.name}')
+    (packsDir / bundledFileName).write_text(bundledPackText(folders[-1].resolve().name), encoding='utf-8')
 
 
 def main() -> int:
@@ -290,16 +583,31 @@ def main() -> int:
                         help='Start the built application with a temporary user folder and check it runs.')
     parser.add_argument('--package', action='store_true',
                         help='Linux only: also build the .tar.gz package with the menu entry.')
+    parser.add_argument('--pack', action='append', type=Path, default=[], metavar='FOLDER',
+                        help='Include the pack of an organization, which LUCK uses at once. It can be repeated: '
+                             'the organization first and its area last, the one that is used.')
+    parser.add_argument('--without-default-pack', action='store_true',
+                        help='Leave the default pack of assistants, templates and words out of the build.')
     args = parser.parse_args()
     if args.package and not sys.platform.startswith('linux'):
         parser.error('--package builds the Linux package; the Windows package is not available yet.')
 
+    #Before the build, which takes minutes
+    problems = packProblems(args.pack)
+    if problems:
+        parser.error('\n'.join(problems))
+
     start = time.perf_counter()
     appDir = build(args.optimize)
+    includePacks(args.pack, appDir / contentsFolder / resourcesDir.name / 'packs')
+    if args.without_default_pack:
+        shutil.rmtree(appDir / contentsFolder / resourcesDir.name / defaultPackFolder)
     print(f'Build of LUCK {readVersion()} in {appDir} '
           f'({folderSize(appDir) / 2**20:.1f} MiB, {time.perf_counter() - start:.0f} s, optimize={args.optimize})')
 
-    problems = checkBuild(appDir)
+    problems = checkBuild(appDir, defaultPack=not args.without_default_pack)
+    if not problems:
+        problems = consoleTest(appDir)
     if args.smoke_test and not problems:
         problems = smokeTest(appDir)
     if args.package and not problems:

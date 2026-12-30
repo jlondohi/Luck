@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Optional automatic update check at start, disabled by default.
 
 When ``update-check-days`` is greater than 0, LUCK checks for a newer version at

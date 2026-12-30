@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """
 Style sheets of LUCK: reads a CSS file and replaces its ``var(--name)`` variables with
 the values of its ``:root`` block or of the settings (for example, the fonts).
@@ -19,7 +20,6 @@ class CssHandler:
         content (str): CSS content without the :root block.
         variables (dict): Dictionary of parsed CSS variables.
         rendered (str): CSS content with variables applied.
-        userVars (dict): Dictionary of user-defined variables.
 
     Methods:
         __init__(self, css_path='', **userArgs): Initializes the CssHandler and loads the CSS if the path exists.
@@ -44,7 +44,6 @@ class CssHandler:
         self.content     = ''
         self.variables   = {}
         self.rendered    = ''
-        self.userVars    = {}
         if os.path.exists(css_path):
             self.load()
             self.render()

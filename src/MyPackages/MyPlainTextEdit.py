@@ -1,26 +1,69 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """
 The SQL editor of LUCK: line numbers, syntax highlighting, autocompletion and several
 cursors.
 """
 #Importing native packages
+import re
 import time
 
 #Importing PyQt6 packages
 from PyQt6.QtWidgets import (QApplication, QTextEdit
     , QPlainTextEdit, QCompleter)
 from PyQt6.QtGui import (QTextCursor, QColor
-    , QFont, QPainter, QTextFormat, QPalette, QPen)
+    , QFont, QPainter, QTextFormat, QPalette)
 from PyQt6.QtCore import (Qt, pyqtSignal, QRect
     , QRect, QStringListModel, QTimer)
-from MyPackages import MyLineNumberArea
+from MyPackages.MyLineNumberArea import MyLineNumberArea
+from MyPackages.core.completionNames import completionWords
+from MyPackages.core.sqlText import indexFromUtf16
 
 #Importing SyntaxHighlighter as Class
 from MyPackages.MySyntaxHighlighter import MySyntaxHighlighter
 
+#Words of the autocompletion list measured for its width (the first ones, as it shows them)
+completionWidthRows = 50
+#Optional key of the style profiles with the color of the selections of several cursors,
+##and the color used when a profile does not have it or its value is not a color (orange,
+##half transparent: #AARRGGBB)
+multiCursorKey = 'editor-multicursor'
+defaultMultiCursorColor = '#7FFFA500'
+
+def multiCursorColor(profile) -> QColor:
+    """
+    Color of the selections of several cursors in a style profile (``editor-multicursor``);
+    the default color when the profile does not have it or its value is not a color.
+
+    Args:
+        profile (dict): The style profile.
+
+    Returns:
+        QColor: The color.
+    """
+    color = profile.get(multiCursorKey) if isinstance(profile, dict) else None
+    if isinstance(color, str) and QColor.isValidColorName(color):
+        return QColor(color)
+    return QColor(defaultMultiCursorColor)
 #Keys that the completer handles while its list is open: Tab and Enter insert the
 ##selected word, Escape and Shift+Tab close the list
 completerKeys = (Qt.Key.Key_Tab, Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Escape,
                  Qt.Key.Key_Backtab)
+
+#A name of SQL: plain, in double quotes, in backquotes or in brackets
+sqlName = r'(?:[A-Za-z_][\w$]*|"[^"\n]+"|`[^`\n]+`|\[[^\]\n]+\])'
+#The text before the cursor ends with one or two names, a dot and the start of a word
+##(``p.``, ``p.tot``, ``ventas.pedidos.``): the list shows what the names name
+qualifiedWord = re.compile(rf'(?<![\w$.])(?:(?P<first>{sqlName})\.)?(?P<second>{sqlName})\.(?P<word>\w*)$')
+
+def unquoteName(name: str) -> str:
+    """Return a name of SQL without its double quotes, backquotes or brackets."""
+    if len(name) > 1 and (name[0], name[-1]) in (('"', '"'), ('`', '`'), ('[', ']')):
+        return name[1:-1]
+    return name
+
+#Shortest pause (ms) after which the text is processed (parameters and parentheses): the
+##gaps between the keys of normal typing are shorter
+typingPauseMs = 150
 
 #==================================================
 ### Creating a custom QPlainTextEdit class
@@ -34,6 +77,9 @@ class MyPlainTextEdit(QPlainTextEdit):
         focusIn (): Emitted when the editor gains focus.
         focusOut (): Emitted when the editor loses focus.
         textReady (object, str): Emitted when typing stops, passing the editor and its text.
+        textModified (object): Emitted with the editor when its text changes (not while suppressTextChanged is set).
+        totalLinesText (str): Emitted with the text of the total of lines when it changes.
+        lineBlockText (str): Emitted with the text of the line and column of the cursor, or of the selection.
 
     Attributes:
         multiCursorList (list): List of QTextCursor objects for multicursor mode.
@@ -41,19 +87,25 @@ class MyPlainTextEdit(QPlainTextEdit):
         searchedWord (str or None): The current searched word for highlighting.
         suppressTextChanged (bool): Flag to suppress textChanged events.
         app (QApplication): Reference to the QApplication instance.
-        parent (QWidget): Parent widget.
+        context (AppContext): The services of the application (i18nNes, cfg_session, dict_profiles).
         i18nNes (callable): Internationalization function.
         tabSpaces (int): Number of spaces per tab.
         lineNumberArea (QWidget): Widget for displaying line numbers.
         previousLine (int): Previously highlighted line number.
         completer (QCompleter): Autocomplete completer.
         completerModel (QStringListModel): Model for autocomplete suggestions.
+        qualifiedModel (QStringListModel): The names that a name before a dot names (the
+            columns of ``p.``), shown instead of the words of ``completerModel``.
+        qualifierNames (callable | None): Set by the window: called with the editor and the
+            name before the dot (one or two parts); returns the names it names, or None when
+            it is not resolved. Without it, a dot does not open a list.
         levelOne (list): List of autocomplete suggestions.
         blinkTimer (QTimer): Timer for blinking multicursors.
         blinkState (bool): State for blinking cursors.
-        contextList (list): List of context positions for highlighting.
         highlighter (MySyntaxHighlighter): Syntax highlighter instance.
         typingTimer (QTimer): Timer for detecting typing pauses.
+        parenthesisBlocks (list): The blocks of the lines with parentheses and their data,
+            from the last results applied (applyParentheses).
         reservedShortcuts (set): Set of reserved keyboard shortcuts.
         font (dict): Font configuration.
         internalProfile (str): Name of the internal profile.
@@ -64,7 +116,7 @@ class MyPlainTextEdit(QPlainTextEdit):
         colorNumer (QColor): Color for line numbers.
 
     Methods:
-        __init__(self, syntaxList, autoCompleteList, parent=None): Initializes the editor.
+        __init__(self, syntaxList, autoCompleteList, context, parent=None): Initializes the editor.
         scrollContentsBy(self, dx, dy, *args): Handles scrolling and re-highlighting.
         onTextChanged(self, *args): Handles textChanged events.
         onTypingStopped(self, *args): Handles typing pause and emits textReady.
@@ -83,6 +135,9 @@ class MyPlainTextEdit(QPlainTextEdit):
         mousePressEvent(self, event, *args): Handles mouse press events for multicursor and context menu.
         cursorChanged(self, *args): Updates the status bar with cursor/selection info.
         manageAutocomplete(self, event): Handles autocomplete popup logic.
+        qualifiedPrefix(self): Returns the name before a dot and the word after it.
+        showQualifiedCompletion(self): Shows the names that the name before a dot names.
+        refreshQualifiedCompletion(self): Shows that list again when its names arrive.
         keyPressEvent(self, event, *args): Handles a key, then updates the autocompletion list.
         handleKeyPress(self, event, *args): Handles key press events, including multicursor logic.
         nextChar(self, cursor=None, *args): Returns the next character after the cursor.
@@ -93,6 +148,8 @@ class MyPlainTextEdit(QPlainTextEdit):
         commentSelection(self, plus='', *args): Comments selected lines.
         uncommentSelection(self, *args): Uncomments selected lines.
         insertCompletion(self, completion, *args): Inserts an autocomplete completion.
+        setCompletionModel(self, model, *args): Takes the words of the autocompletion from a shared model.
+        completionListWidth(self, *args): Returns the width of the first words of the autocompletion list.
         textUnderCursor(self, *args): Returns the text under the cursor for autocomplete.
         changeWrapMode(self, status, *args): Changes the line wrap mode.
         startMultiCursor(self, *args): Starts multicursor mode.
@@ -105,19 +162,26 @@ class MyPlainTextEdit(QPlainTextEdit):
     focusIn     = pyqtSignal()
     focusOut    = pyqtSignal()
     textReady = pyqtSignal(object, str)
+    textModified   = pyqtSignal(object)
+    totalLinesText = pyqtSignal(str)
+    lineBlockText  = pyqtSignal(str)
 
-    def __init__(self, syntaxList, autoCompleteList, parent=None):
+    def __init__(self, syntaxList, autoCompleteList, context, parent=None):
         """
         Creates the editor of a script tab: line numbers, highlighting of the current line,
         SQL syntax highlighting, the autocompletion list and the timer of several cursors.
 
+        It takes its texts, settings and profiles from an ``AppContext`` and changes nothing
+        of a window: the window that creates it (``newScriptTab``) connects its signals.
+
         Args:
             syntaxList: Syntax lists of the highlighter (``MySyntaxHighlighter``).
             autoCompleteList: Settings with the words of the autocompletion (``levelOne``).
-            parent (MainWindow): The main window; its settings, profiles, texts and status bar
-                are used.
+            context (AppContext): The services of the application: texts, session settings
+                and style profiles.
+            parent (QWidget, optional): Parent widget. Defaults to None.
         """
-        super().__init__()
+        super().__init__(parent)
         #Slots
         self.multiCursorList     = []
         self.multiCursorEnabled  = False
@@ -125,22 +189,22 @@ class MyPlainTextEdit(QPlainTextEdit):
         self.suppressTextChanged = False
         
         self.app = QApplication.instance()
-        self.parent = parent
+        self.context = context
         
         #Language
-        self.i18nNes = parent.i18nNes
-        _lines = self.i18nNes('status-bar', 'lines')
+        self.i18nNes = context.i18nNes
         
         #Tab spaces
-        self.tabSpaces = self.parent.cfg_session.index.get('tab-spaces')
+        self.tabSpaces = self.context.cfg_session.index.get('tab-spaces')
 
         #Area for line numbering
         self.lineNumberArea = MyLineNumberArea(self)
         self.setViewportMargins(self.lineNumberAreaWidth(), 0, 0, 0)
         #Configuring and connecting signals for line numbering
         self.blockCountChanged.connect(self.updateLineNumberAreaWidth)
+        #The label is read at each change: the language may have changed since
         self.blockCountChanged.connect(
-            lambda count: self.parent.bt_totalLines.setText(f'{_lines} {count:,}')
+            lambda count: self.totalLinesText.emit(f"{self.i18nNes('status-bar', 'lines')} {count:,}")
         )
         self.updateRequest.connect(self.updateLineNumberArea)
         self.cursorPositionChanged.connect(self.highlightCurrentLine)
@@ -158,22 +222,29 @@ class MyPlainTextEdit(QPlainTextEdit):
 
         #Loading lists
         self.levelOne = autoCompleteList.index['levelOne']
-        #Defining the first list for testing
+        #The words are kept sorted without case, so the completer searches them by halves
+        ##(the names of a large source would make a full reading slow on each key)
         self.completerModel = QStringListModel()
-        self.completerModel.setStringList(self.levelOne)
+        self.completerModel.setStringList(completionWords(self.levelOne))
         self.completer.setModel(self.completerModel)
+        self.completer.setModelSorting(QCompleter.ModelSorting.CaseInsensitivelySortedModel)
+        #Rows of one height: the list lays out thousands of matches without measuring each one
+        self.completer.popup().setUniformItemSizes(True)
+        #The names after a dot (``p.``): their own small list, given by the window
+        self.qualifiedModel = QStringListModel(self)
+        self.qualifierNames = None
         #Functions associated with the flashing cursor in multicursor mode
         self.blinkTimer = QTimer(self)
         self.blinkTimer.setInterval(500)
         self.blinkTimer.timeout.connect(self.blinkCursors)
         self.blinkState = True
-        #Definitions for syntax
-        self.contextList = []
         #Adding SQL syntax highlighting
-        self.highlighter = MySyntaxHighlighter(  self.document(), syntaxList, self.parent )
+        self.highlighter = MySyntaxHighlighter(self.document(), syntaxList, self.context)
         #Establishing a timer to respond to changes in text
+        #The blocks of the lines with parentheses and their data (applyParentheses)
+        self.parenthesisBlocks = []
         self.typingTimer = QTimer(self)
-        self.typingTimer.setInterval(0)
+        self.typingTimer.setInterval(typingPauseMs)
         self.typingTimer.setSingleShot(True)
         self.typingTimer.timeout.connect(self.onTypingStopped)
         self.textChanged.connect(self.onTextChanged)
@@ -226,36 +297,22 @@ class MyPlainTextEdit(QPlainTextEdit):
         
     def onTextChanged(self, *args):
         """
-        Starts the typing timer and marks the tab that owns this editor as not saved (not the
-        current tab, which may be another one), updating the tooltips and icons of the tabs when
-        that changes. Does nothing while ``suppressTextChanged`` is set.
+        Starts the typing timer and emits ``textModified`` with this editor, so that the
+        window marks the tab that owns it as not saved (markEditorUnsaved). Does nothing while
+        ``suppressTextChanged`` is set.
         """
         #Handling the changed text suppressor
         if self.suppressTextChanged:
             return
         self.typingTimer.start()
-
-        #Marking the tab that owns this editor as changed, not the active tab: a
-        ##background editor (session restore) marked the visible tab.
-        ##Imported here: plain_text_edit_methods imports this module
-        from MyPackages.utils.plain_text_edit_methods import findTabDataByEditor
-        tab_data = findTabDataByEditor(self.parent.tabInfo, self)
-        if tab_data:
-            past = tab_data['saved']
-            present = False
-            tab_data['saved'] = present
-            #Updating only if there was a change
-            if past != present:
-                #Updating tab toolTips
-                self.parent.updateTabTooltips()
-                #Updating tab icons
-                self.parent.updateTabIcons()
+        self.textModified.emit(self)
             
     
     def onTypingStopped(self, *args):
         """
         Emits ``textReady`` with the editor and its text when typing stops, and sets the next
-        interval of the typing timer to the time that reading the text took, plus 10 ms.
+        interval of the typing timer to the time that reading the text took, plus 10 ms, and
+        never less than ``typingPauseMs``.
         """
         #Note, a time is calculated to dynamically modify Typingtimer Timer
         start = time.perf_counter()
@@ -264,7 +321,9 @@ class MyPlainTextEdit(QPlainTextEdit):
         #Setting with new value the timer
         end = time.perf_counter()
         lasted = int(round((end - start)*1000, 0)+10)
-        self.typingTimer.setInterval(lasted)
+        #A pause between two keys is not the end of the typing: the parameters and the
+        ##parentheses of the whole text are processed after a real pause
+        self.typingTimer.setInterval(max(lasted, typingPauseMs))
         self.textReady.emit(self, plainText)
     
     #Function to update the general profile presentation
@@ -273,8 +332,8 @@ class MyPlainTextEdit(QPlainTextEdit):
         Reads the font and the colors of the current profile from the session settings: the
         color of the current line, the background and the font and color of the line numbers.
         """
-        cfg_session = self.parent.cfg_session
-        profile = self.parent.dict_profiles
+        cfg_session = self.context.cfg_session
+        profile = self.context.dict_profiles
         self.dict_paramsEtl = {}
         #Extracting font, color and profile information
         self.font = cfg_session.index.get('prede_font')
@@ -285,6 +344,7 @@ class MyPlainTextEdit(QPlainTextEdit):
         self.painterColor = QColor(self.profile['editor-background-color'])
         self.fontLineNumer = QFont(self.font['editor-font'], int(self.font['editor-size']-1))
         self.colorNumer = QColor(self.profile['editor-color_num'])
+        self.multiCursorColor = multiCursorColor(self.profile)
 
     #Function to emit signal when focus is activated
     def focusInEvent(self, event, *args):
@@ -427,7 +487,7 @@ class MyPlainTextEdit(QPlainTextEdit):
         new_font.setPointSizeF(font_size)
         self.setFont(new_font)
         #Saving the new size in the config file
-        self.parent.cfg_session.index.get('prede_font')['editor-size'] = int(font_size)
+        self.context.cfg_session.index.get('prede_font')['editor-size'] = int(font_size)
         self.sizeChanged.emit(new_font)
 
     def mouseDoubleClickEvent(self, event, *args):
@@ -520,7 +580,7 @@ class MyPlainTextEdit(QPlainTextEdit):
             text = f'{_cursors}: {len(self.multiCursorList):,}'
         
         #Setting text
-        self.parent.bt_lineBlock.setText(text)
+        self.lineBlockText.emit(text)
     
     #Function to handle the Autocomplete
     def manageAutocomplete(self, event):
@@ -528,11 +588,19 @@ class MyPlainTextEdit(QPlainTextEdit):
         Shows the autocompletion list for the word before the cursor when it has three or more
         letters, and hides it when there is none. It is called after the key is applied
         (``keyPressEvent``), so the word includes the key just pressed. The keys of the open
-        list (Tab, Enter, Escape) are left to the completer by ``keyPressEvent``.
+        list (Tab, Enter, Escape) are left to the completer by ``keyPressEvent``. After a name
+        and a dot (``p.``), the list of what that name names is shown instead, from the dot on
+        (``showQualifiedCompletion``); a name that is not resolved keeps the usual list.
 
         Args:
             event (QKeyEvent): The key pressed.
         """
+        if self.showQualifiedCompletion():
+            return
+        #Back to the words of the editor after a list of names after a dot
+        if self.completer.model() is not self.completerModel:
+            self.completer.setModel(self.completerModel)
+            self.completer.setCompletionPrefix('')
         completionPrefix = self.textUnderCursor()
         if len(completionPrefix) < 1:
             self.completer.popup().hide()
@@ -541,9 +609,73 @@ class MyPlainTextEdit(QPlainTextEdit):
             popup = self.completer.popup()
             popup.setCurrentIndex(self.completer.completionModel().index(0, 0))
             cr = self.cursorRect()
-            cr.setWidth(self.completer.popup().sizeHintForColumn(0) + self.completer.popup().verticalScrollBar().sizeHint().width())
+            cr.setWidth(self.completionListWidth() + popup.verticalScrollBar().sizeHint().width())
             self.completer.complete(cr)
     
+    #The name before a dot and the word after it
+    def qualifiedPrefix(self, *args):
+        """
+        Return (name, word) when the text before the cursor ends with a name, a dot and the
+        start of a word (``p.to``): the name in one or two parts, without quotes, and the word,
+        maybe empty. Return None otherwise.
+        """
+        cursor = self.textCursor()
+        line = cursor.block().text()
+        match = qualifiedWord.search(line[:indexFromUtf16(line, cursor.positionInBlock())])
+        if match is None:
+            return None
+        parts = tuple(unquoteName(part) for part in (match.group('first'), match.group('second')) if part)
+        return parts, match.group('word')
+
+    #The list of the names after a dot
+    def showQualifiedCompletion(self, *args) -> bool:
+        """
+        Shows the names that the name before the dot names (``qualifierNames``), filtered by
+        the letters written after the dot, without the minimum of three letters. Returns
+        whether the text before the cursor has a name that the window resolved (the list is
+        then the one of that name, also while it is empty, until its columns arrive).
+        """
+        qualified = self.qualifiedPrefix() if self.qualifierNames is not None else None
+        names = self.qualifierNames(self, qualified[0]) if qualified else None
+        if names is None:
+            return False
+        self.qualifiedModel.setStringList(names)
+        if self.completer.model() is not self.qualifiedModel:
+            self.completer.setModel(self.qualifiedModel)
+        self.completer.setCompletionPrefix(qualified[1])
+        popup = self.completer.popup()
+        if self.completer.completionCount() == 0:
+            popup.hide()
+            return True
+        popup.setCurrentIndex(self.completer.completionModel().index(0, 0))
+        cr = self.cursorRect()
+        cr.setWidth(self.completionListWidth() + popup.verticalScrollBar().sizeHint().width())
+        self.completer.complete(cr)
+        return True
+
+    #Refreshing the list of the names after a dot when names arrive
+    def refreshQualifiedCompletion(self, *args):
+        """
+        Shows again the list of the names after a dot, when it is the list of the editor (the
+        columns of a table arrived after the dot was written). Called by the window.
+        """
+        if self.completer.model() is self.qualifiedModel and self.hasFocus():
+            self.showQualifiedCompletion()
+
+    #Width of the autocompletion list
+    def completionListWidth(self, *args) -> int:
+        """
+        Returns the width of the widest of the first words of the autocompletion list.
+
+        Only the first words are measured (``completionWidthRows``): with the names of a large
+        source, a short prefix can match thousands of words, and measuring them all would make
+        each key wait.
+        """
+        popup = self.completer.popup()
+        model = self.completer.completionModel()
+        rows = min(model.rowCount(), completionWidthRows)
+        return max((popup.sizeHintForIndex(model.index(row, 0)).width() for row in range(rows)), default=0)
+
     #Defining event for when special keys are pressed
     def keyPressEvent(self, event, *args):
         """
@@ -689,18 +821,25 @@ class MyPlainTextEdit(QPlainTextEdit):
                 line_count = len(lines)
                 #Counting number of cursors
                 num_cursors = len(self.multiCursorList)
-                #Comparing both
-                if line_count == num_cursors:
-                    #If the number of lines is equal to the number of cursors,
-                    #paste each line at each cursor
-                    for i, cursor in enumerate(self.multiCursorList):
-                        if i < line_count:
-                            cursor.insertText(lines[i])
-                else:
-                    #If the number of lines is not equal to the number of cursors,
-                    #paste the full text at each cursor
-                    for cursor in self.multiCursorList:
-                        cursor.insertText(text)
+                #The paste is one undo step, apart from the text typed before it: the edit
+                ##block belongs to the document, so it groups the insertions of every cursor
+                editBlock = QTextCursor(self.document())
+                editBlock.beginEditBlock()
+                try:
+                    #Comparing both
+                    if line_count == num_cursors:
+                        #If the number of lines is equal to the number of cursors,
+                        #paste each line at each cursor
+                        for i, cursor in enumerate(self.multiCursorList):
+                            if i < line_count:
+                                cursor.insertText(lines[i])
+                    else:
+                        #If the number of lines is not equal to the number of cursors,
+                        #paste the full text at each cursor
+                        for cursor in self.multiCursorList:
+                            cursor.insertText(text)
+                finally:
+                    editBlock.endEditBlock()
                 return
             #Ctrl + Shift + Right
             elif event.modifiers() == (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier) and key == Qt.Key.Key_Right:
@@ -848,7 +987,10 @@ class MyPlainTextEdit(QPlainTextEdit):
                     return
             #Ctrl + V
             elif event.modifiers() == Qt.KeyboardModifier.ControlModifier and key == Qt.Key.Key_V:
+                #One undo step, apart from the text typed before it
+                cursor.beginEditBlock()
                 cursor.insertText(clipboard_mod)
+                cursor.endEditBlock()
                 return
             #Enter - maintains indentation
             elif key in(Qt.Key.Key_Return, Qt.Key.Key_Enter):
@@ -1078,7 +1220,8 @@ class MyPlainTextEdit(QPlainTextEdit):
     #Insert autocomplete plugin
     def insertCompletion(self, completion, *args):
         """
-        Inserts the part of `completion` that is missing after the word under the cursor.
+        Inserts the part of `completion` that is missing after the word under the cursor (after
+        a dot, the letters written after it).
 
         Args:
             completion (str): The word chosen in the autocompletion list.
@@ -1089,16 +1232,36 @@ class MyPlainTextEdit(QPlainTextEdit):
 
         #Getting current cursor position
         cursor_pos = cursor.position()
-        #Moving the cursor to the beginning of the word under the cursor
-        cursor.movePosition(QTextCursor.MoveOperation.StartOfWord, QTextCursor.MoveMode.KeepAnchor)
-        #Getting the text under the cursor
-        current_text = cursor.selectedText()
-        #Inserting missing autocomplete text
+        #The word written: after a dot, the letters after it (maybe none)
+        if self.completer.model() is self.qualifiedModel:
+            current_text = self.completer.completionPrefix()
+        else:
+            #Moving the cursor to the beginning of the word under the cursor
+            cursor.movePosition(QTextCursor.MoveOperation.StartOfWord, QTextCursor.MoveMode.KeepAnchor)
+            #Getting the text under the cursor
+            current_text = cursor.selectedText()
+        #Inserting missing autocomplete text, as its own undo step: without the edit block,
+        ##the document merges it with the letters typed before, and Ctrl+Z removed both
         extra = completion[len(current_text):]
         cursor.clearSelection()
         cursor.setPosition(cursor_pos)
+        cursor.beginEditBlock()
         cursor.insertText(extra)
+        cursor.endEditBlock()
         self.setTextCursor(cursor)
+
+    #Replacing the words of the autocompletion
+    def setCompletionModel(self, model, *args):
+        """
+        Takes the words of the autocompletion from `model`: the window gives one model to all
+        its editors, so that the names of the source are kept and replaced once.
+
+        Args:
+            model (QStringListModel): Words sorted without regard to case
+                (``completionNames.completionWords``).
+        """
+        self.completerModel = model
+        self.completer.setModel(model)
 
     #Identifying text under the cursor for autocomplete
     def textUnderCursor(self, *args):
@@ -1168,10 +1331,8 @@ class MyPlainTextEdit(QPlainTextEdit):
         #Painting depending on whether the multicursor is active or not
         ##Multicursor active
         if self.multiCursorEnabled:
-            #Orange color with medium transparency
-            #For multicursor selection
-            color = QColor(255, 165, 0, 127)
-            painter.setBrush(color)
+            #The selections, in the color of the style profile
+            painter.setBrush(self.multiCursorColor)
 
             for cursor in self.multiCursorList:
                 if cursor.hasSelection():
@@ -1226,13 +1387,5 @@ class MyPlainTextEdit(QPlainTextEdit):
                         #Drawing the yellow rectangle
                         painter.setPen(Qt.PenStyle.NoPen)
                         painter.drawRoundedRect(selection_rect, 2, 2)
-        
-        #Indifferent to multicursor state
-        ##PENDING. Drawing the bottom yellow tilde at contextList positions
-        painter.setPen(QPen(QColor('yellow'), 1, Qt.PenStyle.SolidLine))  # Yellow color for the tilde
 
-        if len(self.contextList) > 0:
-            for position in self.contextList:
-                line = position[2]
-                column = position[3]        
         painter.end()

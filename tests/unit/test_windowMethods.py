@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Import tests for MyPackages.utils.window_methods.
 
 ``winreg`` only exists on Windows. The module must load without it, so that
