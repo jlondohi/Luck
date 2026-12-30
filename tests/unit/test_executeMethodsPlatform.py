@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Platform-specific code of MyPackages.utils.execute_methods.
 
 ``ctypes.wintypes`` is only needed by ``getFullUsername`` on Windows, so the

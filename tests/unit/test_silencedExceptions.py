@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Exceptions that were silenced without logging.
 
 Every ``except`` block of ``src`` that neither logs, raises, uses the exception nor
@@ -15,13 +16,21 @@ import pytest
 
 from MyPackages.utils import (execute_methods, plain_text_edit_methods, results_table_methods,
                               tabs_methods, window_methods)
-from helpers.fakes import FakeConfig, makeFakeMain
+from helpers.fakes import FakeConfig, bindExportFunctions, makeFakeMain
 
 #Silent blocks that are correct as they are: (file, function, caught exception) and why
 justifiedSilentBlocks = {
     ('AdminPolicy.py', 'load', 'FileNotFoundError'): 'no administrator policy is the normal case',
     ('Luck.py', 'readUserAppSettings', 'FileNotFoundError'): 'first start: the built-in log limits are used',
-    ('AsynTree.py', 'downloadTree', 'Exception'):
+    ('Luck.py', 'readAppliedOptions', '(OSError, UnicodeError, yaml.YAMLError, AttributeError)'):
+        'read before the debug log exists; the synchronization reads it again and logs what is wrong',
+    ('SilentRun.py', 'hasConsole', '(AttributeError, ValueError)'): 'no standard streams (Luck.exe) or closed ones: nobody can answer',
+    ('SilentRun.py', 'readAppSettings', 'FileNotFoundError'): 'no settings yet: the built-in login timeout is used',
+    ('queryRows.py', 'typedSeries', '(TypeError, OverflowError)'):
+        'values of several types in one column are built again with their common type',
+    ('packCheck.py', 'checkPack', '(OSError, UnicodeError)'): 'reading the same file already gave its problem',
+    ('settingPacks.py', 'readInherited', 'FileNotFoundError'): 'first start: nothing was inherited yet',
+    ('AsyncTree.py', 'downloadTree', 'Exception'):
         'the statistics query is no longer run, so nothing can fail there',
     ('MyParamsManager.py', 'actionPaste', 'json.JSONDecodeError'): 'the clipboard holds no JSON',
     ('MyResultTable.py', 'headerMenuH', 'TypeError'): 'disconnect() without a previous connection',
@@ -32,6 +41,7 @@ justifiedSilentBlocks = {
     ('execute_methods.py', 'getFullUsername', 'KeyError'): 'unknown account: the default name is used',
     ('execute_methods.py', 'abandonQuery', 'TypeError'): 'disconnect() without a previous connection',
     ('file_methods.py', 'writeAtomically', 'FileNotFoundError'): 'a new file has no permissions to keep',
+    ('open_with_methods.py', 'offeredExecutable', 'OSError'): 'LUCK is not offered for the .sql files: the usual case',
     ('plain_text_edit_methods.py', 'changeSpacePerTab', 'ValueError'): 'the user is told (warnInvalidNumber)',
     ('plain_text_edit_methods.py', 'goToLineBlock', 'ValueError'): 'the user is told (warnInvalidNumber)',
     ('results_table_methods.py', 'changeFetch', 'ValueError'): 'the user is told (warnInvalidNumber)',
@@ -193,7 +203,7 @@ def testAnUnreadableOriginalScriptIsLogged(monkeypatch, tmp_path, caplog):
 
     def failingOpen(*args, **kwargs):
         raise PermissionError('denied')
-    monkeypatch.setattr(tabs_methods, 'open', failingOpen, raising=False)
+    monkeypatch.setattr(tabs_methods, 'readScript', failingOpen)
 
     with caplog.at_level(logging.WARNING):
         changed = tabs_methods.unsavedChanges(window, 'tab')
@@ -207,7 +217,7 @@ def testAnUnreadableOriginalScriptIsLogged(monkeypatch, tmp_path, caplog):
 def quickExport(monkeypatch, tmp_path):
     messageBox = MagicMock()
     monkeypatch.setattr(execute_methods, 'QMessageBox', messageBox)
-    window = makeFakeMain(cfg_app=FakeConfig({'dataPath': str(tmp_path)}))
+    window = bindExportFunctions(makeFakeMain(cfg_app=FakeConfig({'dataPath': str(tmp_path)})))
 
     def run(system):
         monkeypatch.setattr(execute_methods.platform, 'system', lambda: system)
@@ -232,7 +242,7 @@ def testAnExportThatCannotBeOpenedOnWindowsIsReported(quickExport, monkeypatch, 
 
 def testAnExportThatCannotBeOpenedOnLinuxIsReported(quickExport, monkeypatch, tmp_path, caplog):
     #xdg-open is installed but fails (code 4: no application found)
-    monkeypatch.setattr(execute_methods.subprocess, 'call', lambda command: 4)
+    monkeypatch.setattr(execute_methods.subprocess, 'call', lambda command, **options: 4)
 
     with caplog.at_level(logging.WARNING):
         msg = quickExport('Linux')
@@ -244,7 +254,7 @@ def testAnExportThatCannotBeOpenedOnLinuxIsReported(quickExport, monkeypatch, tm
 
 
 def testAnExportWithoutXdgOpenIsReported(quickExport, monkeypatch, caplog):
-    def missingOpener(command):
+    def missingOpener(command, **options):
         raise FileNotFoundError(2, 'No such file or directory', command[0])
     monkeypatch.setattr(execute_methods.subprocess, 'call', missingOpener)
 
@@ -256,7 +266,7 @@ def testAnExportWithoutXdgOpenIsReported(quickExport, monkeypatch, caplog):
 
 
 def testAnExportThatOpensShowsNoMessage(quickExport, monkeypatch, caplog):
-    monkeypatch.setattr(execute_methods.subprocess, 'call', lambda command: 0)
+    monkeypatch.setattr(execute_methods.subprocess, 'call', lambda command, **options: 0)
 
     with caplog.at_level(logging.WARNING):
         msg = quickExport('Linux')

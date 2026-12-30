@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Stop execution does not freeze the interface.
 
 "Stop execution" used to call ``cursor.cancel()`` on the interface thread: some
@@ -17,8 +18,9 @@ from PyQt6.QtCore import QObject, pyqtSignal
 
 from MyPackages.utils import execute_methods
 from helpers.fakes import fakeI18n
+from MyPackages.MainWindow import MainWindow
 
-reParameters = r'\{([^\n{}]*)\}'  # Same pattern as MainWindow.re_parameters
+reParameters = MainWindow.re_parameters
 
 
 class WindowSignals(QObject):
@@ -36,6 +38,8 @@ def window(qapp):
     fake.cursorIsWorking = True
     fake.stoppingQuery = False
     fake.dict_styledSheets = {'QMessageBox': ''}
+    #No scheduled run is running (a mock attribute would act as one)
+    fake.activeScheduledRun = None
     return fake
 
 
@@ -121,6 +125,8 @@ def testANewQueryIsQueuedWhenNoStopIsPending(window):
     window.verifyFilterParams = MethodType(execute_methods.verifyFilterParams, window)
     window.cfg_app.index.get.return_value = None              #no queue limit
     window.asyncExecute.tasks = execute_methods.pl.DataFrame()
+    #The running block is on the DSN of the window
+    window.asyncExecute.dsn = None
 
     execute_methods.runQueries(window, 'SELECT 2;')
 

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """
 The window functions of the main window: the window and its frames, the icons and
 tooltips of the tabs, styles and profiles, languages, opening and saving files, drag and
@@ -6,27 +7,51 @@ bound to ``MainWindow`` as methods, so they take the window as ``self``.
 """
 
 #Importing native packages
-import os, sys, platform, subprocess, tempfile \
-    , string, random, base64, getpass, socket \
-    , logging, threading, time
-from datetime import datetime, date
+import os, platform, tempfile \
+    , string, random, base64 \
+    , logging, threading, time, copy
+from datetime import date
+from pathlib import Path
+import polars as pl
 from Crypto.Cipher import AES
-from Crypto.Util.Padding import pad, unpad
+from Crypto.Util.Padding import unpad
 from functools import partial
 #Importing PyQt6 packages
 from PyQt6.QtWidgets import (QApplication
-    , QFileDialog, QMessageBox, QTabBar, QToolButton)
-from PyQt6.QtGui import (QCursor
-    , QDragEnterEvent, QDragMoveEvent, QDropEvent, QIcon, QDesktopServices)
-from PyQt6.QtCore import (Qt, QUrl, QMetaObject, QDateTime, QLocale)
+    , QFileDialog, QInputDialog, QMessageBox, QTabBar, QToolButton, QWidget, QMenu, QAbstractButton
+    , QLabel, QGroupBox, QLineEdit, QTabWidget, QComboBox)
+from PyQt6.QtGui import (QCursor, QAction
+    , QDragEnterEvent, QDragMoveEvent, QDropEvent, QDesktopServices, QFontDatabase)
+from PyQt6.QtCore import (Qt, QUrl, QMetaObject, QDateTime, QLibraryInfo, QLocale
+    , QProcess, QProcessEnvironment, QTranslator)
 #Importing custom classes and methods
-from MyPackages import (AboutWidget, Updater, YamlHandler
-    , MyResultTable, MyPlainTextEdit, MyParamsManager
-    , MyTooltip, MySearchWidget)
+from MyPackages.AboutWidget import AboutWidget
+from MyPackages.Updater import Updater
+from MyPackages.YamlHandler import YamlHandler
+from MyPackages.MyResultTable import MyResultTable
+from MyPackages.MyTreeView import MyTreeView
+from MyPackages.MyPlainTextEdit import MyPlainTextEdit, multiCursorKey
+from MyPackages.MyParamsManager import MyParamsManager
+from MyPackages.MyTooltip import MyTooltip
+from MyPackages.MySearchWidget import MySearchWidget
 from MyPackages.MyTooltip import errorPointerKey
 from MyPackages.AdminPolicy import AdminPolicy
+from MyPackages.utils.file_methods import (readParameterFile, readScript, restoreDistributedSettings, bundledOnLinux,
+                                          externalProgramEnvironment)
 from MyPackages.ResultCopyWindow import ResultCopyWindow
+from MyPackages.core.resultProfile import profileColumns, profileFrame
+from MyPackages.core.resultCompare import (CompareError, changeColumn, columnColumn, compareFrames,
+    firstColumn, secondColumn)
+from MyPackages.core.localSql import LocalSqlError, localTables, runLocalSql
+from MyPackages.core.queryPlan import PlanError, planQuery, planWarnings
+from MyPackages.core.profileNames import currentProfileName, hasValidNames, namesKey
+from MyPackages.core.settingPacks import (dataSourceLabel, defaultPackSetting, hasDefaultPack, inheritedFileName
+    , inheritedSettings, markProblemTold)
+from MyPackages.core.sqlText import sameText, textFingerprint
+from MyPackages.core.systemLanguage import followSystem, matchLanguage, systemLanguageCodes, systemLanguageSetting
 from MyPackages.UnlinkedResultsWindow import UnlinkedResultsWindow
+from MyPackages.utils.screen_placement import (fractionsOfArea, geometryFromFractions, keepInsideScreen,
+                                               screenNamed)
 from MyPackages.SessionHandler import backupSetting, backupFileName, checkBackupFolder
 
 #==================================================================
@@ -75,13 +100,17 @@ def onTabCloseClicked(self, tab_name):
 #Function to update the tabBar toolTips
 def updateTabTooltips(self):
     """
-    Gives every tab the tooltip built from its data (``buildTabTooltip``); a tab without data
-    gets an empty one.
+    Gives every tab the tooltip built from its data (``buildTabTooltip``); a settings tab gets
+    the path of its file, and a tab without data an empty one.
     """
     tabBar = self.tabWidget.tabBar()
     for tab_index in range(self.tabWidget.count()):
         tab_name = self.tabWidget.widget(tab_index).objectName()
         tab_data = self.tabInfo.get(tab_name)
+        settingsData = self.settingsTabs.get(tab_name)
+        if settingsData is not None:
+            tabBar.setTabToolTip(tab_index, str(settingsData['path']))
+            continue
         if not tab_data:
             tabBar.setTabToolTip(tab_index, '')
             continue
@@ -101,7 +130,8 @@ def updateTabIcons(self):
     #Going through each of the tabs
     for tab_index in range(self.tabWidget.count()):
         tab_name = self.tabWidget.widget(tab_index).objectName()
-        tab_data = self.tabInfo.get(tab_name)
+        #A settings tab has a saved state as a script tab
+        tab_data = self.tabInfo.get(tab_name) or self.settingsTabs.get(tab_name)
         #Early release condition
         if not tab_data:
             continue
@@ -133,9 +163,9 @@ def updateTabIcons(self):
 #Function to build the toolTips
 def buildTabTooltip(self, tab_data: dict) -> str:
     """
-    Builds the tooltip of a tab: the name, path and saved state of its file, when it has one,
-    and, for a result, whether it is partial (cut at the fetch limit) or full. The translated
-    text says it by itself, without a label.
+    Builds the tooltip of a tab: its data source, the name, path and saved state of its file,
+    when it has one, and, for a result, whether it is partial (cut at the fetch limit) or full.
+    The translated text says it by itself, without a label.
 
     Args:
         tab_data (dict): The data of the tab in ``tabInfo``.
@@ -152,6 +182,10 @@ def buildTabTooltip(self, tab_data: dict) -> str:
     #Creating list of lines
     lines = []
     #Creating lines
+    dsn = tab_data.get('dsn')
+    if dsn:
+        label = dataSourceLabel(inheritedSettings(self), dsn)
+        lines.append(f"{self.i18nNes('tab-tooltips', 'dsn')}: {label}")
     origin = tab_data['origin']
     origin = origin.replace('\\', '/')
     name = origin.rsplit('/', 1)[-1]
@@ -167,34 +201,337 @@ def buildTabTooltip(self, tab_data: dict) -> str:
 
 
 #Function to establish language
-def applySelectedLanguage(self, *args):
+def applySelectedLanguage(self, action, *args):
     """
-    Changes the language to the one of the menu action that sent the signal, saves it in the
-    session settings and restarts LUCK.
+    Changes the language to the one of the menu action `action`, saves it in the
+    session settings and shows every text of LUCK in it, without restarting: the connections,
+    the tabs and the results are kept.
+
+    Args:
+        action (QAction): The action of the menu.
     """
-    self.lgg = self.sender().text()
-    self.cfg_session.index['language'] = self.lgg
+    #With "System language", LUCK follows it again
+    follow = action.data() == followSystem
+    language = matchLanguage(systemLanguageCodes(), self.dict_languages) if follow else action.text()
+    self.cfg_session.index['language'] = language
+    self.cfg_session.index[systemLanguageSetting] = language if follow else ''
     #Saving the session
     self.cfg_session.save()
-    #Restarting
-    self.restartApp()
+    self.changeLanguage(language)
+
+def textLeaves(texts: dict, path: tuple = ()):
+    """
+    The texts of a language file with the path of their keys.
+
+    Args:
+        texts (dict): The content of a language file, or one of its sections.
+        path (tuple): The keys of `texts` in the file.
+
+    Yields:
+        tuple[tuple, str]: The keys of a text and the text.
+    """
+    for key, value in texts.items():
+        if isinstance(value, dict):
+            yield from textLeaves(value, path + (key,))
+        elif isinstance(value, str):
+            yield path + (key,), value
+
+def languageTextMap(oldTexts: dict, newTexts: dict) -> dict:
+    """
+    The texts of one language that change in another one, each with its translation: a text
+    that two keys translate in different ways (``Selection``: the menu and the action) is left
+    out, as it cannot be told apart in a widget; the widgets that show one refresh it by its key.
+
+    Args:
+        oldTexts (dict): The content of the language file shown until now.
+        newTexts (dict): The content of the language file chosen.
+
+    Returns:
+        dict[str, str]: The old text and its new one.
+    """
+    newByPath = dict(textLeaves(newTexts))
+    translations = {}
+    for path, old in textLeaves(oldTexts):
+        new = newByPath.get(path)
+        if isinstance(new, str) and new:
+            translations.setdefault(old, set()).add(new)
+    return {old: news.pop() for old, news in translations.items() if len(news) == 1 and old not in news}
+
+def retranslateWidgets(widgets, textMap: dict, keepTab=None) -> int:
+    """
+    Writes again, in the new language, the texts that the widgets and their actions took when
+    they were built: their text, tooltip, title, window title, placeholder, the texts of the
+    tabs and the items of the lists. A text that is not a text of the old language (a file
+    name, a value) is left as it is.
+
+    Args:
+        widgets (iterable[QWidget]): The windows to translate, with their children.
+        textMap (dict[str, str]): The old texts and their new ones (``languageTextMap``).
+        keepTab (callable | None): Tells, for the page of a tab, whether its text is a name of
+            the user (a script or a settings file), never translated.
+
+    Returns:
+        int: How many texts changed.
+    """
+    changed = 0
+
+    def translate(getter, setter):
+        """Writes the new text with `setter` when `getter` gives a text of the old language."""
+        nonlocal changed
+        value = getter()
+        if isinstance(value, str) and value in textMap:
+            setter(textMap[value])
+            changed += 1
+
+    objects = []
+    for widget in widgets:
+        objects.append(widget)
+        objects.extend(widget.findChildren(QWidget))
+        objects.extend(widget.findChildren(QAction))
+    for obj in dict.fromkeys(objects):
+        if isinstance(obj, QAction):
+            translate(obj.text, obj.setText)
+            translate(obj.toolTip, obj.setToolTip)
+            translate(obj.statusTip, obj.setStatusTip)
+            continue
+        translate(obj.toolTip, obj.setToolTip)
+        if obj.isWindow():
+            translate(obj.windowTitle, obj.setWindowTitle)
+        if isinstance(obj, QMenu):
+            translate(obj.title, obj.setTitle)
+        elif isinstance(obj, (QAbstractButton, QLabel)):
+            translate(obj.text, obj.setText)
+        elif isinstance(obj, QGroupBox):
+            translate(obj.title, obj.setTitle)
+        elif isinstance(obj, QLineEdit):
+            translate(obj.placeholderText, obj.setPlaceholderText)
+        elif isinstance(obj, QComboBox):
+            for index in range(obj.count()):
+                translate(partial(obj.itemText, index), partial(obj.setItemText, index))
+        if isinstance(obj, QTabWidget):
+            for index in range(obj.count()):
+                if keepTab is None or not keepTab(obj.widget(index)):
+                    translate(partial(obj.tabText, index), partial(obj.setTabText, index))
+                translate(partial(obj.tabToolTip, index), partial(obj.setTabToolTip, index))
+    return changed
+
+#Actions whose text another key shares in a language (Save as: the action and a header of the
+##status table), written again by their keys
+keyedActionTexts = (('actionSaveAs', ('file', 'save-as')), ('actionKeepAwake', ('settings', 'keep-awake')),
+                    ('systemLanguageAction', ('view', 'system-language')))
+
+#Menus whose entries are names of the system (languages, fonts, data sources) or of the profiles
+userNameMenus = ('menuLanguage', 'menuProfile', 'menuOrganizationPack', 'menuFontEditor', 'menuFontResult', 'menuSelectDSN')
+
+def userNames(self) -> set:
+    """
+    The names that the menus show as they are, never translated even when one equals a text of
+    LUCK: the languages, fonts and data sources of their menus, and the names of the
+    assistants and the templates of the user (the actions are found by these names).
+
+    Returns:
+        set[str]: The names.
+    """
+    names = set()
+    for name in userNameMenus:
+        menu = getattr(self, name, None)
+        if menu is not None:
+            names |= {action.text() for action in menu.actions() if action.menu() is None}
+
+    def keys(section):
+        """The keys of a section and of the sections inside it."""
+        for key, value in section.items():
+            yield str(key)
+            if isinstance(value, dict):
+                yield from keys(value)
+
+    for handler in (getattr(self, 'list_assist', None), getattr(self, 'list_tmplts', None)):
+        if handler is not None and isinstance(handler.index, dict):
+            names |= set(keys(handler.index))
+    return names
+
+def statusTextMap(self) -> dict:
+    """
+    The text of each state of the status table (running, executed, failed, waiting) in every
+    language of LUCK, with its text in the current language: the states of an execution
+    started before the language changed are shown in the new one.
+
+    Returns:
+        dict[str, str]: A state in any language and the state in the current language.
+    """
+    states = {}
+    for key in ('running', 'executed', 'failed', 'waiting'):
+        current = self.i18nNes('execution', 'status', key)
+        for texts in (getattr(self, 'dict_languages', None) or {}).values():
+            text = texts.get('execution', {}).get('status', {}).get(key)
+            if isinstance(text, str) and text and text != current:
+                states[text] = current
+    return states
+
+def currentStatusTexts(self, frame):
+    """
+    The status frame of an execution (internal column names) with its states in the current
+    language (``statusTextMap``); any other frame unchanged.
+
+    Args:
+        frame (pl.DataFrame): The tasks of an execution, or another frame.
+
+    Returns:
+        pl.DataFrame: The frame with the states of the current language.
+    """
+    if not isinstance(frame, pl.DataFrame) or 'status' not in frame.columns:
+        return frame
+    states = statusTextMap(self)
+    return frame.with_columns(pl.col('status').replace(states)) if states else frame
+
+class QtTexts(QTranslator):
+    """
+    The translation of the texts of Qt, except the names of the keys: the settings, the menus and
+    the documentation write ``Ctrl+Shift+F`` in every language.
+    """
+    def translate(self, context, sourceText, disambiguation=None, n=-1):
+        """Text of Qt in the language of LUCK, or the original one when it has no translation."""
+        #The texts of Qt are ASCII, and PyQt fails with any other: those are already of LUCK
+        if context == 'QShortcut' or not sourceText.isascii():
+            return sourceText
+        return super().translate(context, sourceText, disambiguation, n) or sourceText
+
+def applyQtLanguage(self):
+    """
+    Gives Qt the language of LUCK (``lgg``), for the texts that Qt writes: the buttons of the
+    messages (Yes, Cancel, Save), its dialogs and the menu of the text fields. Qt has its own
+    translations; without the one of the language, its texts stay in English.
+    """
+    former = getattr(self, 'qtTranslator', None)
+    if former is not None:
+        QApplication.removeTranslator(former)
+    self.qtTranslator = QtTexts(self)
+    folder = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
+    if self.qtTranslator.load(QLocale(self.lgg.replace('-', '_')), 'qtbase', '_', folder):
+        QApplication.installTranslator(self.qtTranslator)
+    else:
+        logging.warning(f'Qt has no texts in {self.lgg}: its buttons and dialogs are shown in English')
+
+def changeLanguage(self, language: str):
+    """
+    Shows LUCK in another language without restarting it.
+
+    The texts of the new language file are put into the one that ``i18nNes`` reads, so every
+    text read from now on is in the new language. The texts that the widgets took when they
+    were built are written again (``retranslateWidgets``); the ones that join a text with a
+    shortcut or a number (the menus and buttons of the title bar, the status bar) and the ones
+    kept by the tables and the tree are read again by their keys; the status tables and the
+    history are shown again in the new language. Then ``languageChanged`` is emitted.
+
+    Args:
+        language (str): The code of the language, the name of its file (``es-CO``).
+    """
+    if language == self.lgg:
+        return
+    path = self.paths.i18nDir / f'{language}.yaml'
+    newTexts = YamlHandler(str(path)).index
+    if not newTexts:
+        logging.error(f'The language file {path} could not be read: the language does not change')
+        return
+    adopted = adoptRenamedLanguageKeys(newTexts)
+    if adopted:
+        logging.info(f"The language file {language} uses former keys, still read: {', '.join(adopted)}")
+    i18n = self.i18nNes.__self__
+    oldTexts = copy.deepcopy(i18n.index)
+    i18n.index.clear()
+    i18n.index.update(newTexts)
+    self.lgg = language
+    applyQtLanguage(self)
+    #The texts the widgets took when they were built, also in the windows hidden to be shown
+    ##again (the search, the unlinked results)
+    windows = QApplication.topLevelWidgets()
+    keepTab = lambda page: page is not None and (page.objectName() in self.tabInfo
+                                                 or page.objectName() in self.settingsTabs)
+    textMap = languageTextMap(oldTexts, newTexts)
+    for name in userNames(self):
+        textMap.pop(name, None)
+    count = retranslateWidgets(windows, textMap, keepTab)
+    #The texts shared by two keys, the ones joined with a shortcut or a number and the ones kept
+    ##by the tables and the tree
+    for attribute, keys in keyedActionTexts:
+        getattr(self, attribute).setText(self.i18nNes(*keys))
+    self.syncKeepAwakeButton()
+    self.showDsnMarks()
+    self.fillProfileMenu()
+    self.fillPackMenu()
+    self.fillPackHelp()
+    self.fm_title.updateShortcutTooltips()
+    for widget in windows:
+        for table in widget.findChildren(MyResultTable):
+            table.loadTexts()
+            table.delegate.loadTexts()
+            table.model.loadTexts()
+        for tree in widget.findChildren(MyTreeView):
+            tree.loadTexts()
+    #The status tables of the tabs and the history, shown again in the new language
+    for tabData in self.tabInfo.values():
+        if tabData.get('rType') == 'status' and isinstance(tabData.get('result_data'), pl.DataFrame):
+            tabData['result_data'] = currentStatusTexts(self, tabData['result_data'])
+            tabData['result'].loadData(tabData['result_data'], 'status')
+    self.showHistory()
+    self.tabChanged()
+    self.updateTabTooltips()
+    logging.info(f'Language changed to {language} without restarting ({count} texts written again)')
+    self.languageChanged.emit()
 
 #Function that captures user topic selection
-def captureProfileFormat(self, *args):
+def captureProfileFormat(self, action, *args):
     """
-    Applies the style profile of the menu action that sent the signal and keeps it as the
+    Applies the style profile of the menu action `action` and keeps it as the
     profile of the session.
-    """
-    sender = self.sender()
-    #Verifying that the sender is not null and getting its text
-    if not sender:
-        return
 
+    Args:
+        action (QAction): The action of the menu.
+    """
     #Modifying default profile in cfg
-    profileName = sender.text()
+    profileName = action.data() or action.text()
     self.cfg_session.index['internal_profile'] = profileName
     self.cfg_session.save()
     self.applyProfileFormat(profileName)
+
+#Default pack of assistants, templates and words
+#-------------------------
+
+def showDefaultPackState(self, *args):
+    """
+    Shows in the menu whether the default pack of LUCK is active (``default-pack``): hidden
+    when the distribution does not have it, and disabled when the administrator fixed it.
+    """
+    policy = AdminPolicy()
+    active, source = policy.resolveBool(defaultPackSetting, self.cfg_app.index, True)
+    self.actionDefaultPack.setVisible(hasDefaultPack(self.paths.settingPacksDir))
+    self.actionDefaultPack.setEnabled(source != 'administrator (locked)')
+    self.actionDefaultPack.setChecked(active)
+
+def changeDefaultPack(self, checked=False, *args):
+    """
+    Turns the default pack of LUCK on or off and offers a restart, which applies it: without
+    it, the items that the user left as they were go away (``core.settingPacks``).
+
+    Args:
+        checked (bool): Whether the pack is active from now on.
+    """
+    msg = QMessageBox(self)
+    msg.setStyleSheet(self.dict_styledSheets['QMessageBox'])
+    msg.setWindowIcon(self.icon)
+    msg.setWindowTitle(self.i18nNes('packs-msg', 'title'))
+    if not saveAppSetting(self, defaultPackSetting, bool(checked)):
+        showDefaultPackState(self)
+        msg.setIcon(QMessageBox.Icon.Warning)
+        msg.setText(self.i18nNes('packs-msg', 'failed'))
+        msg.exec()
+        return
+    logging.info(f"Default pack {'on' if checked else 'off'} from the next start")
+    msg.setText(self.i18nNes('packs-msg', 'default-on' if checked else 'default-off'))
+    msg.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+    msg.setDefaultButton(QMessageBox.StandardButton.Yes)
+    if msg.exec() == QMessageBox.StandardButton.Yes:
+        self.restartApp()
 
 #Style profiles
 #-------------------------
@@ -210,9 +547,9 @@ requiredOtherColors = (
     'block_format', 'command_format', 'comment_format', 'numbers', 'operator_format',
     'parameter_format', 'parenthesis', 'searching', 'semicolon', 'strings', 'error')
 #Keys that a style profile may have: without them, a default value is used
-optionalProfileKeys = (errorPointerKey,)
+optionalProfileKeys = (errorPointerKey, multiCursorKey, namesKey)
 #Profile used when the one of the session cannot be used
-defaultProfileName = 'Clasico'
+defaultProfileName = 'classic'
 
 class NoValidProfileError(Exception):
     """
@@ -254,6 +591,43 @@ def isValidProfile(profile) -> bool:
     trafficLight = profile['result-trafficlight']
     return isinstance(trafficLight, list) and len(trafficLight) == 3
 
+#Keys of the language files that were renamed: (new path, former path). A language file
+##written before (for example a custom one) still has the former key
+renamedLanguageKeys = (
+    (('execution', 'status', 'waiting'), ('execution', 'status', 'wating')),
+    (('ai', 'analyze-query1'), ('ai', 'analize-query1')),
+    (('ai', 'analyze-query2'), ('ai', 'analize-query2')),
+)
+
+def adoptRenamedLanguageKeys(texts: dict) -> list:
+    """
+    Give each renamed key of a language file the text of its former key, when the file has
+    only the former one, so that a language file written before the rename still shows its
+    texts. The file itself is not changed.
+
+    Args:
+        texts (dict): The content of a language file, changed in place.
+
+    Returns:
+        list[str]: The keys that took the text of their former key, as 'a.b.c'.
+    """
+    adopted = []
+    for newPath, oldPath in renamedLanguageKeys:
+        oldSection = texts
+        for key in oldPath[:-1]:
+            oldSection = oldSection.get(key) if isinstance(oldSection, dict) else None
+        if not isinstance(oldSection, dict) or oldSection.get(oldPath[-1]) in (None, ''):
+            continue
+        newSection = texts
+        for key in newPath[:-1]:
+            if not isinstance(newSection.get(key), dict):
+                newSection[key] = {}
+            newSection = newSection[key]
+        if newSection.get(newPath[-1]) in (None, ''):
+            newSection[newPath[-1]] = oldSection[oldPath[-1]]
+            adopted.append('.'.join(newPath))
+    return adopted
+
 def loadProfiles(profilesDir) -> dict:
     """
     Loads the style profiles of a folder, skipping the ones that cannot be used.
@@ -285,14 +659,16 @@ def loadProfiles(profilesDir) -> dict:
             continue
         if isValidProfile(profile):
             profiles[name] = profile
+            if not hasValidNames(profile):
+                logging.warning(f"The names of the style profile '{name}' are not valid: a name for each language is expected")
         else:
             logging.warning(f"Style profile '{name}' skipped: the file is empty, not valid or incomplete")
     return profiles
 
 def chooseProfile(profiles: dict, sessionProfile):
     """
-    Chooses the profile to use: the one of the session when it is valid, otherwise the
-    default profile, otherwise the first valid one by name.
+    Chooses the profile to use: the one of the session when it is valid (also by the name
+    that its file had before, ``core.profileNames``), otherwise the default profile, otherwise the first valid one by name.
 
     Args:
         profiles (dict): The valid profiles (loadProfiles).
@@ -301,6 +677,7 @@ def chooseProfile(profiles: dict, sessionProfile):
     Returns:
         str | None: The name of the profile, or None when there is no valid profile.
     """
+    sessionProfile = currentProfileName(sessionProfile, profiles)
     if isinstance(sessionProfile, str) and sessionProfile in profiles:
         return sessionProfile
     if defaultProfileName in profiles:
@@ -322,7 +699,6 @@ def styler(self, profileName, *args):
     color2  = self.profile['editor-background-color']
     
     color3  = self.profile['editor-selection-bg-color']
-    color4  = self.profile['editor-line-highlight']
     
     color5  = self.profile['result-color_text']
     color6  = self.profile['result-background-color']
@@ -344,7 +720,7 @@ def styler(self, profileName, *args):
         'MyResultTable':    [color5, color6, color7, color8, color9, color10],
         'MyTooltip':        [color1, color2, color5, color6],
         'MyTreeView':       [color5, color6, color9],
-        'QMessageBox':      [color1, color2],
+        'QMessageBox':      [color1, color2, color3, color10],
         'MySearchWidget':   [color1, color2, color5, color6]
     }
     for key, args in format_args.items():
@@ -399,6 +775,7 @@ def applyProfileFormat(self, profileName, cls = 'all', *args):
 
         #Applying changes to the single tree
         self.dataBaseTree.setStyleSheet( self.dict_styledSheets['MyTreeView'] )
+        self.dataBaseTree.applyBackground(self.profile['result-background-color'])
 
         #Applying changes to all QMessageBox
         for msg in self.centralWidget().findChildren(QMessageBox):
@@ -422,6 +799,7 @@ def applyProfileFormat(self, profileName, cls = 'all', *args):
         
         #Applying changes to the single tree
         self.dataBaseTree.setStyleSheet( self.dict_styledSheets['MyTreeView'] )
+        self.dataBaseTree.applyBackground(self.profile['result-background-color'])
 
 #Function to update the system icon V2
 def updateTrayIcon(self, status=None, *args):
@@ -454,7 +832,8 @@ def updateTrayIcon(self, status=None, *args):
         self.bt_working.setStyleSheet(f'QPushButton{{ background-color: {tl_3}; }}')
     else:
         icono = self.icon
-        self.bt_working.setStyleSheet(f'QPushButton{{ background-color: None; }}')
+        #No color of its own: the style of the theme, as the other buttons
+        self.bt_working.setStyleSheet('')
     #Updating the system icon
     self.trayIcon.setIcon(icono)
     self.setWindowIcon(icono)
@@ -504,24 +883,22 @@ def prepareFramework(self, *args):
 #Function to initialize the window harmoniously with the monitor
 def initWindow(self, *args):
     """
-    Sets the title and the first geometry of the window, as fractions of the screen saved in
-    the session settings (``prede_geo``).
+    Sets the title and the first geometry of the window, as fractions of the free area of
+    the screen saved in the session settings (``prede_geo``).
+
+    The window opens on the screen where it was closed (``prede_screen``), or on the main
+    screen when that screen is no longer connected. The free area leaves out the taskbar,
+    and the window is kept inside it: its title bar and its status bar stay visible.
     """
     self.setWindowTitle('Luck')
     geometria = self.cfg_session.index.get('prede_geo')
-    #Getting the geometry of the main monitor
-    self.screen_width = self.screen().size().width()
-    self.screen_height = self.screen().size().height()
-    
-    #Defining the initial window size relative to the monitor size
-    x = int(self.screen_width * geometria[0])
-    y = int(self.screen_height * geometria[1])
-    ventana_width = int(self.screen_width * geometria[2])
-    ventana_height = int(self.screen_height * geometria[3])
-    #Adjusting x
-    x = x if int(self.screen_width * geometria[0]) > 0 else 50
-    self.setGeometry(x, y , ventana_width, ventana_height)
-    self.normalGeo = self.normalGeometry()
+    screen = screenNamed(self.cfg_session.index.get('prede_screen') or '')
+    area = screen.availableGeometry()
+    #The size of the free area of the screen, also used by the editor splitters
+    self.screen_width = area.width()
+    self.screen_height = area.height()
+    self.setScreen(screen)
+    keepInsideScreen(self, geometryFromFractions(geometria, area), screen)
 
 #Function linked to dragEvent of the QTabWidget
 #Determines if the dragged file is valid
@@ -584,6 +961,7 @@ def dropEvent(self, event:QDropEvent, *args):
         return None
     elif len(final_list) > 1:
         msg = QMessageBox(self)
+        msg.setStyleSheet(self.dict_styledSheets['QMessageBox'])
         msg.setWindowIcon(self.icon)
         msg.setWindowTitle(self.i18nNes('open-file', 'open1'))
         msg.setText(self.i18nNes('open-file', 'open3'))
@@ -791,7 +1169,7 @@ def darkenFrame(self, event, *args):
         result.delegate.rType = result.rType
     
 #Profile applied to the results while they are lit (bt_light)
-lightProfileName = 'Clasico'
+lightProfileName = 'classic'
 
 #Function to momentarily illuminate the frames
 def lightenFrame(self, event, *args):
@@ -834,10 +1212,7 @@ def baseSetter(self, event, *args):
         self.cfg_session.index['baseSetter'] = True
         self.cfg_session.save()
         #Tooltip
-        tootip = self.i18nNes('tooltips', 'tb8')
-        sc = self.shc('buttons', 'styler')
-        tootip = tootip if not sc else tootip + f' ({sc})'
-        self.fm_title.bt_baseSetter.setToolTip(tootip)
+        self.fm_title.setShortcutTooltip(self.fm_title.bt_baseSetter, 'tb8', 'styler')
         self.current_result.viewport().update()
 
     elif self.fm_title.bt_baseSetter.property('baseSetter') == True:
@@ -848,11 +1223,36 @@ def baseSetter(self, event, *args):
         self.cfg_session.index['baseSetter'] = False
         self.cfg_session.save()
         #Tooltip
-        tootip = self.i18nNes('tooltips', 'tb7')
-        sc = self.shc('buttons', 'styler')
-        tootip = tootip if not sc else tootip + f' ({sc})'
-        self.fm_title.bt_baseSetter.setToolTip(tootip)
+        self.fm_title.setShortcutTooltip(self.fm_title.bt_baseSetter, 'tb7', 'styler')
         self.current_result.viewport().update()
+
+#Function to open a folder or an address with the application of the system
+def openWithSystem(target, isUrl=False, *args) -> bool:
+    """
+    Opens a folder or an address with the application of the system: the file manager or
+    the browser. ``QDesktopServices`` does it, except in the Linux package: there
+    ``xdg-open`` is started detached with the environment of the system
+    (``externalProgramEnvironment``), so that the file manager does not load the libraries
+    of LUCK.
+
+    Args:
+        target (str): The folder, or the address when ``isUrl`` is True.
+        isUrl (bool, optional): Whether ``target`` is an address. Defaults to False.
+
+    Returns:
+        bool: Whether the opener could be started; False also when ``xdg-open`` is missing.
+    """
+    if not bundledOnLinux():
+        return QDesktopServices.openUrl(QUrl(target) if isUrl else QUrl.fromLocalFile(target))
+    environment = QProcessEnvironment()
+    for name, value in externalProgramEnvironment().items():
+        environment.insert(name, value)
+    process = QProcess()
+    process.setProgram('xdg-open')
+    process.setArguments([target])
+    process.setProcessEnvironment(environment)
+    started, _pid = process.startDetached()
+    return started
 
 #Function to open the downloads folder
 def openDownloadsFolder(self, *args):
@@ -861,9 +1261,9 @@ def openDownloadsFolder(self, *args):
     opened, a warning shows its path.
     """
     path = str(self.cfg_app.index['dataPath'])
-    #QDesktopServices uses the system opener (Explorer, Finder, xdg-open or the desktop
-    #portal) and returns False on failure instead of raising (e.g. without xdg-utils)
-    if os.path.isdir(path) and QDesktopServices.openUrl(QUrl.fromLocalFile(path)):
+    #The system opener (Explorer, Finder, xdg-open or the desktop portal) returns False on
+    #failure instead of raising (e.g. without xdg-utils)
+    if os.path.isdir(path) and openWithSystem(path):
         return
     logging.warning(f'Unable to open the downloads folder: {path}')
     msg = QMessageBox(self)
@@ -878,35 +1278,38 @@ def openDownloadsFolder(self, *args):
 #Function to show menus
 def showMenu(self, cls, *args):
     """
-    Shows a menu of the title bar below its button. The assistant and templates menus are shown
+    Shows a menu of the title bar below its button, or below the button of the menus that do
+    not fit while its button is hidden there. The assistant and templates menus are shown
     at the mouse position.
 
     Args:
-        cls (str): The menu: 'file', 'edit', 'select', 'view', 'go', 'sql', 'help',
+        cls (str): The menu: 'file', 'edit', 'select', 'view', 'go', 'sql', 'settings', 'help',
             'assistant', 'tmplts' or 'ai'.
     """
     if cls == 'file':
-        self.menuFile.exec(self.fm_title.bt_file.mapToGlobal(self.fm_title.bt_file.rect().bottomLeft()))
+        self.menuFile.exec(self.fm_title.menuPosition(self.fm_title.bt_file))
     elif cls == 'edit':
-        self.menuEdit.exec(self.fm_title.bt_edit.mapToGlobal(self.fm_title.bt_edit.rect().bottomLeft()))
+        self.menuEdit.exec(self.fm_title.menuPosition(self.fm_title.bt_edit))
     elif cls == 'select':
-        self.menuSelect.exec(self.fm_title.bt_select.mapToGlobal(self.fm_title.bt_select.rect().bottomLeft()))
+        self.menuSelect.exec(self.fm_title.menuPosition(self.fm_title.bt_select))
     elif cls == 'view':
-        self.menuView.exec(self.fm_title.bt_view.mapToGlobal(self.fm_title.bt_view.rect().bottomLeft()))
+        self.menuView.exec(self.fm_title.menuPosition(self.fm_title.bt_view))
     elif cls == 'go':
-        self.menuGo.exec(self.fm_title.bt_go.mapToGlobal(self.fm_title.bt_go.rect().bottomLeft()))
+        self.menuGo.exec(self.fm_title.menuPosition(self.fm_title.bt_go))
     elif cls == 'sql':
-        self.menuSQL.exec(self.fm_title.bt_sql.mapToGlobal(self.fm_title.bt_sql.rect().bottomLeft()))
+        self.menuSQL.exec(self.fm_title.menuPosition(self.fm_title.bt_sql))
+    elif cls == 'settings':
+        self.menuSettings.exec(self.fm_title.menuPosition(self.fm_title.bt_settings))
     elif cls == 'help':
-        self.menuHelp.exec(self.fm_title.bt_help.mapToGlobal(self.fm_title.bt_help.rect().bottomLeft()))
+        self.menuHelp.exec(self.fm_title.menuPosition(self.fm_title.bt_help))
     elif cls == 'assistant':
         cursor_pos = self.mapFromGlobal(QCursor.pos())
         self.menuAssistant.exec(self.mapToGlobal(cursor_pos))
     elif cls == 'tmplts':
         cursor_pos = self.mapFromGlobal(QCursor.pos())
-        self.manuTemplates.exec(self.mapToGlobal(cursor_pos))
+        self.menuTemplates.exec(self.mapToGlobal(cursor_pos))
     elif cls == 'ai':
-        self.menuAI.exec(self.fm_title.bt_ai.mapToGlobal(self.fm_title.bt_ai.rect().bottomLeft()))
+        self.menuAI.exec(self.fm_title.menuPosition(self.fm_title.bt_ai))
 
 #Functions of the backup copy of the session, in a folder chosen by the user
 def saveAppSetting(self, key: str, value, *args) -> bool:
@@ -1082,7 +1485,7 @@ def restartWithSessionBackup(self, *args):
 
 def updateSessionBackupActions(self, *args):
     """
-    Enables the actions of the session backup when the File menu opens: stopping it needs a
+    Enables the actions of the session backup when the Settings menu opens: stopping it needs a
     backup folder, and restoring needs a copy in it.
     """
     path = self.actualSession.backupPath()
@@ -1146,19 +1549,48 @@ def autosaveOnStateChange(self, state, *args):
         self.autosaveSession()
 
 #Defining what to do when closing the window
+def waitForExports(self, *args):
+    """
+    Waits, with the wait cursor, for the export threads still writing a file (``startExport``),
+    so that closing LUCK does not leave a file incomplete.
+    """
+    running = [worker for worker in list(self.exportWorkers) if worker.isRunning()]
+    if not running:
+        return
+    logging.info(f'Waiting for {len(running)} export(s) to finish before closing LUCK')
+    QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+    try:
+        for worker in running:
+            worker.wait()
+    finally:
+        QApplication.restoreOverrideCursor()
+
 def closeEvent(self, event, *args):
     """
     Closes LUCK.
 
-    With a query running, the user chooses to keep LUCK open, cancel the query or close without
-    waiting. The unlinked results go back to their tabs and the copies of results
-    close. The settings, the session and the recorded log are saved; then the threads are
+    The settings tabs with unsaved changes ask first (``confirmSettingsTabsClose``), and so
+    do the scheduled runs that did not start (``confirmScheduledRunsClose``). With a
+    query running, the user chooses to keep LUCK open, cancel the query or close without
+    waiting. The logs of the scheduled runs that did not end say that LUCK closed. The unlinked
+    results go back to their tabs and the copies of results close. The request to keep the computer awake is given back. The settings, the session and
+    the recorded log are saved; then the threads are
     stopped with a time limit, the connections closed, and the process ends without waiting for
-    a query that did not stop or for the abandoned queries.
+    a query that did not stop or for the abandoned queries. An export still writing its file is
+    waited for (``waitForExports``). When the session cannot be saved, the user is asked first
+    (``confirmCloseWithoutSession``).
 
     Args:
         event (QCloseEvent): The close event.
     """
+    #The settings tabs are not in the session: their changes are saved or discarded first
+    if not self.confirmSettingsTabsClose():
+        event.ignore()
+        return
+    #The scheduled runs live in LUCK: closing loses them
+    if not self.confirmScheduledRunsClose():
+        event.ignore()
+        return
     #A query is running: the user chooses what to do
     closeMode = 'cancel'
     if self.asyncExecute.isRunning():
@@ -1166,6 +1598,18 @@ def closeEvent(self, event, *args):
         if closeMode == 'keep':
             event.ignore()
             return
+    #Saving session, while the close can still be refused: the scripts without a file are only
+    ##there, so the user decides when it cannot be saved
+    if self.actualSession.saveSession(self.tabInfo) is False and not confirmCloseWithoutSession(self):
+        event.ignore()
+        return
+    #From here LUCK closes: no connection nor tree reading starts any more (the signals of
+    ##the threads that end meanwhile are still delivered)
+    self.windowClosing = True
+    self.connectionQueue = []
+    self.treeQueue = []
+    #The logs of the scheduled runs say that LUCK closed
+    self.closeScheduledRunLogs()
 
     #The unlinked results go back to their tabs before the second window closes
     self.relinkResults()
@@ -1173,10 +1617,10 @@ def closeEvent(self, event, *args):
     for copyWindow in list(self.resultCopyWindows):
         copyWindow.close()
 
+    #The computer sleeps again as its settings say: LUCK no longer asks to keep it awake
+    self.releaseKeepAwake()
     #Saving settings when closing the window
     self.cfg_session.save()
-    #Saving session
-    self.actualSession.saveSession(self.tabInfo)
     #The last save is done: no autosave after it
     self.stopAutosave()
     #The last backup copy of the session, with a time limit: a slow folder does not hold
@@ -1186,6 +1630,8 @@ def closeEvent(self, event, *args):
     #Saving log
     if self.recordingLog:
         self.recLog()
+    #An export still writing its file is waited for: the file would be left incomplete
+    waitForExports(self)
     #Closing
     logging.info(f"Luck ended well")
 
@@ -1218,26 +1664,28 @@ def closeEvent(self, event, *args):
         if executeStopped:
             logging.info(f"The running query stopped {time.monotonic() - cancelStart:.1f} s after the cancel request")
     connManStopped = waitForThread(self.asyncConnMan, 'connection')
-    waitForThread(self.asynTree, 'tree')
+    waitForThread(self.asyncTree, 'tree')
     self.editorThread.quit()
     editorStopped = waitForThread(self.editorThread, 'editor')
     for thread, stopped in ((self.asyncExecute, executeStopped), (self.asyncConnMan, connManStopped)
                             , (self.editorThread, editorStopped)):
         if stopped:
             thread.deleteLater()
-    #Shared connection: closed once no query can be using it. The query
+    #Connections of the DSNs: closed once no query can be using them. The query
     ##thread has stopped, but endAsyncExecute is not run anymore while closing
     if executeStopped:
         self.cursorIsWorking = False
-        self.retireConnection(self.conn)
-        self.conn = None
+        #Imported here: execute_methods imports this module
+        from MyPackages.utils.execute_methods import closeAllConnections
+        closeAllConnections(self)
         self.closeRetiredConnections()
-    #Metadata worker: its connection is closed in its own thread before stopping it
+    #Metadata worker: the requests still queued are dropped, and its connection is closed in
+    ##its own thread, with a time limit: a statement running on the server is not waited for
+    metadataStopped = True
     if self.metadataThread.isRunning():
-        QMetaObject.invokeMethod(self.asyncMetadata, 'closeConnection'
-            , Qt.ConnectionType.BlockingQueuedConnection)
-        self.metadataThread.quit()
-        self.metadataThread.wait(3000)
+        self.asyncMetadata.stopRequests()
+        QMetaObject.invokeMethod(self.asyncMetadata, 'shutdown', Qt.ConnectionType.QueuedConnection)
+        metadataStopped = waitForThread(self.metadataThread, 'metadata', metadataStopTimeout)
 
     #Abandoned queries: the connections of the ended ones are closed; the
     ##ones still running are not waited for
@@ -1249,14 +1697,63 @@ def closeEvent(self, event, *args):
     #The engine did not stop the query within the time limit: everything is saved, so
     ##the process ends as with "close without waiting" instead of letting Qt abort
     ##while destroying the running QThread
-    if not executeStopped or abandonedRunning:
+    if not executeStopped or abandonedRunning or not metadataStopped:
         if not executeStopped:
             logging.info("LUCK ends without waiting for the query that did not stop")
+        if not metadataStopped:
+            logging.info("LUCK ends without waiting for the metadata request still running")
         self.trayIcon.hide()
         QApplication.instance().aboutToQuit.connect(exitWithoutWaiting)
 
     #Closing
     event.accept()
+
+#Function to put back the settings distributed with the running version
+def restoreDefaultSettings(self, *args):
+    """
+    Replaces every settings file of the user by the one distributed with the running version,
+    after a confirmation, and restarts LUCK so the settings are read again. The files are
+    copied once the window is closed, after its closing tasks saved the session settings,
+    which would otherwise write back the current values; nothing changes if the close is
+    refused. The administrator policy, the session and the other files of the user are not
+    touched.
+    """
+    msg = QMessageBox(self)
+    msg.setStyleSheet(self.dict_styledSheets['QMessageBox'])
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(QMessageBox.Icon.Warning)
+    msg.setWindowTitle(self.i18nNes('settings', 'restore-title'))
+    msg.setText(self.i18nNes('settings', 'restore-confirm'))
+    msg.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+    msg.setDefaultButton(QMessageBox.StandardButton.No)
+    if msg.exec() != QMessageBox.StandardButton.Yes:
+        return
+    logging.info('Restarting LUCK to restore the distributed settings')
+    self.restartApp(beforeStart=partial(copyDistributedSettings, self))
+
+def copyDistributedSettings(self, *args):
+    """
+    Copies the distributed settings over the settings of the user (``restoreDefaultSettings``),
+    once the window is closed. A failure is logged and told to the user; LUCK restarts anyway,
+    with the files that could be copied.
+    """
+    userDir = Path(self.UserDataDir) / 'Settings'
+    try:
+        copied = restoreDistributedSettings(self.paths.settingsDir, userDir)
+        #Nothing is of the user now: the next start brings again what the packs have
+        (userDir / inheritedFileName).unlink(missing_ok=True)
+    except OSError as exc:
+        logging.error(f'The distributed settings could not be restored in {userDir}: {exc}')
+        msg = QMessageBox()
+        msg.setStyleSheet(self.dict_styledSheets['QMessageBox'])
+        msg.setWindowIcon(self.icon)
+        msg.setIcon(QMessageBox.Icon.Critical)
+        msg.setWindowTitle(self.i18nNes('settings', 'restore-title'))
+        msg.setText(self.i18nNes('settings', 'restore-failed'))
+        msg.setInformativeText(str(exc))
+        msg.exec()
+        return
+    logging.info(f'Distributed settings restored in {userDir}: {", ".join(copied)}')
 
 #Function to ask what to do when LUCK is closed while a query is running
 def askCloseWithRunningQuery(self, *args) -> str:
@@ -1287,6 +1784,25 @@ def askCloseWithRunningQuery(self, *args) -> str:
         return 'exit'
     return 'keep'
 
+#Function to ask before LUCK closes with a session that cannot be saved
+def confirmCloseWithoutSession(self, *args) -> bool:
+    """
+    Asks, when the session could not be saved, whether to close LUCK anyway: the scripts
+    that are not saved in a file would be lost.
+
+    Returns:
+        bool: True to close. No is the default.
+    """
+    msg = QMessageBox(self)
+    msg.setStyleSheet(self.dict_styledSheets['QMessageBox'])
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(QMessageBox.Icon.Warning)
+    msg.setWindowTitle(self.i18nNes('msgs', 'msg3'))
+    msg.setText(self.i18nNes('close-app', 'session-not-saved'))
+    msg.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+    msg.setDefaultButton(QMessageBox.StandardButton.No)
+    return msg.exec() == QMessageBox.StandardButton.Yes
+
 #Function to cancel the running query from a helper thread when LUCK is closed
 def cancelRunningQuery(asyncExecute, *args):
     """
@@ -1313,6 +1829,9 @@ def exitWithoutWaiting(*args):
 
 #Time limit to wait for each second thread when LUCK is closed
 threadStopTimeout = 10000
+#Time limit to wait for the metadata worker when LUCK is closed: its queued requests are
+##dropped, so only a statement already running on the server can take longer
+metadataStopTimeout = 3000
 
 #Function to wait for a second thread when LUCK is closed
 def waitForThread(thread, name: str, timeout: int | None = None) -> bool:
@@ -1352,6 +1871,74 @@ def openFile(self, dialog=True, fileNames=[], *args):
         for fileName in fileNames:
             self.newScriptTab(fileName)
 
+#Showing why a file could not be written
+def showWriteError(self, path, exc, *args):
+    """
+    Logs and shows the reason a file could not be written.
+
+    Args:
+        path (str): The file.
+        exc (Exception): The error.
+    """
+    logging.warning(f'Unable to write {path}: {type(exc).__name__}: {exc}')
+    msg = QMessageBox()
+    msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(QMessageBox.Icon.Critical)
+    msg.setWindowTitle(self.i18nNes('save-files', 'error2'))
+    msg.setText(f"{self.i18nNes('save-files', 'error4')}:")
+    msg.setInformativeText(str(exc))
+    msg.exec()
+
+#Showing why a file could not be opened
+def showOpenError(self, path, exc, *args):
+    """
+    Logs and shows the reason a file could not be opened. LUCK reads UTF-8: for a file with
+    another encoding, the message says how to solve it.
+
+    Args:
+        path (str): The file.
+        exc (Exception): The error.
+    """
+    logging.warning(f'Unable to open {path}: {type(exc).__name__}: {exc}')
+    reason = self.i18nNes('open-file', 'not-utf8') if isinstance(exc, UnicodeDecodeError) else str(exc)
+    msg = QMessageBox()
+    msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(QMessageBox.Icon.Critical)
+    msg.setWindowTitle(self.i18nNes('open-file', 'open2'))
+    msg.setText(self.i18nNes('open-file', 'read-error').format(path))
+    msg.setInformativeText(reason)
+    msg.exec()
+
+#Opening the files of the command line or of another start of LUCK
+def openReceivedFiles(self, files, *args) -> list:
+    """
+    Opens `files` (from the command line, or handed by another start of LUCK), each in its
+    own tab, and brings the window to the front. A file that no longer exists is logged and
+    skipped.
+
+    Args:
+        files (list[str]): Paths of SQL files.
+
+    Returns:
+        list[str]: The files opened.
+    """
+    opened = []
+    for fileName in files:
+        if not os.path.isfile(fileName):
+            logging.warning(f'A file handed to LUCK does not exist and was not opened: {fileName}')
+            continue
+        if self.newScriptTab(fileName) is not False:
+            opened.append(fileName)
+    logging.info(f'{len(opened)} files opened from the command line or another start of LUCK')
+    #The window comes to the front, also when it was minimized
+    if self.isMinimized():
+        self.showNormal()
+    self.raise_()
+    self.activateWindow()
+    return opened
+
 #Function to open parameter files
 def openFileP(self, dialog=True, fileName='', *args):
     """
@@ -1375,7 +1962,8 @@ def openBlockFiles(self, dialog=True, fileNames=[], *args):
 
     The files are joined in order, each after a heading with its number and name, in the
     language of LUCK; the script is saved in the folder of LUCK's files with a name
-    that does not exist yet and opened in a new tab.
+    that does not exist yet and opened in a new tab. When one of the files cannot be read, the user
+    is told and nothing is opened.
 
     Args:
         dialog (bool, optional): True to choose the files in a dialog.
@@ -1386,6 +1974,14 @@ def openBlockFiles(self, dialog=True, fileNames=[], *args):
             self, self.i18nNes('open-file', 'open2')
             , '', f"{self.i18nNes('open-file', 'openSQL')} (*.sql)")
     if fileNames:
+        #Every file is read first, so that nothing is left half done
+        contents = []
+        for fileName in fileNames:
+            try:
+                contents.append(readScript(fileName))
+            except (OSError, UnicodeDecodeError) as exc:
+                showOpenError(self, fileName, exc)
+                return None
         #Changing mouse pointer to standby state
         self.app.setOverrideCursor(Qt.CursorShape.WaitCursor)
         combined_content = ''
@@ -1394,16 +1990,14 @@ def openBlockFiles(self, dialog=True, fileNames=[], *args):
         heading = self.i18nNes('open-file', 'block-heading')
         #Opening files in order
         count = 0
-        for fileName in fileNames:
+        for fileName, content in zip(fileNames, contents):
             count += 1
-            with open(fileName, 'r', encoding='utf-8') as file:
-                content = file.read()
-                combined_content += \
-                    '--'+'#'*40 + '\n' \
-                    + '--#- ' + heading.format(count, str(fileName).rsplit('/', 1)[-1]) \
-                    + '\n' + '--'+'#'*40 + '\n'*2 \
-                    + content \
-                    + '\n'*2
+            combined_content += \
+                '--'+'#'*40 + '\n' \
+                + '--#- ' + heading.format(count, str(fileName).rsplit('/', 1)[-1]) \
+                + '\n' + '--'+'#'*40 + '\n'*2 \
+                + content \
+                + '\n'*2
         
         #Saving combined content to a file in downloads
         temp_file = os.path.join(self.cfg_app.index.get('dataPath'), 'combined_script.sql')
@@ -1425,7 +2019,8 @@ def openBlockFilesP(self, dialog=True, fileNames=[], *args):
     """
     Combines several parameter files into one, saved in the folder of LUCK's files with a name
     that does not exist yet, and loads it into the current tab. When a parameter is in several
-    files, the last one wins.
+    files, the last one wins. When one of the files cannot be read, the user is told and nothing
+    changes.
 
     Args:
         dialog (bool, optional): True to choose the files in a dialog.
@@ -1436,16 +2031,17 @@ def openBlockFilesP(self, dialog=True, fileNames=[], *args):
             self, self.i18nNes('open-file', 'open2')
             , '', f"{self.i18nNes('open-file', 'openSQL')} (*.sqlp *.txt)")
     if fileNames:
-        #Changing mouse pointer to standby state
-        self.app.setOverrideCursor(Qt.CursorShape.WaitCursor)
         combined_params = {}
         #Opening files in order
-        count = 0
         for fileName in fileNames:
-            count += 1
-            param = YamlHandler(fileName).index
-            combined_params = {**combined_params, **param}
-        
+            try:
+                combined_params = {**combined_params, **readParameterFile(fileName)}
+            except (OSError, ValueError) as exc:
+                showOpenError(self, fileName, exc)
+                return None
+        #Changing mouse pointer to standby state
+        self.app.setOverrideCursor(Qt.CursorShape.WaitCursor)
+
         #Checking that the target file does not exist
         count = 1
         temp_file = os.path.join(self.cfg_app.index.get('dataPath'), 'combined_params.sqlp')
@@ -1466,8 +2062,10 @@ def openBlockFilesP(self, dialog=True, fileNames=[], *args):
 #Function to reload the ETL
 def reloadETL(self, *args):
     """
-    Loads again the file of the current tab into its editor, replacing the text, and saves the
-    session. A tab without a file is left as it is.
+    Loads again the file of the current tab into its editor, replacing the text, marks the
+    tab as saved and saves the session. A tab without a file is left as it is. When the text has
+    changes that were not saved, the user confirms first that they are lost; a file that cannot
+    be read changes nothing and the user is told.
     """
     #Terminating process if there is no active tab
     if not self.tabWidget:
@@ -1476,15 +2074,49 @@ def reloadETL(self, *args):
     #Getting the name of the tab
     tab_name = self.tabWidget.currentWidget().objectName()
     tab_data = self.tabInfo.get(tab_name)
+    #The Ecosystem tab has no file
+    if tab_data is None:
+        return None
     if tab_data['origin'] != '':
         #Loading the ETL again
         origin = tab_data['origin'] 
         textEditor = tab_data['text_editor']
-        file = open(origin, 'r' , encoding='utf-8')
-        textEditor.setPlainText( file.read() )
-        file.close()
+        try:
+            text = readScript(origin)
+        except (OSError, UnicodeDecodeError) as exc:
+            showOpenError(self, origin, exc)
+            return None
+        #An unknown saved text (None) counts as changed
+        currentText = textEditor.toPlainText()
+        if (currentText != text and not sameText(tab_data['savedFingerprint'], currentText)
+                and not confirmReload(self, origin)):
+            return None
+        textEditor.setPlainText(text)
+        #The text of the file is the saved text again
+        tab_data['saved'] = True
+        tab_data['savedFingerprint'] = textFingerprint(text)
+        self.updateTabTooltips()
+        self.updateTabIcons()
         #Save session
         self.actualSession.saveSession(self.tabInfo)
+
+#Function to ask before the changes of a script are lost
+def confirmReload(self, origin, *args) -> bool:
+    """
+    Asks whether to read the file `origin` again and lose the changes that were not saved.
+
+    Returns:
+        bool: True to read it. No is the default.
+    """
+    msg = QMessageBox(self)
+    msg.setStyleSheet(self.dict_styledSheets['QMessageBox'])
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(QMessageBox.Icon.Warning)
+    msg.setWindowTitle(self.i18nNes('file', 'reload'))
+    msg.setText(self.i18nNes('open-file', 'reload-changes').format(os.path.basename(origin)))
+    msg.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+    msg.setDefaultButton(QMessageBox.StandardButton.No)
+    return msg.exec() == QMessageBox.StandardButton.Yes
 
 #Function to complete a file name chosen in a save dialog
 def ensureFileExtension(fileName: str, selectedFilter: str) -> str:
@@ -1562,11 +2194,11 @@ def saveFilePAs(self, *args):
     return fileName
 
 #About window
-def showAcercaDe(self, *args):
+def showAbout(self, *args):
     """
-    Shows the About window.
+    Shows the About window, built from the services of the application (``appContext``).
     """
-    self.aboutOfWindow = AboutWidget(self)
+    self.aboutOfWindow = AboutWidget(self.appContext, self)
     self.aboutOfWindow.setStyleSheet( self.dict_themeSheets[self.globalTheme].rendered )
     self.aboutOfWindow.show()
 
@@ -1595,7 +2227,8 @@ def copyResultsToWindow(self, *args):
 
     #The copy shows the results as they are shown in the tab (filters and order)
     tabName = self.tabWidget.tabText(self.tabWidget.currentIndex()).strip()
-    copyWindow = ResultCopyWindow(self, result.model.ResultDF, result.rType, tabName)
+    copyWindow = ResultCopyWindow(self, result.model.ResultDF, result.rType, tabName,
+                                  textNumbers=result.textNumbers)
     copyWindow.setStyleSheet( self.dict_themeSheets[self.globalTheme].rendered )
     #Kept until it is destroyed, and closed with LUCK
     self.resultCopyWindows.append(copyWindow)
@@ -1604,6 +2237,310 @@ def copyResultsToWindow(self, *args):
     #Smaller when the results need less space
     copyWindow.fitToResults()
     return copyWindow
+
+#Profiling the results of a table in an independent window
+def profileResults(self, table, *args):
+    """
+    Shows the profile of the results of `table` (as they are shown: filters and order) in an
+    independent window: per column, its type, nulls, distinct values, range, most frequent
+    values and a histogram of the numbers. A partial result (more rows than the fetch
+    limit) is profiled on its fetched rows, and the title says so. Without results (a
+    status table or an empty table), a message says so.
+
+    Args:
+        table (MyResultTable): The table whose results are profiled.
+
+    Returns:
+        ResultCopyWindow or None: The new window.
+    """
+    if table is None or table.rType not in ('result', 'base') or table.model.ResultDF.width == 0:
+        msg = QMessageBox(self)
+        msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
+        msg.setWindowIcon(self.icon)
+        msg.setIcon(QMessageBox.Icon.Information)
+        msg.setWindowTitle(self.i18nNes('tab-result', 'profile', 'title'))
+        msg.setText(self.i18nNes('tab-result', 'profile', 'no-results'))
+        msg.exec()
+        return None
+
+    data = table.model.ResultDF
+    profile = profileFrame(data)
+    headers = {column: self.i18nNes('tab-result', 'profile', 'header', column) for column in profileColumns}
+    profile = profile.rename(headers)
+    #The tab of the table, if it is the result of a tab, tells whether the result is partial
+    tabName, isPartial = '', False
+    for index in range(self.tabWidget.count()):
+        widget = self.tabWidget.widget(index)
+        tabData = self.tabInfo.get(widget.objectName()) if widget is not None else None
+        if tabData and tabData.get('result') is table:
+            tabName = self.tabWidget.tabText(index).strip()
+            isPartial = bool(tabData.get('fetched'))
+            break
+    titleText = self.i18nNes('tab-result', 'profile', 'title')
+    if isPartial:
+        titleText += ' ' + self.i18nNes('tab-result', 'profile', 'partial').format(data.height)
+    profileWindow = ResultCopyWindow(self, profile, 'base', tabName or table.window().windowTitle(), titleText)
+    profileWindow.setStyleSheet( self.dict_themeSheets[self.globalTheme].rendered )
+    #Kept until it is destroyed, and closed with LUCK, like a copy of results
+    self.resultCopyWindows.append(profileWindow)
+    profileWindow.destroyed.connect(partial(forgetResultCopyWindow, self, profileWindow))
+    profileWindow.show()
+    profileWindow.fitToResults()
+    return profileWindow
+
+#Telling the user something about a comparison of results
+def informCompare(self, text, icon=QMessageBox.Icon.Information, *args):
+    """Shows `text` in a message box titled as the comparison of results."""
+    msg = QMessageBox(self)
+    msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(icon)
+    msg.setWindowTitle(self.i18nNes('tab-result', 'compare', 'title'))
+    msg.setText(text)
+    msg.exec()
+
+#Listing the results that a table can be compared with
+def comparableResults(self, table, *args) -> list:
+    """
+    Returns the results that `table` can be compared with: those of the tabs and of the
+    copy windows, as they are shown, except `table` itself.
+
+    Args:
+        table (MyResultTable): The table being compared.
+
+    Returns:
+        list[tuple]: (name (str), table (MyResultTable), partial (bool)) of each result.
+    """
+    def hasResults(other):
+        """Returns True when `other` is another table that shows results."""
+        return (other is not None and other is not table and other.rType in ('result', 'base')
+                and other.model.ResultDF.width > 0)
+    found = []
+    for index in range(self.tabWidget.count()):
+        widget = self.tabWidget.widget(index)
+        tabData = self.tabInfo.get(widget.objectName()) if widget is not None else None
+        other = tabData.get('result') if tabData else None
+        if hasResults(other):
+            found.append((self.tabWidget.tabText(index).strip(), other, bool(tabData.get('fetched'))))
+    for copyWindow in self.resultCopyWindows:
+        other = getattr(copyWindow, 'result', None)
+        if hasResults(other):
+            found.append((copyWindow.windowTitle(), other, False))
+    return found
+
+#Comparing the results of a table with another result
+def compareResults(self, table, *args):
+    """
+    Compares the results of `table` with another result chosen by the user (a tab or a copy
+    window), on key columns that the user writes, and shows the differences in an
+    independent window: added, removed and changed rows, one line per changed column. The
+    other result is taken as the earlier one: a row only in `table` is added. Both
+    results are compared as they are shown (filters and order); a partial result is compared
+    on its fetched rows, and the title says so.
+
+    Args:
+        table (MyResultTable): The table whose results are compared.
+
+    Returns:
+        ResultCopyWindow or None: The window with the differences.
+    """
+    if table is None or table.rType not in ('result', 'base') or table.model.ResultDF.width == 0:
+        self.informCompare(self.i18nNes('tab-result', 'compare', 'no-results'))
+        return None
+    others = self.comparableResults(table)
+    if not others:
+        self.informCompare(self.i18nNes('tab-result', 'compare', 'no-other'))
+        return None
+    #The other result
+    names = [name for name, _, _ in others]
+    name, ok = QInputDialog.getItem(self, self.i18nNes('tab-result', 'compare', 'title'),
+                                    self.i18nNes('tab-result', 'compare', 'source'), names, 0, False)
+    if not ok or name not in names:
+        return None
+    otherName, otherTable, otherPartial = others[names.index(name)]
+    #The other result is the earlier one: a row only in `table` is added
+    first, second = otherTable.model.ResultDF, table.model.ResultDF
+    #The key columns: the first common column is proposed
+    common = [column for column in second.columns if column in first.columns]
+    keysText, ok = QInputDialog.getText(self, self.i18nNes('tab-result', 'compare', 'title'),
+                                        self.i18nNes('tab-result', 'compare', 'keys').format(', '.join(common)),
+                                        text=common[0] if common else '')
+    if not ok:
+        return None
+    keys = [key.strip() for key in keysText.split(',') if key.strip()]
+    try:
+        comparison = compareFrames(first, second, keys)
+    except CompareError as exc:
+        self.informCompare(f"{self.i18nNes('tab-result', 'compare', 'failed')}: {exc}", QMessageBox.Icon.Warning)
+        return None
+
+    #The differences, with translated headers and kinds of change
+    kinds = {kind: self.i18nNes('tab-result', 'compare', 'kind', kind) for kind in ('added', 'removed', 'changed')}
+    headers = {column: self.i18nNes('tab-result', 'compare', 'header', key) for column, key in
+               ((changeColumn, 'change'), (columnColumn, 'column'), (firstColumn, 'first'), (secondColumn, 'second'))}
+    differences = comparison.differences.with_columns(pl.col(changeColumn).replace_strict(kinds))
+    differences = differences.rename({column: header for column, header in headers.items()
+                                      if header not in keys})
+    #The title: the summary, whether a result is partial and the columns not compared
+    titleText = (self.i18nNes('tab-result', 'compare', 'title') + ': ' +
+                 self.i18nNes('tab-result', 'compare', 'summary').format(
+                     comparison.added, comparison.removed, comparison.changed, comparison.unchanged))
+    tabName, isPartial = '', False
+    for index in range(self.tabWidget.count()):
+        widget = self.tabWidget.widget(index)
+        tabData = self.tabInfo.get(widget.objectName()) if widget is not None else None
+        if tabData and tabData.get('result') is table:
+            tabName = self.tabWidget.tabText(index).strip()
+            isPartial = bool(tabData.get('fetched'))
+            break
+    if isPartial or otherPartial:
+        titleText += ' ' + self.i18nNes('tab-result', 'compare', 'partial')
+    notCompared = comparison.onlyFirst + comparison.onlySecond
+    if notCompared:
+        titleText += '; ' + self.i18nNes('tab-result', 'compare', 'not-compared').format(', '.join(notCompared))
+    sourceName = f"{tabName or table.window().windowTitle()} / {otherName}"
+    compareWindow = ResultCopyWindow(self, differences, 'base', sourceName, titleText)
+    compareWindow.setStyleSheet( self.dict_themeSheets[self.globalTheme].rendered )
+    #Kept until it is destroyed, and closed with LUCK, like a copy of results
+    self.resultCopyWindows.append(compareWindow)
+    compareWindow.destroyed.connect(partial(forgetResultCopyWindow, self, compareWindow))
+    compareWindow.show()
+    compareWindow.fitToResults()
+    return compareWindow
+
+#SQL over the results already fetched
+def informLocalSql(self, text, icon=QMessageBox.Icon.Information, *args):
+    """Shows `text` in a message box titled as the local SQL."""
+    msg = QMessageBox(self)
+    msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(icon)
+    msg.setWindowTitle(self.i18nNes('tab-result', 'local-sql', 'title'))
+    msg.setText(text)
+    msg.exec()
+
+def queryResultsLocally(self, *args):
+    """
+    Runs the selected text, or the query of the cursor, over the results of the tabs and of the
+    copy windows, as polars SQL on this computer, and shows its rows in an independent window.
+    Each result is a table named after its title (``core.localSql.tableName``); nothing is
+    sent to the data source. A partial result is queried on its fetched rows.
+
+    Returns:
+        ResultCopyWindow or None: The window with the rows of the query.
+    """
+    editor = getattr(self, 'current_etlEditor', None)
+    if editor is None:
+        return None
+    selected = editor.textCursor().selectedText().replace('\u2029', '\n')
+    text = selected if selected.strip() else self.identifyQuery()[0]
+    results = self.comparableResults(None)
+    if not results:
+        self.informLocalSql(self.i18nNes('tab-result', 'local-sql', 'no-results'))
+        return None
+    tables = localTables([(name, table.model.ResultDF) for name, table, _ in results])
+    tablesText = self.i18nNes('tab-result', 'local-sql', 'tables').format(', '.join(tables))
+    try:
+        rows = runLocalSql(text, tables)
+    except LocalSqlError as exc:
+        logging.info(f'Local SQL not run: {exc}')
+        message = self.i18nNes('tab-result', 'local-sql', 'error', exc.reason).format(exc.detail)
+        self.informLocalSql(f'{message}\n\n{tablesText}', QMessageBox.Icon.Warning)
+        return None
+    #The window shows "title - tables (time)"
+    titleText = self.i18nNes('tab-result', 'local-sql', 'title')
+    if any(partialResult for _, _, partialResult in results):
+        titleText += ' ' + self.i18nNes('tab-result', 'local-sql', 'partial')
+    localWindow = ResultCopyWindow(self, rows, 'base', tablesText, titleText)
+    localWindow.setStyleSheet( self.dict_themeSheets[self.globalTheme].rendered )
+    #Kept until it is destroyed, and closed with LUCK, like a copy of results
+    self.resultCopyWindows.append(localWindow)
+    localWindow.destroyed.connect(partial(forgetResultCopyWindow, self, localWindow))
+    localWindow.show()
+    localWindow.fitToResults()
+    return localWindow
+
+#Execution plan of a query
+#-------------------------
+def informQueryPlan(self, text, icon=QMessageBox.Icon.Warning, *args):
+    """Shows `text` in a message box titled as the execution plan."""
+    msg = QMessageBox(self)
+    msg.setStyleSheet( self.dict_styledSheets['QMessageBox'] )
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(icon)
+    msg.setWindowTitle(self.i18nNes('tab-result', 'plan', 'title'))
+    msg.setText(text)
+    msg.exec()
+
+def showQueryPlan(self, *args):
+    """
+    Asks the execution plan of the selected text, or of the query of the cursor, to the
+    metadata worker, which reads it with the EXPLAIN of the database without running the
+    query (``core.queryPlan``); ``endQueryPlan`` shows it. Only one statement is explained, and
+    not one that is already an EXPLAIN. Its parameters are checked as in a run
+    (``verifyFilterParams``) and the worker writes their values. A connection is needed.
+
+    Returns:
+        int or None: The identifier of the request; None when the plan is not asked.
+    """
+    editor = getattr(self, 'current_etlEditor', None)
+    if editor is None:
+        return None
+    selected = editor.textCursor().selectedText().replace('\u2029', '\n')
+    found = self.identifyQuery() if not selected.strip() else None
+    text = selected if selected.strip() else (found[0] if found else '')
+    try:
+        statement = planQuery(text)
+    except PlanError as exc:
+        logging.info(f'Execution plan not asked: {exc}')
+        self.informQueryPlan(self.i18nNes('tab-result', 'plan', 'error', exc.reason).format(exc.detail))
+        return None
+    if not self.verifyConn():
+        return None
+    ready, params = self.verifyFilterParams(statement)
+    if not ready:
+        return None
+    self.lbl_status.setText(self.i18nNes('tab-result', 'plan', 'reading'))
+    return self.requestMetadata('plan', '', partial(self.endQueryPlan, statement), payload=(statement, params))
+
+def endQueryPlan(self, statement, requestId, plan, error, *args):
+    """
+    Shows the execution plan read by the metadata worker in an independent window, with
+    letters of one width so that its tree keeps its shape, and its warnings first (Impala).
+
+    Args:
+        statement (str): The query explained.
+        requestId (int): Identifier of the request.
+        plan (QueryPlan): The plan, or None on failure.
+        error (str): Error message ('' if none).
+
+    Returns:
+        ResultCopyWindow or None: The window with the plan.
+    """
+    self.lbl_status.setText('')
+    if error or plan is None:
+        self.informQueryPlan(self.i18nNes('tab-result', 'plan', 'error', 'failed').format(error))
+        return None
+    if plan.lines is None:
+        self.informQueryPlan(self.i18nNes('tab-result', 'plan', 'error', 'unsupported').format(plan.dbms))
+        return None
+    warnings = [self.i18nNes('tab-result', 'plan', 'warning', kind).format(*values)
+                for kind, values in planWarnings(plan.dbms, plan.lines)]
+    lines = warnings + ([''] if warnings else []) + plan.lines
+    rows = pl.DataFrame({self.i18nNes('tab-result', 'plan', 'column'): lines}).cast(pl.String)
+    planWindow = ResultCopyWindow(self, rows, 'base', plan.dbms, self.i18nNes('tab-result', 'plan', 'title'))
+    planWindow.setStyleSheet( self.dict_themeSheets[self.globalTheme].rendered )
+    #Letters of one width: the indentation draws the tree of the plan
+    font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
+    font.setPointSize(self.cfg_session.index.get('prede_font')['result-size'])
+    planWindow.result.setFont(font)
+    planWindow.result.setToolTip(statement[:500])
+    #Kept until it is destroyed, and closed with LUCK, like a copy of results
+    self.resultCopyWindows.append(planWindow)
+    planWindow.destroyed.connect(partial(forgetResultCopyWindow, self, planWindow))
+    planWindow.show()
+    planWindow.fitToResults()
+    return planWindow
 
 #Showing the results of the tabs in a second window, and only the code here
 def unlinkResults(self, *args):
@@ -1623,10 +2560,10 @@ def unlinkResults(self, *args):
     self.tabWidget.tabCloseRequested.connect(self.syncUnlinkedWindow)
     self.tabWidget.tabBar().tabMoved.connect(self.syncUnlinkedWindow)
     self.syncUnlinkedWindow()
-    #The expand button of this window links the results again
+    #Only the collapse button is shown: it links the results again
     self.fm_title.bt_unlink.hide()
-    self.fm_title.bt_panelize.hide()
-    self.fm_title.bt_expand.show()
+    self.fm_title.bt_expand.hide()
+    self.fm_title.bt_panelize.show()
     self.unlinkedWindow.show()
     #The pinned copies of results stay above the window of the results
     followPinOwners(self)
@@ -1780,7 +2717,7 @@ def openReleasePage(self, url, *args):
     Args:
         url (str): Address of the release page.
     """
-    if QDesktopServices.openUrl(QUrl(url)):
+    if openWithSystem(url, isUrl=True):
         return
     logging.warning(f'Unable to open the release page: {url}')
     msg = QMessageBox(self)
@@ -1792,6 +2729,23 @@ def openReleasePage(self, url, *args):
     msg.setInformativeText(url)
     msg.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
     msg.exec()
+
+#Pages of the public repository that the help menu opens in the browser
+projectPage = 'https://github.com/jlondohi/Luck'
+documentationPages = {'en': 'EN-First-steps', 'es': 'ES-Primeros-pasos'}
+
+def documentationAddress(language: str) -> str:
+    """Return the address of the first steps of the wiki in `language` ('es-CO'), or in English."""
+    page = documentationPages.get(str(language).split('-')[0].lower(), documentationPages['en'])
+    return f'{projectPage}/wiki/{page}'
+
+def openDocumentation(self, *args):
+    """Opens the documentation in the browser, in the language of LUCK."""
+    openReleasePage(self, documentationAddress(self.lgg))
+
+def openProblemReport(self, *args):
+    """Opens in the browser the page where problems are reported. LUCK sends nothing."""
+    openReleasePage(self, f'{projectPage}/issues')
 
 def reportRestoredSettings(self, restored, *args):
     """
@@ -1809,6 +2763,43 @@ def reportRestoredSettings(self, restored, *args):
     msg.setWindowTitle(self.i18nNes('msgs', 'msg3'))
     msg.setText(self.i18nNes('msgs', 'settings-restored'))
     msg.setInformativeText(copies)
+    msg.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+    msg.exec()
+
+def reportPackProblem(self, *args):
+    """
+    Tells the user, once for each problem, that the pack of their organization could not be
+    used at the start (``core.settingPacks``). Without a new problem it does nothing.
+    """
+    state = self.appContext.inheritedSettings
+    if not state.get('problem') or state.get('told'):
+        return
+    msg = QMessageBox(self)
+    msg.setStyleSheet(self.dict_styledSheets['QMessageBox'])
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(QMessageBox.Icon.Warning)
+    msg.setWindowTitle(self.i18nNes('packs-msg', 'title'))
+    msg.setText(self.i18nNes('packs-msg', f"problem-{state['problem']}"))
+    msg.setInformativeText(state.get('detail', ''))
+    msg.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+    msg.exec()
+    markProblemTold(Path(self.UserDataDir) / 'Settings')
+
+def reportUnusableSession(self, path, *args):
+    """
+    Tells the user that the saved session could not be used at the start, and where its copy
+    is, selectable to copy it.
+
+    Args:
+        path (Path): The copy of the session (``SessionHandler.unusableSession``).
+    """
+    msg = QMessageBox(self)
+    msg.setStyleSheet(self.dict_styledSheets['QMessageBox'])
+    msg.setWindowIcon(self.icon)
+    msg.setIcon(QMessageBox.Icon.Warning)
+    msg.setWindowTitle(self.i18nNes('msgs', 'msg3'))
+    msg.setText(self.i18nNes('msgs', 'session-unusable'))
+    msg.setInformativeText(str(path))
     msg.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
     msg.exec()
 
@@ -2022,25 +3013,27 @@ def disguiseFrameOff(self, *args):
 
 def labelTitleClicked(self, event, *args):
     """
-    Handles a click on the title. Three right clicks with Alt open the hidden script; any other
-    click acts on the window as a normal click.
+    Handles a click on the title. Three right clicks with Alt in three seconds open the hidden
+    script; any other click acts on the window as a normal click.
 
     Args:
         event (QMouseEvent): The click.
     """
     if event.button() == Qt.MouseButton.RightButton and event.modifiers() == Qt.KeyboardModifier.AltModifier:
         self.clickLabelCount += 1
-        if self.clickLabelCount == 3:
+        if self.clickLabelCount == 1:
             self.timerDsgs.start()
-            self.disguiseFrame()
+        elif self.clickLabelCount == 3:
+            self.timerDsgs.stop()
             self.clickLabelCount = 0
+            self.disguiseFrame()
     else:
         self.mousePressEvent(event)
 
 #-------------------------------------------------
 # Functions focused on moving or rescaling window
 #-------------------------------------------------
-#The edges and corners of the frameless windows are handled by WindowEdges
+#The edges and corners of the frameless windows are handled by WindowEdges (by Windows with the native frame)
 #Saving the geometry when the click is released after moving the window
 def mouseReleaseEvent(self, event, *args):
     """
@@ -2056,21 +3049,14 @@ def mouseReleaseEvent(self, event, *args):
 def rememberGeometry(self, *args):
     """
     When the window is not maximized, keeps its position and size in the session settings
-    as fractions of the screen (at most 0.3 for the position and 0.7 for the size). Called
-    after the window is moved or resized.
+    as fractions of the free area of its screen (at most 0.3 for the position and 0.7 for
+    the size), and the name of that screen. Called after the window is moved or resized.
     """
     if self.parentWindow.isMaximized():
         return
-    #Getting current window position
-    x = self.geometry().x()/self.screen_width
-    y = self.geometry().y()/self.screen_height
-    #Getting current window size
-    width = self.geometry().width()/self.screen_width
-    height = self.geometry().height()/self.screen_height
-    #Saving the geometry in the session config
-    #It is important to respect the limits
-    self.cfg_session.index.get('prede_geo')[0] = min(abs(round(x, 4)), 0.3)
-    self.cfg_session.index.get('prede_geo')[1] = min(abs(round(y, 4)), 0.3)
-    self.cfg_session.index.get('prede_geo')[2] = min(abs(round(width, 4)), 0.7)
-    self.cfg_session.index.get('prede_geo')[3] = min(abs(round(height, 4)), 0.7)
+    screen = self.screen()
+    fractions = fractionsOfArea(self.geometry(), screen.availableGeometry(), 0.3, 0.7)
+    #The list is updated in place: the session settings keep the same object
+    self.cfg_session.index.get('prede_geo')[:] = fractions
+    self.cfg_session.index['prede_screen'] = screen.name()
 

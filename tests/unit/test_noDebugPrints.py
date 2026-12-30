@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """No debug ``print`` calls in the application code.
 
 Every ``.py`` file of src (the entry point ``Luck.py`` and the package ``MyPackages``) is

@@ -5,6 +5,8 @@
 #Tests (see tests/README.md)
 pytest==9.0.3
 pytest-qt==4.5.0
+#Runs the tests on several cores (python -m pytest -n auto --maxprocesses 8)
+pytest-xdist==3.9.0
 coverage==7.18.0
 #Reads the Excel files written by the export tests
 openpyxl==3.1.5

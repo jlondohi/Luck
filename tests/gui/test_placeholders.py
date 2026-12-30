@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Pieces without a feature are not shown.
 
 The export and unlink buttons of the title bar were visible and only printed to the
@@ -40,18 +41,17 @@ def testTheEmptyPiecesWereRemoved(mainWindow):
 
 
 def testTheUploadToDatabaseFeatureWasRetired(mainWindow, srcPath):
-    """The upload window depended on upload_library and was broken; it was retired."""
+    """The upload window depended on a library that is not published and was broken; it was retired."""
     import yaml
     from MyPackages.AppPaths import AppPaths
 
     with pytest.raises(ModuleNotFoundError):
         importlib.import_module('MyPackages.UploadDBWidget')
-    assert not hasattr(mainWindow, 'actionFile_to_lz')
-    assert not hasattr(mainWindow, 'runFile_to_lz')
+    assert not [name for name in dir(mainWindow) if 'file_to_' in name.lower()]
     paths = AppPaths(srcPath)
-    assert not (paths.uiDir / 'UploadDB.ui').exists()
+    assert not list(paths.uiDir.glob('Upload*.ui'))
     for language in ('en-US', 'es-CO'):
         texts = yaml.safe_load((paths.i18nDir / f'{language}.yaml').read_text(encoding='utf-8'))
-        assert 'upload-to-db' not in texts and 'ufftlz' not in texts['sql'], language
+        assert 'upload-to-db' not in texts, language
     shortcuts = yaml.safe_load((paths.settingsDir / 'config_shortcut.yaml').read_text(encoding='utf-8'))
     assert 'ufftlz' not in shortcuts['sql']

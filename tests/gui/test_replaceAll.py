@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The "Replace all" action is a single undo step.
 
 ``replaceAll`` is called with a fake window and a real QPlainTextEdit; the search

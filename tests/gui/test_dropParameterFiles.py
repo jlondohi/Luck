@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Parameter files dropped on the parameter bar.
 
 A tab has one parameter file: several dropped files are always combined into one, saved

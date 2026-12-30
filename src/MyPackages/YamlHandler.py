@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Reading and writing the YAML settings files, with access to nested values."""
 import yaml, os
 import logging

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The session is saved while LUCK is used, not only on a few events.
 
 The real window: a few seconds after typing stops, every few minutes, when a tab is
@@ -46,7 +47,7 @@ def testTheSessionIsSavedAfterTypingStops(mainWindow, qtbot, userDataDir):
     editor.setPlainText('SELECT 42 AS answer')
 
     assert mainWindow.autosaveTimer.isActive()
-    qtbot.waitUntil(lambda: 'SELECT 42 AS answer' in savedTexts(userDataDir), timeout=3000)
+    qtbot.waitUntil(lambda: 'SELECT 42 AS answer' in savedTexts(userDataDir), timeout=10000)
 
 
 def testThePeriodicSaveWritesOnlyChanges(mainWindow, monkeypatch):

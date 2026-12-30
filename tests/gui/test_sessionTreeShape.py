@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The real MainWindow starts with a session tree file of an unexpected shape.
 
 The user folder and ODBC are the ones of test_MainWindow: nothing is read from or written

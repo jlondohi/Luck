@@ -3,9 +3,19 @@ tree-update-in: 7 #INT. Days.
 query-queue-limit: null #INT. Queue limit for chained queries.
 log-max-mb: 5 #INT. MB. Size of the debug log before it is rotated (1-100). An administrator can set it for every user.
 log-backup-count: 3 #INT. Number of older debug log files kept (1-20). An administrator can set it for every user.
+login-timeout: 0 #INT. Seconds a connection attempt waits for the data source (0 = no limit, the driver decides; up to 3600). An administrator can set it for every user.
 update-check-days: 0 #INT. Days between automatic update checks at start (0 = disabled, up to 365). Not used in the Microsoft Store version. An administrator can set it for every user.
 session-backup-folder: #PATH. Folder where a backup copy of the session is kept at each save (empty = no backup). Chosen from File > Session backup.
-truncate-after: null #INT. Character number to truncate in the cells of the results table or none.
+truncate-after: null #INT. Character number to truncate in the cells of the results table or none. Numbers are not truncated: they are shortened to the width of their cell.
+single-instance: true #BOOL. One LUCK per user: a second start opens its files in the running LUCK and ends (false = every start opens its own window). An administrator can set it for every user.
+query-review-rules: [dml-without-where, join-without-condition, drop-or-truncate] #LIST. Rules checked before a query runs: select-star, dml-without-where, join-without-condition, drop-or-truncate (empty = none). An administrator can set it for every user.
+query-review-confirm: true #BOOL. Ask before running a query with a finding of the review (false = only written to the debug log). An administrator can set it for every user.
+schedule-enabled: true #BOOL. Allow scheduling the run of a query for a later time (SQL > Schedule run...). An administrator can set it for every user.
+keep-awake-enabled: true #BOOL. Offer Settings > Keep computer awake, which keeps the system from sleeping and the display from turning off while LUCK is open (false = hidden). An administrator can set it for every user.
+moon-chase-enabled: true #BOOL. Offer Settings > Show Luck, which shows Luck chasing the moon on the desktop while the computer is kept awake (false = hidden). An administrator can set it for every user.
+schedule-max-attempts: 3 #INT. Most attempts of a scheduled run whose query fails (1 = no retry, up to 10). An administrator can set it for every user.
+default-pack: true #BOOL. Use the default pack of LUCK: assistants, templates and words for tables with ingestion dates (false = without them, from the next start). An administrator can set it for every user.
+history-rows: 100 #INT. Rows kept in the query history of the Ecosystem tab (1-10000). An administrator can set it for every user.
 max-param-memory: 100 #INT. The maximun number of parameters to keep in current session.
 max-colored-blocks: 11 #INT. The maximum number of colors that can be used in blocks.
 max-colored-parenthesis: 11 #INT. The maximum number of colors that can be used in parenthesis.
@@ -14,16 +24,3 @@ min-width-result-column: 100px #PX. Defines the minimum width for the results co
 max-width-result-column: 150px #PX. Defines the maximum width for the results column. It does not affect user interaction with result table.
 1st-font: 9pt 'Noto Sans' #FONT. Sets the font for UI elements such as messages, menus, submenus, tabs, and system labels.
 2nd-font: 9pt 'Noto Sans' #FONT. Sets the font for UI elements such as: tab font, menus (inside), result headers.
-list_fonts:
-  font:
-  - Arial
-  - Segoe UI
-  - French Script MT
-  - Javanese Text
-  - Verdana
-  - Cascadia Code
-  - Consolas
-  - Fira Code
-  - Roboto Mono
-  - Courier New
-  - DejaVu Sans Mono

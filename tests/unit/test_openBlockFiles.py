@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The headings that "Open in block" writes before each file.
 
 The heading follows the language of LUCK, and keeps the '--#- ' prefix that "Previous

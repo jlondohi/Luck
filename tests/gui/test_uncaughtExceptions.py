@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Uncaught exceptions do not close LUCK silently.
 
 PyQt6 ends the application when an exception escapes from a slot and the default
@@ -145,8 +146,14 @@ def testKeyboardInterruptKeepsTheDefaultBehavior(Luck, monkeypatch, caplog):
 
 #A real application run: without a handler PyQt6 ends the process; with the handler of
 ##LUCK the event loop goes on. Run in a child process, because PyQt6 would end pytest.
+##PyQt6 ends it with abort(): on Linux the child is made not dumpable first, because the
+##crash handler of WSL writes a core dump of every aborted process, whatever its core limit
 appScript = textwrap.dedent('''
     import sys
+    if sys.platform.startswith('linux'):
+        import ctypes
+        prSetDumpable = 4
+        ctypes.CDLL(None).prctl(prSetDumpable, 0, 0, 0, 0)
     from PyQt6.QtCore import QTimer
     from PyQt6.QtWidgets import QApplication
     import Luck

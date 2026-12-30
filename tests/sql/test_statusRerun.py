@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The executor runs rows of the status table again, in place.
 
 AsyncExecute keeps a queue of rows. A block queues all its rows; the status table
@@ -14,7 +15,7 @@ from helpers.fakes import FakeConnection, FakeCursor, fakeI18n, makeFakeMain
 tabName = 'tab_1'
 executed = fakeI18n('execution', 'status', 'executed')
 failed = fakeI18n('execution', 'status', 'failed')
-waiting = fakeI18n('execution', 'status', 'wating')
+waiting = fakeI18n('execution', 'status', 'waiting')
 
 
 class FailingCursor(FakeCursor):

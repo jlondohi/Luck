@@ -1,7 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """PyQt6 widget tests for MyPackages.MyTooltip (floating cell/error viewer).
 
 The real ``Tooltip.ui`` file and icons are loaded from src/resources (read-only).
 """
+from types import SimpleNamespace
+
 import pytest
 from PyQt6.QtCore import QEvent, QPointF, Qt
 from PyQt6.QtGui import QFont, QFontDatabase, QFontInfo, QFontMetrics, QMouseEvent, QTextCursor
@@ -9,12 +12,15 @@ from PyQt6.QtWidgets import QApplication
 
 from MyPackages.AppPaths import AppPaths
 from MyPackages.MyTooltip import MyTooltip
-from helpers.fakes import fakeI18n, makeFakeMain
+from helpers.fakes import FakeConfig, fakeI18n, makeFakeMain
 
 
 @pytest.fixture
 def tooltip(qtbot, srcPath):
-    owner = makeFakeMain(parent=makeFakeMain(paths=AppPaths(srcPath)), tl_3='#ff0000')
+    #The owner (a results table) gives its context: the folders and the profile of the session
+    context = SimpleNamespace(paths=AppPaths(srcPath), cfg_session=FakeConfig({'internal_profile': 'Test'}),
+                              dict_profiles={'Test': {}})
+    owner = makeFakeMain(context=context, tl_3='#ff0000')
     widget = MyTooltip(owner)
     qtbot.addWidget(widget)
     yield widget
@@ -170,7 +176,7 @@ def caretPosition(tooltip):
 
 
 def testThePointerOfAnSqlErrorHasTheColorOfTheProfile(tooltip):
-    tooltip.mainWindow.profile = {'result-error-pointer': '#123456'}
+    tooltip.context.dict_profiles['Test'] = {'result-error-pointer': '#123456'}
 
     tooltip.setText(sqlError)
 
@@ -184,7 +190,7 @@ def testThePointerOfAnSqlErrorHasTheColorOfTheProfile(tooltip):
 def testAProfileWithoutTheKeyOrWithAnInvalidColorUsesTheDefault(tooltip):
     from MyPackages.MyTooltip import defaultErrorPointerColor
     for profile in ({}, {'result-error-pointer': 'not a color'}, {'result-error-pointer': None}):
-        tooltip.mainWindow.profile = profile
+        tooltip.context.dict_profiles['Test'] = profile
 
         tooltip.setText(sqlError)
 
@@ -192,7 +198,7 @@ def testAProfileWithoutTheKeyOrWithAnInvalidColorUsesTheDefault(tooltip):
 
 
 def testACaretOutsideAPointerLineIsNotHighlighted(tooltip):
-    tooltip.mainWindow.profile = {'result-error-pointer': '#123456'}
+    tooltip.context.dict_profiles['Test'] = {'result-error-pointer': '#123456'}
 
     tooltip.setText('select 5 ^ 3 from dual')
 
@@ -200,7 +206,7 @@ def testACaretOutsideAPointerLineIsNotHighlighted(tooltip):
 
 
 def testSeveralPointersAndTabsInAPointerLine(tooltip):
-    tooltip.mainWindow.profile = {'result-error-pointer': '#123456'}
+    tooltip.context.dict_profiles['Test'] = {'result-error-pointer': '#123456'}
 
     tooltip.setText('a b c\n\t^ ^^')
 

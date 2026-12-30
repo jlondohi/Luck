@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Tests for MyResultTable.filterNumColumn (numeric filters of the results grid).
 
 The method is called with a fake table (``self``): only the attributes it uses
@@ -93,7 +94,7 @@ def testTheFourFiltersHaveMenuTexts(qtbot, srcPath, language):
     parent = makeFakeQtParent(i18nNes=YamlHandler(str(AppPaths(srcPath).i18nDir / f'{language}.yaml')).getNested,
                               cfg_session=FakeConfig({'internal_profile': 'test'}),
                               dict_profiles={'test': profile})
-    resultTable = MyResultTable(parent)
+    resultTable = MyResultTable(parent.appContext)
     qtbot.addWidget(resultTable)
 
     texts = dict((kind, text) for text, kind in resultTable.numFilterActions if kind)

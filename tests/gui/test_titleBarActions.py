@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The custom title bar keeps its window actions after removing its dead code.
 
 ``nativeEvent`` never ran (Qt only calls it for widgets with a native window, and the bar
@@ -22,8 +23,9 @@ def mouseEvent(kind, button=Qt.MouseButton.LeftButton, pos=QPoint(40, 10)):
 
 
 def fakeBar(maximized=False):
-    return SimpleNamespace(parentWindow=MagicMock(**{'isMaximized.return_value': maximized}),
-                           parent=MagicMock(**{'frameGeometry.return_value.topLeft.return_value': QPoint(300, 200)}),
+    #The bar acts only on its own window
+    return SimpleNamespace(parentWindow=MagicMock(**{'isMaximized.return_value': maximized,
+                                                     'frameGeometry.return_value.topLeft.return_value': QPoint(300, 200)}),
                            dragPosition=None, showSystemMenu=MagicMock(name='showSystemMenu'),
                            restoreWindow=MagicMock(name='restoreWindow'),
                            maximizeWindow=MagicMock(name='maximizeWindow'))

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """A status table is not sorted nor filtered.
 
 Sorting a status table loaded it again as a status table with the columns already
@@ -32,12 +33,10 @@ def table(qtbot, srcPath):
         statusFrame = yaml.safe_load(file)['status_frame']
     parent = makeFakeQtParent(i18nNes=i18n,
                               cfg_session=FakeConfig({'internal_profile': 'test', 'status_frame': statusFrame}),
-                              dict_profiles={'test': profile},
-                              bt_rowsCols=MagicMock(name='bt_rowsCols'),
-                              rowsColsChanged=MagicMock(name='rowsColsChanged'))
-    table = MyResultTable(parent)
+                              dict_profiles={'test': profile})
+    table = MyResultTable(parent.appContext)
     qtbot.addWidget(table)
-    table.fakeParent = parent  #keeps the QObject parent alive
+    table.fakeParent = parent  #keeps the fake context alive
     table.i18n = i18n
     return table
 

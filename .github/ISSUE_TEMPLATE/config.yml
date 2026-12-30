@@ -1,0 +1,9 @@
+#The options that GitHub shows before a new issue
+blank_issues_enabled: false
+contact_links:
+  - name: User guide / Guía de usuario
+    url: https://github.com/jlondohi/Luck/wiki
+    about: How LUCK works, in English and Spanish. Cómo funciona LUCK, en inglés y español.
+  - name: Security problem / Problema de seguridad
+    url: https://github.com/jlondohi/Luck/security/policy
+    about: Do not report it in a public issue. No lo informes en un issue público.

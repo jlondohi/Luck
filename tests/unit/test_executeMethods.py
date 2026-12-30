@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Unit tests for the SQL preparation functions of MyPackages.utils.execute_methods.
 
 The ``*_methods`` functions are bound to MainWindow at runtime and receive it as
@@ -10,11 +11,11 @@ import pytest
 from PyQt6.QtWidgets import QMessageBox, QPlainTextEdit
 
 from MyPackages.utils import execute_methods
-from MyPackages.utils.execute_methods import (iterSqlSegments, splitSqlStatements,
-                                              sqlSeparatorPositions)
+from MyPackages.core.sqlText import iterSqlSegments, splitSqlStatements, sqlSeparatorPositions
 from helpers.fakes import makeFakeMain
+from MyPackages.MainWindow import MainWindow
 
-reParameters = r'\{([^\n{}]*)\}'  # Same pattern as MainWindow.re_parameters
+reParameters = MainWindow.re_parameters
 backslash = chr(92)
 paragraphSeparator = chr(0x2029)  # Line break returned by QTextCursor.selectedText()
 
@@ -52,6 +53,43 @@ def testUnclosedBlockCommentDoesNotHideLaterQuotesOrComments():
 
 def testCleanQReturnsEmptyTextForCommentsOnly():
     assert cleanQ('  -- only a comment\n/* and a block */  ') == ''
+
+
+# --- cleanQ: optimizer hints ----------------------------------------------------------
+
+@pytest.mark.parametrize('hint', ['/*+ BROADCAST(t) */', '/* +SHUFFLE */', '/*\t+SHUFFLE */',
+                                  '/*+SHUFFLE*/'])
+def testCleanQKeepsBlockCommentHints(hint):
+    """Impala, Hive and Spark read optimizer hints from comments: they reach the database."""
+    sql = f'SELECT {hint} a FROM t JOIN u ON t.id = u.id /* a note */'
+
+    assert cleanQ(sql) == f'SELECT {hint} a FROM t JOIN u ON t.id = u.id'
+
+
+@pytest.mark.parametrize('hint', ['--+NOSHUFFLE', '-- +NOSHUFFLE', '--  +SHUFFLE'])
+def testCleanQKeepsLineCommentHints(hint):
+    sql = f'INSERT INTO t {hint}\nSELECT a FROM u -- ordinary comment\nWHERE a > 1'
+
+    assert cleanQ(sql) == f'INSERT INTO t {hint}\nSELECT a FROM u \nWHERE a > 1'
+
+
+@pytest.mark.parametrize('comment', ['/* note + text */', '-- a + b', '/** +x */', '-- -+x'])
+def testCleanQStillRemovesOrdinaryComments(comment):
+    assert '+' not in cleanQ(f'SELECT 1 {comment}\n')
+
+
+def testAHintWithASemicolonDoesNotSplitTheStatement():
+    cleaned = cleanQ('SELECT /* +x; y */ 1; SELECT 2')
+
+    assert splitSqlStatements(cleaned) == ['SELECT /* +x; y */ 1', 'SELECT 2']
+
+
+def testStatementStartsCountAHintAloneAsAStatement():
+    """The anchors of the status table follow the statements of cleanQ, one by one."""
+    text = '-- +NOSHUFFLE\n;\n-- only a comment\n;SELECT 1'
+
+    assert len(execute_methods.statementStarts(text)) == len(splitSqlStatements(cleanQ(text)))
+    assert execute_methods.statementStarts(text) == [0, text.index('SELECT')]
 
 
 # --- cleanQ: user spacing is preserved --------------------------------------------------
@@ -158,6 +196,44 @@ def testRunQueriesKeepsSeparatorsInsideQuotes():
     fake.asyncExecute.start.assert_called_once()
 
 
+def runQueriesFrom(text, monkeypatch):
+    """Run `text` as if sent from an editor; return the fake window and the message box."""
+    messageBox = MagicMock(name='QMessageBox')
+    monkeypatch.setattr(execute_methods, 'QMessageBox', messageBox)
+    fake = MagicMock(name='MainWindow')
+    fake.cursorIsWorking = False
+    fake.verifyConn.return_value = True
+    fake.re_parameters = reParameters
+    fake.verifyFilterParams = MethodType(execute_methods.verifyFilterParams, fake)
+    fake.startAsyncExecute = MethodType(execute_methods.startAsyncExecute, fake)
+    fake.anchorQueries.side_effect = lambda origin, statements: [''] * len(statements)
+    execute_methods.runQueries(fake, execute_methods.cleanSql(text), origin=(None, text, 0))
+    return fake, messageBox
+
+
+def testRunQueriesKeepsTheAssertionsOfEachQuery(monkeypatch):
+    text = '--#assert empty\nSELECT 1;\nSELECT 2;\n--#assert rows >= 1\n--#assert rows < 9\nSELECT 3;'
+
+    fake, messageBox = runQueriesFrom(text, monkeypatch)
+
+    [tasks] = fake.asyncExecute.prepareTask.call_args.args
+    assert tasks['assert'].to_list() == ['empty', '', 'rows >= 1\nrows < 9']
+    messageBox.assert_not_called()
+
+
+def testRunQueriesWithAnInvalidAssertionRunsNothing(monkeypatch):
+    fake, messageBox = runQueriesFrom('--#assert rows about 3\nSELECT 1;', monkeypatch)
+
+    fake.asyncExecute.prepareTask.assert_not_called()
+    messageBox.return_value.exec.assert_called_once()
+
+
+def testQueriesWithoutTheirEditorTextHaveNoAssertions():
+    assert execute_methods.queryAssertions(None, ['SELECT 1', 'SELECT 2']) == ['', '']
+    #The text does not match the statements: nothing is guessed
+    assert execute_methods.queryAssertions((None, '--#assert empty\nSELECT 1;', 0), ['SELECT 1', 'SELECT 2']) == ['', '']
+
+
 @pytest.mark.parametrize('text', ['', '  \n', ';', ' ; ;\n'])
 def testRunQueriesWithNothingToExecuteDoesNotStartTheExecutor(text):
     """Starting AsyncExecute with no tasks closed the application."""
@@ -245,6 +321,28 @@ def testRunBelowSendsTheTextUpToTheEnd(qtbot, monkeypatch, text, cursorPosition,
     assert fake.runQueries.call_args.args[0] == expected
 
 
+def testTheRunsFromTheCursorChooseItsQueryAfterCharactersOfTwoUnits(qtbot, monkeypatch):
+    """Qt counts an emoji as two: the ones before the cursor moved it to another query."""
+    text = f"SELECT '{chr(0x1F43A) * 30}';\nSELECT 2;\nSELECT 3;"
+    editorSelf = makeEditorSelf(qtbot, text, 0)
+    editor = editorSelf.current_etlEditor
+    editor.setTextCursor(editor.document().find('SELECT 2'))
+    messageBox = MagicMock(name='QMessageBox')
+    messageBox.StandardButton = QMessageBox.StandardButton
+    messageBox.return_value.exec.return_value = QMessageBox.StandardButton.Yes
+    monkeypatch.setattr(execute_methods, 'QMessageBox', messageBox)
+    fake = MagicMock(name='MainWindow', tabWidget=editorSelf.tabWidget, current_etlEditor=editor)
+    fake.identifyQuery = MethodType(execute_methods.identifyQuery, fake)
+    fake.cleanQ = MethodType(execute_methods.cleanQ, fake)
+
+    for run in (execute_methods.runShortTask, execute_methods.runLongTaskAbove, execute_methods.runLongTaskBelow):
+        run(fake)
+
+    chosen, above, below = (call.args[0].rstrip(';') for call in fake.runQueries.call_args_list)
+    assert chosen == 'SELECT 2' and 'SELECT 2' not in above
+    assert below.startswith('SELECT 2') and 'SELECT 3' in below
+
+
 # --- verifyFilterParams -----------------------------------------------------------------
 
 def makeParamsSelf(params: dict):
@@ -272,7 +370,79 @@ def testVerifyFilterParamsReportsEmptyParameters(monkeypatch):
     messageBox.return_value.exec.assert_called_once()
 
 
+def testVerifyFilterParamsGivesTheDefaultOfAnEmptyTypedParameter(monkeypatch):
+    messageBox = MagicMock(name='QMessageBox')
+    monkeypatch.setattr(execute_methods, 'QMessageBox', messageBox)
+    fake = makeParamsSelf({'{d:date=today-1}': '', '{r:str=}': '', '{n:num=5}': '7'})
+
+    state, params = execute_methods.verifyFilterParams(fake, 'SELECT {d:date=today-1}, {r:str=}, {n:num=5}')
+
+    assert state is True
+    assert params == {'{d:date=today-1}': 'today-1', '{r:str=}': '', '{n:num=5}': '7'}
+    messageBox.assert_not_called()
+
+
+def testVerifyFilterParamsReportsATypedParameterWithoutDefault(monkeypatch):
+    monkeypatch.setattr(execute_methods, 'QMessageBox', MagicMock(name='QMessageBox'))
+    fake = makeParamsSelf({'{r:str}': ''})
+
+    assert execute_methods.verifyFilterParams(fake, 'SELECT {r:str}') == (False, ['{r:str}'])
+
+
+def testVerifyFilterParamsReportsAValueThatDoesNotFitItsType(monkeypatch):
+    messageBox = MagicMock(name='QMessageBox')
+    monkeypatch.setattr(execute_methods, 'QMessageBox', messageBox)
+    fake = makeParamsSelf({'{n:num}': 'ten', '{d:date}': 'today'})
+
+    state, invalid = execute_methods.verifyFilterParams(fake, 'SELECT {n:num}, {d:date}')
+
+    assert state is False
+    assert invalid == ["{n:num}: 'ten' is not a number"]
+    messageBox.return_value.setText.assert_called_once_with("{n:num}: 'ten' is not a number")
+    messageBox.return_value.exec.assert_called_once()
+
+
 def testVerifyFilterParamsWithoutTabsReturnsNone():
     fake = makeFakeMain(tabWidget=None)
 
     assert execute_methods.verifyFilterParams(fake, 'SELECT 1') is None
+
+
+# --- splitSqlStatements: documented limits ---------------------------------------------
+#The splitter follows the rules of Impala, Hive and MySQL. These tests pin how it treats
+#the syntax of other databases, which the wiki describes as limits.
+
+def testABackslashBeforeAQuoteKeepsTheStringOpen():
+    """In SQL Server, Oracle or PostgreSQL 'C:\\' is a closed string; here the backslash
+    escapes the quote, so the rest of the text is one statement."""
+    text = f"SELECT 'C:{backslash}' AS p; SELECT 2"
+    assert splitSqlStatements(text) == [text]
+
+
+def testADollarQuotedBodyIsSplitAtItsSeparators():
+    text = 'CREATE FUNCTION f() RETURNS int AS $$ SELECT 1; $$ LANGUAGE sql; SELECT 2'
+    assert splitSqlStatements(text) == ['CREATE FUNCTION f() RETURNS int AS $$ SELECT 1',
+                                        '$$ LANGUAGE sql', 'SELECT 2']
+
+
+def testANestedBlockCommentEndsAtTheFirstClosingMark():
+    assert splitSqlStatements('SELECT 1 /* a /* b */ ; c */; SELECT 2') == [
+        'SELECT 1 /* a /* b */', 'c */', 'SELECT 2']
+
+
+def testAHashCommentIsNotAComment():
+    assert splitSqlStatements('SELECT 1 # note; x\nSELECT 2') == ['SELECT 1 # note', 'x\nSELECT 2']
+
+
+def testAGoLineDoesNotSeparateStatements():
+    text = 'SELECT 1\nGO\nSELECT 2'
+    assert splitSqlStatements(text) == [text]
+
+
+@pytest.mark.parametrize('text, expected', [
+    ("SELECT 'it''s; ok'; SELECT 2", ["SELECT 'it''s; ok'", 'SELECT 2']),
+    ('SELECT "a;b"; SELECT 2', ['SELECT "a;b"', 'SELECT 2']),
+    ('SELECT `a;b`; SELECT 2', ['SELECT `a;b`', 'SELECT 2']),
+])
+def testSeparatorsInsideQuotesAreKept(text, expected):
+    assert splitSqlStatements(text) == expected

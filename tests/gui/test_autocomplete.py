@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The autocompletion list follows the word being typed.
 
 The real editor of the window: the list is updated after the key is applied, so it

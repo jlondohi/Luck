@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Checks of the language files against the keys used in the code.
 
 Every ``i18nNes(...)`` call whose arguments are all literal strings is read from the

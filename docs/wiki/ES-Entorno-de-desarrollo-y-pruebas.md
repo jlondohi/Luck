@@ -1,6 +1,6 @@
 # Entorno de desarrollo y pruebas
 
-[English](EN-Development-setup-and-tests)
+[Inicio](Home) · [English](EN-Development-setup-and-tests)
 
 La [guía de desarrollo](https://github.com/jlondohi/Luck/blob/main/docs/DEVELOPMENT.md) del repositorio (en inglés) tiene todos los comandos; esta página la resume.
 
@@ -24,6 +24,15 @@ python -m pytest
 ```
 
 La suite usa pytest y pytest-qt. Qt se ejecuta en la plataforma `offscreen`, cada prueba recibe una carpeta de usuario temporal vacía, y `pyodbc` y la red fallan salvo que una prueba los reemplace: las pruebas no necesitan base de datos, red ni pantalla.
+
+La suite completa corre en varios núcleos en cerca de un minuto (cada proceso usa cerca de 1 GB de memoria), y para un cambio puedes correr solo las pruebas que puede afectar:
+
+```
+python -m pytest -n auto --maxprocesses 8 --test-map
+python tests/selectTests.py --run
+```
+
+El primer comando registra además qué código y qué archivos usa cada prueba; el segundo compara tus cambios con ese registro. Consulta «Choosing the tests to run» en [tests/README.md](https://github.com/jlondohi/Luck/blob/main/tests/README.md).
 
 | Carpeta | Qué prueba |
 |---|---|
@@ -55,8 +64,12 @@ python -m pip install -r requirements-build.txt
 python packaging/build.py
 ```
 
-La compilación escribe `dist/Luck`, con `Luck.exe` en Windows o `Luck` en Linux. `--smoke-test` inicia la compilación con una carpeta de usuario temporal y revisa su log. Compila en cada sistema para ese sistema.
+La compilación escribe `dist/Luck`, con `Luck.exe` y `Luck-cli.exe` (el mismo programa con consola, revisado con `--help`) en Windows o `Luck` en Linux. `--smoke-test` inicia la compilación con una carpeta de usuario temporal y revisa su log. Compila en cada sistema para ese sistema.
 
 ## La wiki
 
 Las páginas de esta wiki están en `docs/wiki` y las publica el workflow `.github/workflows/wiki.yml` cuando llegan a `main`. Edítalas ahí, nunca en la wiki: ver [Acerca de esta wiki](ES-Acerca-de-esta-wiki).
+
+---
+
+[← Arquitectura](ES-Arquitectura) · [Inicio](Home) · [Contribuir →](ES-Contribuir)

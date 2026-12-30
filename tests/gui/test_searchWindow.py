@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The search window opened from a tab belongs to that tab.
 
 Each editor has its own search window in ``dict_MySearchWidget``. These tests use the real

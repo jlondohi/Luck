@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """
 The second window that shows the results of the tabs while the main window shows the
 code.
@@ -5,8 +6,9 @@ code.
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QLabel, QMainWindow, QStackedWidget, QTabBar
 
-from MyPackages.MyTitleBar import MyTitleBar
-from MyPackages.WindowEdges import WindowEdges
+from MyPackages.MyTitleBar import MyTitleBar, usesSystemWindowMoves
+from MyPackages.WindowFrame import WindowFrame
+from MyPackages.utils.screen_placement import keepInsideScreen, secondWindowGeometry
 from MyPackages.utils.window_frames import buildWindowFrames
 
 #==============================================================================
@@ -23,8 +25,8 @@ class UnlinkedResultsWindow(QMainWindow):
 
     The window has a copy of the tab bar of the main window: choosing a tab in either
     window chooses it in both. A tab without results (the ecosystem tab) shows a
-    message. The expand button of the main window, and the collapse, expand, unlink and
-    close buttons of this window link the results again. The other buttons of its title
+    message. The collapse button of either window and the close button of this one link the
+    results again. The other buttons of its title
     bar are those of the main window and call its functions.
 
     It is a child of the central widget of the main window, with the ``Window`` flag:
@@ -32,8 +34,8 @@ class UnlinkedResultsWindow(QMainWindow):
     that go through the result tables of the central widget (fonts, profiles) still
     find the tables that are here.
 
-    Its edges and corners resize it (``WindowEdges``); the geometry of the main window in
-    the session is not changed.
+    Its edges and corners resize it (``WindowEdges``, or Windows with the native frame of
+    ``WindowFrame``); the geometry of the main window in the session is not changed.
 
     Attributes:
         mainWindow (MainWindow): The main window.
@@ -42,16 +44,17 @@ class UnlinkedResultsWindow(QMainWindow):
         lbl_message (QLabel): Message for a tab without results.
         lbl_rowsCols (QLabel): Rows and columns of the results, as in the main window.
         bt_collapse (TitleWindowButton): The collapse button (``fm_title.bt_panelize``); links the results again.
-        windowEdges (WindowEdges): Resize cursor and resize from the edges and corners.
+        windowFrame (WindowFrame): The frame of LUCK: window flags, edges and title bar.
+        windowEdges (WindowEdges | None): Resize cursor and resize from the edges and corners
+            (None on Windows, whose native frame resizes the window).
     """
 
     #Buttons of the title bar: those whose state comes from the main window,
-    ##those that link the results again, and the shortcut of each one
+    ##those not shown here, and the shortcut of each one
     stateButtonNames = ('bt_downloads', 'bt_baseSetter', 'bt_light', 'bt_dark', 'bt_export')
-    relinkButtonNames = ('bt_panelize', 'bt_expand', 'bt_unlink')
+    hiddenButtonNames = ('bt_expand', 'bt_unlink')
     buttonShortcuts = {'bt_downloads': 'downloads', 'bt_baseSetter': 'styler', 'bt_light': 'lighter',
-                       'bt_dark': 'darker', 'bt_export': 'export', 'bt_panelize': 'panelize',
-                       'bt_expand': 'expand', 'bt_unlink': 'unlink'}
+                       'bt_dark': 'darker', 'bt_export': 'export', 'bt_panelize': 'panelize'}
 
     def __init__(self, mainWindow):
         """
@@ -62,28 +65,37 @@ class UnlinkedResultsWindow(QMainWindow):
         """
         super().__init__(mainWindow.centralWidget())
         self.mainWindow = mainWindow
-        #A window of its own, although it is a child of the central widget
-        self.setWindowFlags(Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint)
+        #A window of its own, although it is a child of the central widget: the frame of LUCK
+        ##(flags and edges); the edges and corners resize the window
+        self.windowFrame = WindowFrame(self)
+        self.windowEdges = self.windowFrame.edges
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        #Attributes that MyTitleBar reads from its window
+        #Texts, shortcuts and folders of the application, used by this window
         self.i18nNes = mainWindow.i18nNes
         self.cfg_shortcut = mainWindow.cfg_shortcut
         self.paths = mainWindow.paths
         self.parentWindow = self
-        #The edges and corners resize the window
-        self.windowEdges = WindowEdges(self)
         self.setWindowIcon(mainWindow.icon)
         self.setWindowTitle(f"{mainWindow.windowTitle()} - {self.i18nNes('tab-result', 'unlinked', 'title')}")
 
         #Title bar of LUCK with the buttons of the main window, without menus;
         ##the window can be maximized
-        self.fm_title = MyTitleBar(self, menus=False, buttons=True)
+        self.fm_title = MyTitleBar(mainWindow.appContext, self, menus=False, buttons=True)
         self.fm_title.bt_file.hide()
+        self.windowFrame.attachTitleBar(self.fm_title)
+        #Its buttons answer with the functions of this window, which use the main one
+        self.fm_title.downloadsRequested.connect(self.openDownloadsFolder)
+        self.fm_title.baseSetterRequested.connect(self.baseSetter)
+        self.fm_title.lighterRequested.connect(self.lightenFrame)
+        self.fm_title.darkerRequested.connect(self.darkenFrame)
+        self.fm_title.exportRequested.connect(self.copyResultsToWindow)
+        self.fm_title.panelizeRequested.connect(self.panelizeFrame)
         self.fm_title.bt_maximize.setEnabled(True)
-        #Collapse, expand and unlink link the results again: the three are shown
+        #Only the collapse button links the results again
         self.bt_collapse = self.fm_title.bt_panelize
-        for name in self.relinkButtonNames:
-            getattr(self.fm_title, name).show()
+        self.bt_collapse.show()
+        for name in self.hiddenButtonNames:
+            getattr(self.fm_title, name).hide()
         #The same shortcuts as in the main window, for when this window is active
         for name, shortcut in self.buttonShortcuts.items():
             getattr(self.fm_title, name).setShortcut(self.cfg_shortcut.getNested('buttons', shortcut))
@@ -119,10 +131,12 @@ class UnlinkedResultsWindow(QMainWindow):
         mainWindow.rowsColsChanged.connect(self.lbl_rowsCols.setText)
         statusLayout.addWidget(self.lbl_rowsCols)
 
-        #Size and position: the size of the main window, a little below its corner
-        geometry = mainWindow.geometry()
-        self.resize(geometry.width(), geometry.height())
-        self.move(geometry.x() + 40, geometry.y() + 40)
+        #Size and position: a little below the corner of the main window, made smaller where
+        ##it would leave the free area of the screen, so that the main window stays visible; on
+        ##Wayland, where the compositor places the window, smaller on every side
+        screen = mainWindow.screen()
+        keepInsideScreen(self, secondWindowGeometry(mainWindow.geometry(), screen.availableGeometry(),
+                                                    usesSystemWindowMoves()), screen)
 
     def syncTitleButtons(self, *args):
         """Shows the buttons as in the main window: visible or not, icon, tooltip and base setter."""
@@ -175,18 +189,6 @@ class UnlinkedResultsWindow(QMainWindow):
         return self.mainWindow.copyResultsToWindow()
 
     def panelizeFrame(self, *args):
-        """
-        In this window it shows the results next to their code again: it links them back to the main window (``relinkResults``).
-        """
-        self.mainWindow.relinkResults()
-
-    def expandFrame(self, *args):
-        """
-        In this window it shows the results next to their code again: it links them back to the main window (``relinkResults``).
-        """
-        self.mainWindow.relinkResults()
-
-    def unlinkResults(self, *args):
         """
         In this window it shows the results next to their code again: it links them back to the main window (``relinkResults``).
         """

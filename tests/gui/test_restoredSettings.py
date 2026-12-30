@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """LUCK starts with damaged user settings files and tells the user.
 
 ``prepareEnvironment`` restores the damaged files of a temporary user folder (a copy of
@@ -53,6 +54,7 @@ def testTheSplashScreenReportsTheRestoredFiles(monkeypatch):
     report = MagicMock(name='reportRestoredSettings')
     monkeypatch.setattr(splashModule, 'reportRestoredSettings', report)
     window = MagicMock(name='MainWindow')
+    window.actualSession.unusableSession = None
     monkeypatch.setattr(splashModule, 'MainWindow', MagicMock(return_value=window))
     restored = [('config_app.yaml', Path('damaged/config_app.20261207-120000.yaml'))]
     splash = MagicMock(name='MySplashScreen', restoredSettings=restored)
@@ -66,12 +68,27 @@ def testTheSplashScreenReportsTheRestoredFiles(monkeypatch):
 def testTheSplashScreenSaysNothingWithoutRestoredFiles(monkeypatch):
     report = MagicMock(name='reportRestoredSettings')
     monkeypatch.setattr(splashModule, 'reportRestoredSettings', report)
-    monkeypatch.setattr(splashModule, 'MainWindow', MagicMock())
+    window = MagicMock(name='MainWindow')
+    window.actualSession.unusableSession = None
+    monkeypatch.setattr(splashModule, 'MainWindow', MagicMock(return_value=window))
     splash = MagicMock(name='MySplashScreen', restoredSettings=[])
 
     splashModule.MySplashScreen.showMainWindow(splash)
 
     report.assert_not_called()
+
+
+def testTheSplashScreenReportsASessionThatCouldNotBeUsed(monkeypatch):
+    report = MagicMock(name='reportUnusableSession')
+    monkeypatch.setattr(splashModule, 'reportUnusableSession', report)
+    window = MagicMock(name='MainWindow')
+    window.actualSession.unusableSession = Path('Sessions/session-unusable-20261225-120000.json')
+    monkeypatch.setattr(splashModule, 'MainWindow', MagicMock(return_value=window))
+    splash = MagicMock(name='MySplashScreen', restoredSettings=[])
+
+    splashModule.MySplashScreen.showMainWindow(splash)
+
+    report.assert_called_once_with(window, window.actualSession.unusableSession)
 
 
 def testTheMessageListsTheRestoredFilesAndTheirCopies(mainWindow, monkeypatch):

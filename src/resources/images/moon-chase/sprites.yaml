@@ -1,0 +1,223 @@
+states:
+  idle:
+    frames:
+    - idle/idle_00.png
+    - idle/idle_01.png
+    - idle/idle_02.png
+    - idle/idle_03.png
+    - idle/idle_04.png
+    - idle/idle_05.png
+    size:
+    - 327
+    - 372
+    anchor:
+    - 182
+    - 368
+    fps: 6
+    loop: true
+  attention:
+    frames:
+    - attention/attention_00.png
+    - attention/attention_01.png
+    - attention/attention_02.png
+    - attention/attention_03.png
+    size:
+    - 572
+    - 374
+    anchor:
+    - 278
+    - 370
+    fps: 8
+    loop: false
+  run:
+    frames:
+    - run/run_00.png
+    - run/run_01.png
+    - run/run_02.png
+    - run/run_03.png
+    - run/run_04.png
+    - run/run_05.png
+    - run/run_06.png
+    - run/run_07.png
+    size:
+    - 746
+    - 354
+    anchor:
+    - 381
+    - 350
+    fps: 12
+    loop: true
+  jump:
+    frames:
+    - jump/jump_00.png
+    - jump/jump_01.png
+    - jump/jump_02.png
+    - jump/jump_03.png
+    - jump/jump_04.png
+    - jump/jump_05.png
+    - jump/jump_06.png
+    size:
+    - 714
+    - 404
+    anchor:
+    - 371
+    - 400
+    fps: 12
+    loop: false
+  catch:
+    frames:
+    - catch/catch_00.png
+    - catch/catch_01.png
+    - catch/catch_02.png
+    - catch/catch_03.png
+    - catch/catch_04.png
+    - catch/catch_05.png
+    - catch/catch_06.png
+    size:
+    - 769
+    - 376
+    anchor:
+    - 380
+    - 372
+    fps: 10
+    loop: false
+  play:
+    frames:
+    - play/play_00.png
+    - play/play_01.png
+    - play/play_02.png
+    - play/play_03.png
+    - play/play_04.png
+    - play/play_05.png
+    size:
+    - 635
+    - 416
+    anchor:
+    - 94
+    - 412
+    fps: 10
+    loop: true
+  rest:
+    frames:
+    - rest/rest_00.png
+    - rest/rest_01.png
+    - rest/rest_02.png
+    - rest/rest_03.png
+    size:
+    - 516
+    - 211
+    anchor:
+    - 252
+    - 207
+    fps: 4
+    loop: true
+  ball:
+    frames:
+    - ball/ball_00.png
+    size:
+    - 72
+    - 72
+    anchor:
+    - 36
+    - 68
+    fps: 1
+    loop: true
+  ball-glow:
+    frames:
+    - ball-glow/ball-glow_00.png
+    size:
+    - 79
+    - 79
+    anchor:
+    - 39
+    - 75
+    fps: 1
+    loop: true
+  quarter:
+    frames:
+    - quarter/quarter_00.png
+    size:
+    - 324
+    - 374
+    anchor:
+    - 182
+    - 370
+    fps: 10
+    loop: false
+  front:
+    frames:
+    - front/front_00.png
+    size:
+    - 269
+    - 372
+    anchor:
+    - 154
+    - 368
+    fps: 10
+    loop: false
+  pivot:
+    frames:
+    - pivot/pivot_00.png
+    size:
+    - 270
+    - 294
+    anchor:
+    - 159
+    - 290
+    fps: 10
+    loop: false
+  launch:
+    frames:
+    - launch/launch_00.png
+    size:
+    - 604
+    - 336
+    anchor:
+    - 307
+    - 332
+    fps: 10
+    loop: false
+  release:
+    frames:
+    - release/release_00.png
+    size:
+    - 496
+    - 320
+    anchor:
+    - 260
+    - 316
+    fps: 10
+    loop: false
+  lower:
+    frames:
+    - lower/lower_00.png
+    size:
+    - 556
+    - 291
+    anchor:
+    - 304
+    - 287
+    fps: 10
+    loop: false
+  wake:
+    frames:
+    - wake/wake_00.png
+    size:
+    - 546
+    - 203
+    anchor:
+    - 261
+    - 199
+    fps: 10
+    loop: false
+  rise:
+    frames:
+    - rise/rise_00.png
+    size:
+    - 494
+    - 348
+    anchor:
+    - 256
+    - 344
+    fps: 10
+    loop: false

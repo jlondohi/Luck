@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Shift+Tab removes the indentation of one tab.
 
 The real editor of the window, with a tab of 4 spaces: on selected lines each line loses

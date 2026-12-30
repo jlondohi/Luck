@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """
 Resizing the frameless windows of LUCK from their edges and corners.
 

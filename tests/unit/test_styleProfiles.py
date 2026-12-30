@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Loading and choosing the style profiles.
 
 The profiles are written in temporary folders; the distributed ones of src/resources/styles/profiles
@@ -86,12 +87,12 @@ def testAMissingFolderGivesNoProfiles(tmp_path, caplog):
 
 
 @pytest.mark.parametrize('available, session, chosen', [
-    (['Clasico', 'Monokai'], 'Monokai', 'Monokai'),
-    (['Clasico', 'Monokai'], 'Deleted', 'Clasico'),
-    (['Clasico', 'Monokai'], None, 'Clasico'),
-    (['Clasico', 'Monokai'], ['not', 'a', 'name'], 'Clasico'),
-    (['Monokai', 'Gris oscuro'], 'Deleted', 'Gris oscuro'),
-    ([], 'Monokai', None),
+    (['classic', 'monokai'], 'monokai', 'monokai'),
+    (['classic', 'monokai'], 'Deleted', 'classic'),
+    (['classic', 'monokai'], None, 'classic'),
+    (['classic', 'monokai'], ['not', 'a', 'name'], 'classic'),
+    (['monokai', 'dark-gray'], 'Deleted', 'dark-gray'),
+    ([], 'monokai', None),
 ])
 def testChooseProfile(available, session, chosen):
     assert window_methods.chooseProfile(dict.fromkeys(available, {}), session) == chosen
@@ -104,3 +105,10 @@ def testTheOptionalKeysAreNotRequired(validProfile):
         profile = dict(validProfile)
         profile.pop(key, None)
         assert window_methods.isValidProfile(profile)
+
+
+@pytest.mark.parametrize('names', ['Mine', {'en-US': 3}, {'en-US': ' '}])
+def testWrongNamesDoNotMakeAProfileUseless(tmp_path, validProfile, names, caplog):
+    writeProfile(tmp_path, 'mine', yaml.safe_dump({**validProfile, 'names': names}))
+    assert list(window_methods.loadProfiles(str(tmp_path))) == ['mine']
+    assert "names of the style profile 'mine' are not valid" in caplog.text

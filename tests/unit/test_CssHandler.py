@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Unit tests for MyPackages.CssHandler (CSS variable substitution)."""
 import logging
 

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The LUCK icon of the title bar is at the center of every window.
 
 In the layout, between two equal spacers, the icon was centered between the last menu
@@ -7,7 +8,8 @@ those of the copy and unlinked results windows.
 """
 import polars as pl
 import pytest
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import QApplication, QPushButton
 
 from test_MainWindow import connectCalls, mainWindow, userDataDir  # noqa: F401  (fixtures)
 
@@ -51,6 +53,26 @@ def testTheIconIsHiddenWhenItWouldCoverAButton(mainWindow):
     titleBar.centerTitleIcon()
 
     icon = titleBar.lbl_title
-    covered = [button for button in titleBar.findChildren(type(titleBar.bt_close))
+    #Any button of the bar: the window buttons, the menus and the button of the hidden menus
+    covered = [button for button in titleBar.findChildren(QPushButton, options=Qt.FindChildOption.FindDirectChildrenOnly)
                if button.isVisible() and button.geometry().intersects(icon.geometry())]
     assert icon.isHidden() == bool(covered)
+
+
+def testTheIconDoesNotCoverAButtonShownAfterTheResize(mainWindow):
+    #The unlinked results window shows the buttons of the main window after its size is set:
+    #the layout moves the buttons without a resize of the bar, and the icon follows
+    window = mainWindow.unlinkResults()
+    titleBar = window.fm_title
+    for width in range(700, 1000, 20):
+        titleBar.bt_downloads.hide()
+        window.resize(width, 560)
+        QApplication.processEvents()
+        titleBar.bt_downloads.show()
+        QApplication.processEvents()
+        icon = titleBar.lbl_title
+        covered = [button.objectName() for button in
+                   titleBar.findChildren(QPushButton, options=Qt.FindChildOption.FindDirectChildrenOnly)
+                   if button.isVisible() and button.geometry().intersects(icon.geometry())]
+        assert icon.isHidden() or not covered, (width, covered)
+    window.close()

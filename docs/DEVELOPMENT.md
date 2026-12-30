@@ -60,7 +60,7 @@ The dependencies are split by purpose. Each tool file includes the runtime file.
 | File | Content | Install it to |
 |---|---|---|
 | `requirements.txt` | What LUCK needs to run | Run LUCK only |
-| `requirements-dev.txt` | Tests (pytest, pytest-qt, coverage, openpyxl) and Qt Designer | Develop LUCK (the usual choice) |
+| `requirements-dev.txt` | Tests (pytest, pytest-qt, pytest-xdist, coverage, openpyxl) and Qt Designer | Develop LUCK (the usual choice) |
 | `requirements-docs.txt` | Sphinx and its extensions | Build the documentation |
 | `requirements-build.txt` | PyInstaller | Build the packages |
 
@@ -86,6 +86,7 @@ Options (`python src/Luck.py --help`):
 
 | Option | Effect |
 |---|---|
+| `<file.sql> ...` | Open these files in tabs; with `single-instance` on (the default), a LUCK already running for the same user and data folder opens them and the new start ends |
 | `-d`, `--debug` | Detailed log |
 | `-s`, `--silent` | Run a `.sql` file without the window (see below) |
 | `-p`, `--path <file.sql>` | SQL file to run (with `--silent`) |
@@ -93,6 +94,19 @@ Options (`python src/Luck.py --help`):
 | `-j`, `--params <json>` | Query parameters as a JSON object (with `--silent`) |
 | `-o`, `--output <folder>` | Save each query that returns rows as a CSV file there (with `--silent`) |
 | `-l`, `--log <file>` | Append the log of each query to this file (with `--silent`) |
+| `--params-file <file.sqlp>` | Take the parameter values from a parameter file; `--params` replaces them (with `--silent`) |
+| `--format csv\|parquet\|ndjson` | Format of the files saved in `--output` (with `--silent`) |
+| `--limit <N>` | Most rows of each query saved in `--output`, from 1 (with `--silent`) |
+| `--stop-on-stdin` | Stop the run when the line `stop` arrives through the standard input (with `--silent`) |
+| `--summary <file.json>` | Write the result of each statement as JSON (`schemaVersion` 1; with `--silent`) |
+| `--statements <N,N>` | Run only the statements with these numbers (with `--silent` or `--list-params`) |
+| `--expect-sha256 <hash>` | Run nothing when the file does not have this SHA-256 (with `--silent` or `--list-params`) |
+| `--list-params <file.sql>` | Write the parameters of the file as JSON, without connecting nor running it (alone or with `--params-file`, `--statements` and `--expect-sha256`) |
+| `--list-statements <file.sql>` | Write the statements of the file as JSON, with their places and their review, without connecting nor running them (alone or with `--dsn`) |
+| `--list-dsn` | List the ODBC data sources and their drivers, without the window |
+| `--check-dsn <name>` | Connect to a data source and disconnect: exit code 0 or 3, without the window |
+| `--check-pack <folder>` | Check the pack of an organization: exit code 0 or 2, without the window |
+| `--check-policy [file]` | Check a policy file and say what it sets: exit code 0 or 2, without the window |
 
 ### Silent mode
 
@@ -103,13 +117,18 @@ python src/Luck.py --silent --path load.sql --dsn MY_DSN --params "{\"year\": 20
 The statements of the file run in order, as "Run all" does in the window: comments
 are removed, the statements are split at the `;` outside quotes and comments, and
 the run stops at the first statement that fails. In `--params`, a key `year`
-replaces `{year}` in the queries; a parameter without a value is left as written,
-with a warning. With `--output`, each query that returns rows is saved as
+replaces `{year}` in the queries, and the key `region` also fills a typed
+parameter `{region:str}` (`MyPackages.core.typedParameters`: `str`, `num`, `list`,
+`numlist` and `date`, with an optional default as in `{since:date=today-7}`). As in
+the window, a parameter without a value, or a typed value that does not fit its type,
+runs nothing (exit code 2); in a console, LUCK first asks for the values that are missing. With `--output`, each query that returns rows is saved as
 `<file name>-<number>.csv` (the folder is created when missing; the separator is
 `;` where the decimal point is a comma); without it, the rows are discarded. With
 `--log`, the entry of each query is appended to the file, in the format and the
 language of the query log recorded from the window. Each query is also written to
-the debug log, without its text, and to the console.
+the debug log, without its text, and to the console. A comment `--#assert empty`,
+`--#assert not empty` or `--#assert rows >= N` checks the rows of the statement
+that follows it (`MyPackages.core.rowAssertions`), as in the window.
 
 | Exit code | Meaning |
 |---|---|
@@ -117,12 +136,14 @@ the debug log, without its text, and to the console.
 | 1 | A statement failed (or its rows could not be saved); the following ones did not run |
 | 2 | Invalid arguments, file, parameters, output folder or log file |
 | 3 | The DSN could not be connected |
-| 130 | Stopped with Ctrl+C |
+| 4 | The rows of a statement did not meet its `--#assert` comments; the following ones did not run |
+| 130 | Stopped with Ctrl+C, or by request with `--stop-on-stdin` |
 
-The Windows build has no console: its messages are not shown. Read the
-exit code with `start /wait Luck.exe --silent ...` and `echo %ERRORLEVEL%` in
-`cmd`, or `(Start-Process Luck.exe -ArgumentList ... -Wait -PassThru).ExitCode` in
-PowerShell, and the details in `--log` or the debug log.
+On Windows, `Luck-cli.exe` is the same program with a console: it shows the
+messages, and `%ERRORLEVEL%` or `$LASTEXITCODE` gives its exit code. `Luck.exe` has
+no console and shows nothing: read its exit code with `start /wait Luck.exe --silent ...`
+and `echo %ERRORLEVEL%` in `cmd`, or `(Start-Process Luck.exe -ArgumentList ... -Wait
+-PassThru).ExitCode` in PowerShell, and the details in `--log` or the debug log.
 
 LUCK keeps its settings, sessions and logs in the user folder:
 
@@ -140,16 +161,32 @@ start, at most once every that many days; 0 disables it. LUCK only tells the use
 a newer version exists and never downloads it. The Microsoft Store version does not
 use it.
 
-An administrator can set these settings for every user of a machine in a policy file that users
-cannot write: `%ProgramData%\Luck\policy.yaml` on Windows, `/etc/luck/policy.yaml` on
-Linux. Values under `locked` always apply; values under `defaults` apply when the user
-has not set one. Invalid values are skipped with a warning in the log.
+`login-timeout` (0 by default, up to 3600 seconds) limits how long every connection
+attempt waits for the data source: the connection of the queries, the ones of the
+database tree and of the metadata, and the one of the silent mode. 0 leaves the wait to
+the ODBC driver, as before. The value in effect and its source are written to the log
+at start.
 
-```yaml
-locked:
-  log-max-mb: 10
-defaults:
-  log-backup-count: 5
+`history-rows` (100 by default, 1–10000) is the number of rows the query history of
+the Ecosystem tab keeps.
+
+An administrator can set some settings for every user of a machine in a policy file that users
+cannot write: `%ProgramData%\Luck\policy.yaml` on Windows, `/etc/luck/policy.yaml` on
+Linux. The [administrator guide](https://github.com/jlondohi/Luck/wiki/EN-Administrator-guide)
+explains it. `src/resources/admin/policy.yaml` has every setting with the value of LUCK, and the
+packages have it in their `admin` folder.
+
+In the code, `MyPackages/core/policyOptions.py` has the list of those settings, with their
+values and their limits, and writes that file. `MyPackages.AdminPolicy.AdminPolicy` resolves a
+setting from what the user cannot change, the user's settings, what the administrator proposes and
+the built-in value, in this order, and returns the value with its source. Each type of setting has its method, which skips an invalid value with a
+warning: `resolveInt` (a whole number in a range), `resolveBool` (YAML `true` or `false` only) and
+`resolveList` (a list of texts, optionally limited to some values; an empty list is a valid
+value). A new setting that an administrator may set uses one of them and is added to that list;
+then write the file again:
+
+```
+python -c "import sys; sys.path.insert(0, 'src'); from MyPackages.core.policyOptions import policyText; open('src/resources/admin/policy.yaml', 'w', encoding='utf-8', newline='\n').write(policyText())"
 ```
 
 To try a change without touching your own settings, point the variable to an
@@ -184,8 +221,25 @@ python -m pytest
 
 The tests use the `offscreen` Qt platform and an isolated temporary user folder;
 they need no database, network or display. Groups, coverage and the rules for
-writing tests are in [tests/README.md](../tests/README.md). Run the suite on Windows
-and on Linux before committing.
+writing tests are in [tests/README.md](../tests/README.md).
+
+The full suite runs on several cores with pytest-xdist (about a minute instead of
+five on Windows):
+
+```
+python -m pytest -n auto --maxprocesses 8 --test-map
+```
+
+Each process takes about 1 GB of memory: lower `--maxprocesses` on a computer with
+less than 16 GB. `--test-map` also records which code and files each test uses, so
+that for a change only the tests it can affect are run:
+
+```
+python tests/selectTests.py --run
+```
+
+See "Choosing the tests to run" in [tests/README.md](../tests/README.md), and the
+tiers of section 9.
 
 ## 7. Documentation (Sphinx)
 
@@ -227,12 +281,28 @@ python packaging/build.py
 | `--optimize {0,1,2}` | Bytecode optimization level (default 2) |
 | `--smoke-test` | After the build, start LUCK with a temporary user folder and without a window, and check its log |
 | `--package` | Linux only: also build the `.tar.gz` package (see below) |
+| `--pack <folder>` | Include the pack of an organization, checked first, which LUCK uses at once; repeat it for the pack of an area, the last one |
+| `--without-default-pack` | Leave the default pack of assistants, templates and words out of the build |
 
 The build cleans and writes `dist/Luck` (`Luck.exe` on Windows, `Luck` on Linux,
 with its libraries and resources in `_internal`) and uses `build/` as its work
-folder; Git ignores both. The specification is
-`packaging/pyinstaller/luck.spec`. Build on each system for that system: a
+folder; Git ignores both. On Windows the folder also has `Luck-cli.exe`, the same
+program with a console for the command line; the check of the build runs it to
+print its help and expects the options of LUCK in it. The specification is
+`packaging/pyinstaller/luck.spec`. The build also writes the folder `licenses`, with the
+licenses of Python, of the packages of `requirements.txt` and, on Debian and Ubuntu, of the
+libraries of the system that it brings: a new dependency needs its line in `bundledPackages`, in
+`packaging/build.py`, and a test fails without it. Build on each system for that system: a
 Windows build cannot be made on Linux, or the other way round.
+
+`python packaging/manual.py` writes the user manual as PDF in both languages, in `dist`, from the
+pages for users of the wiki; the workflow of a version tag attaches it to the release.
+
+On Linux the build removes the request of an executable stack from the libraries
+that have it (the Python library of some interpreters, such as those installed by
+`uv`): glibc 2.41 and later (Ubuntu 25.04 and later, Debian 13, Fedora 42) refuse to
+load such a library, and LUCK would not start. The build then fails if a library
+still asks for it, also on a system with an older glibc where it would start.
 
 Not available yet: the MSIX package and the portable zip for Windows.
 
@@ -290,17 +360,22 @@ a disposable copy of Windows that is erased when it is closed:
    ```
 
    Never run these commands on your own computer.
-3. Start `C:\Luck\Luck.exe` in the sandbox and test it. Close the sandbox when you
-   finish.
+3. Start `C:\Luck\Luck.exe` in the sandbox and test it; for the command line, run
+   `C:\Luck\Luck-cli.exe --help` in a command prompt of the sandbox. Close the sandbox
+   when you finish.
 
 ### Continuous integration (GitHub Actions)
 
 `.github/workflows/ci.yml` runs the test suite on Windows and Linux
-for every push and pull request. For a version tag (`v*`), or when the workflow is
-started by hand from the Actions tab (only for workflows of the default branch),
+for a pull request into `main` and for each push to `main` (the commit merged).
+Pushes to the release and hotfix branches do not run it: their pull request into
+`main` does, once for each push while it is open. To check a branch before its
+pull request, start the workflow by hand from the Actions tab ("Run workflow") and
+choose the branch; a pull request opened as a draft is another way.
+For a version tag (`v*`), or when the workflow is started by hand,
 it also builds the packages and keeps them as artifacts of the run:
 `Luck-windows-x64-unsigned` (the `dist/Luck` folder) and `Luck-linux-x86_64`
-(the `.tar.gz`). They are not signed and nothing is published. The
+(the `.tar.gz`). They are not signed. The
 Linux build runs the start check with its default DSN mapped to an empty SQLite
 database:
 
@@ -312,11 +387,27 @@ The Windows runner has no ODBC driver for such a database, so the Windows build 
 only checked file by file. The workflow uses no secret, and its actions are pinned
 to the commit of their release.
 
+For a version tag, a last job drafts the GitHub release. It checks that the tag is
+the version of `src/resources/settings/version.yaml`, attaches the Windows folder
+compressed as `Luck-<version>-windows-x64-unsigned.zip` (with a `Luck` folder
+inside), the Linux package and `SHA256SUMS.txt`, and takes the notes from
+`docs/releases/<version>.md`. Write that file before the tag:
+`tests/unit/test_ciWorkflow.py` fails without the notes of the version of
+`version.yaml`. The release stays a draft until the maintainer reviews it and
+publishes it on GitHub; users and the update check of LUCK only see published
+releases. This job is the only one that may write to the repository, with the
+token of the run.
+
 ## 9. Before committing
 
-- Run the tests on Windows and Linux (section 6) and, when the change affects
-  them, the documentation (section 7) and a build (section 8). After a push,
-  check that the CI workflow passed.
-- Follow the contributing page of the wiki (`docs/wiki/EN-Contributing.md`): English
-  for files, code and commit messages, the project's camelCase names, and
-  Conventional Commits.
+- Run the tests in tiers (section 6): the tests chosen
+  for the change (`python tests/selectTests.py --run`); the full suite, in parallel,
+  when the selector asks for it, at the end of a batch of tasks and before pushing
+  the release branch; on Linux the same tier when the change depends on the
+  operating system (paths, ODBC, windows and display, fonts, packaging). After a
+  failure, run the failed tests again (`python -m pytest --lf`) and then the tier once. When the
+  change affects them, also the documentation (section 7) and a build (section 8).
+  The CI workflow runs the full suite on both systems for the pull request into
+  `main`: check that it passed before merging it.
+- Follow the [contributing page](wiki/EN-Contributing.md): English for files, code
+  and commit messages, the project's camelCase names, and Conventional Commits.

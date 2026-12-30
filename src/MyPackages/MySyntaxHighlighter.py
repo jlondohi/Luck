@@ -1,20 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """
 SQL syntax highlighting of the editor, with the colors of the style profile and colored
-parentheses.
+parentheses, and the YAML highlighting of the settings tabs (``SettingsHighlighter``).
 """
 #Importing own PyQt6 packages
 from PyQt6.QtGui import (QTextCharFormat, QColor
     , QFont, QSyntaxHighlighter)
 from PyQt6.QtCore import QRegularExpression
+
+from MyPackages.core.sqlText import utf16Length, utf16Positions
 #====================================================
 ### Creating a custom class for SQL syntax highlighting
 #====================================================
+#Rules of the block headings, applied only to lines with --#
+blockHeadingRules = ('Bloques', 'Bloques_i')
+
 class MySyntaxHighlighter(QSyntaxHighlighter):
     """
     Custom QSyntaxHighlighter for SQL syntax highlighting with support for color profiles and parenthesis coloring.
 
+    It reads the profile of the session, the color profiles and the limits of the coloring from
+    an ``AppContext``, not from the main window, so it can be built without one.
+
     Attributes:
-        parent (QWidget): Parent widget.
+        context (AppContext): The services of the application (cfg_session, dict_profiles, cfg_app).
         syntaxList (object): Syntax list for highlighting.
         profiles (dict): Color and style profiles for highlighting.
         rules (dict): Dictionary of syntax highlighting rules.
@@ -25,7 +34,7 @@ class MySyntaxHighlighter(QSyntaxHighlighter):
         parenthesisPalette (list): List of colors for parenthesis highlighting.
 
     Methods:
-        __init__(self, document, syntaxList, parent=None): Initializes the syntax highlighter.
+        __init__(self, document, syntaxList, context): Initializes the syntax highlighter.
         generateAnalogousColors(hexColor: str, count: int = 5, hueStep: int = 15) -> list: Generates a palette of analogous colors.
         myFormat(self, elemnt:str, upper=False, *args): Returns a QTextCharFormat for a given element.
         myFormatB(self, elemnt:int, *args): Returns a QTextCharFormat for a block element.
@@ -35,21 +44,22 @@ class MySyntaxHighlighter(QSyntaxHighlighter):
         highlightBlock(self, text, *args): Applies syntax highlighting to a block of text.
         getParenFormat(self, colorIndex: int, *args) -> QTextCharFormat: Returns a QTextCharFormat for parenthesis coloring.
     """
-    def __init__(self, document, syntaxList, parent=None):
+    def __init__(self, document, syntaxList, context):
         """
-        Initializes the syntax highlighter with the given document, syntax list, and parent.
+        Initializes the syntax highlighter with the given document, syntax list, and context.
 
         Args:
             document (QTextDocument): The document to highlight.
             syntaxList (object): Syntax list for highlighting.
-            parent (QWidget, optional): Parent widget. Defaults to None.
+            context (AppContext): The session settings (profile of the session), the color
+                profiles and the application settings (limits of the coloring).
         """
         super().__init__(document)
-        self.parent = parent
+        self.context = context
         self.syntaxList = syntaxList
         #Loading profiles
-        profileName = self.parent.cfg_session.index.get('internal_profile')
-        self.profiles = self.parent.dict_profiles[profileName]
+        profileName = self.context.cfg_session.index.get('internal_profile')
+        self.profiles = self.context.dict_profiles[profileName]
         #Running the rule generator with its formats
         self.rules = []
         self.updateSettings(profileName)
@@ -200,12 +210,12 @@ class MySyntaxHighlighter(QSyntaxHighlighter):
             *args: Additional arguments (unused).
         """
         #Getting the default profile
-        self.profiles = self.parent.dict_profiles[profileName]
+        self.profiles = self.context.dict_profiles[profileName]
         ##Getting colors for the Highlighter
         self.otherColors = self.profiles['other_colors']
         #Number of Numbered Blocks
-        self._blocks = self.parent.cfg_app.index.get('max-colored-blocks', 11)
-        self._parenthesis = self.parent.cfg_app.index.get('max-colored-parenthesis', 11)
+        self._blocks = self.context.cfg_app.index.get('max-colored-blocks', 11)
+        self._parenthesis = self.context.cfg_app.index.get('max-colored-parenthesis', 11)
         base_color = self.otherColors['block_format'][0]
         self.blocksPalette = self.generateAnalogousColors(base_color, count=self._blocks)
         base_color = self.otherColors['parenthesis'][0]
@@ -242,12 +252,11 @@ class MySyntaxHighlighter(QSyntaxHighlighter):
         #Blocks
         format = self.myFormat('block_format')
         rules['Bloques'] = (QRegularExpression(r'--#([^0-9]|$)[^\n]*', sensitive), format) #Started with --#
-        #Numbered Blocks
+        #Numbered Blocks: --# and a number, each number with its color (numberedBlockFormats);
+        ##one expression finds them all (see highlightNumberedBlocks)
         format = self.myFormatB(self._blocks-1)
-        rules['Bloques_i'] = (QRegularExpression(r'--#\d+[^\n]*', sensitive), format) #Started with --# and a number
-        for i in range(self._blocks):
-            format = self.myFormatB(i)
-            rules[f'Bloque_{i}'] = (QRegularExpression(rf'--#{i}(?!\d)[^\n]*', sensitive), format) #Started with --#i
+        rules['Bloques_i'] = (QRegularExpression(r'--#(\d+)', sensitive), format)
+        self.numberedBlockFormats = [self.myFormatB(i) for i in range(self._blocks)]
 
         #Bringing rules to the classroom slot
         self.rules = rules
@@ -261,39 +270,70 @@ class MySyntaxHighlighter(QSyntaxHighlighter):
             text (str): The text block to highlight.
             *args: Additional arguments (unused).
         """
-        #Base editor format
-        default_format = QTextCharFormat()
-        
         #Formatting parenthesis
         #----------------------
         block_data = self.currentBlock().userData()
         if block_data is not None:
-            for p in block_data.parens:
-                fmt = self.getParenFormat(p.color)
-                self.setFormat(p.col, 1, fmt)
+            #Positions of Qt (UTF-16), as setFormat expects
+            columns = utf16Positions(text, [p.col for p in block_data.parens])
+            for column, p in zip(columns, block_data.parens):
+                self.setFormat(column, 1, self.getParenFormat(p.color))
 
         #Formatting according to rules
         #-----------------------------
-        for key in self.rules.keys():
-            char_format = self.rules[key][1]
-            regex = self.rules[key][0]
+        #The rules of the block headings only apply to lines with --#
+        hasHeading = '--#' in text
+        for key, (regex, char_format) in self.rules.items():
             if regex is None:
                 #/* */ comments: the block state tells whether the line starts inside one
                 ranges, inComment = self.blockCommentRanges(text, self.previousBlockState() == 1)
                 for index, length in ranges:
-                    self.setFormat(index, length, char_format)
+                    start, end = utf16Positions(text, (index, index + length))
+                    self.setFormat(start, end - start, char_format)
                 self.setCurrentBlockState(1 if inComment else 0)
                 continue
+            if key in blockHeadingRules and not hasHeading:
+                continue
+            if key == 'Bloques_i':
+                self.highlightNumberedBlocks(text, regex, char_format)
+                continue
             match = regex.match(text)
-            special_format = char_format.foreground().color()
-            special_format.setAlpha(128)  #Opacity
-
             while match.hasMatch():
                 index = match.capturedStart()
                 length = match.capturedLength() 
                 self.setFormat(index, length, char_format)
                 #Finding the next match
                 match = regex.match(text, match.capturedEnd())
+
+    def highlightNumberedBlocks(self, text, regex, lastFormat, *args):
+        """
+        Colors the numbered block headings (``--#`` and a number) of a line, to its end.
+
+        From the first heading, the line takes `lastFormat`; then, for each number below
+        ``max-colored-blocks`` in increasing order, the text from its first heading takes the
+        color of that number. A number with leading zeros (``--#01``) keeps `lastFormat`. This
+        is what one expression per number did, with a single expression.
+
+        Args:
+            text (str): The text of the line.
+            regex (QRegularExpression): ``--#(\\d+)``.
+            lastFormat (QTextCharFormat): The format of numbers without a color of their own.
+        """
+        #Positions of Qt (UTF-16), as setFormat expects
+        lineLength = utf16Length(text)
+        firstOf = {}
+        matches = regex.globalMatch(text)
+        while matches.hasNext():
+            match = matches.next()
+            firstOf.setdefault(match.captured(1), match.capturedStart())
+        if not firstOf:
+            return
+        start = min(firstOf.values())
+        self.setFormat(start, lineLength - start, lastFormat)
+        for number, blockFormat in enumerate(self.numberedBlockFormats):
+            start = firstOf.get(str(number))
+            if start is not None:
+                self.setFormat(start, lineLength - start, blockFormat)
 
     def getParenFormat(self, colorIndex: int, *args) -> QTextCharFormat:
         """
@@ -328,7 +368,115 @@ class MySyntaxHighlighter(QSyntaxHighlighter):
         format.setFontWeight(QFont.Weight.Bold if bold else QFont.Weight.Normal)
         return format
 
+#====================================================
+### YAML highlighting of the settings tabs
+#====================================================
+class SettingsHighlighter(QSyntaxHighlighter):
+    """
+    YAML highlighting of a settings tab, with the colors of the style profile: the keys, the
+    texts in quotes, the numbers and the words true, false and null, the dashes of the lists,
+    the ``{}`` of the shortcuts and of the parameters, and the comments. It replaces the SQL
+    highlighting in the editor of a settings tab, so the SQL rules do not change.
 
+    Attributes:
+        context (AppContext): The services of the application (cfg_session, dict_profiles).
+        rules (list): Pairs of a regular expression and its format, applied in order; a later
+            rule paints over an earlier one.
+        commentFormat (QTextCharFormat): The format of the comments, applied last.
 
+    Methods:
+        __init__(self, document, context): Initializes the highlighter.
+        charFormat(color): Returns the format of a color of the profile.
+        updateSettings(self, profileName, *args): Builds the rules with the colors of a profile.
+        commentStart(text): Returns where the comment of a line starts, or -1.
+        highlightBlock(self, text, *args): Highlights one line.
+    """
+    def __init__(self, document, context):
+        """
+        Initializes the highlighter with the profile of the session.
 
+        Args:
+            document (QTextDocument): The document to highlight.
+            context (AppContext): The session settings (profile of the session) and the color
+                profiles.
+        """
+        super().__init__(document)
+        self.context = context
+        self.rules = []
+        self.commentFormat = QTextCharFormat()
+        self.updateSettings(self.context.cfg_session.index.get('internal_profile'))
 
+    @staticmethod
+    def charFormat(color) -> QTextCharFormat:
+        """
+        Returns the format of a color of the profile: ``[hex color, bold, ...]``.
+
+        Args:
+            color (list): The color of the profile.
+
+        Returns:
+            QTextCharFormat: The format.
+        """
+        format = QTextCharFormat()
+        format.setForeground(QColor(color[0]))
+        format.setFontWeight(QFont.Weight.Bold if len(color) > 1 and color[1] else QFont.Weight.Normal)
+        return format
+
+    def updateSettings(self, profileName, *args):
+        """
+        Builds the rules with the colors of the profile `profileName` and highlights again.
+
+        Args:
+            profileName (str): The style profile.
+        """
+        colors = self.context.dict_profiles[profileName]['other_colors']
+        self.rules = [
+            #The key of a mapping, also after the dash of a list
+            (QRegularExpression(r'^\s*(?:-\s+)?[^\s#\'"][^:#]*?(?=:(\s|$))'), self.charFormat(colors['command_format'])),
+            (QRegularExpression(r'(?<=[:\-]\s)\s*(true|false|null|yes|no|~|-?\d+(\.\d+)?)\s*$'), self.charFormat(colors['numbers'])),
+            (QRegularExpression(r'^\s*-(?=\s|$)|:(?=\s|$)|[|>](?=\s*$)'), self.charFormat(colors['operator_format'])),
+            (QRegularExpression(r'\'(?:[^\']|\'\')*\'|"(?:[^"\\]|\\.)*"'), self.charFormat(colors['strings'])),
+            (QRegularExpression(r'\{[^{}\n]*\}'), self.charFormat(colors['parameter_format'])),
+        ]
+        self.commentFormat = self.charFormat(colors['comment_format'])
+        self.rehighlight()
+
+    @staticmethod
+    def commentStart(text: str) -> int:
+        """
+        Returns where the comment of a YAML line starts: a ``#`` at the start or after a space,
+        outside quotes; -1 when the line has none.
+
+        Args:
+            text (str): The line.
+
+        Returns:
+            int: The position of the ``#``, or -1.
+        """
+        quote = ''
+        for index, char in enumerate(text):
+            if quote:
+                if char == quote:
+                    quote = ''
+            elif char in ('"', "'"):
+                quote = char
+            elif char == '#' and (index == 0 or text[index - 1] in ' \t'):
+                return index
+        return -1
+
+    def highlightBlock(self, text, *args):
+        """
+        Highlights one line: the rules in order, then the comment over them.
+
+        Args:
+            text (str): The line.
+        """
+        for expression, format in self.rules:
+            matches = expression.globalMatch(text)
+            while matches.hasNext():
+                match = matches.next()
+                self.setFormat(match.capturedStart(), match.capturedLength(), format)
+        start = self.commentStart(text)
+        if start >= 0:
+            start, end = utf16Positions(text, (start, len(text)))
+            self.setFormat(start, end - start, self.commentFormat)

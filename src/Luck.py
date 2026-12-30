@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 #==================================================================
 # Author: Julian D. Londoño H.
 # Title: 'Luck'. It is the name of my beloved departed pet. 
@@ -20,6 +21,7 @@ user folder.
 """
 
 import argparse
+import copy
 import ctypes
 import json
 import logging
@@ -31,18 +33,16 @@ from datetime import datetime
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 import yaml
-#pyarrow and pandas (used by polars' to_pandas when saving results to Excel) must load
-#their native libraries before PyQt6: on Windows, when they were first loaded inside the
-#running application, pyarrow crashed with an access violation
-import pyarrow  # noqa: F401
-import pandas  # noqa: F401
-from PyQt6.QtWidgets import QApplication, QMessageBox
 
-# Importación de paquetes propios
-from MyPackages import YamlHandler
+#Own packages
+from MyPackages.YamlHandler import YamlHandler
 from MyPackages.AppPaths import AppPaths
-from MyPackages.AdminPolicy import AdminPolicy
-from MyPackages.MySplashScreen import MySplashScreen
+from MyPackages.AdminPolicy import AdminPolicy, policyFilePath
+from MyPackages.core.packImport import userPacksFolder
+from MyPackages.core.policyOptions import policyOptions, withProposals
+from MyPackages.core.settingPacks import (choosePack, defaultPackSetting, inheritedFileName, layeredFiles, syncSessionOptions
+    , syncSettings)
+from MyPackages.utils.file_methods import isolateBundledGio
 
 #==============================================================================
 #1. ROUTE AND ENVIRONMENT CONFIGURATION
@@ -139,6 +139,19 @@ def readUserAppSettings() -> tuple[dict | None, list[str]]:
         return None, [f"The debug log limits of {path.name} cannot be read, the default ones are used"]
     return data, []
 
+def readAppliedOptions() -> dict:
+    """
+    Return the options that LUCK gave to the user the last time (``inherited.yaml``), read before
+    the debug log exists; none when the file is missing or damaged.
+    """
+    try:
+        with open(settingsDir / inheritedFileName, 'r', encoding='utf-8') as file:
+            applied = (yaml.safe_load(file) or {}).get('applied')
+    except (OSError, UnicodeError, yaml.YAMLError, AttributeError):
+        #prepareEnvironment reads it again and logs what is wrong
+        return {}
+    return applied if isinstance(applied, dict) else {}
+
 def readLogLimits(policy: AdminPolicy | None = None, userSettings: dict | None = None):
     """
     Return the size limit and the number of older files of the debug log, from the
@@ -168,7 +181,9 @@ def setupLogging():
     #Limits of the debug log. Nothing is logged before basicConfig, which
     ##would otherwise install a console handler instead of the file
     userSettings, problems = readUserAppSettings()
-    maxBytes, backupCount, description, policyProblems = readLogLimits(userSettings=userSettings)
+    policy = AdminPolicy()
+    maxBytes, backupCount, description, policyProblems = readLogLimits(
+        policy, withProposals(userSettings, policy.defaults, readAppliedOptions()))
 
     #We configure the industrial standard format
     logging.basicConfig(
@@ -182,14 +197,137 @@ def setupLogging():
         logging.warning(problem)
     logging.info(description)
 
+#The arguments of each mode of the command line: required and optional (dest names)
+modeArguments = {
+    'silent': (('path', 'dsn'), ('params', 'params_file', 'output', 'format', 'limit', 'log', 'summary', 'stop_on_stdin',
+                                 'statements', 'expect_sha256')),
+    'check-dsn': (('check_dsn',), ()),
+    'list-params': (('list_params',), ('params_file', 'statements', 'expect_sha256')),
+    'list-statements': (('list_statements',), ('dsn',)),
+}
+#What each mode does and an example of a complete call, for the guide of a missing argument
+modeTexts = {
+    'silent': ('The silent mode (--silent) runs a .sql file without opening the window.',
+               '--silent --path report.sql --dsn MY_DSN --output results'),
+    'check-dsn': ('--check-dsn connects to an ODBC data source and disconnects, without opening the '
+                  'window. --list-dsn lists the names of the data sources.',
+                  '--check-dsn MY_DSN'),
+    'list-params': ('--list-params writes the parameters of a .sql file as JSON, without connecting nor '
+                    'running it.',
+                    '--list-params report.sql --params-file values.sqlp'),
+    'list-statements': ('--list-statements writes the statements of a .sql file as JSON, with their places and what the '
+                        'window would ask before running them, without connecting nor running them.',
+                        '--list-statements report.sql --dsn MY_DSN'),
+}
+
+def guideAction(action):
+    """Return a copy of the argument `action` without the note of the modes that it requires, said by the guide."""
+    shown = copy.copy(action)
+    shown.help = (action.help or '').replace(' (Requires --silent).', '.').replace(' (Requires --silent or --list-params).', '.')
+    return shown
+
+def modeGuide(parser, mode: str) -> str:
+    """
+    Return the guide of a mode of the command line (`mode`: 'silent', 'check-dsn', 'list-params' or 'list-statements'): what it
+    does, its required and optional arguments with their description, and an example.
+
+    Args:
+        parser (argparse.ArgumentParser): The parser of LUCK, whose arguments are described.
+        mode (str): The mode.
+    """
+    required, optional = modeArguments[mode]
+    actions = {action.dest: action for action in parser._actions}
+    text, example = modeTexts[mode]
+    formatter = argparse.HelpFormatter(parser.prog)
+    formatter.add_text(text)
+    for title, names in (('Required arguments', required), ('Optional arguments', optional)):
+        if names:
+            formatter.start_section(title)
+            formatter.add_arguments([guideAction(actions[name]) for name in names])
+            formatter.end_section()
+    formatter.start_section('Example')
+    formatter.add_text(f'{parser.prog} {example}')
+    formatter.end_section()
+    return formatter.format_help()
+
+class LuckArgumentParser(argparse.ArgumentParser):
+    """
+    The parser of the command line of LUCK. When a mode is called without one of its required
+    arguments (``missingArguments``), or one of its arguments has no value, it writes what is
+    missing and the guide of that mode (``modeGuide``) instead of one line, and ends with the
+    exit code 2 of argparse, so that scripts keep their behavior.
+    """
+    given = []
+
+    def parse_args(self, args=None, namespace=None):
+        """Parses `args` (the command line by default), keeping them for the guide of an error."""
+        self.given = list(sys.argv[1:] if args is None else args)
+        return super().parse_args(args, namespace)
+
+    def givenMode(self):
+        """Return the mode named in the command line ('silent', 'check-dsn', 'list-params', 'list-statements'), or None."""
+        if any(argument in ('-s', '--silent') for argument in self.given):
+            return 'silent'
+        if any(argument == '--check-dsn' or argument.startswith('--check-dsn=') for argument in self.given):
+            return 'check-dsn'
+        if any(argument == '--list-params' or argument.startswith('--list-params=') for argument in self.given):
+            return 'list-params'
+        if any(argument == '--list-statements' or argument.startswith('--list-statements=') for argument in self.given):
+            return 'list-statements'
+        return None
+
+    def error(self, message):
+        """Ends with code 2; an argument of a mode without its value also writes the guide of the mode."""
+        mode = self.givenMode()
+        if mode and 'expected one argument' in message:
+            self.missingArguments(mode, message)
+        super().error(message)
+
+    def missingArguments(self, mode: str, message: str):
+        """Writes `message`, as an error of argparse, and the guide of `mode`, and ends with code 2."""
+        self.print_usage(sys.stderr)
+        self.exit(2, f'{self.prog}: error: {message}\n\n{modeGuide(self, mode)}')
+
+#Largest value of --limit: one more row is read to know whether there are more, and the ODBC
+##library takes that number as a whole number of 32 bits
+rowLimitMax = 2**31 - 2
+
+def rowLimit(text: str) -> int:
+    """Return the value of ``--limit``, a whole number from 1; anything else is an error of argparse."""
+    if not (text.isascii() and text.isdigit() and 1 <= int(text[:20]) <= rowLimitMax and len(text) <= 20):
+        raise argparse.ArgumentTypeError(f"'{text}' is not a whole number from 1 to {rowLimitMax}")
+    return int(text)
+
+def statementNumbers(text: str) -> list[int]:
+    """Return the value of ``--statements``, whole numbers from 1 separated by commas, without repeating one."""
+    parts = text.split(',')
+    if not all(part.isascii() and part.isdigit() and len(part) <= 9 and int(part) for part in parts):
+        raise argparse.ArgumentTypeError(f"'{text}' is not a list of whole numbers from 1, as 2,5")
+    numbers = [int(part) for part in parts]
+    if len(set(numbers)) != len(numbers):
+        raise argparse.ArgumentTypeError(f"'{text}' repeats a number")
+    return numbers
+
+def sha256Text(text: str) -> str:
+    """Return the value of ``--expect-sha256``, 64 hexadecimal digits; anything else is an error of argparse."""
+    if len(text) != 64 or not all(char in '0123456789abcdefABCDEF' for char in text):
+        raise argparse.ArgumentTypeError(f"'{text}' is not a SHA-256: 64 hexadecimal digits")
+    return text.lower()
+
 def parseArguments():
     """Manages Command Line Arguments (CLI) natively."""
-    parser = argparse.ArgumentParser(
+    parser = LuckArgumentParser(
         description="Luck Application - A professional queries management software."
     )
     
     #Main arguments
     #--------------
+    parser.add_argument(
+        'files',
+        nargs='*',
+        help='SQL files to open, each in its own tab. When LUCK is already running, they are '
+             'opened there and this start ends.'
+    )
     parser.add_argument(
         '-d', '--debug', 
         action='store_true', 
@@ -199,7 +337,8 @@ def parseArguments():
         '-s', '--silent', 
         action='store_true', 
         help='Run a .sql file without opening the window (requires --path and --dsn). '
-             'Exit code: 0 executed, 1 SQL error, 2 invalid arguments, 3 no connection.'
+             'Exit code: 0 executed, 1 SQL error, 2 invalid arguments, 3 no connection, '
+             '4 assertion not met.'
     )
     
     #Additional parameters
@@ -230,16 +369,147 @@ def parseArguments():
         type=str,
         help='File where the log of each query is appended (Requires --silent).'
     )
+    parser.add_argument(
+        '--params-file',
+        type=str,
+        help='Parameter file (.sqlp) with the values of the parameters; --params replaces '
+             'its values (Requires --silent).'
+    )
+    parser.add_argument(
+        '--format',
+        choices=('csv', 'parquet', 'ndjson'),
+        help='Format of the files saved in --output: csv (default), parquet or ndjson (Requires --silent).'
+    )
+    parser.add_argument(
+        '--limit',
+        type=rowLimit,
+        metavar='N',
+        help='Most rows of each query saved in --output, from 1; without it, every row is saved '
+             '(Requires --silent).'
+    )
+    parser.add_argument(
+        '--summary',
+        type=str,
+        help='JSON file where the result of each statement is written (Requires --silent).'
+    )
+    parser.add_argument(
+        '--stop-on-stdin',
+        action='store_true',
+        help='Stop the run, as Ctrl+C does, when the line "stop" arrives through the standard '
+             'input: for a program that starts LUCK (Requires --silent).'
+    )
+    parser.add_argument(
+        '--statements',
+        type=statementNumbers,
+        metavar='N,N',
+        help='Run only the statements with these numbers, in the order of the file, as --list-statements '
+             'gives them, as 2,5 (Requires --silent or --list-params).'
+    )
+    parser.add_argument(
+        '--expect-sha256',
+        type=sha256Text,
+        metavar='HASH',
+        help='Run nothing, with the exit code 2, when the SHA-256 of the .sql file is not this one '
+             '(Requires --silent or --list-params).'
+    )
+    parser.add_argument(
+        '--list-params',
+        type=str,
+        metavar='FILE.sql',
+        help='Write the parameters of a .sql file as JSON, with their types and the values that a run '
+             'would use, without connecting nor running it; only --params-file, --statements and '
+             '--expect-sha256 can go with it.'
+    )
+    parser.add_argument(
+        '--list-statements',
+        type=str,
+        metavar='FILE.sql',
+        help='Write the statements of a .sql file as JSON, with their places and what the window would ask '
+             'before running them, without connecting nor running them; only --dsn can go with it.'
+    )
+    parser.add_argument(
+        '--list-dsn',
+        action='store_true',
+        help='List the ODBC data sources and their drivers, without opening the window.'
+    )
+    parser.add_argument(
+        '--check-dsn',
+        type=str,
+        metavar='DSN',
+        help='Connect to the data source and disconnect, without opening the window. '
+             'Exit code: 0 connected, 3 no connection.'
+    )
+    parser.add_argument(
+        '--check-pack',
+        type=str,
+        metavar='FOLDER',
+        help='Check the pack of an organization or of an area, without opening the window. '
+             'Exit code: 0 LUCK can use it, 2 it has problems.'
+    )
+    parser.add_argument(
+        '--check-policy',
+        type=str,
+        nargs='?',
+        const='',
+        metavar='FILE',
+        help='Check the policy file of an administrator and say what it sets, without opening the window; '
+             'the one of this computer without FILE. Exit code: 0 it is right, 2 it has problems.'
+    )
     
     args = parser.parse_args()
     
     # Validation block for CLI constraints
-    silentOptions = ('path', 'params', 'dsn', 'output', 'log')
+    silentOptions = ('path', 'params', 'dsn', 'output', 'log', 'params_file', 'format', 'limit', 'summary', 'stop_on_stdin',
+                     'statements', 'expect_sha256')
+    if args.check_policy is not None:
+        if (args.silent or args.list_dsn or args.check_dsn is not None or args.list_params is not None or args.files
+                or args.list_statements is not None or args.check_pack is not None or any(getattr(args, name) for name in silentOptions)):
+            parser.error("--check-policy is used alone.")
+        policyFile = Path(args.check_policy) if args.check_policy else policyFilePath()
+        if not policyFile.is_file():
+            parser.error(f"The policy file does not exist: '{policyFile}'")
+        return args
+    if args.check_pack is not None:
+        if (args.silent or args.list_dsn or args.check_dsn is not None or args.list_params is not None or args.files
+                or args.list_statements is not None or any(getattr(args, name) for name in silentOptions)):
+            parser.error("--check-pack is used alone.")
+        if not Path(args.check_pack).is_dir():
+            parser.error(f"The folder of the pack does not exist: '{args.check_pack}'")
+        return args
+    if args.list_statements is not None:
+        if (args.silent or args.list_dsn or args.check_dsn is not None or args.list_params is not None or args.files
+                or any(getattr(args, name) for name in silentOptions if name != 'dsn')):
+            parser.error("--list-statements is used alone or with --dsn.")
+        if args.dsn is not None and not args.dsn.strip():
+            parser.error("--dsn needs the name of a data source.")
+        checkSqlFile(parser, args.list_statements)
+        return args
+    if args.list_params is not None:
+        if (args.silent or args.list_dsn or args.check_dsn is not None or args.files
+                or any(getattr(args, name) for name in silentOptions
+                       if name not in ('params_file', 'statements', 'expect_sha256'))):
+            parser.error("--list-params is used alone or with --params-file, --statements and --expect-sha256.")
+        if args.params_file and not Path(args.params_file).is_file():
+            parser.error(f"The specified path does not exist: '{args.params_file}'")
+        checkSqlFile(parser, args.list_params)
+        return args
+    if (args.list_dsn or args.check_dsn is not None) and (args.silent or any(getattr(args, name) for name in silentOptions)):
+        parser.error("--list-dsn and --check-dsn are used alone, without --silent and its arguments.")
+    if args.list_dsn and args.check_dsn is not None:
+        parser.error("Use --list-dsn or --check-dsn, not both.")
+    if args.files and (args.silent or args.list_dsn or args.check_dsn is not None):
+        parser.error("The files to open are not used with --silent, --list-dsn or --check-dsn; "
+                     "in silent mode, give the file with --path.")
+    for name in args.files:
+        if not Path(name).is_file():
+            parser.error(f"The file to open does not exist: '{name}'")
+    if args.check_dsn is not None and not args.check_dsn.strip():
+        parser.missingArguments('check-dsn', "--check-dsn needs the name of a data source.")
     if args.silent:
-        if not args.path:
-            parser.error("The --path argument is required when running in silent mode.")
-        if not args.dsn or not args.dsn.strip():
-            parser.error("The --dsn argument is required when running in silent mode.")
+        missing = [option for option, value in (('--path', args.path), ('--dsn', args.dsn))
+                   if not value or not value.strip()]
+        if missing:
+            parser.missingArguments('silent', f"The silent mode needs {' and '.join(missing)}.")
             
         file_path = Path(args.path)
         if not file_path.is_file():
@@ -257,11 +527,27 @@ def parseArguments():
             parser.error(f"--output must be a folder: '{args.output}'")
         if args.log and Path(args.log).is_dir():
             parser.error(f"--log must be a file: '{args.log}'")
+        if args.params_file and not Path(args.params_file).is_file():
+            parser.error(f"The parameter file does not exist: '{args.params_file}'")
+        if args.summary and Path(args.summary).is_dir():
+            parser.error(f"--summary must be a file: '{args.summary}'")
+        if args.format and not args.output:
+            parser.error("--format needs --output, the folder where the files are saved.")
+        if args.limit and not args.output:
+            parser.error("--limit needs --output, the folder where the files are saved.")
             
     elif any(getattr(args, name) for name in silentOptions):
-        parser.error("The arguments --path, --params, --dsn, --output and --log require --silent to be enabled.")
+        parser.error("The arguments --path, --params, --params-file, --dsn, --output, --format, --limit, --log, "
+                     "--summary, --stop-on-stdin, --statements and --expect-sha256 require --silent to be enabled.")
         
     return args
+
+def checkSqlFile(parser, name: str):
+    """End with an error of `parser` when `name` is not an existing ``.sql`` file."""
+    if not Path(name).is_file():
+        parser.error(f"The specified path does not exist: '{name}'")
+    if Path(name).suffix.lower() != '.sql':
+        parser.error(f"Invalid file format: '{name}'. Only .sql files are allowed.")
 
 def setApplicationId(app=None):
     """Establishes the identity and icon of the application natively according to the Operating System."""
@@ -368,7 +654,7 @@ def backupSettings(version: str) -> Path | None:
 collectionSettingsFiles = ('config_assistant.yaml', 'config_templates.yaml')
 
 #Subfolder of the user's Settings folder that keeps the damaged settings files. A
-##subfolder, because the missing files are detected by counting the files
+##subfolder, so that the copies are not taken as settings files
 damagedSettingsFolder = 'damaged'
 
 def readSettingsFile(path: Path) -> dict | None:
@@ -509,8 +795,10 @@ def prepareEnvironment():
     srcFiles = [f for f in srcSettingsDir.iterdir() if f.is_file()]
     destFiles = [f for f in settingsDir.iterdir() if f.is_file()]
     
-    #Integrity is missing if the destination has fewer files than the source
-    isIncomplete = len(destFiles) < len(srcFiles)
+    #A distributed file is missing. By name: another file in the folder would hide it from a count
+    isIncomplete = not {f.name for f in srcFiles} <= {f.name for f in destFiles}
+
+    missing = {f.name for f in srcFiles} - {f.name for f in destFiles}
 
     #4. Execute copy/update if any condition is met
     if versionChanged or isIncomplete:
@@ -532,7 +820,8 @@ def prepareEnvironment():
                     if not destFile.exists() or (versionChanged and isReplacedSettingsFile(item)):
                         shutil.copy2(item, destFile)
                         logging.debug(f"File copied/updated: {item.name}")
-                    elif versionChanged and mergeSettingsFile(item, destFile):
+                    #The ones with layers are merged below, also with what the user removed
+                    elif versionChanged and item.name not in layeredFiles and mergeSettingsFile(item, destFile):
                         logging.debug(f"File merged: {item.name}")
                         
             logging.info("Environment synchronization completed successfully.")
@@ -540,7 +829,45 @@ def prepareEnvironment():
             logging.error(f"Critical failure when copying configurations to user environment: {e}")
     else:
         logging.info("The user environment is complete and up-to-date. No copy was required.")
+
+    #5. What LUCK and the pack of the organization have now, over which the user has theirs
+    try:
+        syncSettingLayers(srcSettingsDir, missing | {name for name, _ in restored}, versionChanged)
+    except Exception as e:
+        logging.error(f"The settings of the organization could not be applied: {e}")
     return restored
+
+def syncSettingLayers(srcSettingsDir: Path, fresh: set, versionChanged: bool):
+    """
+    Bring to the user's settings what LUCK, its default pack (unless ``default-pack`` turns
+    it off) and the pack of the organization (``choosePack``) have now (``core.settingPacks.syncSettings``). With a policy file that cannot be read,
+    nothing changes: it is not known whether there is a pack.
+
+    Args:
+        srcSettingsDir (Path): Settings folder of the distribution.
+        fresh (set): Names of the files that were just copied from it.
+        versionChanged (bool): Whether the settings come from another version of LUCK.
+    """
+    policy = AdminPolicy()
+    if policy.damaged:
+        logging.warning(f"The administrator's policy {policy.path} cannot be read; the settings are kept as they are")
+        return
+    bundledDir = AppPaths(baseDir).settingPacksDir
+    userSettings = YamlHandler(str(settingsDir / 'config_app.yaml')).index
+    userSettings = userSettings if isinstance(userSettings, dict) else None
+    proposals = {name: value for name, value in policy.defaults.items()
+                 if name in policyOptions and policyOptions[name].isValid(value)}
+    userSettings = withProposals(userSettings, proposals, readAppliedOptions())
+    identifier, packsDirs, _ = choosePack(policy, userSettings, policy.path.parent / 'packs',
+                                          settingsDir.parent / userPacksFolder, bundledDir)
+    useDefault, _ = policy.resolveBool(defaultPackSetting, userSettings, True)
+    for problem in policy.warnings:
+        logging.warning(problem)
+    version = YamlHandler(str(srcSettingsDir / 'version.yaml')).index.get('version', '0.0.0')
+    state = syncSettings(srcSettingsDir, settingsDir, packsDirs, identifier, version,
+                         fresh, versionChanged, bundledDir if useDefault else None, proposals)
+    if state.get('pack'):
+        logging.info(f"Settings pack: {state['pack']} {state.get('version', '')}")
 
 #==============================================================================
 #2. UNCAUGHT EXCEPTIONS
@@ -554,8 +881,25 @@ uncaughtExceptionMessage = {'title': 'Oops! Something went wrong',
                                     'save your work and restart LUCK.'}
 showingUncaughtException = False
 
+#The interface (PyQt6 widgets and the splash screen) is loaded only when the window starts:
+##the silent mode runs without it, so without a display and without the Qt libraries
+QApplication = None
+QMessageBox = None
+MySplashScreen = None
+
+def loadInterface():
+    """Import the classes of the interface that this module uses, once."""
+    global QApplication, QMessageBox, MySplashScreen
+    if QApplication is None:
+        from PyQt6.QtWidgets import QApplication
+    if QMessageBox is None:
+        from PyQt6.QtWidgets import QMessageBox
+    if MySplashScreen is None:
+        from MyPackages.MySplashScreen import MySplashScreen
+
 def findMainWindow():
     """Return the main window of LUCK if it is already open, otherwise None."""
+    loadInterface()
     app = QApplication.instance()
     if app is None:
         return None
@@ -570,6 +914,7 @@ def showUncaughtExceptionMessage():
     thread, and never while the same message is already shown.
     """
     global showingUncaughtException
+    loadInterface()
     if (QApplication.instance() is None or showingUncaughtException
             or threading.current_thread() is not threading.main_thread()):
         return
@@ -612,23 +957,57 @@ def handleUncaughtException(excType, excValue, excTraceback):
 #==============================================================================
 #3. MAIN ENTRY POINT
 #==============================================================================
+def prepareOutput(environ=None):
+    """
+    Makes the standard streams able to write any text, so that a message never ends a run.
+
+    Without a console (another program or a file reads them), Windows gives them the code page
+    of the system, which lacks many characters: they are written in UTF-8, unless
+    `PYTHONIOENCODING` chooses the encoding. The built program does not read that variable, so it
+    always writes UTF-8 there. A character that the encoding lacks is written
+    escaped (``\\u540d``) instead of raising an exception.
+    """
+    environ = os.environ if environ is None else environ
+    for stream in (sys.stdout, sys.stderr):
+        #Only the text streams of Python can change their encoding
+        if not hasattr(stream, 'reconfigure'):
+            continue
+        if stream.isatty() or (environ.get('PYTHONIOENCODING') and not getattr(sys, 'frozen', False)):
+            stream.reconfigure(errors='backslashreplace')
+        else:
+            stream.reconfigure(encoding='utf-8', errors='backslashreplace')
+
 def main():
     """
     Starts LUCK. Reads the command-line options and, with ``--silent``, runs the file without
     windows; otherwise prepares the debug log and the user folder and shows the splash screen,
     which opens the main window. The process ends with the exit code of the application.
     """
-    #The Windows build has no console: without streams, the messages of the command
-    ##line (argparse, silent mode) would fail instead of being discarded
+    #The windowed executable of the Windows build has no console: without streams, the
+    ##messages of the command line (argparse, silent mode) would fail instead of being
+    ##discarded. Luck-cli.exe, the same program with a console, shows them
     for name in ('stdout', 'stderr'):
         if getattr(sys, name) is None:
             setattr(sys, name, open(os.devnull, 'w', encoding='utf-8'))
+    prepareOutput()
+    #The Linux package: its GLib must not load the GIO modules of the system, before Qt
+    isolateBundledGio()
     #1. Capturing console arguments
     args = parseArguments()
     
     #1.1 flow if application is activated with special parameters
     if (args.silent):
         sys.exit(runSilent(args))
+    if args.list_params is not None:
+        sys.exit(runListParameters(args))
+    if args.list_statements is not None:
+        sys.exit(runListStatements(args))
+    if args.list_dsn or args.check_dsn is not None:
+        sys.exit(runDsnCommand(args))
+    if args.check_policy is not None:
+        sys.exit(runPolicyCheck(args))
+    if args.check_pack is not None:
+        sys.exit(runPackCheck(args))
     
     #2. Initialize environment and Logs before the interface
     setupLogging()
@@ -641,19 +1020,66 @@ def main():
     logging.info("'Luck' application started successfully.")
     logging.info(f"Execution path: {baseDir}")
     logging.info(f"User storage: {UserDataDir}")
-    if args.debug:
-        logging.getLogger().setLevel(logging.DEBUG)
-        logging.debug("Detailed debugging mode enabled via console.")
+    applyDebugLevel(args)
     logging.info("==================================================")
 
     #3. Initialize PyQt6 lifecycle
+    loadInterface()
     app = QApplication(sys.argv)
+
+    #3.1 One LUCK per user: a running LUCK opens the files of this start, which ends
+    startFiles = [str(Path(name).resolve()) for name in args.files]
+    instanceServer = startSingleInstance(app, startFiles)
+    if instanceServer is False:
+        sys.exit(0)
+    #3.2 The options of the packs for the session settings: only now, because the window of a
+    ##running LUCK writes them too
+    try:
+        paths = AppPaths(baseDir)
+        syncSessionOptions(paths.settingsDir, settingsDir, paths.profilesDir)
+    except Exception as e:
+        logging.error(f"The options of the organization could not be given to the session: {e}")
     
     #4. Starting SplashScreen
-    splash = MySplashScreen(baseDir, UserDataDir, restoredSettings)
+    splash = MySplashScreen(baseDir, UserDataDir, restoredSettings, startFiles=startFiles,
+                            instanceServer=instanceServer)
     splash.show()
     #Linking system/app shutdown
     sys.exit(app.exec())
+
+def applyDebugLevel(args) -> None:
+    """Write the detailed entries of the debug log too, when the command line has ``--debug``."""
+    if args.debug:
+        logging.getLogger().setLevel(logging.DEBUG)
+        logging.debug("Detailed debugging mode enabled via console.")
+
+def startSingleInstance(app, startFiles: list[str]):
+    """
+    Hand ``startFiles`` to the LUCK of this user that is running, or listen for later starts.
+
+    The setting ``single-instance`` (true by default; an administrator can lock it) turns
+    this off: then every start opens its own window.
+
+    Returns:
+        InstanceServer | None | bool: False when a running LUCK received the files (this
+        start ends); otherwise the server that listens for later starts, or None when it is
+        off or cannot listen.
+    """
+    from MyPackages.SingleInstance import InstanceServer, instanceName, sendToRunning, singleInstanceSetting
+    userSettings, _ = readUserAppSettings()
+    policy = AdminPolicy()
+    enabled, source = policy.resolveBool(singleInstanceSetting, userSettings, True)
+    for problem in policy.warnings:
+        logging.warning(problem)
+    if not enabled:
+        logging.info(f"Single instance off ({source}): this start opens its own window")
+        return None
+    name = instanceName(UserDataDir)
+    if sendToRunning(name, startFiles):
+        logging.info(f"LUCK is already running: {len(startFiles)} files handed to it; this start ends")
+        return False
+    server = InstanceServer(app)
+    return server if server.start(name) else None
 
 def runSilent(args) -> int:
     """
@@ -664,17 +1090,98 @@ def runSilent(args) -> int:
         int: The exit code of the silent mode (see MyPackages.SilentRun).
     """
     from MyPackages import SilentRun
+    from MyPackages.core.stopRequest import StopRequest, listenForStop
     setupLogging()
+    applyDebugLevel(args)
+    stop = None
+    if args.stop_on_stdin:
+        stop = StopRequest()
+        listenForStop(stop)
     restoredSettings = prepareEnvironment()
     for name, copy in restoredSettings:
         logging.warning(f"Silent mode: the damaged settings file {name} was restored; its copy is {copy}")
     try:
         return SilentRun.runSilent(args.path, args.dsn, args.params, args.output, args.log,
                                    settingsDir=settingsDir,
-                                   i18nDir=AppPaths(baseDir).i18nDir)
+                                   i18nDir=AppPaths(baseDir).i18nDir,
+                                   paramsFile=args.params_file,
+                                   outputFormat=args.format or 'csv',
+                                   summaryPath=args.summary, rowLimit=args.limit, stop=stop,
+                                   #A person in a console gives the values that are missing
+                                   ask=SilentRun.askInConsole if stop is None and SilentRun.hasConsole() else None,
+                                   numbers=args.statements, expectedHash=args.expect_sha256)
     except KeyboardInterrupt:
         logging.warning("Silent mode: stopped by the user")
         return SilentRun.exitInterrupted
+
+def runListParameters(args) -> int:
+    """
+    Write the parameters of a .sql file (``--list-params``), without the window, with the debug
+    log of a normal start.
+
+    Returns:
+        int: The exit code (see MyPackages.SilentRun).
+    """
+    from MyPackages import SilentRun
+    setupLogging()
+    applyDebugLevel(args)
+    return SilentRun.listParameters(args.list_params, args.params_file, args.statements, args.expect_sha256)
+
+def runListStatements(args) -> int:
+    """
+    Write the statements of a .sql file (``--list-statements``), without the window, with the
+    settings of the user and the packs of a normal start, which say what the window would ask.
+
+    Returns:
+        int: The exit code (see MyPackages.SilentRun).
+    """
+    from MyPackages import SilentRun
+    setupLogging()
+    applyDebugLevel(args)
+    prepareEnvironment()
+    return SilentRun.listStatements(args.list_statements, args.dsn, settingsDir=settingsDir)
+
+def runPolicyCheck(args) -> int:
+    """
+    Check a policy file (``--check-policy``), without the window nor the settings of the user.
+
+    Returns:
+        int: The exit code (see MyPackages.SilentRun).
+    """
+    from MyPackages import SilentRun
+    setupLogging()
+    applyDebugLevel(args)
+    return SilentRun.reportPolicyCheck(Path(args.check_policy) if args.check_policy else policyFilePath())
+
+def runPackCheck(args) -> int:
+    """
+    Check the pack of a folder (``--check-pack``), without the window nor the settings of the
+    user, with the debug log of a normal start.
+
+    Returns:
+        int: The exit code (see MyPackages.SilentRun).
+    """
+    from MyPackages import SilentRun
+    setupLogging()
+    applyDebugLevel(args)
+    version = YamlHandler(str(AppPaths(baseDir).settingsDir / 'version.yaml')).index.get('version', '0.0.0')
+    return SilentRun.reportPackCheck(Path(args.check_pack), version)
+
+def runDsnCommand(args) -> int:
+    """
+    List the ODBC data sources (``--list-dsn``) or check one (``--check-dsn``), without the
+    window, with the user's settings and the debug log of a normal start.
+
+    Returns:
+        int: The exit code (see MyPackages.SilentRun).
+    """
+    from MyPackages import SilentRun
+    setupLogging()
+    applyDebugLevel(args)
+    prepareEnvironment()
+    if args.list_dsn:
+        return SilentRun.listDataSources()
+    return SilentRun.checkDsn(args.check_dsn, settingsDir=settingsDir)
 
 if __name__ == '__main__':
     main()

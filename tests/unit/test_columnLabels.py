@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The texts of "Go to line, column" and of the cursor position name the column.
 
 The second number of the dialog (`goToLineBlock`) and of the status bar is the column

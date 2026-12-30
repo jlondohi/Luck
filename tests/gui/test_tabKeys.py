@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Every tab has an explicit, stable key.
 
 ``tabInfo`` and ``dict_MySearchWidget`` used ``widget.objectName`` (the bound method,

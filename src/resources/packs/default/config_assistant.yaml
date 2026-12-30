@@ -1,0 +1,3 @@
+Count by ingestion: SELECT ingestion_year, ingestion_month, ingestion_day, COUNT(1)
+  FROM {table} GROUP BY 1, 2, 3 ORDER BY 1 DESC, 2 DESC , 3 DESC
+

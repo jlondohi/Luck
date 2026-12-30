@@ -1,7 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The find and replace window of the editor."""
 from PyQt6 import uic
 from PyQt6.QtWidgets import QMainWindow
 from PyQt6.QtCore import Qt, pyqtSignal
+from MyPackages.utils.icon_methods import setNamedIcon
 
 #==================================================================
 ###Find and replace widget
@@ -9,6 +11,10 @@ from PyQt6.QtCore import Qt, pyqtSignal
 class MySearchWidget(QMainWindow):
     """
     Find and replace widget for text editors, supporting search, replace, and navigation.
+
+    It takes the folders of the application from an ``AppContext``, not from the main window,
+    so it can be built without one; the searches themselves are done by whoever connects to
+    its signals. Its Qt parent (``parent()``) is the editor it is anchored to.
 
     Signals:
         endSearching (): Emitted when the search widget is closed.
@@ -20,15 +26,15 @@ class MySearchWidget(QMainWindow):
         reemAll (): Emitted when the replace-all button is pressed.
 
     Attributes:
+        context (AppContext): The services of the application (paths).
         textWidget (QWidget): Reference to the associated text editor widget.
         _width (int): Width of the search widget.
         _high (int): Height of the search widget.
 
     Methods:
-        __init__(self, textEditor): Initializes the search widget.
+        __init__(self, context, textEditor): Initializes the search widget.
         initWindow(self, *args): Sets up the widget geometry and initial state.
         showReem(self, *args): Shows the replace UI.
-        setEditor(self, textWidget, *args): Sets the associated text editor.
         closeEvent(self, event, *args): Handles the close event and emits endSearching.
         emitSearchText(self, *args): Updates the searched word in the text editor.
         myShow(self, *args): Shows and positions the search widget.
@@ -44,17 +50,22 @@ class MySearchWidget(QMainWindow):
     reemOne      = pyqtSignal()
     reemAll      = pyqtSignal()
     
-    def __init__(self, parent, textEditor):
+    def __init__(self, context, textEditor):
         """
         Initializes the search widget and connects signals.
 
         Args:
+            context (AppContext): The services of the application; its ``paths`` give the
+                interface file of the widget.
             textEditor (QWidget): The text editor to associate with this search widget.
         """
         super().__init__()
-        self.parent = parent
+        self.context = context
         self.textWidget = textEditor
-        uic.loadUi(str(self.parent.paths.uiDir / 'Search.ui'), self)
+        uic.loadUi(str(self.context.paths.uiDir / 'Search.ui'), self)
+        for button, icon in ((self.bt_showReplace, 'expand-d'), (self.bt_down, 'down'), (self.bt_up, 'up'),
+                             (self.bt_close, 'close-search'), (self.bt_replaceO, 'replace'), (self.bt_replaceA, 'replace-all')):
+            setNamedIcon(button, self.context, icon)
         self.setWindowFlags(Qt.WindowType.Tool)
         self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
         self.setWindowOpacity(0.7)
@@ -103,17 +114,6 @@ class MySearchWidget(QMainWindow):
         self.fm_search.style().unpolish(self.fm_search)
         self.fm_search.style().polish(self.fm_search)
 
-    def setEditor(self, textWidget, *args):
-        """
-        Sets the associated text editor and re-initializes the window.
-
-        Args:
-            textWidget (QWidget): The text editor to associate.
-            *args: Additional arguments (unused).
-        """
-        self.textWidget = textWidget
-        self.initWindow()
-    
     def closeEvent(self, event, *args):
         """
         Handles the close event, resets search state, and emits endSearching.

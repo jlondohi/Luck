@@ -1,6 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The splash screen shown while LUCK starts."""
-import os, sys
-from pathlib import Path
 #Importing PyQt6 packages
 from PyQt6.QtWidgets import (QMainWindow, QApplication
     , QLabel, QVBoxLayout, QWidget, QMessageBox)
@@ -9,7 +8,8 @@ from PyQt6.QtCore import Qt, QTimer
 #Importing own PyQt6 packages
 from MyPackages.AppPaths import AppPaths
 from MyPackages.MainWindow import MainWindow
-from MyPackages.utils.window_methods import NoValidProfileError, reportRestoredSettings
+from MyPackages.utils.window_methods import (NoValidProfileError, reportPackProblem, reportRestoredSettings
+    , reportUnusableSession)
 
 class MySplashScreen(QMainWindow):
     """
@@ -29,7 +29,7 @@ class MySplashScreen(QMainWindow):
         initUI(self, *args): Sets up the splash screen UI and starts the loading timer.
         showMainWindow(self, *args): Stops the timer and shows the main application window.
     """
-    def __init__(self, baseDir, UserDataDir, restoredSettings=None):
+    def __init__(self, baseDir, UserDataDir, restoredSettings=None, startFiles=None, instanceServer=None):
         """
         Initializes the splash screen and sets up the UI.
 
@@ -38,6 +38,10 @@ class MySplashScreen(QMainWindow):
             UserDataDir (Path): User data folder.
             restoredSettings (list, optional): Name and copy of each damaged settings file
                 restored at the start, to tell the user once the main window is open.
+            startFiles (list, optional): SQL files of the command line, opened once the main
+                window is open.
+            instanceServer (InstanceServer, optional): Receives the files of later starts of
+                LUCK; they are opened in the main window.
         """
         super().__init__()
         #Setting the base directory
@@ -45,6 +49,8 @@ class MySplashScreen(QMainWindow):
         self.paths = AppPaths(baseDir)
         self.UserDataDir = UserDataDir
         self.restoredSettings = restoredSettings or []
+        self.startFiles = list(startFiles or [])
+        self.instanceServer = instanceServer
         
         self.app = QApplication.instance()
         #Defining default size
@@ -121,5 +127,16 @@ class MySplashScreen(QMainWindow):
         #The user is told which damaged settings files were restored
         if self.restoredSettings:
             reportRestoredSettings(window, self.restoredSettings)
+        #The user is told when the pack of their organization cannot be used
+        reportPackProblem(window)
+        #The user is told where the session that could not be used is kept
+        if window.actualSession.unusableSession is not None:
+            reportUnusableSession(window, window.actualSession.unusableSession)
+        #The files of the command line, and the ones of later starts of LUCK
+        if self.startFiles:
+            window.openReceivedFiles(self.startFiles)
+        if self.instanceServer is not None:
+            window.instanceServer = self.instanceServer
+            self.instanceServer.setReceiver(window.openReceivedFiles)
         #Automatic update check, disabled by default
         window.startAutomaticUpdateCheck()

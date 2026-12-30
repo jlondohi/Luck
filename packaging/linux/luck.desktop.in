@@ -1,10 +1,11 @@
 [Desktop Entry]
 Type=Application
 Version=1.5
-Name=Luck - SQL Studio
+Name=Luck - SQL Client
 GenericName=SQL client
 Comment=Run SQL queries through ODBC and export the results
-Exec="@APPDIR@/Luck"
+Exec="@APPDIR@/Luck" %F
+MimeType=application/sql;text/x-sql;
 Icon=@APPDIR@/luck.png
 Terminal=false
 Categories=Development;Database;

@@ -25,6 +25,7 @@ concurrency:
 jobs:
   publish:
     name: Publish the wiki
+    if: github.repository == 'jlondohi/Luck'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

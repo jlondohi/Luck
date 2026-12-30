@@ -9,7 +9,8 @@ This document describes what must be installed and configured before LUCK can co
 - The **Select DSN** menu lists the data sources reported by the ODBC driver manager (`pyodbc.dataSources()`): user and system DSNs. If the list cannot be read (for example, because the ODBC driver manager is missing on Linux), the menu shows a single entry named `None`, whose tooltip says "No results".
 - A connection is opened with the connection string `DSN=<name>` and autocommit enabled. **Every other setting comes from the DSN:** server, port, database, authentication and credentials.
 - If the selected DSN no longer exists, LUCK does not try to connect.
-- LUCK's SQL syntax highlighting, metadata tree and query templates are written for **Impala/Hive**. `src/Settings/version.yaml` declares the recommended driver: **Cloudera ODBC Driver for Impala, version 2.6 or later**. Other ODBC drivers may connect, but the metadata features assume Impala.
+- LUCK's SQL syntax highlighting and query templates are written for **Impala/Hive**. `src/resources/settings/version.yaml` declares the recommended driver: **Cloudera ODBC Driver for Impala, version 2.6 or later**. The steps below are for that driver.
+- Other databases work through their own ODBC driver: the database tree reads their schemas and tables from the ODBC catalog. The execution plan is available for Impala, Hive, PostgreSQL, MySQL, MariaDB and SQLite.
 
 ## Windows
 

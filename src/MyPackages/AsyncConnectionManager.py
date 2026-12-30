@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """
 Worker that opens the ODBC connection to a DSN in its own thread, so the interface does
 not wait for the database.
@@ -5,6 +6,7 @@ not wait for the database.
 import pyodbc
 import logging
 from PyQt6.QtCore import QThread, pyqtSignal
+from MyPackages.ConnectionOptions import openConnection
 
 #=============================================================
 ### Creating a connection manager (Execution in second thread)
@@ -18,7 +20,7 @@ class AsyncConnectionManager(QThread):
         QThread
 
     Signals:
-        conManFinished (object): Emitted when the connection attempt finishes. Emits the connection object or None on failure.
+        conManFinished (object, object): Emitted when the connection attempt finishes, with the connection object (None on failure) and the DSN that was tried.
         conManWorking (): Emitted when the connection attempt starts.
         conManError (str): Emitted before conManFinished when the connection fails, with the entry for the recorded log. The interface thread writes it.
 
@@ -37,7 +39,7 @@ class AsyncConnectionManager(QThread):
             Checks if the given DSN exists in the system.
     """
 
-    conManFinished = pyqtSignal(object)
+    conManFinished = pyqtSignal(object, object)
     conManWorking = pyqtSignal()
     conManError = pyqtSignal(str)
 
@@ -50,33 +52,34 @@ class AsyncConnectionManager(QThread):
         """
         super().__init__()
         self.parent = parent
+        #The DSN to connect, set by the window before each start; the default DSN of the
+        ##session settings when None
+        self.targetDsn = None
 
     def run(self, *args):
         """
-        Attempts to establish a database connection using the DSN from the parent configuration.
+        Attempts to establish a database connection to ``targetDsn``, or to the default DSN of the
+        parent configuration when it is None.
 
         Emits:
             conManWorking: When the connection attempt starts.
             conManError: With the log entry, when the connection fails.
-            conManFinished: With the connection object on success, or None on failure.
+            conManFinished: With the connection object on success, or None on failure, and the DSN tried (it may have been changed while the attempt was running).
 
         Args:
             *args: Additional arguments (unused).
         """
-        dsn = self.parent.cfg_session.index.get('prede_dsn')
+        dsn = self.targetDsn if self.targetDsn is not None else self.parent.cfg_session.index.get('prede_dsn')
         self.conManWorking.emit()
 
         #Early Exit if the DSN does not exist
         if not self.dsn_exists(dsn):
-            self.conManFinished.emit(None)
+            self.conManFinished.emit(None, dsn)
             return
 
         #Try to open connection directly in this thread
         try:
-            conn = pyodbc.connect(
-                f'DSN={dsn}',
-                autocommit=True
-            )
+            conn = openConnection(f'DSN={dsn}', getattr(self.parent, 'loginTimeout', 0))
         except Exception as e:
             #Failure when connecting
             logging.error(f'Error in connection: {e}')
@@ -85,10 +88,10 @@ class AsyncConnectionManager(QThread):
             ##and writing it here would race with the interface thread.
             ##Same shape as the other entries: a leading line break and no trailing one
             self.conManError.emit(f'\n[DSN]: Error in connection: {e}')
-            self.conManFinished.emit(None)
+            self.conManFinished.emit(None, dsn)
         else:
             #Success: return connection
-            self.conManFinished.emit(conn)
+            self.conManFinished.emit(conn, dsn)
 
     def dsn_exists(self, dsn: str) -> bool:
         """

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The unlink button shows the results of the tabs in a second window.
 
 While the results are unlinked, the main window shows only the code and the second
@@ -44,9 +45,10 @@ def testTheUnlinkButtonMovesTheResultsToASecondWindow(mainWindow):
     assert isinstance(window, UnlinkedResultsWindow) and window.isVisible()
     assert window.isWindow() and not isLinked(result)
     assert window.stack.currentWidget() is result
-    #The main window shows only the code, and the expand button links the results again
-    assert titleBar.bt_unlink.isHidden() and titleBar.bt_panelize.isHidden()
-    assert not titleBar.bt_expand.isHidden()
+    #Both windows show only the collapse button, which links the results again
+    for bar in (titleBar, window.fm_title):
+        assert not bar.bt_panelize.isHidden()
+        assert bar.bt_unlink.isHidden() and bar.bt_expand.isHidden()
     #The functions that go through the results of the central widget still find them
     assert result in mainWindow.centralWidget().findChildren(MyResultTable)
 
@@ -107,12 +109,12 @@ def testAClosedTabGivesItsResultBack(mainWindow):
     assert closed not in [mainWindow.unlinkedResults[key][0] for key in mainWindow.unlinkedResults]
 
 
-def testTheExpandButtonLinksTheResultsAgain(mainWindow):
+def testTheCollapseButtonLinksTheResultsAgain(mainWindow):
     titleBar = mainWindow.fm_title
     mainWindow.newScriptTab()
     window = mainWindow.unlinkResults()
 
-    titleBar.bt_expand.click()
+    titleBar.bt_panelize.click()
     destroyClosedWindows()
 
     assert mainWindow.unlinkedWindow is None and sip.isdeleted(window)
@@ -145,10 +147,10 @@ def testLinkingAgainBringsBackTheSplitOfEveryTab(mainWindow):
     mainWindow.tabWidget.setCurrentIndex(1)
     destroyClosedWindows()
 
-    for way in ('expand', 'collapse', 'close'):
+    for way in ('main', 'collapse', 'close'):
         window = mainWindow.unlinkResults()
         destroyClosedWindows()
-        {'expand': mainWindow.fm_title.bt_expand, 'collapse': window.bt_collapse,
+        {'main': mainWindow.fm_title.bt_panelize, 'collapse': window.bt_collapse,
          'close': window.fm_title.bt_close}[way].click()
         destroyClosedWindows()
 
@@ -176,8 +178,7 @@ def testClosingLuckLinksTheResultsAndClosesTheSecondWindow(mainWindow, userDataD
 
 #The buttons of the main window in the second window, without the menus
 #----------------------------------------------------------------------------------
-mainButtonNames = ('bt_downloads', 'bt_baseSetter', 'bt_light', 'bt_dark', 'bt_export',
-                   'bt_panelize', 'bt_expand', 'bt_unlink')
+mainButtonNames = ('bt_downloads', 'bt_baseSetter', 'bt_light', 'bt_dark', 'bt_export', 'bt_panelize')
 menuButtonNames = ('bt_edit', 'bt_select', 'bt_view', 'bt_go', 'bt_sql', 'bt_ai', 'bt_help')
 
 
@@ -192,8 +193,8 @@ def testTheSecondWindowHasTheButtonsOfTheMainWindowWithoutItsMenus(mainWindow):
     for name in menuButtonNames:
         assert not hasattr(titleBar, name), name
     assert titleBar.bt_file.isHidden()
-    #The same buttons are shown as in the main window, and the three that link again
-    for name in ('bt_downloads', 'bt_baseSetter', 'bt_light', 'bt_export', 'bt_panelize', 'bt_expand', 'bt_unlink'):
+    #The same buttons are shown as in the main window
+    for name in ('bt_downloads', 'bt_baseSetter', 'bt_light', 'bt_export', 'bt_panelize'):
         assert not getattr(titleBar, name).isHidden(), name
     assert titleBar.bt_dark.isHidden()
 
@@ -240,15 +241,10 @@ def testTheDownloadsAndExportButtonsUseTheMainWindow(mainWindow, monkeypatch):
     assert len(mainWindow.resultCopyWindows) == 1
 
 
-def testTheExpandAndUnlinkButtonsOfTheSecondWindowLinkTheResultsAgain(mainWindow):
-    for name in ('bt_expand', 'bt_unlink'):
-        window = mainWindow.unlinkResults()
-
-        getattr(window.fm_title, name).click()
-        destroyClosedWindows()
-
-        assert mainWindow.unlinkedWindow is None and sip.isdeleted(window), name
-        assert all(isLinked(result) for result in scriptResults(mainWindow)), name
+def testTheButtonsOfTheMainWindowWorkAfterTheSecondOneIsClosed(mainWindow):
+    mainWindow.unlinkResults()
+    mainWindow.relinkResults()
+    destroyClosedWindows()
     #The buttons of the main window still work after the second window was destroyed
     mainWindow.fm_title.bt_light.click()
     assert mainWindow.fm_title.bt_light.isHidden()

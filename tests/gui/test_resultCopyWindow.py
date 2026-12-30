@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The export button copies the results of the tab to an independent window.
 
 The copy shows the results as they are shown in the tab (filters and order), keeps
@@ -267,8 +268,11 @@ def testAClosedCopyIsNoLongerReached(mainWindow):
 #The copy fits small results
 #--------------------------------------
 def initialSize(window):
+    """Two thirds of the window, at most the free area of its screen."""
     geometry = window.geometry()
-    return max(600, geometry.width() * 2 // 3), max(400, geometry.height() * 2 // 3)
+    area = window.screen().availableGeometry()
+    return (min(area.width(), max(600, geometry.width() * 2 // 3)),
+            min(area.height(), max(400, geometry.height() * 2 // 3)))
 
 
 def scrollBarsShown(copyWindow):

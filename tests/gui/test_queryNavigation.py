@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Previous/next query navigation follows the separators of the execution.
 
 ``specialFind`` and the "select up to" functions are called with a fake window whose

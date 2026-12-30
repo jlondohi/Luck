@@ -1,8 +1,10 @@
 # Solución de problemas y privacidad
 
-[English](EN-Troubleshooting-and-privacy)
+[Inicio](Home) · [English](EN-Troubleshooting-and-privacy)
 
 ## Solución de problemas
+
+**Ayuda** > **Documentación** (`F1`) abre esta wiki en el navegador, y **Ayuda** > **Informar de un problema** abre la página donde se informan los problemas. LUCK no envía nada con ellos.
 
 | Problema | Qué revisar |
 |---|---|
@@ -13,6 +15,7 @@
 | Los resultados no muestran todas las filas | La tabla de resultados muestra hasta el limitador de resultados (10.000 filas por defecto). Guarda el resultado con **SQL** > **Consultar y guardar** para obtener todas las filas. Ver [Resultados](ES-Resultados). |
 | Una consulta no se ejecuta y lista parámetros | Esos [parámetros](ES-Parametros) no tienen valor. |
 | Windows bloquea `Luck.exe` | La compilación todavía no está firmada digitalmente. Asegúrate de que viene de la [página de versiones](https://github.com/jlondohi/Luck/releases). |
+| LUCK no inicia en Linux y menciona `GLIBC` | El sistema es anterior a lo que necesita el paquete. Ver los [requisitos](ES-Instalacion#requisitos). |
 | LUCK no inicia en Linux y menciona el plugin de plataforma `xcb` | Qt necesita las bibliotecas X11 del escritorio. En Debian y Ubuntu, instala `libxcb-cursor0`. |
 | LUCK dice que se restauró parte de la configuración | Un archivo de configuración no se pudo leer: LUCK restauró sus valores por defecto y guardó una copia del archivo dañado. |
 
@@ -28,3 +31,7 @@ LUCK escribe lo que pasa, incluidos los errores de conexión, en `Logs/Luck-Debu
 - Las consultas se ejecutan con los permisos del usuario del DSN. LUCK ejecuta lo que escribes, incluidas las sentencias que modifican o borran datos: mantén copias de seguridad de tus bases de datos.
 
 El texto completo está en la [Política de privacidad y términos de uso](https://github.com/jlondohi/Luck/blob/main/PRIVACY-POLICY.md) (en inglés).
+
+---
+
+[← Escribir un paquete para una organización](ES-Escribir-un-paquete) · [Inicio](Home) · [Arquitectura →](ES-Arquitectura)

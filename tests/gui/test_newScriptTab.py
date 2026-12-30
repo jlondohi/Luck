@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """A new script tab becomes the current tab once it is registered.
 
 The real MainWindow of test_MainWindow is used (temporary user folder, mocked ODBC).

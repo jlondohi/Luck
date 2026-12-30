@@ -9,6 +9,9 @@ pages:
   - en: EN-ODBC-data-sources
     es: ES-Origenes-de-datos-ODBC
     audience: users
+  - en: EN-First-steps
+    es: ES-Primeros-pasos
+    audience: users
   - en: EN-Editor-and-queries
     es: ES-Editor-y-consultas
     audience: users
@@ -29,6 +32,15 @@ pages:
     audience: users
   - en: EN-Silent-mode
     es: ES-Modo-silencioso
+    audience: users
+  - en: EN-Menu-reference
+    es: ES-Referencia-de-menus
+    audience: users
+  - en: EN-Administrator-guide
+    es: ES-Guia-para-administradores
+    audience: users
+  - en: EN-Writing-a-pack
+    es: ES-Escribir-un-paquete
     audience: users
   - en: EN-Troubleshooting-and-privacy
     es: ES-Solucion-de-problemas-y-privacidad

@@ -1,15 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """
 The parameter bar of a tab: a field for each ``{parameter}`` of the script, with the
 values remembered by the tab, laid out by ``MyFlowLayout``.
 """
 import json
-from functools import partial
 from collections import OrderedDict
 
 from PyQt6.QtWidgets import (QLayout, QWidget, QStyleOption, QStyle
                              , QMenu, QApplication)
-from PyQt6.QtCore import QRect, QSize, Qt, QPoint
+from PyQt6.QtCore import QRect, QSize, Qt, QPoint, pyqtSignal
 from PyQt6.QtGui import QPainter, QAction
+from MyPackages.utils.set_shortcuts import addKeyedActions
 
 #====================================================================
 ### Creating a custom QWidget class
@@ -66,14 +67,24 @@ class MyParamsManager(QWidget):
     """
     Custom QWidget for managing parameters with context menu actions and parameter memory.
 
+    It takes its texts and the size of its memory from an ``AppContext``, and changes no
+    state of a window: the window that shows it connects its signals and gives it the
+    parameters it draws (``params``).
+
+    Its signals: ``openRequested`` is emitted by the Open action of the menu;
+    ``saveRequested`` (str) by the Save ('save') and Save as ('saveAs') actions;
+    ``paramsChanged`` (dict) with the new parameters when they are pasted or cleared, which
+    the window stores in the tab of this bar and draws again.
+
     Attributes:
-        parent (QWidget): Parent widget.
+        context (AppContext): The services of the application (i18nNes, cfg_app).
         i18nNes (callable): Internationalization function.
+        params (dict): The parameters drawn in this bar, given by the window that draws them.
         contextMenu (QMenu): Context menu for parameter actions.
         parameterBag (LimitedDict): Memory for storing parameters.
 
     Methods:
-        __init__(self, parent=None): Initializes the parameter manager.
+        __init__(self, context, parent=None): Initializes the parameter manager.
         paintEvent(self, event, *args): Handles the paint event for custom drawing.
         createMenu(self, *args): Creates the context menu for parameter actions.
         showMenu(self, position, *args): Shows the context menu at the given position.
@@ -82,23 +93,32 @@ class MyParamsManager(QWidget):
         actionDelAll(self, *args): Clears all current parameters.
         actionDelBag(self, *args): Clears the parameter memory bag.
     """
-    def __init__(self, parent=None):
+    openRequested  = pyqtSignal()
+    saveRequested  = pyqtSignal(str)
+    paramsChanged  = pyqtSignal(dict)
+
+    def __init__(self, context, parent=None):
         """
         Initializes the parameter manager widget.
 
         Args:
+            context (AppContext): The services of the application.
             parent (QWidget, optional): Parent widget. Defaults to None.
         """
         super().__init__(parent)
-        self.parent = parent
-        self.i18nNes = parent.i18nNes
+        self.context = context
+        self.i18nNes = context.i18nNes
+        self.params = {}
+        #A click on the bar gives it the focus, so the keys of its menu work there too, not
+        ##only in its fields
+        self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         #Creating contextMenu
         self.contextMenu = self.createMenu()
         #Enable the personalized context menu
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.customContextMenuRequested.connect(self.showMenu)
         #Parameter memory
-        maxlen = self.parent.cfg_app.index.get('max-param-memory', 50)
+        maxlen = self.context.cfg_app.index.get('max-param-memory', 50)
         self.parameterBag = LimitedDict(maxlen=maxlen)
     
     def paintEvent(self, event, *args):
@@ -118,7 +138,9 @@ class MyParamsManager(QWidget):
     #Creatin menu
     def createMenu(self, *args):
         """
-        Creates the context menu for parameter actions.
+        Creates the context menu for parameter actions. Each action also takes its key of
+        the shortcut file (section ``params``), which works while the bar or one of its fields
+        has the focus.
 
         Args:
             *args: Additional arguments (unused).
@@ -142,9 +164,9 @@ class MyParamsManager(QWidget):
         actionPaste.triggered.connect(self.actionPaste)
         actionDelAll.triggered.connect(self.actionDelAll)
         actionDelBag.triggered.connect(self.actionDelBag)
-        actionOpen.triggered.connect(partial(self.parent.openFileP, True))
-        actionSave.triggered.connect(partial(self.parent.savingChangesP, '', 'save'))
-        actionSaveAss.triggered.connect(partial(self.parent.savingChangesP, '', 'saveAs'))
+        actionOpen.triggered.connect(lambda *args: self.openRequested.emit())
+        actionSave.triggered.connect(lambda *args: self.saveRequested.emit('save'))
+        actionSaveAss.triggered.connect(lambda *args: self.saveRequested.emit('saveAs'))
 
         #Adding actions to the menu
         menu.addAction(actionCopy)
@@ -156,9 +178,15 @@ class MyParamsManager(QWidget):
         menu.addAction(actionOpen)
         menu.addAction(actionSave)
         menu.addAction(actionSaveAss)
+
+        #Keys of the shortcut file for the actions of the menu (empty by default)
+        addKeyedActions(self, 'params', {
+            'copy': actionCopy, 'paste': actionPaste, 'del-all': actionDelAll,
+            'del-bag': actionDelBag, 'open': actionOpen, 'save': actionSave,
+            'save-as': actionSaveAss})
         return menu
             
-    #Function to detect request of context menú
+    #Function to detect request of context menu
     def showMenu(self, position, *args):
         """
         Shows the context menu at the specified position.
@@ -177,14 +205,15 @@ class MyParamsManager(QWidget):
         Args:
             *args: Additional arguments (unused).
         """
-        params = self.parent.current_paramsEtl
+        params = self.params
         txt_json = json.dumps(params)
         QApplication.clipboard().setText(txt_json)
     
     #Function linked to the paste action
     def actionPaste(self, *args):
         """
-        Pastes parameters from the clipboard and updates the current parameters.
+        Pastes parameters from the clipboard over the parameters of this bar, and emits
+        the result (paramsChanged).
 
         Args:
             *args: Additional arguments (unused).
@@ -199,36 +228,20 @@ class MyParamsManager(QWidget):
         if not isinstance(params, dict):
             return
 
-        params = {**self.parent.current_paramsEtl, **params}
-        #Getting the name of the current tab
-        tab_name = self.parent.tabWidget.currentWidget().objectName()
-        tab_data = self.parent.tabInfo.get(tab_name)
-        if tab_data:
-            tab_data['dict_paramsEtl'] = params
-        #Updating visualizer
-        self.parent.current_paramsEtl = params
-        self.parent.updatePManager()
+        self.paramsChanged.emit({**self.params, **params})
 
     #Function linked to the del-all action
     def actionDelAll(self, *args):
         """
-        Clears all current parameters and updates the parameter manager.
+        Clears the values of the parameters of this bar and its memory, and emits the
+        parameters without values (paramsChanged).
 
         Args:
             *args: Additional arguments (unused).
         """
-        for key in self.parent.current_paramsEtl.keys():  
-            self.parent.current_paramsEtl[key] = ''
-
-        #Getting the name of the current tab
-        tab_name = self.parent.tabWidget.currentWidget().objectName()
-        tab_data = self.parent.tabInfo.get(tab_name)
-        if tab_data:
-            tab_data['dict_paramsEtl'] = self.parent.current_paramsEtl
-        #Erasing parameter memory
+        #Erasing parameter memory first, so the fields are drawn without remembered values
         self.parameterBag.clear()
-        #Erasing widget parameters
-        self.parent.updatePManager()
+        self.paramsChanged.emit(dict.fromkeys(self.params, ''))
     
     #Function linked to the del-bag action
     def actionDelBag(self, *args):

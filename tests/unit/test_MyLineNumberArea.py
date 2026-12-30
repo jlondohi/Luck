@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Tests for MyPackages.MyLineNumberArea.sizeHint.
 
 A plain QPlainTextEdit stands in for MyPlainTextEdit: it only needs the

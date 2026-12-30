@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Files dropped on the editor leave no drop indicator.
 
 While something is dragged over a QPlainTextEdit, Qt draws a drop indicator (a caret
